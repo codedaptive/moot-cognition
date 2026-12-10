@@ -1,0 +1,44 @@
+// EmptyReindexDrainStatusTests.swift
+// An empty reindex leaves only the retrain-basis lane draining.
+
+import Testing
+import Foundation
+import LocusKit
+import CorpusKit
+import CorpusKitProviders
+import CorpusKitWholeRecordDense
+@testable import CorpusKit
+import SynapseKit
+import PersistenceKit
+import PersistenceKitInMemory
+import IntellectusLib
+import GeniusLocusKitMigrations
+import GeniusLocusKitTestSupport
+@testable import GeniusLocusKit
+
+@Suite("Empty reindex drain status", .serialized)
+struct EmptyReindexDrainStatusTests {
+    private let now = Date(timeIntervalSince1970: 1_700_000_000)
+
+    @Test func emptyReindexLeavesOnlyRetrainBasisDraining() async throws {
+        let kit = GeniusLocusKit()
+        let storage = InMemoryStorage(configuration: .init(estateID: UUID(), backend: .inMemory))
+        let owner = OwnerCredentials(ownerIdentifier: "reindex-empty-contract")
+        let newDatabase = try await newEstateDatabase(storage)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
+        let handle = try await kit.open(storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore())
+        _ = try await GLKMigrationCatalog.createCurrentLayout(kit: kit, handle: handle, newDatabase: newDatabase, now: now)
+        try await kit.wireGLKSubstores(for: handle, backingStorage: storage, now: now)
+        _ = try await kit.reindexMissing(handle: handle, now: now)
+        let deadline = ContinuousClock.now + .seconds(5)
+        var statuses = try await kit.drainStatuses(handle)
+        while ContinuousClock.now < deadline && statuses.filter({ $0.name != DrainStatus.retrainBasisName }).contains(where: { $0.pending != 0 }) {
+            await Task.yield()
+            statuses = try await kit.drainStatuses(handle)
+        }
+        let others = statuses.filter { $0.name != DrainStatus.retrainBasisName }
+        #expect(!others.isEmpty && others.allSatisfy { $0.pending == 0 })
+        let basis = try #require(statuses.first { $0.name == DrainStatus.retrainBasisName })
+        #expect(basis.isDraining && basis.pending == 1)
+    }
+}

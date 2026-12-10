@@ -1,0 +1,10 @@
+{
+  "test-traits": [
+    "default",
+    "Developer"
+  ],
+  "known-off": [
+    "AppleEncoders",
+    "CrossEncoder"
+  ]
+}

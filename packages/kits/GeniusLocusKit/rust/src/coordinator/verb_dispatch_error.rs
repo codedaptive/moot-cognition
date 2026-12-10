@@ -1,0 +1,40 @@
+//! `VerbDispatchError`: The outcome of a verb dispatch, over two error domains: the estate lookup
+//! failing before the verb body runs, and the verb body failing with `VerbError`.
+
+use super::*;
+
+/// The outcome of a verb dispatch, over two error domains: the estate lookup
+/// failing before the verb body runs, and the verb body failing with `VerbError`.
+/// The union leaves the `VerbError` enum itself unchanged.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum VerbDispatchError {
+    /// The addressed estate was not open.
+    EstateNotOpen { estate_uuid: EstateUuid },
+    /// The addressed estate is quiesced or draining and not accepting new work
+    /// Raised by the
+    /// `estate_for_verb` gate before any registry or row lookup.
+    EstateQuiesced { estate_uuid: EstateUuid },
+    /// The recall mode requested a lane (corpus/vector) that is not registered
+    /// for this estate AND the fallback policy is `FailClosed`. Raised instead
+    /// of silently degrading to locus-only hits the caller did not request.
+    RecallLaneUnavailable { reason: String },
+    /// A verb-surface failure (boundary guard, underlying estate failure,
+    /// or not-supported).
+    Verb(VerbError),
+    /// `add_kg_fact` was given a non-empty `source_drawer_id` that names no
+    /// drawer in the addressed estate. A fact inherits its source drawer's
+    /// sensitivity and provenance, so an unresolvable anchor would file at
+    /// the Normal default and silently disclose material the source drawer
+    /// restricts.
+    SourceDrawerNotFound { drawer_id: String },
+    /// `accept_kg_fact` or `decline_kg_fact` named a fact that is not
+    /// provisional (contract 2.0.0 C17): a manually filed fact, one already
+    /// accepted, or one stored before review existed. Nothing was written.
+    FactNotProvisional { fact_id: String },
+}
+
+impl From<VerbError> for VerbDispatchError {
+    fn from(e: VerbError) -> Self {
+        VerbDispatchError::Verb(e)
+    }
+}

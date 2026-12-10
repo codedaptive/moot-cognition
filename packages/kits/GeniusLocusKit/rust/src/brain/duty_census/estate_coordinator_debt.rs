@@ -1,0 +1,124 @@
+// brain/duty_census/estate_coordinator_debt.rs — the coordinator's duty debt:
+// the audit fold, the cached or fresh count, and its reading.
+
+use std::collections::HashSet;
+
+use substrate_types::hlc::HLC;
+
+use super::{duties_touched_by, DutyCensusReading, AUDIT_FOLD, CAPTURE_VERB, MAX_FOLDS};
+#[cfg(any(test, feature = "test-seams"))]
+use super::DutyCensus;
+use crate::brain::duty_queue::DutyKind;
+use crate::coordinator::{EstateCoordinator, GeniusLocusKitError};
+use crate::EstateHandle;
+
+impl EstateCoordinator {
+    /// The census state of `handle`, for tests that pin the fold.
+    #[cfg(any(test, feature = "test-seams"))]
+    pub fn duty_census(&self, handle: &EstateHandle) -> Option<DutyCensus> {
+        self.duty_census.borrow().get(handle).cloned()
+    }
+
+    /// Fold the audit events written since the last census into the dirty
+    /// set and advance the cursor.
+    fn fold_duty_census(&self, handle: &EstateHandle, now_millis: i64) -> Result<(), GeniusLocusKitError> {
+        let mut map = self.duty_census.borrow_mut();
+        let census = map.entry(handle.clone()).or_default();
+        let Some(start) = census.cursor else {
+            // First census of this open: everything is dirty already; the
+            // cursor is the last instant of the previous millisecond.
+            census.cursor = Some(HLC { physical_time: now_millis - 1, logical_count: i32::MAX, node_id: i32::MAX });
+            return Ok(());
+        };
+        let estate = self.estate_for(handle)?;
+        let all: HashSet<DutyKind> = DutyKind::ALL.iter().copied().collect();
+        let mut after = start;
+        let mut folds = 0usize;
+        let mut centroid_source_changed = false;
+        while folds < MAX_FOLDS {
+            let events = estate.audit_events(Some(after), AUDIT_FOLD).map_err(|e| {
+                GeniusLocusKitError::UnderlyingEstateFailure { reason: format!("duty census: audit fold: {e:?}") }
+            })?;
+            let Some(last) = events.last() else { break };
+            for event in &events {
+                let touched = duties_touched_by(&event.verb);
+                // A capture adds a drawer with no vectors yet: its sources reach the container
+                // centroids through a keyed fold when it is encoded, so it owes no rebuild. Every
+                // other structural write may change a source the lanes already hold.
+                if touched.contains(&DutyKind::SpanEncode) && event.verb != CAPTURE_VERB { centroid_source_changed = true; }
+                if census.dirty.len() != all.len() { census.dirty.extend(touched); }
+            }
+            after = last.hlc;
+            folds += 1;
+            if events.len() < AUDIT_FOLD { break; }
+        }
+        if folds == MAX_FOLDS {
+            // More may remain: count everything again next time rather than
+            // trust a partial fold.
+            census.dirty = all;
+        }
+        if centroid_source_changed && self.vector_stores.contains_key(handle) {
+            self.mark_container_centroids_dirty(handle, now_millis).map_err(|e|
+                GeniusLocusKitError::UnderlyingEstateFailure {
+                    reason: format!("centroid dirty marker: {e:?}"),
+                })?;
+        }
+        census.cursor = Some(after);
+        Ok(())
+    }
+
+    /// How much this estate still owes on `kind`, from the last count when
+    /// nothing that can change it was written since, counted again
+    /// otherwise. Zero when the duty's prerequisite (encoder provisioned,
+    /// subject producer, extractor) is absent, so a duty with nothing to run
+    /// is never queued; that answer is not cached, so a prerequisite that
+    /// arrives later gets a real count.
+    pub(crate) fn duty_debt_at(&self, handle: &EstateHandle, kind: DutyKind, now_millis: i64) -> Result<usize, GeniusLocusKitError> {
+        if !self.duty_prerequisite_met(handle, kind) {
+            self.record_duty_reading(handle, kind, 0, now_millis);
+            return Ok(0);
+        }
+        self.fold_duty_census(handle, now_millis)?;
+        let clean = self.duty_census.borrow().get(handle)
+            .filter(|census| !census.dirty.contains(&kind))
+            .and_then(|census| census.counts.get(&kind).copied());
+        if let Some(count) = clean {
+            self.record_duty_reading(handle, kind, count, now_millis);
+            return Ok(count);
+        }
+        let count = self.count_duty_debt(handle, kind, now_millis)?;
+        {
+            let mut map = self.duty_census.borrow_mut();
+            let census = map.entry(handle.clone()).or_default();
+            census.counts.insert(kind, count);
+            census.dirty.remove(&kind);
+        }
+        self.record_duty_reading(handle, kind, count, now_millis);
+        Ok(count)
+    }
+
+    /// Keep `count` as the census's latest answer for `kind` on `handle`.
+    fn record_duty_reading(&self, handle: &EstateHandle, kind: DutyKind, count: usize, now_millis: i64) {
+        self.duty_census.borrow_mut().entry(handle.clone()).or_default()
+            .readings.insert(kind, DutyCensusReading { count, at_millis: now_millis });
+    }
+
+    /// Whether the duty's prerequisite is present; a duty without one owes
+    /// nothing whatever the estate holds.
+    fn duty_prerequisite_met(&self, handle: &EstateHandle, kind: DutyKind) -> bool {
+        match kind {
+            DutyKind::SpanEncode => {
+                let provisioned = self.estate_for(handle).ok().is_some_and(|estate| matches!(
+                    estate.meta(Self::EMBEDDING_PROVIDER_META_KEY),
+                    Ok(Some(ref id)) if id == Self::ENCODER_PROVIDER_ID
+                ));
+                provisioned && self.vector_stores.contains_key(handle)
+            }
+            DutyKind::SubjectBackfill => self.subject_producers.contains_key(handle),
+            DutyKind::FactExtraction => self.fact_extractors.contains_key(handle),
+            DutyKind::WingLexicon | DutyKind::RoomTopics => self.corpus_for(handle).is_some(),
+            DutyKind::LatticeScore => self.lattice_scorers.contains_key(handle),
+            DutyKind::AnomalySweep | DutyKind::ChestRebin | DutyKind::FactsBackfill | DutyKind::RetrainBasis => true,
+        }
+    }
+}

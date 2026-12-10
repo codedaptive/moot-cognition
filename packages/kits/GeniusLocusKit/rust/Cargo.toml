@@ -1,0 +1,280 @@
+[package]
+name = "genius-locus-kit"
+# tests/main.rs holds the unit-group modules, tests/integration/main.rs the
+# integration group and tests/validation/main.rs the validation group;
+# autotests is off so no file becomes its own program.
+autotests = false
+version = "0.35.0"
+edition = "2021"
+rust-version = "1.75"
+description = "Rust port scaffold of GeniusLocusKit — the composition layer that coordinates N estates on one device. Parity-gated against the Swift reference."
+license = "MIT OR Apache-2.0"
+publish = false
+
+[lib]
+name = "genius_locus_kit"
+path = "src/lib.rs"
+
+
+[[test]]
+name = "main"
+path = "tests/main.rs"
+required-features = ["test-seams"]
+
+# Explicitly selected by GROUP=integration; absent from ordinary unit runs.
+[[test]]
+name = "integration"
+path = "tests/integration/main.rs"
+test = false
+required-features = ["test-seams"]
+
+# Explicitly selected by GROUP=validation; absent from ordinary unit runs.
+[[test]]
+name = "validation"
+path = "tests/validation/main.rs"
+test = false
+required-features = ["test-seams"]
+
+# scripts/moot-test reads test-features and passes them to this crate's test run.
+# Every test program requires only test-seams: their modules call seams gated by
+# #[cfg(any(test, feature = "test-seams"))], and a test program does not get
+# the library's own test cfg. test-features also passes developer so the
+# developer-gated signal-log blocks in span_rerank_stage_parity run in the kit's
+# own test run. In a root workspace check, feature unification enables test-seams
+# and the product's default encoder and cross-encoder features, with developer
+# off. The main program builds there, so its test code must compile in that mix.
+[package.metadata.moot-test]
+test-features = ["test-seams", "developer"]
+
+[dependencies]
+# EideticLib provides the canonical cross-leg sentence segmenter
+# (eidetic_lib::segmenter::sentences). The compose_and_distill in
+# coordinator/compose_and_distill.rs segments through it, so Rust intra-item distillation
+# eligibility matches Swift's EideticLib.sentencesByDelimiter path and
+# identical content yields the same factoids on both ports. Layering: genius-locus-kit (composition) → eidetic-lib
+# (sentence utility lib) does NOT invert — eidetic-lib has no dependency
+# on GeniusLocusKit. eidetic-lib already depends on lattice-lib, which
+# GLK also depends on, so this adds no new transitive external crate.
+# The capture seam (capture_with_mode, capture_batch) also classifies the
+# lattice anchor through eidetic_lib::lookup_no_record_with_kind, which never
+# records novel tokens.
+# Per in-repository dependency direction (Rust no-inversion rule).
+eidetic-lib = { package = "eidetic-lib", git = "https://github.com/codedaptive/moot-semantics", tag = "v1.1.8" }
+# MootProductIdentity: the product's identity strings spelled once. The estate
+# catalog takes the configuration directory and every on-disk name from it, as
+# the Swift catalog imports MootProductIdentity. Foundation lib, no kit deps;
+# layering does not invert.
+moot-product-identity = { package = "moot-product-identity", git = "https://github.com/codedaptive/moot-core", tag = "v1.1.8" }
+# SubstrateKernel: the unified audit log consumes the canonical SHA-256
+# content-hash and HLC from it rather than holding local mirrors.
+substrate-kernel = { package = "substrate-kernel", git = "https://github.com/codedaptive/moot-core", tag = "v1.1.8" }
+# The deterministic dense-context distiller. render_distillation
+# produces the stored `distilled` text through context_distill_lib, and the
+# library's converter ID is what distill_item writes to
+# distilled_pipeline_version. Foundation tier (no kit deps); no inversion.
+context-distill-lib = { package = "context-distill-lib", git = "https://github.com/codedaptive/moot-core", tag = "v1.1.8" }
+fact-extraction-kit = { package = "fact-extraction-kit", git = "https://github.com/codedaptive/moot-memory", tag = "v1.1.8" }
+model-runtime-kit = { package = "model-runtime-kit", git = "https://github.com/codedaptive/moot-system", tag = "v1.1.8" }
+substrate-types = { package = "substrate-types", git = "https://github.com/codedaptive/moot-core", tag = "v1.1.8" }
+# substrate-lib: locus-kit's audit seam (Estate::audit_events, the C3/A6
+# timing-derivation paging surface) returns substrate_lib::verbs::AuditEvent,
+# so the coordinator pass-through names that type directly. In-repo layering:
+# composition → substrate lib, no inversion.
+substrate-lib = { package = "substrate-lib", git = "https://github.com/codedaptive/moot-core", tag = "v1.1.8" }
+# SubstrateML (Layer 3 algorithms) is required so `MatrixTier::rebuild_temporal`
+# can delegate to `temporal_causality_fold::fold` — the canonical T-matrix engine
+# (cookbook §6.4). Mirrors the Swift dependency, for hourly temporal-matrix
+# scheduling. Layering: GeniusLocusKit
+# (composition) → SubstrateML (algorithms) does NOT invert.
+substrate-ml = { package = "substrate-ml", git = "https://github.com/codedaptive/moot-core", tag = "v1.1.8" }
+# The coordinator, handle, and lattice-overlap fan-out logic remain pure
+# Rust; LocusKit-equivalent recall is mocked through a trait in those
+# surfaces. The COW branch surface (src/branches), by contrast, wires the
+# real Rust LocusKit estate: a branch is
+# a fresh in-memory `locus_kit::Estate` and branching is pure capture/recall
+# over it, so it binds the real port directly (acyclic — LocusKit does not
+# depend on GLK). persistence-kit supplies the in-memory `Storage` backend.
+locus-kit = { package = "locus-kit", git = "https://github.com/codedaptive/moot-memory", tag = "v1.1.8" }
+persistence-kit = { package = "persistence-kit", git = "https://github.com/codedaptive/moot-system", tag = "v1.1.8" }
+# GLK_RAG_WIRING_001: SynapseKit and CorpusKit are the RAG and vector
+# seam dependencies. VectorSimilaritySignal queries VectorStore.find_nearest
+# for row-pair proximity; ExternalCorpus.hybrid_recall routes through
+# Corpus.recall for hybrid BM25+vector retrieval.
+synapsekit = { package = "synapsekit", git = "https://github.com/codedaptive/moot-memory", tag = "v1.1.8" }
+corpus-kit = { package = "corpus-kit", git = "https://github.com/codedaptive/moot-memory", tag = "v1.1.8" }
+# corpus-kit-providers: `apply_provisioned_embedding_provider` builds the span
+# encoder for the `"encoder"` manifest value through `SpanEncoderFactory`, and
+# the I4 test provisions with `default_ensemble()`. Layering: GLK →
+# corpus-kit-providers is acyclic (providers depend on corpus-kit core, not on
+# GLK). The candle runtime behind the factory is optional: see the `encoder`
+# feature below; without it the factory reports the model unavailable and
+# recall runs lexical-only. Per in-repository dependency direction.
+corpus-kit-providers = { package = "corpus-kit-providers", git = "https://github.com/codedaptive/moot-memory", tag = "v1.1.8" }
+# Dual-Path Intake (G7): the per-estate encode queue is a real QueueKit
+# mounted on the in-memory PersistenceKit backend (D-B), so GLK depends on
+# queuekit with the persistencekit feature. Mirrors the Swift
+# `import QueueKit` in Intake/awaitDrainRetryingTimeout.swift. Layering: genius-locus-kit
+# (composition) → queuekit (substrate) does NOT invert.
+# Per in-repository dependency direction (Rust no-inversion rule).
+queuekit = { package = "queuekit", git = "https://github.com/codedaptive/moot-system", tag = "v1.1.8", features = ["persistencekit"] }
+uuid = { version = "1", features = ["v4"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { workspace = true, features = ["preserve_order"] }
+# unicode-segmentation (the crate and pin LocusKit already ships for the B-18
+# subject length contract) lets the subject backfill sweep cut an over-length
+# producer answer on grapheme clusters, the contract's unit, exactly where
+# Swift's String cuts it.
+unicode-segmentation = "=1.13.3"
+# Crypto hygiene: zeroize scope keys on drop and on revoke. This is the
+# companion crate to aes-gcm (already a transitive dep via PersistenceKit);
+# adding it as a direct dep makes the dependency explicit and enables the
+# Zeroizing<> wrapper on mediated_keys storage.
+# C-1 rationale: crypto hygiene companion to the approved aes-gcm crate.
+# See the Rust AES-GCM seam.
+zeroize = "1"
+# D9 grant signature verification: decode the source estate's base64-encoded
+# Ed25519 public key from the manifest before calling convergence_kit::verify_signature.
+# Version matches the base64 = "0.22" used by locus-kit (same transitive dep, made
+# explicit here per Rust best practice — don't rely on transitive deps in own code).
+base64 = "0.22"
+# IntellectusLib is the zero-dependency telemetry floor (per-estate rollups).
+# GeniusLocusKit emits per-estate rollup metrics at open/close/provision/quiesce/drain
+# and at the verb-error boundary. Off-path cost: single AtomicBool::load(Acquire) +
+# branch — zero allocation, no lock. Results byte-identical when disabled.
+# Layering: genius-locus-kit (composition) → intellectus-lib (floor). No inversion.
+# Per in-repository dependency direction (Rust equivalent: no inversion rule).
+intellectus-lib = { package = "intellectus-lib", git = "https://github.com/codedaptive/moot-core", tag = "v1.1.8" }
+# ConvergenceKit: sync-backend abstraction. GeniusLocusKit stores the active
+# SyncEngine per estate and exposes sync_state_token so ARIA surfaces can
+# report honest sync status. Layering: genius-locus-kit (composition) →
+# convergence-kit (sync tier) does NOT invert. convergence-kit has no
+# dependency on genius-locus-kit.
+# Per in-repository dependency direction (Rust no-inversion rule).
+convergence-kit = { package = "convergence-kit", git = "https://github.com/codedaptive/moot-system", tag = "v1.1.8" }
+# EngramLib: promoted from dev-dep to production dep by DG3 (findNearestDistilled).
+# The `find_nearest_distilled` function takes `&Engram` in its public signature —
+# the probe is a structural fingerprint computed by DistillationPipeline — so
+# Engram must be nameable in production code. Engram was already a transitive dep
+# via synapsekit → engram-lib; this entry makes the dependency explicit per the
+# production signature. Layering: genius-locus-kit (composition) → engram-lib
+# (substrate primitive) does NOT invert. Per in-repository dependency direction.
+engram-lib = { package = "engram-lib", git = "https://github.com/codedaptive/moot-core", tag = "v1.1.8" }
+# LatticeLib supplies the FDC content kind the capture seam passes to
+# eidetic_lib, plus the word-class, Q-ID and lattice-scoring surfaces the
+# Brain layer reads directly.
+# Layering: genius-locus-kit (composition) → lattice-lib (algorithm
+# substrate) does NOT invert (lattice-lib has no dependency on GLK).
+# Per in-repository dependency direction (Rust no-inversion rule).
+lattice-lib = { package = "lattice-lib", git = "https://github.com/codedaptive/moot-semantics", tag = "v1.1.8" }
+# writing to the drawer row. Layering: genius-locus-kit (composition) →
+# Per BRR Group 10. Per in-repository dependency direction.
+
+[features]
+native-model-tests = ["fact-extraction-kit-providers/candle"]
+# test-seams: exposes EstateCoordinator::inject_vector_hamming_error and
+# inject_embed_error for P1 degradation force-tests in the integration test suite
+# (tests/recall_scored_parity/forced_stage_failures.rs GROUP E). Compiled out of the production binary.
+# Also enables locus-kit/test-seams so the LocusKit recall internal-read fault
+# seam (Estate::set_test_force_internal_read_error) is reachable from GLK
+# integration tests that drive recall through the RecallDirector (P0-5 sites
+# 1-5). Without this, the dependency crate's `test` cfg does NOT apply to GLK's
+# integration tests and the seam method would be absent.
+test-seams = ["locus-kit/test-seams", "corpus-kit/canonical-test-seams"]
+# DEVELOPER MODE emits the current "best" version of the search results and
+# dumps all the signals to a log file, so the math can be analysed for
+# improvements without re-running the data. Its answers may differ from
+# non-developer mode; that is EXPECTED BEHAVIOUR, because new algorithms are
+# tested in developer mode without breaking the main product behaviour.
+# developer: developer mode — the recall signal log (recall_signal_log.rs,
+# the Ranker's writer, the coordinator's configured path per estate) for the
+# formula research over the benchmark harness. On for this crate's own tests
+# (moot-test test-features); the benchmark harness's product build enables
+# it; no shipping build does. Twin of the Swift package trait `Developer`
+# (MOOTX01_DEVELOPER).
+developer = []
+# encoder: compile the span-encoder runtimes behind SpanEncoderFactory (ONNX
+# Runtime, the default, and candle, the explicit test setting;
+# RUST_ONNX_ENCODER_SPEC Part 3) so `embedding_provider = "encoder"` can load
+# the packaged model in-process. Off by default (the kit's moot-test run does
+# not enable it); the product crate enables it in its default feature set.
+encoder = ["corpus-kit-providers/onnx", "corpus-kit-providers/candle"]
+# cross-encoder: compile the pair-classifier runtimes (ONNX Runtime and
+# candle) behind PairScorerFactory so an `apply` rerank directive can load the packaged
+# ms-marco-MiniLM-L-6-v2 in-process. Off by default and not enabled by the
+# kit's moot-test run; the product crate enables it. With it off an apply degrades with reason
+# `capability_off`. Twin of the Swift package trait `CrossEncoder`
+# (MOOTX01_CROSS_ENCODER).
+cross-encoder = ["corpus-kit-providers/onnx", "corpus-kit-providers/candle"]
+# harness-keyfile: the open posture consults the `db.key` file beside a
+# database before the record's kind, for every record, so the benchmark
+# harness can serve a scratch estate it converted (spec § ESTATE_OPEN_POSTURE,
+# "Harness builds"). Twin of the Swift compile condition
+# MOOTX01_HARNESS_KEYFILE (`-Xswiftc -D`). Off by default and enabled by no
+# product crate; a shipping build refuses a transient ciphertext estate
+# whether or not a key file sits beside it.
+harness-keyfile = []
+
+[dev-dependencies]
+fact-extraction-kit-providers = { package = "fact-extraction-kit-providers", git = "https://github.com/codedaptive/moot-memory", tag = "v1.1.8" }
+# rusqlite, dev-only: supplies the Connection and OpenFlags types to this crate's
+# #[cfg(test)] code and integration tests (src/derivation_sync_storage/skip_corrupt_forward_tests.rs,
+# tests/estate_setting_tests/failures.rs,
+# tests/integration/finisher_estate.rs, tests/linked_sqlite_engine_tests.rs). Every
+# connection those sites open goes through persistence_kit::encryption::sqlite_open_v2,
+# the routed entry point, not a direct rusqlite open.
+# The features must match persistence-kit's rusqlite entry exactly. Cargo
+# unifies features across the whole build, so every crate in it shares one
+# SQLite/SQLCipher engine. A `bundled-sqlcipher*` feature anywhere in the build
+# makes libsqlite3-sys compile its own older engine (SQLCipher 4.5.3 on SQLite
+# 3.39.4) and link that for all of them, so no such feature may be named here.
+# "limits" is not called from this crate; it is listed only so the feature set
+# is identical to persistence-kit's.
+rusqlite = { version = "0.31", features = ["sqlcipher", "limits", "modern_sqlite"] }
+# sqlcipher: the vendored engine's path crate. A binary that uses rusqlite with the
+# `sqlcipher` feature must name a crate that links `sqlcipher` (PERSISTENCEKIT_INTERFACE § 1 Package layout).
+# It is redundant for linking here: persistence-kit depends on it as a normal
+# dependency and names it with `extern crate sqlcipher;`, so the engine already reaches
+# this crate's link through that dependency.
+sqlcipher = { package = "sqlcipher", git = "https://github.com/codedaptive/moot-system", tag = "v1.1.8" }
+# Test-only: engram-lib is needed to implement the EmbeddingProvider trait in
+# integration tests (D5: ThrowingFloatProvider for dense_lane_status parity tests).
+# engram-lib is already a transitive dependency via synapsekit → engram-lib;
+# this dev-dep makes it directly nameable in tests/ without altering the
+# production dependency graph.
+# Per in-repository dependency direction (dev-dep, no layering inversion:
+# engram-lib is a substrate lib below GLK).
+engram-lib = { package = "engram-lib", git = "https://github.com/codedaptive/moot-core", tag = "v1.1.8" }
+# test-seams feature enables Corpus::open_with_provider and
+# Corpus::forced_float_error for gate-2 storeError force-testing (D-6 parity
+# test). The production [dependencies] entry above carries no features so the
+# seams are absent from the shipped binary. Dev-dep only; no inversion.
+corpus-kit = { package = "corpus-kit", git = "https://github.com/codedaptive/moot-memory", tag = "v1.1.8", features = ["test-seams"] }
+# test-seams exposes LocusKit's test-only orphan-seal failure hook used by
+# tests/expunge_vector_orphan/double_failure.rs E8. The production dependency above carries
+# no features, so this remains test-only wiring.
+locus-kit = { package = "locus-kit", git = "https://github.com/codedaptive/moot-memory", tag = "v1.1.8", features = ["test-seams"] }
+# test-seams exposes CorpusKit's wing-lexicon counts-decode counter, read by
+# the cost guard in wing_lexicon_duty/capture_batch_wing_lexicon_tests/. The production dependency above carries
+# no such feature.
+corpus-kit-providers = { package = "corpus-kit-providers", git = "https://github.com/codedaptive/moot-memory", tag = "v1.1.8", features = ["test-seams"] }
+# test-support enables FaultCell/FaultingStorage in persistence-kit, used by
+# coordinator/tests/pre_read_faults.rs fail-closed pre-read tests (ERASE_CEILING Phase B). Cargo
+# unifies features at test time: the `test-support` feature activates only
+# for test compilation because this is a dev-dependency. The production
+# [dependencies] entry above carries no features so the types are absent
+# from the shipped binary. No layering inversion (persistence-kit is a
+# substrate lib below GLK).
+persistence-kit = { package = "persistence-kit", git = "https://github.com/codedaptive/moot-system", tag = "v1.1.8", features = ["test-support"] }
+# test-support: the direct VectorStore constructors (new, open and their
+# variants) that the unit tests in src/ and the integration tests in tests/
+# call. A dev-dependency feature: it is absent from the production dependency
+# above.
+synapsekit = { package = "synapsekit", git = "https://github.com/codedaptive/moot-memory", tag = "v1.1.8", features = ["test-support"] }
+# FED-SIG-01 grant-signature tests: LocalIdentity::from_secret / ::sign /
+# ::public_key_bytes to build and verify Ed25519-signed grants for D9 tests.
+# convergence-kit is already a production dep; the dev-dep makes it directly
+# nameable in tests/ without requiring the caller to route through
+# genius_locus_kit's public surface. No layering inversion.
+convergence-kit = { package = "convergence-kit", git = "https://github.com/codedaptive/moot-system", tag = "v1.1.8" }
+# FED-SIG-01 tests: base64 decode in the test harness (matches production dep version).
+base64 = "0.22"

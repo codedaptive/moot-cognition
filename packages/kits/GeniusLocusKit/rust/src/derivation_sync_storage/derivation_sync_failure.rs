@@ -1,0 +1,14 @@
+// derivation_sync_storage/derivation_sync_failure.rs — DerivationSyncFailure, one observer failure.
+
+use persistence_kit::StorageEvent;
+
+/// An observer failure, with `detail` formatted using the error's `Debug` representation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DerivationSyncFailure {
+    /// The authorizer failed on an insert/update; the change was withheld, never retracted.
+    AuthorizerError { table: String, row_key: Option<uuid::Uuid>, event: StorageEvent, detail: String },
+    /// A source-indexed retraction scan failed and was queued for retry; attempts start at one.
+    RetractionLookupFailed { table: String, source_id: String, attempt: u32, detail: String },
+    /// stream; `attempts` counts the source's failed scans. Reported once per pending source.
+    RetractionAbandoned { table: String, source_id: String, attempts: u32 },
+}
