@@ -80,7 +80,7 @@ substrate-types = { package = "substrate-types", git = "https://github.com/coded
 # timing-derivation paging surface) returns substrate_lib::verbs::AuditEvent,
 # so the coordinator pass-through names that type directly. In-repo layering:
 # composition → substrate lib, no inversion.
-substrate-lib = { package = "substrate-lib", git = "https://github.com/codedaptive/moot-core", tag = "v1.1.9" }
+substrate-lib = { package = "substrate-lib", git = "https://github.com/codedaptive/moot-core", tag = "v1.1.0" }
 # SubstrateML (Layer 3 algorithms) is required so `MatrixTier::rebuild_temporal`
 # can delegate to `temporal_causality_fold::fold` — the canonical T-matrix engine
 # (cookbook §6.4). Mirrors the Swift dependency, for hourly temporal-matrix
