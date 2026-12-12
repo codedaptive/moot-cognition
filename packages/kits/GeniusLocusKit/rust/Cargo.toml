@@ -136,7 +136,7 @@ zeroize = "1"
 # Ed25519 public key from the manifest before calling convergence_kit::verify_signature.
 # Version matches the base64 = "0.22" used by locus-kit (same transitive dep, made
 # explicit here per Rust best practice — don't rely on transitive deps in own code).
-base64 = "0.22"
+base64 = "0.23"
 # IntellectusLib is the zero-dependency telemetry floor (per-estate rollups).
 # GeniusLocusKit emits per-estate rollup metrics at open/close/provision/quiesce/drain
 # and at the verb-error boundary. Off-path cost: single AtomicBool::load(Acquire) +
@@ -277,4 +277,4 @@ synapsekit = { package = "synapsekit", git = "https://github.com/codedaptive/moo
 # genius_locus_kit's public surface. No layering inversion.
 convergence-kit = { package = "convergence-kit", git = "https://github.com/codedaptive/moot-system", tag = "v1.1.9" }
 # FED-SIG-01 tests: base64 decode in the test harness (matches production dep version).
-base64 = "0.22"
+base64 = "0.23"
