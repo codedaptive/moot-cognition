@@ -34,8 +34,8 @@ struct DerivationQualityRankTests {
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
         let credentials = OwnerCredentials(ownerIdentifier: owner)
         let newDatabase = try await newEstateDatabase(storage)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: credentials)
-        let handle = try await kit.open(storage: storage, owner: credentials, identityKeyStore: InMemoryEstateIdentityKeyStore())
+        _ = try await LocusKit.Estate.create(storage: storage, owner: credentials, now: now)
+        let handle = try await kit.open(storage: storage, owner: credentials, identityKeyStore: InMemoryEstateIdentityKeyStore(), now: now)
         _ = try await GLKMigrationCatalog.createCurrentLayout(kit: kit, handle: handle, newDatabase: newDatabase, now: now)
         try await kit.permitFactExtractionForTesting(for: handle, now: now)
         let source = try await kit.capture(handle, CaptureFrame(content: "A friendly hello.", channel: .typed, room: "rank",

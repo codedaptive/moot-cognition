@@ -1,11 +1,7 @@
 import CorpusKit
 import Foundation
 import LocusKit
-import MootProductIdentity
-import OSLog
 import SynapseKit
-
-private let log = Logger(subsystem: MootProductIdentity.Logging.subsystem, category: "GeniusLocusKit")
 
 extension GeniusLocusKit {
 
@@ -42,14 +38,14 @@ extension GeniusLocusKit {
             tally.encoded += 1
         } catch {
             tally.failed += 1
-            log.warning("factVectors: fact=\(fact.id, privacy: .public) error: \(error, privacy: .public)")
+            GLKLog.kit.warning("factVectors: fact=\(fact.id, privacy: .public) error: \(error, privacy: .public)")
             return true
         }
         // The bit write is an await too: a close during it skips the
         // reclaim, which would otherwise resolve the handle to the
         // reopened estate; the sweep owns a fact retired there.
         guard stillOpen() else { return false }
-        await reclaimIfRetiredAfterWrite(handle, store: store, factID: fact.id)
+        await reclaimIfRetiredAfterWrite(handle, store: store, factID: fact.id, now: now)
         return true
     }
 }

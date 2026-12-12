@@ -206,8 +206,9 @@ public actor AutonomicGovernor {
         graphAnalyticsHandler: (@Sendable (GeniusLocusKit, EstateHandle, Date) async throws -> Void)? = nil,
         // HNSW maintenance seam: the host (AriaMcpKit) injects an
         // EstateHNSWGraphMaintenance wrapping the estate's VectorStore. Nil = no
-        // HNSW graph maintenance (ALPHA clear / THETA rebuild / BETA compact are
-        // silently skipped). Production governor always passes a live instance.
+        // HNSW graph maintenance (BETA's tombstone compaction and generation
+        // reclaim are silently skipped). Production governor always passes a
+        // live instance.
         hnswMaintenance: (any HNSWGraphMaintenance)? = nil,
         // Pool paths default to the LatticeLib-resolved convention. Tests pass
         // explicit temp paths (or nil to skip the reduce path entirely).
@@ -366,7 +367,8 @@ public actor AutonomicGovernor {
     /// cancellation between ticks only, so a tick in progress always completes.
     private func runLoop() async {
         // Load persisted cadence policy once (best-effort; an empty store leaves
-        // the spec defaults in place).
+        // the defaults in place: dreaming 30 s, the SPEC's C-1 `tickIntervalMs`
+        // 30 000, and maintenance 5 min, a default the SPEC does not hold).
         do { try await dreaming.loadPersistedPolicy() }
         catch { governorError("AutonomicGovernor: dreaming policy load failed: \(error)") }
         do { try await maintenance.loadPersistedPolicy() }

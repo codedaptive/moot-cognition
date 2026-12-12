@@ -51,7 +51,7 @@ fn provision() -> (EstateCoordinator, EstateHandle, Arc<Mutex<Duration>>) {
     let frames: Vec<CaptureFrame> = (0..4)
         .map(|i| {
             CaptureFrame::new(
-                &format!("Owed cache drawer number {i} about niobium alloys."),
+                format!("Owed cache drawer number {i} about niobium alloys."),
                 CaptureChannel::Typed,
                 "encode-owed-cache-tests",
                 LatticeAnchor::udc("000"),
@@ -70,7 +70,7 @@ fn provision() -> (EstateCoordinator, EstateHandle, Arc<Mutex<Duration>>) {
 
 fn encode_lane(coord: &EstateCoordinator, handle: &EstateHandle) -> DrainStatus {
     coord
-        .drain_statuses(handle)
+        .drain_statuses_at(handle, NOW)
         .expect("statuses")
         .into_iter()
         .find(|s| s.name == DrainStatus::CORPUS_ENCODE_NAME)
@@ -99,5 +99,5 @@ fn a_read_straight_after_a_draining_sweep_answers_zero() {
     );
 
     assert_eq!(encode_lane(&coord, &handle).pending, 0);
-    assert!(DrainStatus::encode_settled(&coord.drain_statuses(&handle).unwrap()));
+    assert!(DrainStatus::encode_settled(&coord.drain_statuses_at(&handle, NOW).unwrap()));
 }

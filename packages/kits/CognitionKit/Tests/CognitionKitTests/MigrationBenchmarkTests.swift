@@ -5,18 +5,19 @@
 // go to an in-memory branch ledger that mirrors GLK's branch verbs (see
 // `BranchLedger`). The end-to-end tests marked `// slow:` keep a real
 // GeniusLocusKit estate, over in-memory or durable SQLite storage, for GLK's own
-// COW branches, captures, benchmark rows, promote guard and promoted encode jobs.
+// COW branches, captures, benchmark rows, promote guard.
 // Coverage includes:
 // branch derivation + id-correlated population, the C-13 zero-silent-
 // loss gate (pass AND fail), survivor ranking, gated promotion, the
 // disqualified-branch marker (`run` marks a disqualified plan's branch and
 // never discards it), the discard-only confirm step (`confirmDiscard`,
 // I-4), the disqualified-promotion guard (C-5), the empty-plans guard, and the
-// caller's confirmation instant on the encode jobs a promotion enqueues.
+// caller's confirmation instant on the encode jobs a promotion enqueues
+// (`MigrationConfirmationInstantTests`, in the CognitionKitIntegrationTests target).
 //
 // ISOLATION: tests that call MigrationBenchmark.run() hold the shared
-// mode of cognitionTestMutex (CognitionTestMutex.swift). Recipe-run metrics
-// go through the process-wide Intellectus singleton. Emitters may run
+// mode of cognitionTestMutex (cognitionTestMutexInstance.swift). Recipe-run
+// metrics go through the process-wide Intellectus singleton. Emitters may run
 // together, but not beside a telemetry test that holds the exclusive mode
 // while changing the singleton or counting emissions.
 //
@@ -24,9 +25,11 @@
 // names) or that do not call run() do not need the lock.
 //
 // This file holds the suite and its shared helpers. Its fixed instants are in
-// benchmarkNow.swift, branchSetupNow.swift and confirmationNow.swift. The
-// tests live in the MigrationBenchmarkTests+<Part>.swift extensions, one per
-// section; the ledger twin is in LedgerBranch.swift and BranchLedger.swift.
+// benchmarkNow.swift and confirmationNow.swift (Tests/CognitionKitTests) and
+// branchSetupNow.swift (Tests/CognitionKitTestSupport). The tests live in the
+// MigrationBenchmarkTests+<Part>.swift extensions, one per section, except
+// `MigrationConfirmationInstantTests`; the ledger twin is in LedgerBranch.swift
+// and BranchLedger.swift.
 
 import Testing
 import Foundation
@@ -40,6 +43,7 @@ import PersistenceKitSQLite
 import QueueKit
 import Synchronization
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 @Suite("MigrationBenchmarkTests")
 struct MigrationBenchmarkTests {
@@ -51,7 +55,7 @@ struct MigrationBenchmarkTests {
                 estateID: UUID(), backend: .inMemory))
         let handle = try await kit.open(
             storage: storage,
-            owner: OwnerCredentials(ownerIdentifier: "migration-test"))
+            owner: OwnerCredentials(ownerIdentifier: "migration-test"), now: benchmarkNow)
         return (kit, handle)
     }
 

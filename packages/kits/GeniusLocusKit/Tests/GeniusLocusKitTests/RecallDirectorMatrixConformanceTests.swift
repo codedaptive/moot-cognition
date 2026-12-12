@@ -69,8 +69,8 @@ struct RecallDirectorMatrixConformanceTests {
             ownerIdentifier: "test-a1-combined-conformance-\(UUID())")
         let config = EstateConfiguration(estateID: UUID(), backend: .inMemory)
         let storage = InMemoryStorage(configuration: config)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
+        let handle = try await kit.open(storage: storage, owner: owner, now: fixedReferenceTime)
 
         // Two drawers on different channels so their operationalBitmaps differ.
         // The matrix temporal scorer maps operationalBitmap to a MatrixValueCoord;
@@ -145,7 +145,7 @@ struct RecallDirectorMatrixConformanceTests {
             limit: 10,
             fallback: .failClosed,
             origin: .internal)
-        let result = try await kit.recall(handle, request)
+        let result = try await kit.recall(handle, request, now: directorCaptureNow.addingTimeInterval(3_600))
 
         #expect(!result.hits.isEmpty,
                 "matrixAware unionBest must return hits when two drawers are captured")

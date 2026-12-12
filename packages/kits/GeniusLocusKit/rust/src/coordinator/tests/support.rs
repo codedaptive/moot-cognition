@@ -1,7 +1,8 @@
 //! Fixtures and helpers shared by more than one coordinator test topic.
 use super::*;
 
-pub(super) const NOW: i64 = 1_700_000_000;
+/// The coordinator suite's one instant, epoch milliseconds (2023-11-14T22:13:20Z).
+pub(super) const NOW: i64 = 1_700_000_000_000;
 
 pub(super) fn open_one() -> (EstateCoordinator, EstateHandle) {
     let mut coord = EstateCoordinator::new();
@@ -122,3 +123,24 @@ pub(super) fn hunt_plant(
 /// The caller's write instant (2024-03-05T06:07:08.123Z), later than
 /// every fixture capture at `NOW`.
 pub(super) const CALLER_NOW: i64 = 1_709_618_828_123;
+
+pub(super) struct WindowExtractor(pub(super) fact_extraction_kit::FactExtractorModelSpec);
+impl fact_extraction_kit::FactExtractor for WindowExtractor {
+    fn spec(&self) -> &fact_extraction_kit::FactExtractorModelSpec { &self.0 }
+    fn extract(&self, _: &fact_extraction_kit::FactExtractionRequest)
+        -> Result<fact_extraction_kit::FactExtractionResponse, fact_extraction_kit::FactExtractionError> {
+        Err(fact_extraction_kit::FactExtractionError::Unavailable("fixture".into()))
+    }
+}
+
+pub(super) struct WindowScorer;
+impl lattice_lib::lattice_scoring::LatticeScorer for WindowScorer {
+    fn package_id(&self) -> &str { "fixture" }
+    fn provider_recipe_id(&self) -> &str { "recipe" }
+    fn policy_profile_id(&self) -> &str { "quality" }
+    fn supported_languages(&self) -> std::collections::BTreeSet<String> { ["en".into()].into() }
+    fn label_limit(&self) -> usize { 14 }
+    fn input_limit(&self) -> usize { 4096 }
+    fn score(&self, _: &lattice_lib::lattice_scoring::LatticeScoreRequest)
+        -> Result<lattice_lib::lattice_scoring::LatticeScoreResult, String> { Err("fixture".into()) }
+}

@@ -1,9 +1,5 @@
 import CorpusKit
-import MootProductIdentity
-import OSLog
 import SynapseKit
-
-private let log = Logger(subsystem: MootProductIdentity.Logging.subsystem, category: "GeniusLocusKit")
 
 extension SpanEncodeDuty {
 
@@ -44,7 +40,7 @@ extension SpanEncodeDuty {
                 // is lane-fatal: then the drawers after it stay owed, and the
                 // ones already staged are still written.
                 failed += 1
-                log.warning("spanEncode: drawer=\(item.id, privacy: .public) error: \(error, privacy: .public)")
+                GLKLog.kit.warning("spanEncode: drawer=\(item.id, privacy: .public) error: \(error, privacy: .public)")
                 if SpanEncoderLaneFault.isLaneFatal(error) { break }
             }
         }

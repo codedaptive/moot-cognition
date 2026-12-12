@@ -1,7 +1,5 @@
 import Foundation
-import os
 import CorpusKit
-import MootProductIdentity
 import LocusKit
 import QueueKit
 
@@ -43,10 +41,12 @@ public extension GeniusLocusKit {
     ///   - handle: The open estate whose Corpus to retrain. Must be in the registry.
     ///   - now: Deterministic timestamp for the basis `trained_at` stamp and the
     ///     re-embedded vectors' filing timestamps, supplied by the caller.
-    /// - Throws: `GeniusLocusKitError.estateNotOpen` if the handle is stale;
+    /// - Throws: `GeniusLocusKitError.estateNotOpen` if the handle is stale,
+    ///   or is closed (or closed and reopened) during the retrain;
     ///   a `CorpusKitError` if the retrain or re-embed fails.
     @discardableResult
     func reindexCorpus(handle: EstateHandle, now: Date) async throws -> Bool {
+        let openGeneration = derivedRebuildGenerations[handle] // read before any await
         // A recall's cached fetch never outlives this write: the generation is
         // raised at entry and exit, a throw included.
         basisRetrainBegan(handle)
@@ -78,8 +78,14 @@ public extension GeniusLocusKit {
         // opportunity. RI drift must not force every wing to retrain.
         let completed = report.skippedModelIDs.isEmpty
         if !completed {
-            Logger(subsystem: MootProductIdentity.Logging.subsystem, category: "GeniusLocusKit").error(
+            GLKLog.kit.error(
                 "reindexCorpus: LSA retraining DEGRADED, a backstop was reached and the serving basis was kept: \(String(describing: report.skippedModelIDs), privacy: .public)")
+        }
+        // A close during the retrain dropped this estate's outcome and census;
+        // recording now would leave them behind for an estate that is gone, or
+        // hand this open's outcome to the next one.
+        guard isStillOpen(handle, since: openGeneration) else {
+            throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID)
         }
         recordRetrainOutcome(handle, completed: completed)
         return completed

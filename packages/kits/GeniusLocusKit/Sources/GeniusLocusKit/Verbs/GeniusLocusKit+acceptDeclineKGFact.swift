@@ -26,7 +26,7 @@ public extension GeniusLocusKit {
     ///   not provisional; `VerbError.underlyingEstateFailure` when it is
     ///   absent, retired, above the ceiling, or the store fails.
     func acceptKGFact(_ handle: EstateHandle, rowID: String, changedBy: String, now: Date) async throws {
-        let store = try await reviewableFact(handle, rowID: rowID, verb: "acceptKGFact")
+        let store = try await reviewableFact(handle, rowID: rowID, verb: "acceptKGFact", now: now)
         do {
             try await store.acceptKGFact(id: rowID, changedBy: changedBy, now: now)
         } catch {
@@ -42,7 +42,7 @@ public extension GeniusLocusKit {
     ///
     /// - Throws: as `acceptKGFact`.
     func declineKGFact(_ handle: EstateHandle, rowID: String, changedBy: String, note: String? = nil, now: Date) async throws {
-        let store = try await reviewableFact(handle, rowID: rowID, verb: "declineKGFact")
+        let store = try await reviewableFact(handle, rowID: rowID, verb: "declineKGFact", now: now)
         do {
             try await store.withdrawKGFact(id: rowID, changedBy: changedBy,
                                            reason: Self.declineReason(note: note), now: now)
@@ -58,8 +58,8 @@ public extension GeniusLocusKit {
 
     /// The store, once `rowID` names a provisional fact within the
     /// sensitivity ceiling. A read error propagates (fail-closed).
-    private func reviewableFact(_ handle: EstateHandle, rowID: String, verb: String) async throws -> DrawerStore {
-        let store = try await ensureKGStore(for: handle)
+    private func reviewableFact(_ handle: EstateHandle, rowID: String, verb: String, now: Date) async throws -> DrawerStore {
+        let store = try await ensureKGStore(for: handle, now: now)
         let fact: KGFact?
         do { fact = try await store.getKGFact(id: rowID) }
         catch { throw remap(verb: verb, estateID: handle.estateUUID.uuidString, error: error) }

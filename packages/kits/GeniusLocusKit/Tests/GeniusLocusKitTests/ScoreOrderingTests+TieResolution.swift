@@ -39,7 +39,7 @@ extension ScoreOrderingTests {
             handle,
             recallRequest(
                 query: "score-ordering-tie pool-ten identical content",
-                limit: 5))
+                limit: 5), now: Self.writeInstant)
 
         // The pool (10 items) is smaller than 4N (20), so it is fully enumerated.
         // The contract returns the whole pool — no arbitrary truncation.
@@ -86,7 +86,7 @@ extension ScoreOrderingTests {
             handle,
             recallRequest(
                 query: "score-ordering-tie twenty-five identical content",
-                limit: 5))
+                limit: 5), now: Self.writeInstant)
 
         // Determinate prefix is 0 items: no item in the 4N window has a score
         // below the tie group's score, and the pool has items beyond 4N.

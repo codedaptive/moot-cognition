@@ -30,11 +30,6 @@ pub enum GeniusLocusKitError {
     /// An estate was referenced while it is quiesced and not accepting new work.
     EstateQuiesced { estate_uuid: EstateUuid },
 
-    /// `destroy` was called on an estate that has not been closed. Callers must
-    /// call `close` or `destroy` (which closes internally) — not both raw paths
-    /// simultaneously.
-    DestroyRequiresClose { estate_uuid: EstateUuid },
-
     /// An underlying estate failure propagated out of a GLK provision or lifecycle
     /// operation.
     UnderlyingEstateFailure { reason: String },

@@ -23,8 +23,8 @@ extension TieredContradictionSearchTests {
         let owner = OwnerCredentials(ownerIdentifier: "tiered-tests")
         let storage = InMemoryStorage(configuration: EstateConfiguration(
             estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: Self.t0)
+        let handle = try await kit.open(storage: storage, owner: owner, now: Self.t0)
         let vectorStorage = InMemoryStorage(configuration: EstateConfiguration(
             estateID: UUID(), backend: .inMemory))
         try await vectorStorage.open(schema: VectorStore.schemaDeclaration)
@@ -217,8 +217,8 @@ extension TieredContradictionSearchTests {
         let owner = OwnerCredentials(ownerIdentifier: "tiered-tests-bare")
         let storage = InMemoryStorage(configuration: EstateConfiguration(
             estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let bareHandle = try await bare.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: Self.t0)
+        let bareHandle = try await bare.open(storage: storage, owner: owner, now: Self.t0)
         let bareReport = try await bare.tieredContradictionSearch(
             in: bareHandle, topK: 5, now: Self.t0)
         #expect(!bareReport.diagnostics.vectorStoreAvailable)

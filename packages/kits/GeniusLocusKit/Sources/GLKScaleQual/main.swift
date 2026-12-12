@@ -27,6 +27,9 @@ guard let path = ProcessInfo.processInfo.environment["MOOT_SCF_QUAL_DB"] else {
     exit(2)
 }
 let ownerID = ProcessInfo.processInfo.environment["MOOT_SCF_QUAL_OWNER"] ?? "mootx01-user"
+// A fixed instant (2025-07-20 UTC), passed as the explicit `now` of every open and
+// migration call below, so the estate's stamps do not depend on when the run happens.
+// The `Date()` reads in this file only time the phases.
 let now = Date(timeIntervalSince1970: 1_753_000_000)
 
 let storage = try SQLiteStorage(configuration: EstateConfiguration(
@@ -38,7 +41,8 @@ let tOpen = Date()
 let handle = try await kit.open(
     storage: storage,
     owner: owner,
-    identityKeyStore: InMemoryEstateIdentityKeyStore())
+    identityKeyStore: InMemoryEstateIdentityKeyStore(),
+    now: now)
 q("open_secs", String(format: "%.2f", Date().timeIntervalSince(tOpen)))
 
 // Migration (idempotent + resumable; default five-signal ensemble).

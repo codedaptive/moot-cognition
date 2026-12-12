@@ -4,6 +4,7 @@
 //   2. stop() causes subsequent captures to return ParallelRunStopped
 //   3. verify_migration returns Identical for a fully migrated corpus
 //   4. verify_migration returns Diverged for a missing entry
+//   5. verify_migration skips entries whose content is blank
 
 use std::sync::Arc;
 
@@ -19,7 +20,9 @@ use locus_kit::{
     drawer_operational::CaptureChannel,
 };
 
-const NOW: i64 = 1_700_000_000;
+/// The fixed clock in epoch milliseconds, the unit every verb and the
+/// in-memory store take.
+const NOW: i64 = 1_700_000_000_000;
 
 fn open_estate(coord: &mut EstateCoordinator) -> EstateHandle {
     let store: Arc<dyn DrawerStore> = Arc::new(InMemoryDrawerStore::new(NOW, None).unwrap());
@@ -46,7 +49,7 @@ fn run_parallel_writes_to_target_in_write_to_target_mode() {
     let source = open_estate(&mut coord);
     let target = open_estate(&mut coord);
 
-    let handle = run_parallel(&coord, source.clone(), target.clone(), ParallelCaptureMode::WriteToTarget)
+    let handle = run_parallel(&coord, source, target, ParallelCaptureMode::WriteToTarget)
         .expect("run_parallel");
 
     let frame = test_frame("Parallel run test content");
@@ -128,4 +131,22 @@ fn verify_migration_returns_diverged_for_missing_entry() {
             assert_eq!(divergences[0].entry_id, "entry-1", "The diverged entry should be the one not imported");
         }
     }
+}
+
+// Test 5: verify_migration skips an entry whose content is blank after trimming.
+#[test]
+fn verify_migration_skips_blank_content_entries() {
+    let mut coord = EstateCoordinator::new();
+    let handle = open_estate(&mut coord);
+
+    let migrated = "Unique content for entry zero: the quick brown fox";
+    coord.capture(&handle, test_frame(migrated), NOW).expect("capture");
+
+    let corpus = ExternalCorpus::new("test-corpus", vec![
+        ExternalEntry::new("entry-0", migrated, vec![]),
+        ExternalEntry::new("entry-blank", "   ", vec![]),
+    ]);
+
+    let result = verify_migration(&coord, &handle, &corpus, NOW).expect("verify_migration");
+    assert_eq!(result, MigrationVerification::Identical, "a blank entry is skipped, not reported as diverged");
 }

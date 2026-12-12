@@ -75,7 +75,7 @@ public enum NeuronKit {
     }
 }
 
-// MARK: - Autonomic surface: SolverBandit (§ 3.4)
+// MARK: - Autonomic surface: SolverBandit
 
 // SolverBandit is a value type defined in SolverBandit.swift. It is
 // exported as part of the NeuronKit public surface and referenced by
@@ -97,7 +97,7 @@ public enum NeuronKit {
 //   and `BenchmarkReport`, the recall-fidelity scoring (B-7) whose
 //   `notFoundInBranch` is the zero-tolerance migration-loss signal
 //   (C-13). The benchmark is read-only — it drives only
-//   `BranchHandle.recall(_:)` and issues no estate write verb.
+//   `BranchHandle.recall(_:now:)` and issues no estate write verb.
 //   `ExternalCorpus` / `ExternalEntry` (the exchange-format reference
 //   set the benchmark scores against) is defined in GeniusLocusKit and
 //   imported here via the established GLK dependency.

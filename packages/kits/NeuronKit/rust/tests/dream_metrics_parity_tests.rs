@@ -2,11 +2,9 @@
 //!
 //! Both ports report `neuronkit.dream.*` metrics through Intellectus at the
 //! growth, retrain and graph-maintenance outcomes covered here. Each test
-//! drives a Rust seam and checks the metric name, value, tag key set, tag
-//! values and caller-owned `ts` against the Swift twin
-//! (`DreamingDaemon.swift`).
+//! drives a Rust seam and checks dream metrics against the Swift twins.
 //!
-//! The outcome tests pin successful, degraded and HNSW failure telemetry.
+//! The outcome tests pin successful, degraded and BETA HNSW failure telemetry.
 //! Guard tests pin silence below the growth trigger and after completed
 //! scoped-basis maintenance, matching the Swift emission gates.
 //!
@@ -18,12 +16,13 @@
 //! (`autonomic_governor/autonomic_governor_impl.rs`), and BETA runs through `run_beta_cycle_with_hnsw`.
 //! THETA does not run through the seam functions below. The governor runs its
 //! own drift gate (`theta_retrain_warranted`) and its own retrain inline, and it
-//! never calls `run_theta_cycle_with_hook` or `run_theta_cycle_with_hook_and_hnsw`.
+//! never calls `run_theta_cycle_with_hook`.
 //! The THETA tests here pin the seam functions only. They do not pin the
 //! governor's THETA behaviour, and this file does not test `theta_retrain_skipped`.
 //!
-//! Test names are the snake_case of the Swift names in
-//! `DreamingErrorMetricTests.swift` (R-14). Two of its six tests have no Rust
+//! Error-metric test names are the snake_case of the Swift names in
+//! `DreamingErrorMetricTests.swift`; the hm2 and hm3 tests twin
+//! `HNSWDreamingTests.swift`. Two of the error-metric tests have no Rust
 //! twin. `thetaScopedBasisThrowReportsScopedBasisErrorOnce` has none because the
 //! governor runs the THETA scoped-basis pass inline and no seam takes a probe
 //! there. `thetaVocabAnchorThrowIsSilentAndRetrains` has none because the
@@ -187,6 +186,20 @@ impl DreamingSubstrateReader for EmptyReader {
     fn existing_tunnels(&self) -> Vec<TunnelLink> {
         vec![]
     }
+}
+
+/// Reader with two distinct used recall targets for consolidation.
+struct UsedTraceReader;
+
+impl DreamingSubstrateReader for UsedTraceReader {
+    fn recent_recall_traces(&self) -> Vec<RecallTraceItem> {
+        vec![
+            RecallTraceItem { target: "a".into(), used: true },
+            RecallTraceItem { target: "b".into(), used: true },
+        ]
+    }
+    fn drain_dreaming_window(&self) -> Vec<Vec<String>> { vec![] }
+    fn existing_tunnels(&self) -> Vec<TunnelLink> { vec![] }
 }
 
 /// Proposal sink that discards everything. Satisfies the THETA generic bound.
@@ -420,59 +433,38 @@ fn theta_retrain_degraded_emits_status_degraded_when_hook_returns_false() {
     assert_absent(&metrics, "neuronkit.dream.theta_retrain");
 }
 
-// ─── THETA: HNSW rebuild seam (run_theta_cycle_with_hook_and_hnsw) ──────────
-
-/// After the THETA seam, a successful float-index rebuild is reported as
-/// `hnsw_rebuild` with value 1.0 and tags `status=ok` and `cycle`.
+/// Swift twin `hm2_thetaConsolidationPathMakesNoSeamCall`; no seam call is structural because the function takes no maintenance handle.
 #[test]
-fn hnsw_rebuild_emits_status_ok_after_theta_seam() {
+fn hm2_theta_consolidation_path_makes_no_seam_call() {
     let sink = Arc::new(CapturingSink::default());
     let _guard = serial::capture(Arc::clone(&sink));
     let mut daemon = DreamingDaemon::new(DreamingPolicy::default());
     let mut hook = InMemoryThetaBasisRetrainHook::new();
-    let mut hnsw = InMemoryHNSWGraphMaintenance::new();
-    let _ = daemon.run_theta_cycle_with_hook_and_hnsw(
-        T0,
-        &EmptyReader,
-        &mut QuietProposals,
-        Some(&mut hook),
-        Some(&mut hnsw),
-    );
+    let report = daemon.run_theta_cycle_with_hook(T0, &UsedTraceReader, &mut QuietProposals, Some(&mut hook));
     let metrics = dream_metrics(&sink);
     drop(_guard);
 
-    assert_eq!(hnsw.rebuild_calls, vec![T0], "setup: the rebuild must run once at now");
-    let m = the_one(&metrics, "neuronkit.dream.hnsw_rebuild");
-    assert_eq!(m.value, 1.0);
-    assert_tag_keys(m, &["status", "cycle"]);
-    assert_tag(m, "status", "ok");
-    assert_cycle_tag(m);
-    assert_eq!(m.ts, T0, "ts is the caller's now");
+    assert!(report.is_some());
+    the_one(&metrics, "neuronkit.dream.theta_retrain");
+    assert_absent(&metrics, "neuronkit.dream.hnsw_rebuild");
     assert_absent(&metrics, "neuronkit.dream.hnsw_rebuild_error");
 }
 
-/// A `false` from the rebuild is the captured failure that Swift reports as a
-/// thrown error, so it is `hnsw_rebuild_error` with tags `cycle` and `error`.
+/// Swift twin `hm3_thetaNoDataPathMakesNoSeamCall`; no seam call is structural because the function takes no maintenance handle.
 #[test]
-fn hnsw_rebuild_error_emits_when_rebuild_returns_false() {
+fn hm3_theta_no_data_path_makes_no_seam_call() {
     let sink = Arc::new(CapturingSink::default());
     let _guard = serial::capture(Arc::clone(&sink));
     let mut daemon = DreamingDaemon::new(DreamingPolicy::default());
     let mut hook = InMemoryThetaBasisRetrainHook::new();
-    let mut hnsw = InMemoryHNSWGraphMaintenance::failing();
-    let _ = daemon.run_theta_cycle_with_hook_and_hnsw(
-        T0,
-        &EmptyReader,
-        &mut QuietProposals,
-        Some(&mut hook),
-        Some(&mut hnsw),
-    );
+    let report = daemon.run_theta_cycle_with_hook(T0, &EmptyReader, &mut QuietProposals, Some(&mut hook));
     let metrics = dream_metrics(&sink);
     drop(_guard);
 
-    let m = the_one(&metrics, "neuronkit.dream.hnsw_rebuild_error");
-    assert_error_metric(m, T0);
+    assert!(report.is_none());
+    the_one(&metrics, "neuronkit.dream.theta_retrain");
     assert_absent(&metrics, "neuronkit.dream.hnsw_rebuild");
+    assert_absent(&metrics, "neuronkit.dream.hnsw_rebuild_error");
 }
 
 // ─── BETA: compact and reclaim seam (run_beta_cycle_with_hnsw) ──────────────
@@ -567,17 +559,3 @@ fn alpha_scoped_basis_throw_reports_scoped_basis_error_once() {
     assert_absent(&metrics, "neuronkit.dream.scoped_basis_degraded");
 }
 
-#[test]
-fn theta_hnsw_retrain_error_reports_once_without_degraded() {
-    let sink = Arc::new(CapturingSink::default());
-    let _guard = serial::capture(Arc::clone(&sink));
-    let mut daemon = low_threshold_daemon();
-    let mut hook = InMemoryThetaBasisRetrainHook::failing();
-    let mut hnsw = InMemoryHNSWGraphMaintenance::new();
-    daemon.run_theta_cycle_with_hook_and_hnsw(T0, &EmptyReader, &mut QuietProposals, Some(&mut hook), Some(&mut hnsw));
-    let metrics = dream_metrics(&sink);
-    drop(_guard);
-    assert_error_metric(the_one(&metrics, "neuronkit.dream.theta_retrain_error"), T0);
-    assert_absent(&metrics, "neuronkit.dream.theta_retrain_degraded");
-    assert_eq!(hnsw.rebuild_calls, vec![T0]);
-}

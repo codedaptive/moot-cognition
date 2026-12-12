@@ -19,7 +19,8 @@ public protocol DreamingProposalSink: Sendable {
 
     /// Emit a proposal for a novel candidate alignment (step 6). Maps to
     /// the estate `propose` verb in production. `now` is the caller's cycle
-    /// timestamp, including for the sink's proposal telemetry.
+    /// timestamp: it stamps the stored proposal row and the sink's proposal
+    /// telemetry.
     func propose(_ frame: ProposeFrame, now: Date) async throws
 
     /// Write passing REM-ALPHA pairs without filing proposals. Production
@@ -27,8 +28,9 @@ public protocol DreamingProposalSink: Sendable {
     /// leaving declared tunnels untouched. Errors propagate to the cycle.
     func writeDreamedTunnels(_ pairs: [DreamTunnelPair], changedBy: String, now: Date) async throws
 
-    /// Record exactly one diary entry summarising the cycle (step 7).
-    func recordCycleDiary(_ entry: DiaryEntry) async throws
+    /// Record exactly one diary entry summarising the cycle (step 7). `now` is
+    /// the caller's cycle instant, passed to the estate's diary write.
+    func recordCycleDiary(_ entry: DiaryEntry, now: Date) async throws
 
     /// Delete recall-trace rows whose `recalledAt` is strictly before
     /// `cutoff`. Called after the reward sweep to keep the table bounded.

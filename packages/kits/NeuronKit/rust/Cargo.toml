@@ -16,29 +16,29 @@ path = "src/lib.rs"
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = { workspace = true }
-eidetic-lib = { package = "eidetic-lib", git = "https://github.com/codedaptive/moot-semantics", tag = "v1.1.8" }
+eidetic-lib = { package = "eidetic-lib", git = "https://github.com/codedaptive/moot-semantics", tag = "v1.1.9" }
 # ContextDistillLib supplies ReferenceExpansionLimits, the render bounds that
 # distill_cluster takes from its caller and passes to the SubstrateML pipeline.
 # SubstrateML does not re-export the type, so NeuronKit depends on the library
 # directly. Source modules: distillation. Integration tests: distillation_lens_conformance,
 # hmm_extractor_conformance. ContextDistillLib depends on no kit (no inversion);
 # precedent: GeniusLocusKit/rust/Cargo.toml.
-context-distill-lib = { package = "context-distill-lib", git = "https://github.com/codedaptive/moot-core", tag = "v1.1.8" }
+context-distill-lib = { package = "context-distill-lib", git = "https://github.com/codedaptive/moot-core", tag = "v1.1.9" }
 # LatticeLib supplies tokenization, stemming, HMM tagging, Q-ID adjacency,
 # and novel-token pool reduction/table swaps.
 # Source modules: autonomic_governor, hmm_feature_extractor, reduction_signals.
 # Integration tests: hmm_extractor_conformance.
-lattice-lib = { package = "lattice-lib", git = "https://github.com/codedaptive/moot-semantics", tag = "v1.1.8" }
+lattice-lib = { package = "lattice-lib", git = "https://github.com/codedaptive/moot-semantics", tag = "v1.1.9" }
 # IntellectusLib supplies self-report telemetry at recall, dreaming, maintenance,
 # performance-health, Bradley-Terry, and proposal boundaries (NEURONKIT_SPEC § 10.1).
 # Source modules: dreaming_cycle, estate_dreaming_sink,
 # estate_performance_health_duty, hybrid_recall, maintenance_cycle, tournament.
 # When monitoring is off, report! checks the monitoring flag.
-intellectus-lib = { package = "intellectus-lib", git = "https://github.com/codedaptive/moot-core", tag = "v1.1.8" }
+intellectus-lib = { package = "intellectus-lib", git = "https://github.com/codedaptive/moot-core", tag = "v1.1.9" }
 # EngramLib supplies Engram (Fingerprint256) and Hamming distance to
 # mmr_rank and moment_signature (typed-math access: NEURONKIT_SPEC § 5 B-1).
 # The hybrid-recall MMR path instead uses shingle Jaccard (§ 9 C-8).
-engram-lib = { package = "engram-lib", git = "https://github.com/codedaptive/moot-core", tag = "v1.1.8" }
+engram-lib = { package = "engram-lib", git = "https://github.com/codedaptive/moot-core", tag = "v1.1.9" }
 # GeniusLocusKit supplies the estate/branch verb surface and lens primitives.
 # The governor mints its signals lane via SerialLaneScheduler::for_estate, sweeps
 # its stale signals jobs through that lane, and uses GLK's format_iso8601 re-export.
@@ -77,7 +77,7 @@ genius-locus-kit = { path = "../../GeniusLocusKit/rust" }
 # graph_centrality_cap_tests, hybrid_recall_preference_read, neuronkit_telemetry_tests,
 # preference_window_conformance_tests, recall_tombstone_filter,
 # reduction_candidate_from_hit_tests.
-locus-kit = { package = "locus-kit", git = "https://github.com/codedaptive/moot-memory", tag = "v1.1.8" }
+locus-kit = { package = "locus-kit", git = "https://github.com/codedaptive/moot-memory", tag = "v1.1.9" }
 # SubstrateML supplies gated lens, recall, distillation, reduction, and sampling
 # primitives; NeuronKit shapes their inputs and results (NEURONKIT_SPEC I-17).
 # Source modules (including inline tests): anomaly_scan, anticipation,
@@ -87,7 +87,7 @@ locus-kit = { package = "locus-kit", git = "https://github.com/codedaptive/moot-
 # solver_bandit, spreading_activation, theme_weather, topology_analysis.
 # Integration tests: distillation_lens_conformance, hmm_extractor_conformance,
 # lens_conformance.
-substrate-ml = { package = "substrate-ml", git = "https://github.com/codedaptive/moot-core", tag = "v1.1.8" }
+substrate-ml = { package = "substrate-ml", git = "https://github.com/codedaptive/moot-core", tag = "v1.1.9" }
 # SubstrateTypes supplies row/fingerprint, HLC, lattice-anchor, and epoch-time
 # conversion types and helpers.
 # Source modules (including inline tests): anticipation, autonomic_governor,
@@ -95,7 +95,7 @@ substrate-ml = { package = "substrate-ml", git = "https://github.com/codedaptive
 # estate_maintenance_reader, estate_performance_health_duty, maintenance_cycle,
 # mind_overlap, moment_signature, partial_recall.
 # Integration tests: dreaming_think_emit_tests, lens_conformance.
-substrate-types = { package = "substrate-types", git = "https://github.com/codedaptive/moot-core", tag = "v1.1.8" }
+substrate-types = { package = "substrate-types", git = "https://github.com/codedaptive/moot-core", tag = "v1.1.9" }
 # uuid: autonomic_governor uses from_bytes for estate IDs/tags and new_v4 for
 # default dreaming session IDs.
 # estate_dreaming_sink uses from_bytes for Think-event estate tags.
@@ -106,15 +106,15 @@ uuid = { version = "1", features = ["v4"] }
 [dev-dependencies]
 # Real governor tick faults are injected through GLK's provisioning API.
 # Its model configuration comes from CorpusKit; PersistenceKit supplies faults.
-corpus-kit = { package = "corpus-kit", git = "https://github.com/codedaptive/moot-memory", tag = "v1.1.8" }
-corpus-kit-providers = { package = "corpus-kit-providers", git = "https://github.com/codedaptive/moot-memory", tag = "v1.1.8" }
+corpus-kit = { package = "corpus-kit", git = "https://github.com/codedaptive/moot-memory", tag = "v1.1.9" }
+corpus-kit-providers = { package = "corpus-kit-providers", git = "https://github.com/codedaptive/moot-memory", tag = "v1.1.9" }
 genius-locus-kit = { path = "../../GeniusLocusKit/rust", features = ["test-seams"] }
-persistence-kit = { package = "persistence-kit", git = "https://github.com/codedaptive/moot-system", tag = "v1.1.8", features = ["test-support"] }
+persistence-kit = { package = "persistence-kit", git = "https://github.com/codedaptive/moot-system", tag = "v1.1.9", features = ["test-support"] }
 # QueueKit is a dev-dependency only. The K-327 and R-271 tests plant rows on the
 # signals queue of an SQLite estate, and read the same file back. Production code
 # reaches the signals queue through GeniusLocusKit's SerialLaneScheduler, not
 # through QueueKit (NEURONKIT_SPEC § 5 B-1).
-queuekit = { package = "queuekit", git = "https://github.com/codedaptive/moot-system", tag = "v1.1.8", features = ["persistencekit"] }
+queuekit = { package = "queuekit", git = "https://github.com/codedaptive/moot-system", tag = "v1.1.9", features = ["persistencekit"] }
 
 # Repeats the production uuid dependency for test targets with the same v4
 # feature; this entry adds no features beyond the production dependency.

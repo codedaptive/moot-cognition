@@ -24,10 +24,10 @@ struct P03FactDerivationMigrationTests {
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
         let owner = OwnerCredentials(ownerIdentifier: ownerID)
         let newDatabase = try await newEstateDatabase(storage)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: now)
         let kit = GeniusLocusKit()
         let handle = try await kit.open(storage: storage, owner: owner,
-            identityKeyStore: InMemoryEstateIdentityKeyStore())
+            identityKeyStore: InMemoryEstateIdentityKeyStore(), now: now)
         return (kit, handle, storage, newDatabase)
     }
 
@@ -58,7 +58,7 @@ struct P03FactDerivationMigrationTests {
         let (kit, handle, storage, _) = try await openEstate("p03-upgrade-format")
         let legacyFact = KGFact(id: "p03-preupgrade-manual", subject: "Dublin", predicate: "capital-of",
             object: "Ireland", sourceDrawerID: "", addedBy: "human", filedAt: now)
-        try await DrawerStore(storage: storage).addKGFact(legacyFact)
+        try await DrawerStore(storage: storage, now: now).addKGFact(legacyFact)
         try await EstateFormatStore(storage: storage).stamp(.v1_10, now: now)
 
         await #expect(throws: GLKMigrationCatalogError.offlineUpgradeRequired) {
@@ -82,7 +82,7 @@ struct P03FactDerivationMigrationTests {
         for table in tables {
             #expect(await tableExists(table, storage: storage), "offline upgrade must create \(table)")
         }
-        #expect(try await DrawerStore(storage: storage).allKGFacts().contains { $0.id == legacyFact.id },
+        #expect(try await DrawerStore(storage: storage, now: now).allKGFacts().contains { $0.id == legacyFact.id },
             "offline schema migration preserves pre-existing manual facts")
 
         let retry = try await GLKMigrationCatalog.prepare(kit: kit, handle: handle,

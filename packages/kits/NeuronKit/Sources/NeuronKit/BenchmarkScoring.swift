@@ -6,7 +6,7 @@
 // recall I/O, no clock. Conformance-gated against shared fixtures.
 //
 // What stays in `benchmark(...)`: the ONLY substrate touch — calling
-// `branch.recall(_:)` once per query to produce `foundPerQuery`. What
+// `branch.recall(_:now:)` once per query to produce `foundPerQuery`. What
 // moves here: every metric computation (recallOverlap, recallPrecision,
 // MRR, notFoundInBranch, newInBranch), which depends only on the expected
 // concept ids and the recalled id lists. Splitting the I/O from the math

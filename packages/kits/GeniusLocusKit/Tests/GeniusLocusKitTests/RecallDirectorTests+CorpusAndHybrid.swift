@@ -30,7 +30,7 @@ extension RecallDirectorTests {
             queryText: "fruit mango recall",
             origin: .internal
         )
-        let result = try await kit.recall(handle, request)
+        let result = try await kit.recall(handle, request, now: directorCaptureNow.addingTimeInterval(3_600))
         #expect(!result.hits.isEmpty, "corpusOnly should return at least one hit for seeded content")
 
         for hit in result.hits {
@@ -60,7 +60,7 @@ extension RecallDirectorTests {
             queryText: "fruit mango recall",
             origin: .internal
         )
-        let result = try await kit.recall(handle, request)
+        let result = try await kit.recall(handle, request, now: directorCaptureNow.addingTimeInterval(3_600))
         #expect(!result.hits.isEmpty, "hybrid should return at least one hit for seeded estate")
 
         let hasLocusHit = result.hits.contains { $0.sources.contains(.locusBitmap) }
@@ -89,7 +89,7 @@ extension RecallDirectorTests {
             queryText: "fruit mango",
             origin: .internal
         )
-        let result = try await kit.recall(handle, request)
+        let result = try await kit.recall(handle, request, now: directorCaptureNow.addingTimeInterval(3_600))
         #expect(result.plan.frontierK <= 256,
                 "frontierK must be ≤ 256, got \(result.plan.frontierK)")
         // Also verify the formula floor: limit 1 → frontierK = max(4, 64) = 64.
@@ -102,7 +102,7 @@ extension RecallDirectorTests {
             queryText: "fruit",
             origin: .internal
         )
-        let resultSmall = try await kit.recall(handle, requestSmall)
+        let resultSmall = try await kit.recall(handle, requestSmall, now: directorCaptureNow.addingTimeInterval(3_600))
         #expect(resultSmall.plan.frontierK >= 64,
                 "frontierK must be ≥ 64 (floor), got \(resultSmall.plan.frontierK)")
     }
@@ -125,7 +125,7 @@ extension RecallDirectorTests {
             queryText: "fruit mango recall",
             origin: .internal
         )
-        let result = try await kit.recall(handle, request)
+        let result = try await kit.recall(handle, request, now: directorCaptureNow.addingTimeInterval(3_600))
         let expectedFrontierK = min(max(limit * 4, 64), 256)
         // The result count must not exceed the original limit (final hydration cap).
         #expect(result.hits.count <= limit,
@@ -152,7 +152,7 @@ extension RecallDirectorTests {
             fallback: .allowDegraded,
             origin: .internal
         )
-        let result = try await kit.recall(handle, request)
+        let result = try await kit.recall(handle, request, now: directorCaptureNow.addingTimeInterval(3_600))
         // Must not throw; must return at least one hit from the locus lane.
         #expect(!result.hits.isEmpty, "degraded corpusOnly should return locus hits")
         for hit in result.hits {

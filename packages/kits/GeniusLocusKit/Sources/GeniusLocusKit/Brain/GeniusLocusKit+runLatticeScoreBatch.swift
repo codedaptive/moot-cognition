@@ -29,7 +29,7 @@ public extension GeniusLocusKit {
         }
         defer { lease.release() }
         try await refreshLatticeProviderRegistration(for: handle, scorer: scorer, now: clock)
-        guard let storage = storages[handle] else { throw LatticeScoreError.unavailable }
+        let storage = try openStorage(handle)
         let estate = try estate(for: handle)
         let derivations = DerivationStore(storage: storage)
         let estateID = handle.estateUUID.uuidString.lowercased()

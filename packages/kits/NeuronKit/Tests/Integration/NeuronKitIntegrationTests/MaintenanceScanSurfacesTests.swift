@@ -27,9 +27,9 @@ private actor ObservedMaintenanceEstateSink: MaintenanceProposalSink {
         try await base.propose(frame, now: now)
     }
 
-    func recordCycleDiary(_ entry: DiaryEntry) async throws {
+    func recordCycleDiary(_ entry: DiaryEntry, now: Date) async throws {
         calls[1] += 1
-        try await base.recordCycleDiary(entry)
+        try await base.recordCycleDiary(entry, now: now)
     }
 
     func updateEnrichmentStatus(rowID: RowID, newProvenance: Int64, now: Date) async throws {
@@ -74,8 +74,9 @@ struct MaintenanceScanSurfacesTests {
         let kit = GeniusLocusKit()
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
         let owner = OwnerCredentials(ownerIdentifier: "maintenance-scan-rit")
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore())
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: maintenanceScanNow)
+        let handle = try await kit.open(storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore(),
+            now: maintenanceScanNow)
         do {
             _ = try await kit.capture(handle, CaptureFrame(
                 content: "A maintenance scan must not become an empty success after close.",
@@ -85,7 +86,7 @@ struct MaintenanceScanSurfacesTests {
             let reader = EstateMaintenanceReader(handle: handle, kit: kit)
             #expect(try await reader.activeDrawers().count == 1)
             #expect(try await kit.recallProposals(handle).isEmpty)
-            #expect(try await kit.readDiaryEntries(in: handle, agentName: "maintenance-daemon").isEmpty)
+            #expect(try await kit.readDiaryEntries(in: handle, agentName: "maintenance-daemon", now: maintenanceScanNow).isEmpty)
             return (kit, handle)
         } catch {
             try await kit.close(handle)
@@ -165,7 +166,7 @@ struct MaintenanceScanSurfacesTests {
                 #expect(await duty.calls == 1)
                 let calls = await sink.calls
                 #expect(calls[1] == 1)
-                let entries = try await kit.readDiaryEntries(in: handle, agentName: "maintenance-daemon")
+                let entries = try await kit.readDiaryEntries(in: handle, agentName: "maintenance-daemon", now: maintenanceScanNow)
                 #expect(entries.count == 1)
                 #expect(entries.first?.topic == "maintenance-cycle")
             } catch {

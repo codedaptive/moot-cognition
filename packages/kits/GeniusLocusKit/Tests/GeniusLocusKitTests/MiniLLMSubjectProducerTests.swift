@@ -92,6 +92,27 @@ struct MiniLLMSubjectProducerTests {
         #expect(MiniLLMSubjectProducer.classify(unavailable) == .unavailable(reason: "service"))
     }
 
+    @Test(.enabled(if: miniLLMRuntimeAvailable, "requires FoundationModels"), arguments: [
+        ("FoundationModels.LanguageModelError", 1, true),
+        ("FoundationModels.LanguageModelError", 8, true),
+        ("FoundationModels.SystemLanguageModel.Error", 0, true),
+        ("FoundationModels.LanguageModelSession.Error", 0, true),
+        ("FoundationModels.LanguageModelSession.GenerationError", 6, true),
+        ("FoundationModels.LanguageModelSession.GenerationError", 1, true),
+        ("FoundationModels.LanguageModelSession.GenerationError", 7, true),
+        ("FoundationModels.LanguageModelError", -999, false),
+        ("test.unrelated", 1, false),
+    ])
+    func bridgedServiceMomentsAreUnavailable(domain: String, code: Int, unavailable: Bool) throws {
+        guard #available(macOS 26.0, iOS 26.0, *) else {
+            try Test.cancel("requires macOS 26 or iOS 26")
+        }
+        let error = NSError(domain: domain, code: code)
+        let expected: SubjectProducerError = unavailable
+            ? .unavailable(reason: "\(error)") : .refused(reason: "\(error)")
+        #expect(MiniLLMSubjectProducer.classify(error) == expected)
+    }
+
     @Test func modelRateLimitIsUnavailable() throws {
         guard #available(macOS 27.0, iOS 27.0, *) else {
             try Test.cancel("requires macOS 27 or iOS 27")

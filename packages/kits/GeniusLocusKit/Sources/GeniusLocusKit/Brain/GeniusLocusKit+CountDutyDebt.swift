@@ -17,8 +17,11 @@ public extension GeniusLocusKit {
     /// A failed count throws its census `DutyBatchStep` failure ("duty
     /// <wire name>: <step>: <error>"), as Rust's `count_duty_debt` does; the
     /// estate lookup, fact extraction's work status and the anomaly-sweep and
-    /// chest-rebin counts throw their errors as they come.
+    /// chest-rebin counts throw their errors as they come. A close, or a
+    /// close and reopen, during a scope-list count (wing lexicon, room
+    /// topics) throws `estateNotOpen` and keeps no work list.
     func countDutyDebt(_ kind: DutyKind, in handle: EstateHandle, now: Date) async throws -> Int {
+        let openGeneration = derivedRebuildGenerations[handle] // read before any await
         let estate = try estate(for: handle)
         switch kind {
         case .spanEncode:
@@ -57,6 +60,9 @@ public extension GeniusLocusKit {
             return state.runnable + state.inFlight + state.retrying + state.blocked + upgrades
         case .wingLexicon:
             let wings = try await DutyBatchStep.wingLexiconDebt.run { try await wingLexiconOwedWings(handle, now: now) }
+            guard isStillOpen(handle, since: openGeneration) else {
+                throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID)
+            }
             retainOwedScopes(kind, wings, in: handle)
             return wings.count
         case .latticeScore:
@@ -67,6 +73,9 @@ public extension GeniusLocusKit {
             return ordinary + upgrades
         case .roomTopics:
             let rooms = try await DutyBatchStep.roomTopicDebt.run { try await roomTopicsOwedRooms(handle) }
+            guard isStillOpen(handle, since: openGeneration) else {
+                throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID)
+            }
             retainOwedScopes(kind, rooms, in: handle)
             return rooms.count
         case .anomalySweep:

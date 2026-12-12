@@ -29,7 +29,7 @@ pub(crate) use recipe_identity::RecipeIdentity;
 pub(super) use workflow_recipe::workflow_recipe;
 pub(crate) use workflow_recipe_source::workflow_recipe_source;
 
-use helpers::{failure, stamp};
+use helpers::{failure, sequenced_stamp, stamp};
 use restart_scope::RestartScope;
 use sweep::Sweep;
 
@@ -83,6 +83,8 @@ struct Progress {
 mod held_output_tests;
 #[cfg(test)]
 mod duty_order_tests;
+#[cfg(test)]
+mod run_sequence_tests;
 #[cfg(test)]
 mod blocked_reason_tests;
 #[cfg(test)]

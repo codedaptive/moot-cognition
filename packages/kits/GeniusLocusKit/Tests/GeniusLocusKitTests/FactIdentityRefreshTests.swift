@@ -25,9 +25,9 @@ struct FactIdentityRefreshTests {
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
         let credentials = OwnerCredentials(ownerIdentifier: owner)
         let newDatabase = try await newEstateDatabase(storage)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: credentials)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: credentials, now: now)
         let handle = try await kit.open(storage: storage, owner: credentials,
-            identityKeyStore: InMemoryEstateIdentityKeyStore())
+            identityKeyStore: InMemoryEstateIdentityKeyStore(), now: now)
         _ = try await GLKMigrationCatalog.createCurrentLayout(kit: kit, handle: handle, newDatabase: newDatabase, now: now)
         try await kit.permitFactExtractionForTesting(for: handle, now: now)
         return (kit, handle, storage)
@@ -97,7 +97,7 @@ struct FactIdentityRefreshTests {
     }
 
     private func refreshEvents(_ kit: GeniusLocusKit, _ handle: EstateHandle, factID: String) async throws -> [AuditEvent] {
-        let store = try await kit.ensureKGStore(for: handle)
+        let store = try await kit.ensureKGStore(for: handle, now: now)
         return try await store.auditEventsForRow(RowKeyDerivation.deterministicRowKey(from: factID))
             .filter { $0.reason?.hasPrefix("refreshed by grounded extraction generation") == true }
     }
@@ -110,7 +110,7 @@ struct FactIdentityRefreshTests {
         let before = try row(try await rows(storage, sourceID: source.id), subject: "Jack")
         let id = text(before, "id")
         #expect(KGConfidenceBand(rawValue: Int((int(before, "operationalBitmap") >> 10) & 7)) == .low)
-        let store = try await kit.ensureKGStore(for: handle)
+        let store = try await kit.ensureKGStore(for: handle, now: now)
         try await store.addTunnel(Tunnel(id: "refresh-tunnel", sourceWing: "w", sourceRoom: "refresh",
             sourceDrawerId: source.id, targetWing: "w", targetRoom: "refresh", targetDrawerId: id,
             label: "about the birthday", addedBy: "refresh-test", filedAt: now))
@@ -203,7 +203,7 @@ struct FactIdentityRefreshTests {
         let first = spec("first")
         _ = try await kit.activateFactExtractor(extractor(first, birthday: 0.5, work: nil), recipeID: "first-recipe", for: handle)
         let firstRecipe = try #require(await kit.factExtractorRecipeIDs[handle])
-        let store = try await kit.ensureKGStore(for: handle)
+        let store = try await kit.ensureKGStore(for: handle, now: now)
         let derivations = DerivationStore(storage: storage)
         let estateID = handle.estateUUID.uuidString.lowercased()
         let digest = GeniusLocusKit.factSourceDigest(Self.text)
@@ -278,7 +278,7 @@ struct FactIdentityRefreshTests {
         let stored = text(try row(try await rows(storage, sourceID: source.id), subject: "Jack"), "id")
         let candidate = KGFact(id: "minted", subject: "Jack", predicate: "birthday", object: "June 20th", sourceDrawerID: source.id,
             evidenceQuote: Self.birthday, sourceDigest: GeniusLocusKit.factSourceDigest(Self.text), extractionSchemaVersion: "v2", filedAt: now)
-        let store = try await kit.ensureKGStore(for: handle)
+        let store = try await kit.ensureKGStore(for: handle, now: now)
         let estateID = handle.estateUUID.uuidString.lowercased()
         let work = try FactDerivationAdapter.workKey(estateID: estateID, source: source).digest()
         let typed = try FactDerivationAdapter.typedWorkKey(estateID: estateID, source: source).digest()

@@ -40,7 +40,7 @@ impl EstateCoordinator {
     /// worker just encoded, so it reads only the lane checkpoints the batch touches (keyed).
     pub fn container_centroid_fold_callback(&self, handle: &EstateHandle) -> Result<std::sync::Arc<dyn Fn(&[String], i64) -> Result<(), String> + Send + Sync>, SignalReadError> {
         let resources = self.centroid_resources(handle)?;
-        let handle = handle.clone();
+        let handle = *handle;
         Ok(std::sync::Arc::new(move |ids, now| {
             let result = resources.update_lane_centroids(&handle, ids, false, false, true, now, None, None);
             if result.is_err() { let _ = resources.mark_container_centroids_dirty(&handle, now); }

@@ -14,9 +14,9 @@ struct CohortRecordsTests {
     private func fixture() async throws -> (GeniusLocusKit, EstateHandle, CountingStorage, [String]) {
         let owner = OwnerCredentials(ownerIdentifier: "cohort-records")
         let storage = CountingStorage(InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory)))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: now)
         let kit = GeniusLocusKit()
-        let handle = try await kit.open(storage: storage, owner: owner)
+        let handle = try await kit.open(storage: storage, owner: owner, now: now)
         let frames = ["Harbour ferry at dawn", "Tide rises at noon", "Lighthouse shines at night"].map {
             CaptureFrame(content: $0, channel: .typed, room: "notes", latticeAnchor: .udc("100"),
                 addedBy: "cohort-records", embeddingModelID: "deterministic", wing: "cohort")
@@ -30,7 +30,7 @@ struct CohortRecordsTests {
         let corpus = try await attachedCorpus(kit, handle, models: [.deterministic])
         try await kit.registerCorpus(corpus, for: handle)
         let estate = try await kit.estate(for: handle)
-        _ = try await estate.setSSCFacts("place: harbour", for: ids[0])
+        _ = try await estate.setSSCFacts("place: harbour", for: ids[0], now: now)
         let rows = try await estate.drawersIn(wing: "cohort")
         #expect(rows.count == 3)
         let records = try await GeniusLocusKit.cohortRecords(rows, corpus: corpus)

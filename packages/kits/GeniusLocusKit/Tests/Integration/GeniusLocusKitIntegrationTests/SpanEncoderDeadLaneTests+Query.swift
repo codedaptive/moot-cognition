@@ -29,12 +29,12 @@ extension SpanEncoderDeadLaneTests {
             mode: .unionBest, scoring: .matrixAware, limit: 10, fallback: .allowDegraded,
             queryText: "quartz harbor", origin: .internal,
             recallShape: RecallShape(formula: RecallFormula.weighted.rawValue))
-        let result = try await kit.recall(handle, request)
+        let result = try await kit.recall(handle, request, now: Date(timeIntervalSince1970: 1_750_000_000))
         #expect(result.hits.contains { $0.id == drawer.id })
         #expect(await encoder.queries == ["quartz harbor"])
         #expect(await kit.spanEncoderLaneDeadCause(for: handle) != nil)
         #expect(await kit.isSpanRerankRegistered(for: handle) == false)
-        let after = try await kit.recall(handle, request)
+        let after = try await kit.recall(handle, request, now: Date(timeIntervalSince1970: 1_750_000_000))
         #expect(after.hits.contains { $0.id == drawer.id })
         #expect(await encoder.queries == ["quartz harbor"])
         try await kit.close(handle)

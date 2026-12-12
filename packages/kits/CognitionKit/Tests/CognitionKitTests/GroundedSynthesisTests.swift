@@ -11,8 +11,8 @@
 // and GroundedSynthesisTests+CapValidation.swift.
 //
 // ISOLATION: tests that reach the recipe's recall hold the shared mode
-// of cognitionTestMutex (CognitionTestMutex.swift). Recipe-run metrics go
-// through the process-wide Intellectus singleton. Emitters may run together,
+// of cognitionTestMutex (cognitionTestMutexInstance.swift). Recipe-run
+// metrics go through the process-wide Intellectus singleton. Emitters may run together,
 // but not beside a telemetry test that holds the exclusive mode while
 // changing the singleton or counting emissions.
 //
@@ -24,6 +24,7 @@ import Foundation
 import GeniusLocusKit
 import LocusKit
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 @Suite("GroundedSynthesisTests")
 struct GroundedSynthesisTests {

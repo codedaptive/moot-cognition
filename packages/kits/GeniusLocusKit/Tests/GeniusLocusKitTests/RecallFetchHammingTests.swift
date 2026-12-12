@@ -144,8 +144,8 @@ struct RecallFetchHammingTests {
         let kit = GeniusLocusKit()
         let credentials = OwnerCredentials(ownerIdentifier: owner)
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: credentials)
-        let handle = try await kit.open(storage: storage, owner: credentials)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: credentials, now: Self.t0)
+        let handle = try await kit.open(storage: storage, owner: credentials, now: Self.t0)
         let corpus = try await attachedCorpus(kit, handle, models: [.lsa(provider: ConstantProbeProvider())])
         let vectorStorage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
         try await vectorStorage.migrate(to: VectorStore.schemaDeclaration)
@@ -191,7 +191,7 @@ struct RecallFetchHammingTests {
     func fetch(_ fx: Fixture, effort: CrossEncoderEffort) async throws -> RecallFetched {
         let cap = RecallSettings.bm25ListCap(effort: effort, frontierK: Self.frontierK)
         let (plan, f) = try await fx.kit.planAndFetchUnionBest(
-            fx.handle, request(directive: nil), frontierK: Self.frontierK, bm25ListCap: cap)
+            fx.handle, request(directive: nil), frontierK: Self.frontierK, bm25ListCap: cap, now: Date(timeIntervalSince1970: 1_800_000_000))
         #expect(plan.frontierK == Self.frontierK && plan.fetchKey.bm25ListCap == cap)
         return f
     }
@@ -219,7 +219,7 @@ struct RecallFetchHammingTests {
 
         let log = HammingScoreLog()
         await fx.kit.registerPairScorer(HammingPairScorer(log: log), for: fx.handle)
-        let result = try await fx.kit.recall(fx.handle, request(directive: .apply(reason: "fetch-hamming")))
+        let result = try await fx.kit.recall(fx.handle, request(directive: .apply(reason: "fetch-hamming")), now: Date(timeIntervalSince1970: 1_800_000_000))
         let calls = await log.tags
         lines.append("scored \(calls.count) " + calls.sorted().joined(separator: " "))
         lines.append("degraded \(result.degradedStages.joined(separator: ","))")

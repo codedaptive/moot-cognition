@@ -11,8 +11,6 @@
 /// no-clear guarantee for ALPHA is enforced at compile time.
 #[derive(Debug, Default)]
 pub struct InMemoryHNSWGraphMaintenance {
-    /// Timestamps of successful `rebuild_float_index` calls, in call order.
-    pub rebuild_calls: Vec<f64>,
     /// Timestamps of successful `compact_float_index_tombstones` calls, in call order.
     pub compact_calls: Vec<f64>,
     /// Timestamps of successful `reclaim_superseded_generations` calls, in call order.

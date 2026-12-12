@@ -42,10 +42,10 @@ func factOffEstate(migrated: Bool) async throws -> (GeniusLocusKit, EstateHandle
     let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
     let owner = OwnerCredentials(ownerIdentifier: "fact-off")
     let token = try await newEstateDatabase(storage)
-    _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
+    _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: factOffNow)
     if migrated { try await EstateFormatStore(storage: storage).stamp(.v1_7, now: factOffNow) }
     let kit = GeniusLocusKit()
-    let handle = try await kit.open(storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore())
+    let handle = try await kit.open(storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore(), now: factOffNow)
     if migrated {
         _ = try await GLKMigrationCatalog.prepare(kit: kit, handle: handle, now: factOffNow, offlineUpgrade: true)
     } else {

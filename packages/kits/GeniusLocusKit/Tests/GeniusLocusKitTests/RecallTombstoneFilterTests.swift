@@ -51,7 +51,7 @@ struct RecallTombstoneFilterTests {
         let handle = try await kit.provision(
             newDatabase: try await newEstateDatabase(storage),
             storage: storage, owner: OwnerCredentials(ownerIdentifier: "owner-tombstone-filter"),
-            params: params, embeddingModels: [.deterministic])
+            params: params, embeddingModels: [.deterministic], now: now)
         return (kit, handle, storage)
     }
 
@@ -103,7 +103,7 @@ struct RecallTombstoneFilterTests {
         let kept = try await kit.capture(
             handle, frame("osmium iridium platinum dense transition metal"), mode: .impatient, now: now)
 
-        let before = try await kit.recall(handle, request(mode, query: content))
+        let before = try await kit.recall(handle, request(mode, query: content), now: now.addingTimeInterval(3_600))
         #expect(before.hits.contains { $0.id == removed.id }, "the live drawer is recalled")
 
         try await tombstone(removed.id, storage: storage)
@@ -112,10 +112,10 @@ struct RecallTombstoneFilterTests {
         // it. Move it here so unionBest reads afresh instead of serving the
         // fetch cached by the recall above.
         await kit.bumpRecallGeneration(handle)
-        let after = try await kit.recall(handle, request(mode, query: content))
+        let after = try await kit.recall(handle, request(mode, query: content), now: now.addingTimeInterval(3_600))
         #expect(!after.hits.contains { $0.id == removed.id },
                 "\(mode): a tombstoned drawer never comes back through the vector lane; sources \(after.hits.first { $0.id == removed.id }?.sources ?? [])")
-        let keptAfter = try await kit.recall(handle, request(mode, query: kept.content))
+        let keptAfter = try await kit.recall(handle, request(mode, query: kept.content), now: now.addingTimeInterval(3_600))
         #expect(keptAfter.hits.contains { $0.id == kept.id }, "live content is still recalled")
     }
 
@@ -137,7 +137,7 @@ struct RecallTombstoneFilterTests {
         try await tombstone(newest, storage: storage)
         await kit.bumpRecallGeneration(handle)
 
-        let result = try await kit.recall(handle, request(mode, limit: 2))
+        let result = try await kit.recall(handle, request(mode, limit: 2), now: now.addingTimeInterval(3_600))
         #expect(!result.hits.contains { $0.id == newest },
                 "\(mode): the tombstoned newest drawer is not served (got \(result.hits.map(\.id)))")
         #expect(Set(result.hits.map(\.id)) == Set(ids.dropLast()),
@@ -194,7 +194,7 @@ struct RecallTombstoneFilterTests {
             modelVersion: "1", filedAt: now)
         try await tombstone(victim.id, storage: storage)
 
-        let result = try await kit.recall(handle, request(mode, query: query))
+        let result = try await kit.recall(handle, request(mode, query: query), now: now.addingTimeInterval(3_600))
         #expect(!result.hits.contains { $0.id == victim.id },
                 "\(mode): a tombstoned drawer does not come back through the fingerprint lane")
         #expect(result.hits.contains { $0.id == kept.id }, "\(mode): the live drawer is still recalled")

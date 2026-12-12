@@ -97,7 +97,7 @@ fn source_edit_and_profile_switch_refuse_stale_apply() {
     assert_eq!(report.scored,1,"batch must score the captured item (an empty report means the drain lease was held elsewhere)");
     let suggestion=f.coordinator.review_lattice_scores(&f.handle,&[id.clone()],&catalog(),&policy())
         .unwrap().into_iter().next().unwrap();
-    f.coordinator.reanchor_anchor(&f.handle,&id,LatticeAnchor::udc("700"),"human","manual correction").unwrap();
+    f.coordinator.reanchor_anchor_at(&f.handle,&id,LatticeAnchor::udc("700"),"human","manual correction",NOW).unwrap();
     let applied=f.coordinator.apply_lattice_scores(&f.handle,&[LatticeApplyRequest {
         result_id:suggestion.result_id,source_id:id.clone(),
         expected_source_revision_digest:suggestion.source_revision_digest }],

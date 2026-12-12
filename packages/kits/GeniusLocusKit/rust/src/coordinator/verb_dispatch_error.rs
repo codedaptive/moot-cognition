@@ -14,10 +14,13 @@ pub enum VerbDispatchError {
     /// Raised by the
     /// `estate_for_verb` gate before any registry or row lookup.
     EstateQuiesced { estate_uuid: EstateUuid },
-    /// The recall mode requested a lane (corpus/vector) that is not registered
-    /// for this estate AND the fallback policy is `FailClosed`. Raised instead
-    /// of silently degrading to locus-only hits the caller did not request.
-    RecallLaneUnavailable { reason: String },
+    /// A requested recall lane is not available and the caller forbade the
+    /// degraded fallback. In this kit, raised only when a `CorpusOnly` recall
+    /// under the `FailClosed` policy finds no Corpus registered
+    /// for this estate, carrying `RecallLane::Corpus`, instead of silently
+    /// degrading to locus-only hits the caller did not request. A failed
+    /// storage read is `Verb(UnderlyingEstateFailure)`, never this.
+    RecallLaneUnavailable { lane: crate::recall::RecallLane },
     /// A verb-surface failure (boundary guard, underlying estate failure,
     /// or not-supported).
     Verb(VerbError),

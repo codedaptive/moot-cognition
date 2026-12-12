@@ -85,16 +85,17 @@ public extension NeuronKit {
     /// not-found, new-in-branch) do not depend on this pairing: they use
     /// the union of all recalled IDs against the full expected set.
     ///
-    /// READ-ONLY: this function calls ONLY `branch.recall(_:)`. It issues
-    /// no estate write verbs (no capture/mutate/propose) — the C-13
-    /// corollary. The branch it measures is never perturbed.
+    /// READ-ONLY: this function calls ONLY `branch.recall(_:now:)`, with
+    /// `now`. It issues no estate write verbs (no capture/mutate/propose)
+    /// — the C-13 corollary. The branch it measures is never perturbed.
     ///
     /// - Parameters:
     ///   - branch: the branch to score.
     ///   - origin: the external reference corpus.
     ///   - queries: optional explicit query override; when empty,
     ///     `origin.asRecallFrames()` is used.
-    ///   - now: evaluation instant, recorded in the report. Supplied so
+    ///   - now: evaluation instant. Passed to every `recall(_:now:)`
+    ///     (an EstateBranch recalls at it), and it is recorded in the report as `evaluatedAt`. Supplied so
     ///     the benchmark is deterministic and testable.
     static func benchmark(
         branch: any BranchHandle,
@@ -113,7 +114,7 @@ public extension NeuronKit {
         var foundPerQuery: [[String]] = []
         foundPerQuery.reserveCapacity(frames.count)
         for frame in frames {
-            let drawers = try await branch.recall(frame)
+            let drawers = try await branch.recall(frame, now: now)
             foundPerQuery.append(drawers.map(\.id))
         }
 

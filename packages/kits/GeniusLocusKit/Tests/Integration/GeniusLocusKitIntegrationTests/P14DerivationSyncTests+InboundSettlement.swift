@@ -44,7 +44,8 @@ extension P14DerivationSyncTests {
         #expect(bits(producer.values) & extracted != 0, "the producer settled the source")
         for table in ["nodes", "drawers"] { try await send(p, table: table) }
         #expect(try await bitsB() & (extracted | others) == 0, "a new row is owed here, whatever the peer settled")
-        #expect(try await p.transport.outboxCountB() == 0, "the recompute never ships back")
+        let left = try await p.transport.outboxCountB()
+        #expect(left == 0, "the recompute never ships back; it left \(left) outbox entries")
         for table in Self.artifactTables { try await send(p, table: table) }
         let refused = try await p.b.reconcileDerivedArtifacts(p.bh, limit: 64, now: now,
                                                                policies: DerivationReceiverPolicies(accepted: []))
@@ -53,7 +54,7 @@ extension P14DerivationSyncTests {
         // This device settles the source itself; the peer's row then arrives
         // again with the same content and the peer's bits 27, 28 and 29. It also
         // sets bit 26, which passes through, so the row is seen to apply.
-        #expect(try await p.b.estate(for: p.bh).setFactsExtracted(drawerId: p.source.id) == 1)
+        #expect(try await p.b.estate(for: p.bh).setFactsExtracted(drawerId: p.source.id, now: now) == 1)
         // That local write stamped the row's clock; the peer's write must be
         // later than it to win the row, so stamp the producer's clock explicitly.
         try await advanceProducerClock(p)
@@ -87,7 +88,8 @@ extension P14DerivationSyncTests {
             let ranked = DerivationReceiverPolicies(accepted: [acceptancePolicy(p.result, ranks: [p.result.qualityProfileID: rank])])
             let disposition = try await p.b.acceptTransferredDerivation(p.bh, resultID: p.result.resultID,
                 policies: ranked, now: now)
-            #expect(try await p.transport.outboxCountB() == 0, "the receiver's acceptance ships nothing")
+            let left = try await p.transport.outboxCountB()
+            #expect(left == 0, "the receiver's acceptance ships nothing; it left \(left) outbox entries")
             // A non-accepted disposition is one issue naming the receiver's recorded
             // gate; this row's settles checks would only echo it, so the row ends
             // here and the other rows still run.

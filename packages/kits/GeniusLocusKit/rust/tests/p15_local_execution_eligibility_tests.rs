@@ -53,14 +53,6 @@ fn configure(kit:&mut EstateCoordinator,handle:&EstateHandle,device:&str) {
             shape_ids:["fdc.filing".into()].into(),package_id:scorer.package_id().into(),provider_recipe_id:scorer.provider_recipe_id().into(),
             contract_version:1,quality_profile_id:scorer.policy_profile_id().into(),rank:1}]}).unwrap();
 }
-fn advertise_desktop(kit:&EstateCoordinator,handle:&EstateHandle) {
-    let scorer=ScriptedScorer::new();
-    kit.register_provider(handle,&ProviderRegistration {id:"00000000-0000-4000-8000-000000000002".into(),device_id:"desktop".into(),
-        task_id:"lattice-score".into(),package_id:scorer.package_id().into(),provider_recipe_id:scorer.provider_recipe_id().into(),
-        contract_version:1,quality_profile_id:scorer.policy_profile_id().into(),language_set:vec!["en".into()],shape_ids:vec!["fdc.filing".into()],
-        authorized_scope_ref:"scope".into(),resource_class:WorkerResourceClass::Desktop,readiness:WorkerReadiness::LazyReady,
-        issued_at:NOW,expires_at:NOW+86_400_000,record_revision:queuekit::HLC {physical_time:NOW,logical_count:0,node_id:0}},NOW).unwrap();
-}
 
 use genius_locus_kit::local_execution_eligibility::*;
 use fact_extraction_kit::*;

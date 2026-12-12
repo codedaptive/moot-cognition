@@ -7,6 +7,7 @@ import GeniusLocusKit
 import LocusKit
 import PersistenceKit
 import PersistenceKitInMemory
+import CognitionKitTestSupport
 
 /// Open a fresh in-memory, non-federating estate (no identity key store is
 /// touched) and capture `contents` into it. Runs under the shared lock, because
@@ -24,7 +25,7 @@ func makeEstate(
                 estateID: UUID(), backend: .inMemory))
         let handle = try await kit.open(
             storage: storage,
-            owner: OwnerCredentials(ownerIdentifier: "telemetry-test"))
+            owner: OwnerCredentials(ownerIdentifier: "telemetry-test"), now: telemetryCaptureNow)
         for text in contents {
             let frame = CaptureFrame(
                 content: text,

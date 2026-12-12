@@ -35,8 +35,8 @@ public enum EstateMountState: String, Sendable, Equatable {
     /// Synchronous: drain waits for the scheduler's queue to empty if one
     /// exists, then transitions to quiesced.
     case draining = "draining"
-    /// The estate has been closed. This state is set momentarily during
-    /// `close` / `destroy` teardown and is not observable from the registry
-    /// (the registry entry is removed atomically with setting this state).
+    /// The estate has been closed. `close` does not store this state: it drops
+    /// the registry entry, sets `.draining` with no await between, and later
+    /// drops the mount state, after which `mountState(for:)` answers nil.
     case unmounted = "unmounted"
 }

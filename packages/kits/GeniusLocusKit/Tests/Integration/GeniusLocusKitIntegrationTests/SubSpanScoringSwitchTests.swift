@@ -35,10 +35,10 @@ struct SubSpanScoringSwitchTests {
         let owner = OwnerCredentials(ownerIdentifier: "owner-sub-span-switch")
         let storage = InMemoryStorage(
             configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
-        let corpus = try await attachedCorpus(kit, handle, models: [.deterministic])
         let now = Date(timeIntervalSinceReferenceDate: 1_000_000)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: now)
+        let handle = try await kit.open(storage: storage, owner: owner, now: now)
+        let corpus = try await attachedCorpus(kit, handle, models: [.deterministic])
         for (i, text) in bodies.enumerated() {
             let frame = CaptureFrame(
                 content: text, channel: .typed, room: "sub-span-switch",
@@ -74,7 +74,7 @@ struct SubSpanScoringSwitchTests {
         await kit.setSubSpanWindowBudgetForTests(2)
         let result = try await withIntellectusLock(exclusive: false) {
             try await kit.recall(
-                handle, request(query: UnionBestBudgetStagesTests.query, limit: count, subSpanScoring: .off))
+                handle, request(query: UnionBestBudgetStagesTests.query, limit: count, subSpanScoring: .off), now: testSupportEstateInstant)
         }
         #expect(!result.hits.isEmpty)
         #expect(!result.degradedStages.contains("subSpan.budget"),

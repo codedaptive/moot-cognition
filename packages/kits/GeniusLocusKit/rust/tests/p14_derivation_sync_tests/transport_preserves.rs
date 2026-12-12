@@ -15,8 +15,9 @@ use crate::p14_derivation_sync_support::*;
 
 use super::support::{assert_no_echo, canonical_payload};
 
-/// A peer row that must win over a receiver's wall-clock local write uses this
-/// stamp: on a clock before 2100, it is newer than that local write.
+/// A peer row that must win over a receiver's local write uses this stamp: it
+/// is newer than a local write stamped with the test's instant, or with any
+/// clock before 2100.
 const AHEAD_OF_LOCAL_WRITES: i64 = 4_102_444_800_000; // 2100-01-01T00:00:00Z
 
 #[test]
@@ -90,9 +91,9 @@ fn inbound_drawer_rows_carry_this_devices_extraction_bits() {
     // This device settles the source itself; the peer's row then arrives again
     // with the same content and the peer's bits 27, 28 and 29. It also sets bit 26,
     // which passes through, so the row is seen to apply. The local write is
-    // stamped from the wall clock, so the peer's rows use AHEAD_OF_LOCAL_WRITES
-    // to outrank that write when its wall-clock stamp is before 2100.
-    assert_eq!(b.store.set_facts_extracted(&source_id).unwrap(), 1);
+    // stamped with the test's instant NOW (2026), so the peer's rows use
+    // AHEAD_OF_LOCAL_WRITES (2100) to outrank that write.
+    assert_eq!(b.store.set_facts_extracted_at(&source_id, NOW).unwrap(), 1);
     let passes = 1i64 << 26;
     let mut peer = producer.clone();
     peer.values.insert("operationalBitmap".into(), TypedValue::Bitmap(producer_bits | local | passes));

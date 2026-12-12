@@ -1,8 +1,4 @@
 import CorpusKit
-import MootProductIdentity
-import OSLog
-
-private let log = Logger(subsystem: MootProductIdentity.Logging.subsystem, category: "GeniusLocusKit")
 
 extension SpanEncodeDuty {
 
@@ -18,15 +14,15 @@ extension SpanEncodeDuty {
         do {
             let vectors = try await encoder.encodeSpans(allTexts)
             guard vectors.count == allTexts.count else {
-                log.warning("spanEncode: batch encoder returned \(vectors.count, privacy: .public) vectors for \(allTexts.count, privacy: .public) spans — encoding per drawer")
+                GLKLog.kit.warning("spanEncode: batch encoder returned \(vectors.count, privacy: .public) vectors for \(allTexts.count, privacy: .public) spans — encoding per drawer")
                 return nil
             }
             return vectors
         } catch where SpanEncoderLaneFault.isLaneFatal(error) {
-            log.warning("spanEncode: batch encode failed (\(error, privacy: .public)) — lane off, drawers left owed")
+            GLKLog.kit.warning("spanEncode: batch encode failed (\(error, privacy: .public)) — lane off, drawers left owed")
             throw error
         } catch {
-            log.warning("spanEncode: batch encode failed (\(error, privacy: .public)) — encoding per drawer")
+            GLKLog.kit.warning("spanEncode: batch encode failed (\(error, privacy: .public)) — encoding per drawer")
             return nil
         }
     }

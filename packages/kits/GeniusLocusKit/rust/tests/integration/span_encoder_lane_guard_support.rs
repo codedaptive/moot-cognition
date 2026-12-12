@@ -67,7 +67,7 @@ pub fn file_facts(coord: &EstateCoordinator, handle: &EstateHandle, count: usize
 pub fn capture_drawers(coord: &EstateCoordinator, handle: &EstateHandle, count: usize) {
     for i in 0..count {
         let frame = CaptureFrame::new(
-            &format!("span encoder lane drawer {i} about the alpha project"),
+            format!("span encoder lane drawer {i} about the alpha project"),
             CaptureChannel::Typed,
             "span-encoder-lane",
             LatticeAnchor::udc("000"),

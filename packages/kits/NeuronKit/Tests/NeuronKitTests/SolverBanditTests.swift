@@ -1,6 +1,6 @@
 // SolverBanditTests.swift
 //
-// Conformance tests for SolverBandit (NEURONKIT_SPEC § 3.4, NK-BANDIT).
+// Conformance tests for SolverBandit (NK-BANDIT).
 //
 // § 1  Initialisation — all arms at uniform prior (α=1, β=1)
 // § 2  Selection — returns a valid DreamingTriggerMode

@@ -98,8 +98,8 @@ struct UnionBestMMRShingleOnceTests {
         let owner = OwnerCredentials(ownerIdentifier: "owner-mmr-shingle-once")
         let config = EstateConfiguration(estateID: UUID(), backend: .inMemory)
         let storage = InMemoryStorage(configuration: config)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
+        let handle = try await kit.open(storage: storage, owner: owner, now: fixedReferenceTime)
 
         let corpus = try await attachedCorpus(kit, handle)
         let vsStorage = InMemoryStorage(
@@ -122,7 +122,7 @@ struct UnionBestMMRShingleOnceTests {
             // Clear the facts capture wrote: BM25 reads them, the two ports derive
             // different facts, and the Rust twin shares this pinned order, so both
             // ports index the body alone.
-            try await kit.setSSCFacts(in: handle, nil, for: drawer.id)
+            try await kit.setSSCFacts(in: handle, nil, for: drawer.id, now: now)
             try await corpus.indexContent(id: drawer.id, now: now)
             let engram = try await corpus.embed(body)
             try await vectorStore.addVector(
@@ -162,8 +162,8 @@ struct UnionBestMMRShingleOnceTests {
         try await withIntellectusLock(exclusive: false) {
             for (scoring, expected) in Self.pinnedOrder.sorted(by: { $0.key.rawValue < $1.key.rawValue }) {
                 let (kit, handle) = try await openFixtureEstate()
-                let first = try await kit.recall(handle, request(scoring: scoring))
-                let second = try await kit.recall(handle, request(scoring: scoring))
+                let first = try await kit.recall(handle, request(scoring: scoring), now: Date(timeIntervalSinceReferenceDate: 1_000_100))
+                let second = try await kit.recall(handle, request(scoring: scoring), now: Date(timeIntervalSinceReferenceDate: 1_000_100))
                 let observed = first.hits.map { $0.drawer?.content ?? "" }
                 #expect(!first.degradedStages.contains("pool.hydrateBodies.mmr"),
                         "\(scoring) step 9.5 hydration must succeed so step 10 runs on shingle sets")

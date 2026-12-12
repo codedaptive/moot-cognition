@@ -47,8 +47,8 @@ pub(crate) fn produced_kind(kind: &str, hook: Option<convergence_kit::types::Int
         // An accepted source needs trust of canonical, derived or proposed (LocusKit S-1); facts filed from it
         // copy its whole adjective bitmap, so they are filed accepted.
         use locus_kit::frames::MutationKind;
-        a.coordinator.mutate(&a.handle, &source_id, MutationKind::CorrectTrust(locus_kit::adjectives::Trust::Canonical), None).unwrap();
-        a.coordinator.mutate(&a.handle, &source_id, MutationKind::Accept, None).unwrap();
+        a.coordinator.mutate_at(&a.handle, &source_id, MutationKind::CorrectTrust(locus_kit::adjectives::Trust::Canonical), None, NOW).unwrap();
+        a.coordinator.mutate_at(&a.handle, &source_id, MutationKind::Accept, None, NOW).unwrap();
     }
     if kind == "lattice" {
         let (catalog, policy) = lattice_profile();
@@ -92,7 +92,7 @@ pub(crate) fn produced_kind(kind: &str, hook: Option<convergence_kit::types::Int
     receiving_manifest.post_apply_integrity_hook = hook;
     b.engine.enable(receiving_manifest, b.sync_storage.clone()).unwrap();
     let family = HyperplaneFamilySpec::new(14);
-    a.engine.pair(&b.engine, family.clone()).unwrap();
+    a.engine.pair(&b.engine, family).unwrap();
     b.engine.pair(&a.engine, family).unwrap();
     (a, b, source_id, result_id, policies)
 }

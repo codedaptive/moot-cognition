@@ -5,7 +5,7 @@
 // request's technique needs: which lanes PROPOSE candidates and to what
 // depth, which columns are FILLED for every pool row, how much of the pool
 // the cross column scores, and which rows need their body read. The fetch
-// stage (RecallFetch.swift) reads exactly those cells, once each, into one
+// stage (GeniusLocusKit+recallFetch.swift) reads exactly those cells, once each, into one
 // `RecallFetched`; the compute stage builds the buffer from it; the Ranker
 // selects.
 //

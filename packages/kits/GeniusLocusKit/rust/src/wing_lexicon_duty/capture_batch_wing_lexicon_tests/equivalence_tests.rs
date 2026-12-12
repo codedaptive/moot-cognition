@@ -49,7 +49,7 @@ fn snapshot(backing: &Arc<dyn Storage>, order: &[String]) -> (Vec<(String, i64, 
         let row = uuid::Uuid::parse_str(id).unwrap();
         events.extend(backing.audit_log().events_for_row(row).unwrap());
     }
-    events.sort_by(|a, b| a.hlc.cmp(&b.hlc));
+    events.sort_by_key(|a| a.hlc);
     let audit = events.iter().map(|e| format!("{}|{}|{}",
         rename(&e.row_id.to_string()), e.verb, e.reason.clone().unwrap_or_default())).collect();
     (drawer_rows, tunnels, counts, refs, audit)

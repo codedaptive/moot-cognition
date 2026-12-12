@@ -56,7 +56,7 @@ extension RecallLateHydrationAgreementTests {
         let ids = try await spanLedger(kit, handle)
         await kit._inject(poolGetDrawersError: GeniusLocusKitError.recallLaneUnavailable(.corpus))
         let result = try await kit.recall(handle, request(
-            mode: .unionBest, scoring: .matrixAware, level: .structured, limit: 5, query: "ledger reconciled clerk"))
+            mode: .unionBest, scoring: .matrixAware, level: .structured, limit: 5, query: "ledger reconciled clerk"), now: Self.t0.addingTimeInterval(3_600))
         #expect(result.degradedStages.contains("pool.getDrawers"))
         #expect(!result.hits.isEmpty, "the query survives on the lane signals")
         #expect(result.hits.allSatisfy { $0.drawer == nil }, "no row loaded, so none carries a drawer")
@@ -73,7 +73,7 @@ extension RecallLateHydrationAgreementTests {
         let ids = try await needleEstate(kit, handle)
         await kit._inject(hybridGetDrawersError: GeniusLocusKitError.recallLaneUnavailable(.corpus))
         let result = try await kit.recall(handle, request(
-            mode: .hybrid, scoring: .raw, level: .full, limit: 1, query: "needle"))
+            mode: .hybrid, scoring: .raw, level: .full, limit: 1, query: "needle"), now: Self.t0.addingTimeInterval(3_600))
         #expect(result.degradedStages.contains("hybrid.getDrawers"))
         let hits = labelled(result, ids)
         #expect(hits.map(\.0) == ["d0"])
@@ -90,7 +90,7 @@ extension RecallLateHydrationAgreementTests {
         let ids = try await needleEstate(kit, handle)
         await kit._inject(corpusOnlyGetDrawersError: GeniusLocusKitError.recallLaneUnavailable(.corpus))
         let result = try await kit.recall(handle, request(
-            mode: .corpusOnly, scoring: .raw, level: .full, limit: 1, query: "needle"))
+            mode: .corpusOnly, scoring: .raw, level: .full, limit: 1, query: "needle"), now: Self.t0.addingTimeInterval(3_600))
         #expect(result.degradedStages.contains("corpusOnly.getDrawers"))
         #expect(labelled(result, ids).map(\.0) == ["d0"])
         #expect(result.hits.first?.drawer == nil)
@@ -125,7 +125,7 @@ extension RecallLateHydrationAgreementTests {
         await kit.registerVectorStore(vectorStore, for: handle)
         for mode in [GLKRecallMode.corpusOnly, .hybrid] {
             let result = try await kit.recall(handle, request(
-                mode: mode, scoring: .raw, level: .full, limit: 10, query: "queryword"))
+                mode: mode, scoring: .raw, level: .full, limit: 10, query: "queryword"), now: Self.t0.addingTimeInterval(3_600))
             #expect(labelled(result, ids).map(\.0) == ["d0", "d1"] + (10...17).map { "d\($0)" }, "\(mode)")
         }
     }
@@ -150,7 +150,7 @@ extension RecallLateHydrationAgreementTests {
                 frame: RecallFrame(filterChain: [.unconfirmed, .contentMatches("good")], hydrationLevel: .full,
                                    ordering: .byEventTimeDesc),
                 mode: mode, scoring: .raw, limit: 2, fallback: .allowDegraded,
-                queryText: "needle", origin: .internal))
+                queryText: "needle", origin: .internal), now: Self.t0.addingTimeInterval(3_600))
             return labelled(result, ids).map(\.0)
         }
         // Hybrid takes the top two of the fused lists, then drops the row the

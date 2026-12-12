@@ -103,7 +103,7 @@ extension GLK_COW_02_DisqualifyTests {
         let branch = try await kit.glkDeriveBranch(name: "dq4-branch", from: handle, now: Self.writeInstant)
         try await branch.disqualify(reason: lossReason)
 
-        try await branch.discard()
+        try await branch.discard(now: Self.writeInstant)
 
         #expect(branch.status == .discarded)
         #expect(!branch.isDisqualified)

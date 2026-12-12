@@ -9,6 +9,8 @@ use crate::{EstateCoordinator, EstateHandle};
 impl EstateCoordinator {
     /// Query the existing FP32 RI lane independently of fused recall. Source
     /// access and current-basis coverage are enforced before candidate ranking.
+    /// `_now` is unused: the read reads no wall clock and writes no trace row,
+    /// so the instant has no sink; it stays in the signature by the Rust port's explicit-instant convention.
     pub fn query_signal(&self, handle: &EstateHandle, request: SignalReadRequest, _now: i64)
         -> Result<SignalReadResult, SignalReadError> {
         use corpus_kit::FloatLaneOutcome;

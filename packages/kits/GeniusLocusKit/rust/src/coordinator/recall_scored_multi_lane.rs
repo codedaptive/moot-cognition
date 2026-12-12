@@ -1,14 +1,17 @@
-//! `EstateCoordinator::recall_scored_multi_lane`: The Hybrid and CorpusOnly recall: the locus
-//! (Hybrid only), BM25 and Hamming lanes, fused by the lane-list formula (the ordered list merge
-//! under `raw`, the Ranker otherwise).
-//! Over 150 lines: one method; splitting it would be a logic edit, outside this mechanical conversion.
+//! `EstateCoordinator::recall_scored_multi_lane`: The Hybrid recall (with or without a corpus) and
+//! the CorpusOnly recall with a corpus: the locus (Hybrid only), BM25 and Hamming lanes, fused by
+//! the lane-list formula (the ordered list merge under `raw`, the Ranker otherwise).
+//! Over 150 lines: one method whose lanes share mutable state (the drawer index, the degraded
+//! stages, the lexical scope); splitting it means threading that state through new signatures.
 
 use super::*;
 
 impl EstateCoordinator {
-    /// The Hybrid and CorpusOnly recall: the locus (Hybrid only), BM25 and
-    /// Hamming lanes, fused by the lane-list formula (the ordered list merge
-    /// under `raw`, the Ranker otherwise). Union-best recalls run
+    /// The Hybrid recall (with or without a corpus) and the CorpusOnly recall
+    /// with a corpus: the locus (Hybrid only), BM25 and Hamming lanes, fused
+    /// by the lane-list formula (the ordered list merge under `raw`, the
+    /// Ranker otherwise). CorpusOnly with no corpus runs
+    /// `recall_scored_corpus_only_without_corpus`; union-best recalls run
     /// `recall_union_best`.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn recall_scored_multi_lane(
@@ -48,32 +51,10 @@ impl EstateCoordinator {
         // Accumulates stage IDs for any lane that degraded (i.e. threw and was
         // recovered rather than propagated).
         let mut degraded_stages: Vec<String> = vec![];
-        let has_corpus = corpus.is_some();
-        let has_vector = vector.is_some();
-
-        // When no corpus or vector store is registered, the multi-lane path has
-        // no corpus/vector signal. Handle the two distinct cases:
-        //
-        //   CorpusOnly + FailClosed — the request explicitly asked for a corpus/vector
-        //   lane and forbade degraded fallback. Return an error rather than silently
-        //   leaking locus hits that the caller did not request and may not be authorised
-        //   to see through this path.
-        //
-        //   Hybrid and CorpusOnly otherwise: fall back to rank-normalised
-        //   locus-only scoring (`recall_scored_locus_ranked`).
-        if !has_corpus && !has_vector {
-            use crate::recall::RecallFallbackPolicy;
-            if request.mode == GLKRecallMode::CorpusOnly
-                && request.fallback == RecallFallbackPolicy::FailClosed
-            {
-                return Err(VerbDispatchError::RecallLaneUnavailable {
-                    reason: "CorpusOnly recall requested with failClosed policy but \
-                             no Corpus or VectorStore is registered for this estate; \
-                             open the estate with a corpus backend or use AllowDegraded".into(),
-                });
-            }
-            return Self::recall_scored_locus_ranked(estate, request, plan, now);
-        }
+        // Hybrid with no corpus registered runs this path with the locus lane
+        // alone: the BM25 lane and both vector lanes need the corpus, so their
+        // lists stay empty, and the locus list is fused under the Shape's locus
+        // weight like any other lane (Swift recallHybrid).
 
         // --- Lane 1: Locus (active for Hybrid; skipped for CorpusOnly) ---
         // Rank-normalised: score = (frontier_k - rank) / frontier_k.
@@ -95,14 +76,14 @@ impl EstateCoordinator {
         let mut drawer_index: HashMap<String, Drawer>;
 
         let include_locus = request.mode == GLKRecallMode::Hybrid;
-        // A request that carries a question gets no candidates from the locus
-        // lane and no locus vote: time is data on the row, never a weight or a
-        // supply. The locus read still runs for the frame's
-        // scope and hydration; only its ranked list is dropped.
-        // Only when a lane exists to judge the question: with no corpus
-        // registered the frame's rows, by event time, are the only answer.
-        let has_query_intent = corpus.is_some()
-            && request.query_text.as_deref().map_or(false, |t| !t.is_empty());
+        // A request that carries a question (query text with a corpus to judge
+        // it) gets no candidates from the locus lane and no locus vote: time is
+        // data on the row, never a weight or a supply. The locus read still
+        // runs for the frame's scope and hydration; only its ranked list is
+        // dropped. With no corpus registered nothing judges the query, so the
+        // locus list stands (Swift recallHybrid's `hybridHasQuestion`).
+        let has_query_intent =
+            corpus.is_some() && request.query_text.as_deref().is_some_and(|t| !t.is_empty());
 
         let mut withheld_by_sensitivity;
         if include_locus {
@@ -170,8 +151,10 @@ impl EstateCoordinator {
         // (the sketch compilation point) and carry it through to GLKRecallResult.
         // Callers (CognitionKit's PreciseRecall, TemporalRecall) read the anchor
         // off the result — they MUST NOT call query_anchor a second time.
-        // None when the query is empty or unanchorable (both fields empty).
-        let query_lattice_anchor: Option<(String, String)> = if !query_str.is_empty() {
+        // None when no corpus is registered (the sketch is compiled only under
+        // a corpus, Swift's `hybridSketch?.latticeAnchor`), or when the query
+        // is empty or unanchorable (both fields empty).
+        let query_lattice_anchor: Option<(String, String)> = if corpus.is_some() && !query_str.is_empty() {
             let (udc, qid) = crate::brain::enrichment_stage::query_anchor(&query_str);
             if udc.is_empty() && qid.is_empty() { None } else { Some((udc, qid)) }
         } else {
@@ -334,8 +317,12 @@ impl EstateCoordinator {
         // read names `corpus.tombstones` and leaves lane B empty, because its
         // candidates cannot be filtered. A vector-store failure leaves lane B empty
         // and names no stage.
+        //
+        // Lane B runs only with a registered corpus beside the vector store and
+        // a non-empty query, as Swift's fingerprint lane reads the hybridSketch
+        // compiled under the corpus.
         if !query_str.is_empty() {
-            if let Some(ref vs) = vector {
+            if let (Some(_), Some(ref vs)) = (&corpus, &vector) {
                 use substrate_ml::distillation_pipeline::DistillationPipeline;
                 let fp = DistillationPipeline::query_fingerprint(
                     &query_str,
@@ -766,7 +753,7 @@ impl EstateCoordinator {
                     let idx = hybrid_index[id];
                     let voter = hybrid_lanes.iter().any(|lane| {
                         hybrid_lane_weight(lane) != 0.0
-                            && hybrid_rows.lane_rank.get(*lane).map_or(false, |r| r[idx] > 0)
+                            && hybrid_rows.lane_rank.get(*lane).is_some_and(|r| r[idx] > 0)
                     });
                     if !voter { return None; }
                     hybrid_scores[idx]

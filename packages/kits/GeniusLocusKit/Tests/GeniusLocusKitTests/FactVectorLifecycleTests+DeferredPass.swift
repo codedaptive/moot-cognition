@@ -88,7 +88,7 @@ extension FactVectorLifecycleTests {
         // While the pass is held inside its first walk's encode, a later
         // import files a fact (straight into the store, so no inline encode
         // waits on the gate) and its tail asks for a pass.
-        try await kit.ensureKGStore(for: handle).addKGFact(KGFact(
+        try await kit.ensureKGStore(for: handle, now: Self.now).addKGFact(KGFact(
             id: "fact-a-second", subject: "second subject", predicate: "is owned by",
             object: "the beta team", sourceDrawerID: "", addedBy: "test", filedAt: Self.now))
         _ = try await kit.reindexMissingDeferred(handle: handle, now: Self.now)
@@ -185,7 +185,7 @@ extension FactVectorLifecycleTests {
                 estateName: "Fact Vector No-Corpus Estate", kind: .locusOnly,
                 zoomWindowLow: 1, zoomWindowHigh: 10,
                 frameworkProfile: "KnowledgeWork", syncMode: .none),
-            embeddingModels: [.deterministic])
+            embeddingModels: [.deterministic], now: Self.now)
         defer { Task { try? await kit.close(handle) } }
         #expect(await kit.corpusKits[handle] == nil, "precondition: no Corpus")
         await kit.registerVectorStore(store, for: handle)

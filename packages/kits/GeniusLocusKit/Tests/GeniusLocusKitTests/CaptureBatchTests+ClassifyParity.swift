@@ -97,13 +97,13 @@ extension CaptureBatchTests {
         let owner = OwnerCredentials(ownerIdentifier: "sqlite-batch-test")
         let config = EstateConfiguration(estateID: UUID(), backend: .sqlite(url: dbURL))
         let storage = try SQLiteStorage(configuration: config)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
         // Temp-dir SQLite counts as durable, so the backend-keyed default
         // would mint into the real login keychain — keep test identities in
         // memory.
         let handle = try await kit.open(
             storage: storage, owner: owner,
-            identityKeyStore: InMemoryEstateIdentityKeyStore())
+            identityKeyStore: InMemoryEstateIdentityKeyStore(), now: fixedReferenceTime)
         defer { Task { try? await kit.close(handle) } }
 
         let frames = (1...5).map { captureFrame("sqlite batch item \($0)") }

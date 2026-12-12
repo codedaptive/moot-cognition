@@ -56,8 +56,8 @@ struct CrossEstateFederationTests {
         let storage = InMemoryStorage(configuration: EstateConfiguration(
             estateID: UUID(), backend: .inMemory
         ))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        return try await kit.open(storage: storage, owner: owner, federate: true)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
+        return try await kit.open(storage: storage, owner: owner, federate: true, now: fixedReferenceTime)
     }
 
     /// Capture one tagged drawer into the estate addressed by `handle`.

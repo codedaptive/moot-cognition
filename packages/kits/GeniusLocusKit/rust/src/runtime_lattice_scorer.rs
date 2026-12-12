@@ -3,7 +3,7 @@ use lattice_lib::lattice_scoring::{LatticeScore, LatticeScoreCoverage, LatticeSc
     LatticeScoreKind, LatticeScoreRequest, LatticeScoreResult, LatticeScorer};
 use model_runtime_kit::{ClassificationRequest, ModelPackageDescriptor, ModelRuntimeManager,
     RuntimeLabel, RuntimePriority, RuntimeReserveRequest};
-use std::{collections::{BTreeMap, BTreeSet}, sync::Arc, time::{SystemTime, UNIX_EPOCH}};
+use std::{collections::{BTreeMap, BTreeSet}, sync::Arc};
 use uuid::Uuid;
 
 pub struct RuntimeLatticeScorer {
@@ -18,9 +18,6 @@ impl RuntimeLatticeScorer {
         Self { manager, descriptor, provider_recipe_id: provider_recipe_id.into(),
             task_recipe_id: task_recipe_id.into(), policy_profile_id: policy_profile_id.into(),
             owner_id: owner_id.into(), label_limit: label_limit.clamp(1, 14) }
-    }
-    fn now_millis() -> i64 {
-        SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis() as i64
     }
 }
 impl LatticeScorer for RuntimeLatticeScorer {
@@ -46,12 +43,12 @@ impl LatticeScorer for RuntimeLatticeScorer {
             || request.catalog.language != "en" || !self.descriptor.languages.contains("en") {
             return Ok(blank(LatticeScoreDisposition::Unsupported));
         }
-        if request.text.as_bytes().len() > self.input_limit() { return Ok(blank(LatticeScoreDisposition::Partial)); }
+        if request.text.len() > self.input_limit() { return Ok(blank(LatticeScoreDisposition::Partial)); }
         if request.work_budget == 0 || request.keep == 0 || request.catalog.labels.is_empty() {
             return Err("invalid filing request".into());
         }
         self.manager.register(self.descriptor.clone()).map_err(|e|e.to_string())?;
-        let deadline = Self::now_millis() + 60_000;
+        let deadline = crate::now_ms::now_ms() + 60_000;
         let lease = self.manager.reserve(RuntimeReserveRequest { owner_id: self.owner_id.clone(),
             package_id: self.package_id().into(), priority: RuntimePriority::Background,
             request_bytes: 0, deadline_millis: deadline }).map_err(|e|e.to_string())?;

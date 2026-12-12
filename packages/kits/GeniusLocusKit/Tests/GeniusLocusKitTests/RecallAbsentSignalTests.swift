@@ -29,8 +29,8 @@ struct RecallAbsentSignalTests {
         let owner = OwnerCredentials(ownerIdentifier: "owner-absent-signal-\(UUID())")
         let config = EstateConfiguration(estateID: UUID(), backend: .inMemory)
         let storage = InMemoryStorage(configuration: config)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: Self.captureNow)
+        let handle = try await kit.open(storage: storage, owner: owner, now: Self.captureNow)
         let frame = CaptureFrame(
             content: content,
             channel: .typed,
@@ -64,7 +64,7 @@ struct RecallAbsentSignalTests {
             fallback: .failClosed,
             origin: .internal
         )
-        let result = try await kit.recall(handle, request)
+        let result = try await kit.recall(handle, request, now: Self.captureNow)
         // With no GraphCache registered, every hit's graph score must be 0.0.
         // The absent-sentinel logic in normalizeFinals leaves all-zero columns
         // at 0.0 rather than normalising to 0.5.
@@ -114,7 +114,7 @@ struct RecallAbsentSignalTests {
             fallback: .failClosed,
             origin: .internal
         )
-        let result = try await kit.recall(handle, request)
+        let result = try await kit.recall(handle, request, now: Self.captureNow.addingTimeInterval(1))
         // normalizeFinals sets measured-uniform columns to 0.5.
         #expect(!result.hits.isEmpty, "unionBest must return hits when drawers are captured")
         let allGraphHalf = result.hits.allSatisfy { abs($0.score.graph - 0.5) < 1e-6 }

@@ -1,21 +1,22 @@
 // MaintenanceDaemon.swift
 // Over 150 lines: the actor's methods read and write its private stored state, so they stay in the actor's file (S-551 item 4).
 //
-// The maintenance daemon (NEURONKIT_SPEC § 3.2). An always-on autonomic
+// The maintenance daemon (NEURONKIT_SPEC § 5 B-4a). An always-on autonomic
 // process that scans substrate state for health violations and PROPOSES
 // remediation, never remediating directly. It sits alongside the
-// dreaming daemon (§ 3.1) as a second background `actor` and is built on
+// dreaming daemon (NEURONKIT_SPEC § 12) as a second background `actor` and is built on
 // the exact same seam architecture: injected reader / sink / policy-store
 // seams, actor-isolated mutable state, an injectable clock (`now` passed
 // in, never read from the system clock), and idempotent proposal emission
 // across cycles.
 //
-// ── What one cycle does (§ 3.2 + § 3.5) ──────────────────────────────
+// ── What one cycle does (§ 4 I-3, § 5 B-4a) ──────────────────────────
 //   0. Audit-chain monitor: re-verify the unified audit log on its own
 //      cadence via the live `AuditChainVerifier`; on a break, propose an
 //      audit-integrity remediation.
-//   1. Forbidden-combination scan (invariant I-3): every active drawer
-//      that is secret AND public is proposed as a discipline violation.
+//   1. Forbidden-combination scan (invariant I-3): every live Cluster-A
+//      drawer in the estate that is secret AND public is proposed as a
+//      discipline violation.
 //   2. Decay-candidate scan.
 //   3. Tombstone/expunge-candidate scan.
 //   4. byReference-validity scan.
@@ -153,10 +154,10 @@ public actor MaintenanceDaemon {
         self.anchorLookup = anchorLookup
     }
 
-    // MARK: - Policy registration (§ 3.2 registration API)
+    // MARK: - Policy registration
 
     /// Register the maintenance health-scan parameters and persist them
-    /// to the manifest seam. Spec defaults match NEURONKIT_SPEC § 3.2.
+    /// to the manifest seam. Defaults match `MaintenancePolicy`'s.
     public func registerMaintenancePolicy(
         tickIntervalMs: Int = 300_000,
         auditCheckIntervalMs: Int = 300_000,
@@ -216,7 +217,7 @@ public actor MaintenanceDaemon {
     // MARK: - Tick driving
 
     /// Run one cycle iff the configured tick interval has elapsed since
-    /// the last cycle (the autonomic timer path, § 3.2). Returns the
+    /// the last cycle (the autonomic timer path, § 5 B-4a). Returns the
     /// cycle report when it fires, or `nil` when the interval has not yet
     /// elapsed. The caller advances `now` from its own clock; the daemon
     /// performs no sleeping. The first pump (no prior tick) always fires.
@@ -239,7 +240,7 @@ public actor MaintenanceDaemon {
     }
 
     /// Run one maintenance cycle on demand, regardless of the timer
-    /// (§ 3.2 `triggerMaintenanceCycle()`). `now` is explicit for
+    /// (§ 5 B-4a `triggerMaintenanceCycle`). `now` is explicit for
     /// determinism. The spec's no-argument signature cannot satisfy the rule
     /// against reading the system clock inside an engine.
     @discardableResult
@@ -251,10 +252,11 @@ public actor MaintenanceDaemon {
     /// categories only. The standing signals call this with one category
     /// each (`maintenance-daemon` → `.tombstone`, `decay-sweep` → `.decay`,
     /// `by-reference-validity` → `.byReference`) so every category runs on
-    /// its own signal cadence. An unselected category reads no seam and
-    /// contributes no candidates; the audit-chain monitor, the
-    /// forbidden-combination scan (invariant I-3), the QID-pending retry
-    /// and the diary entry run on every call.
+    /// its own signal cadence. An unselected category contributes no
+    /// candidates, and the tombstone and byReference seams are read only
+    /// when selected; the audit-chain monitor, the forbidden-combination
+    /// scan (invariant I-3), the QID-pending retry, the diary entry and the
+    /// two active-drawer reads run on every call.
     @discardableResult
     public func triggerMaintenanceCycle(
         now: Date, categories: MaintenanceCategories
@@ -262,12 +264,12 @@ public actor MaintenanceDaemon {
         try await runCycle(now: now, categories: categories)
     }
 
-    // MARK: - The cycle (§ 3.2 + § 3.5)
+    // MARK: - The cycle (§ 4 I-3, § 5 B-4a)
 
     private func runCycle(
         now: Date, categories: MaintenanceCategories
     ) async throws -> MaintenanceCycleReport {
-        // ── Step 0: audit-chain integrity monitor (§ 3.5) ──────────────
+        // ── Step 0: audit-chain integrity monitor (§ 9 C-4) ────────────
         // Verify on the audit-check cadence, tracked independently of the
         // scan tick so a slow full-chain verification need not run every
         // tick. First run always checks (lastAuditCheckAt == nil). The
@@ -304,14 +306,15 @@ public actor MaintenanceDaemon {
         // age subtractions and the I-3 secret-AND-public bitmap read (on the
         // substrate `Drawer` type) stay here; the THRESHOLDS, KEY FORMATS,
         // SCAN ORDER, and B-4 dedup all live in the core.
-        // The active corpus (all of Cluster A, accepted included) is read
-        // once per cycle, on every call: the forbidden-combination scan and
-        // the Step 5.9 node-invariant check both use this read.
+        // Two active-corpus reads (all of Cluster A, accepted included) run on
+        // every call: the I-3 scan reads the whole estate (B-4a); the bounded
+        // `active` read feeds the decay scan and the Step 5.9 check.
+        let forbiddenDrawerIDs = try await reader.allActiveDrawers()
+            .filter(Self.isForbiddenCombination).map(\.id)
         let active = try await reader.activeDrawers()
-        let forbiddenDrawerIDs = active.filter(Self.isForbiddenCombination).map(\.id)
-        // Only the selected categories read their seam; an unselected
-        // category hands the core an empty input so it neither scans nor
-        // emits (each maintenance-family standing signal selects exactly one).
+        // An unselected category hands the core an empty input so it neither
+        // scans nor emits; the tombstone and byReference seams are read only
+        // when selected (each maintenance-family standing signal selects one).
         let agedActive: [MaintenanceDecision.AgedRow]
         if categories.contains(.decay) {
             // Accepted drawers are left out of the age-based decay scan. An accepted
@@ -531,7 +534,7 @@ public actor MaintenanceDaemon {
         //
         //   I-NT-3 (partial): every drawer must have a non-empty parentNodeId.
         var nodeInvariantViolations = 0
-        // Step 5.9 uses the cycle's one active-corpus read (above the core call).
+        // Step 5.9 uses the cycle's bounded `active` read (above the core call).
         for drawer in active {
             if drawer.parentNodeId.isEmpty {
                 nodeInvariantViolations += 1
@@ -568,7 +571,7 @@ public actor MaintenanceDaemon {
             filedAt: now,
             embeddingModelID: ""
         )
-        try await sink.recordCycleDiary(entry)
+        try await sink.recordCycleDiary(entry, now: now)
 
         lastTickAt = now
 

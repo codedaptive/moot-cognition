@@ -170,15 +170,18 @@ impl Fixture {
             .map(|d| d.key.clone())
             .unwrap_or_else(|| id.to_string())
     }
+    /// The fixture instant `offset` seconds after `base_time` (epoch seconds), in
+    /// epoch milliseconds: the unit of the estate's clocks and drawer times.
     pub(super) fn time(&self, offset: i64) -> i64 {
-        self.base_time + offset
+        (self.base_time + offset) * 1000
     }
     pub(super) fn unit(&self, keys: &[String]) -> ComposedUnit {
         ComposedUnit::new(
             keys.iter()
                 .map(|k| {
                     let d = self.drawer(k);
-                    ComposedRow { id: d.id.clone(), event_time: self.time(d.offset), wing: d.wing.clone(), room: d.room.clone() }
+                    // ComposedRow.event_time is epoch seconds.
+                    ComposedRow { id: d.id.clone(), event_time: self.base_time + d.offset, wing: d.wing.clone(), room: d.room.clone() }
                 })
                 .collect(),
         )

@@ -48,18 +48,12 @@ import EngramLib
 import Foundation
 import QueueKit
 import SubstrateTypes
-import MootProductIdentity
 import LocusKit
-import OSLog
 import SubstrateML
 
 // MARK: - Anomaly flag sweep
 
 extension GeniusLocusKit {
-    /// Logger for the anomaly-flag sweep, fleet-standard subsystem + category.
-    static var anomalyLog: Logger {
-        Logger(subsystem: MootProductIdentity.Logging.subsystem, category: "GeniusLocusKit")
-    }
 
     // MARK: Whole-estate form
 
@@ -97,7 +91,7 @@ extension GeniusLocusKit {
                                                     threshold: threshold, whole: true, now: now)
             }
         }
-        Self.anomalyLog.debug(
+        GLKLog.kit.debug(
             "anomalyFlagSweep: \(changed, privacy: .public) drawer(s) updated")
         return changed
     }

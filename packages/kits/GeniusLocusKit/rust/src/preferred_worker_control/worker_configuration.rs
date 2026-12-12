@@ -26,12 +26,13 @@ impl EstateCoordinator {
         if configuration.local_device_id.is_empty() || configuration.authorized_scope_ref.is_empty() || !configuration.policy.is_valid() {return Err("empty worker identity or scope".into());}
         // The device id is every envelope's `producerDeviceId`.
         crate::derivations::require_ascii_setting(&configuration.local_device_id,"localDeviceId").map_err(|e|format!("{e:?}"))?;
-        self.preferred_worker_configurations.insert(handle.clone(),configuration);
+        self.preferred_worker_configurations.insert(*handle,configuration);
         self.duty_batch_ran(handle,crate::brain::duty_queue::DutyKind::FactExtraction);
         self.duty_batch_ran(handle,crate::brain::duty_queue::DutyKind::LatticeScore); Ok(())
     }
     pub fn preferred_worker_context(&self,handle:&EstateHandle,task_id:&str)->Result<Option<PreferredWorkerContext>,String> {
         let Some(configuration)=self.preferred_worker_configurations.get(handle).cloned() else {return Ok(None)};
+        self.estate_for(handle).map_err(|_|"estate not open".to_string())?;
         let storage=self.storages.get(handle).cloned().ok_or("estate not open")?;
         let over=self.worker_preference_table(handle)?
             .setting(&format!("{}{}.{task_id}",EstateSettingKeys::DEVICE_EXECUTION_PREFIX,configuration.local_device_id)).map_err(|e|format!("{e:?}"))?;

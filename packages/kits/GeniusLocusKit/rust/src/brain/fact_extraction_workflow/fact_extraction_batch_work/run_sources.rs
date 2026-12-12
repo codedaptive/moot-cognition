@@ -1,8 +1,6 @@
 // `FactExtractionBatchWork::run_sources`: the per-source extraction loop. Over
 // 150 lines: it is one function, and cutting it would be a logic edit.
 
-use std::time::Instant;
-
 use fact_extraction_kit::{
     next_fact_source_chunk, FactExtractionError as Error, FactExtractionOutcome as Outcome,
     FactExtractionRequest, FactGroundingValidator,
@@ -11,7 +9,7 @@ use locus_kit::drawer_operational::ContentKind;
 use locus_kit::kg_fact::KGFact;
 
 use super::FactExtractionBatchWork;
-use crate::brain::fact_extraction_workflow::{failure, stamp, stream, work_id, Progress, RestartScope};
+use crate::brain::fact_extraction_workflow::{failure, sequenced_stamp, stream, work_id, Progress, RestartScope};
 use crate::brain::fact_extraction_duty::{
     candidate_semantic_key, distilled_fact_id, extraction_metadata, source_digest,
     FactExtractionBatchResult,
@@ -24,10 +22,10 @@ impl FactExtractionBatchWork {
             scanned_sources: self.drawers.len(),
             ..Default::default()
         };
-        let started = Instant::now();
-        for drawer in &self.drawers {
+        let now = self.now;
+        for (index, drawer) in self.drawers.iter().enumerate() {
             self.check_cancellation()?;
-            let now = self.now + started.elapsed().as_millis() as i64;
+            let checkpoint_stamp = sequenced_stamp(now, i32::try_from(index).unwrap_or(i32::MAX));
             let epoch = now as f64 / 1000.0;
             let upgrade=self.upgrades.get(&drawer.id);
             if let Some(ticket)=upgrade {if !self.upgrade_still_consented(ticket)? {report.deferred_sources+=1;continue}}
@@ -53,7 +51,7 @@ impl FactExtractionBatchWork {
             // tickets are left to the upgrade path above.
             if upgrade.is_none() && !drawer.are_facts_extracted() && self.peer_result_settles(drawer) {
                 if self.estate
-                    .mark_fact_extraction_settled(&drawer.id, &drawer.content, &self.recipe_id)
+                    .mark_fact_extraction_settled_at(&drawer.id, &drawer.content, &self.recipe_id, now)
                     .map_err(failure)? == Some(1)
                 {
                     report.made_progress = true;
@@ -167,13 +165,12 @@ impl FactExtractionBatchWork {
                 // died between the checkpoint and the mark, is settled now, so it leaves the
                 // debt instead of being re-read by every batch. Idempotent: Some(0) when the
                 // bit is set.
-                if upgrade.is_none() && state.outcome == Outcome::Rejected && !drawer.are_facts_extracted() {
-                    if self.estate
-                        .mark_fact_extraction_rejected(&drawer.id, &drawer.content, &self.recipe_id)
+                if upgrade.is_none() && state.outcome == Outcome::Rejected && !drawer.are_facts_extracted()
+                    && self.estate
+                        .mark_fact_extraction_rejected_at(&drawer.id, &drawer.content, &self.recipe_id, now)
                         .map_err(failure)? == Some(1)
-                    {
-                        report.made_progress = true;
-                    }
+                {
+                    report.made_progress = true;
                 }
                 report.deferred_sources += 1;
                 continue;
@@ -188,14 +185,14 @@ impl FactExtractionBatchWork {
                 if choice.execution!=crate::preferred_worker::WorkerExecution::Local {
                     state.reason=choice.reason.into();
                     let payload=serde_json::to_vec(&state).map_err(failure)?;
-                    self.checkpoints.compare_and_swap(&id,&stream(),previous.as_deref(),&payload,stamp(now)).map_err(failure)?;
+                    self.checkpoints.compare_and_swap(&id,&stream(),previous.as_deref(),&payload,checkpoint_stamp).map_err(failure)?;
                     report.deferred_sources+=1; continue;
                 }
             }
             let admission=self.resource_eligibility();
             if !admission.runnable() {
                 state.reason=admission.reason.into();
-                self.checkpoints.compare_and_swap(&id,&stream(),previous.as_deref(),&serde_json::to_vec(&state).map_err(failure)?,stamp(now)).map_err(failure)?;
+                self.checkpoints.compare_and_swap(&id,&stream(),previous.as_deref(),&serde_json::to_vec(&state).map_err(failure)?,checkpoint_stamp).map_err(failure)?;
                 report.deferred_sources+=1;continue;
             }
             state.lease_token = uuid::Uuid::new_v4().to_string();
@@ -203,7 +200,7 @@ impl FactExtractionBatchWork {
             let claim = serde_json::to_vec(&state).map_err(failure)?;
             if !self
                 .checkpoints
-                .compare_and_swap(&id, &stream(), previous.as_deref(), &claim, stamp(now))
+                .compare_and_swap(&id, &stream(), previous.as_deref(), &claim, checkpoint_stamp)
                 .map_err(failure)?
             {
                 report.skipped_sources += 1;
@@ -398,7 +395,7 @@ impl FactExtractionBatchWork {
             let staged = serde_json::to_vec(&state).map_err(failure)?;
             if !self
                 .checkpoints
-                .compare_and_swap(&id, &stream(), Some(&claim), &staged, stamp(now))
+                .compare_and_swap(&id, &stream(), Some(&claim), &staged, checkpoint_stamp)
                 .map_err(failure)?
             {
                 report.skipped_sources += 1;
@@ -425,7 +422,7 @@ impl FactExtractionBatchWork {
                 // together and the row leaves the debt. The reason stays in
                 // the checkpoint row as the analysis corpus.
                 self.estate
-                    .mark_fact_extraction_rejected(&drawer.id, &drawer.content, &self.recipe_id)
+                    .mark_fact_extraction_rejected_at(&drawer.id, &drawer.content, &self.recipe_id, now)
                     .map_err(failure)?;
             }
             if state.ready_to_publish && state.outcome == Outcome::Partial {
@@ -498,11 +495,8 @@ impl FactExtractionBatchWork {
                         // attempt does (30 s doubling, capped at an hour), so
                         // its model spend stays bounded.
                         if refusals>1 { state.next_attempt_at=epoch+(30.0*2f64.powi((refusals-2).min(7) as i32)).min(3600.0); }
-                        // A lost swap means another writer moved the
-                        // checkpoint; its state stands and this source counts
-                        // as skipped.
                         if let Some(hook)=&self.before_refusal_reset { hook(&drawer.id); }
-                        if !self.checkpoints.compare_and_swap(&id,&stream(),Some(&staged),&serde_json::to_vec(&state).map_err(failure)?,stamp(now)).map_err(failure)? {
+                        if !self.checkpoints.compare_and_swap(&id,&stream(),Some(&staged),&serde_json::to_vec(&state).map_err(failure)?,checkpoint_stamp).map_err(failure)? {
                             report.skipped_sources+=1; continue;
                         }
                         report.refused_sources += 1;
@@ -519,7 +513,7 @@ impl FactExtractionBatchWork {
                         state.partial_passes+=1;state.ready_to_publish=false;state.next_start=0;state.next_start_utf8_byte=0;
                         state.reason="grounded partial facts saved; missing relations remain; bounded recipe retry".into();
                         state.next_attempt_at=epoch+300.0;
-                        self.checkpoints.compare_and_swap(&id,&stream(),Some(&staged),&serde_json::to_vec(&state).map_err(failure)?,stamp(now)).map_err(failure)?;
+                        self.checkpoints.compare_and_swap(&id,&stream(),Some(&staged),&serde_json::to_vec(&state).map_err(failure)?,checkpoint_stamp).map_err(failure)?;
                         continue;
                     }
                     report.completed_sources += 1;
@@ -539,7 +533,7 @@ impl FactExtractionBatchWork {
                             &stream(),
                             Some(&staged),
                             &serde_json::to_vec(&state).map_err(failure)?,
-                            stamp(now),
+                            checkpoint_stamp,
                         )
                         .map_err(failure)?;
                 } else {

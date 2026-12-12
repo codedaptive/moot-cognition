@@ -7,7 +7,6 @@
 
 import Foundation
 import CorpusKit
-import OSLog
 
 extension GeniusLocusKit {
 
@@ -30,7 +29,7 @@ extension GeniusLocusKit {
         let unit = encoderComputeUnits.unit(for: .bulk), maker = testBulkSpanEncoderMaker
         let directory = modelDirectoryResolver.encoderModelDirectory(for: spec.modelID)
         guard maker != nil || directory != nil else {
-            Self.encoderLog.warning(
+            GLKLog.kit.warning(
                 "encoder: \(spec.modelID, privacy: .public) bulk lane on \(unit.rawValue, privacy: .public) unavailable (no model directory) (estate: \(handle.estateUUID, privacy: .public))"
             )
             return nil
@@ -47,7 +46,7 @@ extension GeniusLocusKit {
                 for: handle, spec: spec, unit: unit, step: "bulk lane load", directory: directory,
                 batch: batch, openGeneration: openGeneration, maker: maker) else { return nil }
             let placement = await encoder.computePlacement()?.description ?? "default"
-            Self.encoderLog.notice(
+            GLKLog.kit.notice(
                 "encoder: \(spec.modelID, privacy: .public) bulk lane requested \(unit.rawValue, privacy: .public), loaded on \(placement, privacy: .public) (estate: \(handle.estateUUID, privacy: .public))"
             )
             return self.watchedSpanEncoder(encoder, for: handle, openGeneration: openGeneration)

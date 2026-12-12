@@ -15,7 +15,7 @@ fn dark_lane_default_sweep_refuses_and_lane_absent() {
     let err = coord.subject_backfill_sweep(&handle, 10, NOW);
     assert!(err.is_err(), "sweep must refuse while the lane is dark");
     // …and the drain lane does not render (barrier safety).
-    let drains = coord.drain_statuses(&handle).expect("drain_statuses");
+    let drains = coord.drain_statuses_at(&handle, NOW).expect("drain_statuses");
     assert!(
         !drains.iter().any(|d| d.name == DrainStatus::SUBJECT_BACKFILL_NAME),
         "subject_backfill lane must not render without a rider: {drains:?}"
@@ -34,7 +34,7 @@ fn fact_extraction_lane_reports_row_debt_without_an_extractor() {
         genius_locus_kit::EstatePreferenceValue::On, NOW).unwrap();
 
     // Empty estate: lane present, nothing owed, idle.
-    let empty = coord.drain_statuses(&handle).expect("drain_statuses");
+    let empty = coord.drain_statuses_at(&handle, NOW).expect("drain_statuses");
     let empty_lane = empty
         .iter()
         .find(|d| d.name == DrainStatus::FACT_EXTRACTION_NAME)
@@ -49,7 +49,7 @@ fn fact_extraction_lane_reports_row_debt_without_an_extractor() {
         let estate = coord.estate_for(&handle).unwrap();
         assert_eq!(estate.count_fact_extraction_debt().unwrap(), 2);
     }
-    let drains = coord.drain_statuses(&handle).expect("drain_statuses");
+    let drains = coord.drain_statuses_at(&handle, NOW).expect("drain_statuses");
     let lane = drains
         .iter()
         .find(|d| d.name == DrainStatus::FACT_EXTRACTION_NAME)
@@ -67,7 +67,7 @@ fn fact_extraction_lane_reports_row_debt_without_an_extractor() {
     );
 }
 
-/// The derived-signal lanes of `drain_statuses`: rendered while a Corpus is
+/// The derived-signal lanes of `drain_statuses_at`: rendered while a Corpus is
 /// registered, absent on a bare estate, idle when nothing is owed, and never a
 /// reason for `encode_settled` to read false. Twin of Swift
 /// `lanesRenderWithCorpusOnly`.
@@ -76,14 +76,14 @@ fn derived_signal_lanes_render_with_a_corpus_only() {
     const LANES: [&str; 4] = [DrainStatus::RETRAIN_BASIS_NAME, DrainStatus::WING_LEXICON_NAME,
         DrainStatus::ROOM_TOPICS_NAME, DrainStatus::LATTICE_SCORE_NAME];
     let (mut coord, handle) = open_estate();
-    let bare: Vec<String> = coord.drain_statuses(&handle).expect("drain_statuses").into_iter().map(|d| d.name).collect();
+    let bare: Vec<String> = coord.drain_statuses_at(&handle, NOW).expect("drain_statuses").into_iter().map(|d| d.name).collect();
     for name in LANES {
         assert!(!bare.iter().any(|n| n == name), "{name} must not render without a corpus");
     }
     let corpus = crate::attached_corpus::attached_corpus(&coord, &handle, vec![EmbeddingModelConfig::Deterministic]);
     coord.register_vector_store(&handle, corpus.shared_vector_store());
     crate::attached_corpus::register_attached(&mut coord, &handle, corpus);
-    let drains = coord.drain_statuses(&handle).expect("drain_statuses");
+    let drains = coord.drain_statuses_at(&handle, NOW).expect("drain_statuses");
     for name in LANES {
         let lane = drains.iter().find(|d| d.name == name).unwrap_or_else(|| panic!("{name} lane must render with a corpus"));
         assert_eq!(lane.pending, 0, "{name} owes nothing on an empty estate");

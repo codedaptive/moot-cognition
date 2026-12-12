@@ -14,7 +14,8 @@ import GeniusLocusKitTestSupport
 // MARK: - Capturing sink
 
 /// A StatsSink that records every received StatSample, for the GLKTelemetrySuite
-/// sections (GeniusLocusKitTelemetryTests.swift's suite and its +<Section> pieces).
+/// sections (GeniusLocusKitTelemetryTests.swift's suite and its +<Section> pieces)
+/// and for DegradationCounterGateTests.swift.
 /// Thread-safe via NSLock.
 final class CapturingSink: StatsSink, @unchecked Sendable {
     private let lock = NSLock()
@@ -37,6 +38,11 @@ final class CapturingSink: StatsSink, @unchecked Sendable {
             if case let .metric(n, _, _, _) = $0 { return n == name }
             return false
         }
+    }
+
+    /// Number of metric samples with the given name.
+    func count(name: String) -> Int {
+        metrics(named: name).count
     }
 
     /// Metric samples with the given name tagged with `estateID`. The sink

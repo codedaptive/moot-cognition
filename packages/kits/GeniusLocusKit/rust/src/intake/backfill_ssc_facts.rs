@@ -19,7 +19,10 @@ impl EstateCoordinator {
     /// caller's signal to rebuild the index (`reindex_corpus`). The facts are
     /// a pure function of content and are computed with a bounded fan-out per
     /// page; the writes are per-row updates.
-    pub fn backfill_ssc_facts(&self, handle: &EstateHandle) -> Result<usize, VerbDispatchError> {
+    ///
+    /// `now_ms` is the instant (epoch milliseconds) every facts write in the
+    /// pass is stamped with.
+    pub fn backfill_ssc_facts(&self, handle: &EstateHandle, now_ms: i64) -> Result<usize, VerbDispatchError> {
         // A recall's cached fetch never outlives this write.
         self.bump_recall_generation(handle);
         let estate = self.estate_for_verb(handle)?;
@@ -50,8 +53,8 @@ impl EstateCoordinator {
                 for (drawer, value) in chunk.iter().zip(facts.iter()) {
                     let Some(value) = value.as_deref() else { continue };
                     estate
-                        .set_ssc_facts(&drawer.id, Some(value))
-                        .map_err(|e| verb_fail(format!("backfill_ssc_facts: set_ssc_facts failed for {}: {e:?}", drawer.id)))?;
+                        .set_ssc_facts_at(&drawer.id, Some(value), now_ms)
+                        .map_err(|e| verb_fail(format!("backfill_ssc_facts: set_ssc_facts_at failed for {}: {e:?}", drawer.id)))?;
                     written += 1;
                 }
             }

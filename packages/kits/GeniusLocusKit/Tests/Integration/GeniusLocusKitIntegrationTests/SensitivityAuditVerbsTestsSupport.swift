@@ -14,8 +14,8 @@ extension SensitivityAuditVerbsTests {
         let kit = GeniusLocusKit()
         let owner = OwnerCredentials(ownerIdentifier: "sensitivity-audit-owner")
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: now)
+        let handle = try await kit.open(storage: storage, owner: owner, now: now)
         return (kit, handle)
     }
 }

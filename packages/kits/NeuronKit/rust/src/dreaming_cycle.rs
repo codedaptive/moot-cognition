@@ -1,5 +1,5 @@
-//! The dreaming daemon's per-cycle ORCHESTRATION (NEURONKIT_SPEC § 3.1
-//! steps 1-7) over seam traits. Where `dreaming_decision` owns the
+//! The dreaming daemon's per-cycle ORCHESTRATION (steps 1-7; NEURONKIT_SPEC
+//! § 12) over seam traits. Where `dreaming_decision` owns the
 //! DECISIONS, this module owns the SEQUENCE that wraps them: reduce reward
 //! per target (step 1), gather candidates + existing tunnels (steps 2, 5),
 //! delegate to `dreaming_decision::decide` (steps 3-6), send REM-ALPHA's
@@ -54,6 +54,9 @@ mod corpus_growth_probe;
 mod dreaming_error;
 mod display_for_dreaming_error;
 mod error_for_dreaming_error;
+mod dreaming_policy_load_error;
+mod display_for_dreaming_policy_load_error;
+mod error_for_dreaming_policy_load_error;
 mod in_memory_corpus_growth_probe;
 mod in_memory_corpus_growth_probe_impl;
 mod corpus_growth_probe_for_in_memory_corpus_growth_probe;
@@ -89,6 +92,7 @@ pub use recall_trace_retention_days::RECALL_TRACE_RETENTION_DAYS;
 pub use tunnel_key::tunnel_key;
 pub use corpus_growth_probe::CorpusGrowthProbe;
 pub use dreaming_error::DreamingError;
+pub use dreaming_policy_load_error::DreamingPolicyLoadError;
 pub use in_memory_corpus_growth_probe::InMemoryCorpusGrowthProbe;
 pub use auto_reindex_vocab_growth_fraction::AUTO_REINDEX_VOCAB_GROWTH_FRACTION;
 pub use auto_reindex_vocab_growth_floor::AUTO_REINDEX_VOCAB_GROWTH_FLOOR;
@@ -474,8 +478,8 @@ mod tests {
     #[test]
     fn ps1_in_memory_store_empty_then_round_trip() {
         let mut store = InMemoryDreamingPolicyStore::new(None);
-        // Empty store returns None.
-        assert!(store.load_policy().is_none(), "empty store returns None");
+        // Empty store try-loads Ok(None).
+        assert_eq!(store.try_load_policy(), Ok(None), "empty store try-loads Ok(None)");
         // Save a non-default policy; load returns it.
         let custom = DreamingPolicy {
             min_success_rate: 0.8,
@@ -486,8 +490,7 @@ mod tests {
             ..DreamingPolicy::default()
         };
         store.save_policy(custom);
-        let loaded = store.load_policy();
-        assert_eq!(loaded, Some(custom), "load returns saved policy");
+        assert_eq!(store.try_load_policy(), Ok(Some(custom)), "try-load returns saved policy");
     }
 
     // PS-2: Store seam lets a caller swap the policy a daemon uses. The new
@@ -507,7 +510,7 @@ mod tests {
         store.save_policy(strict);
         // Load it and verify the gate is strict.
         // 9 windows → coRecallCount(a,b)=9. Strict policy: min_attempts=100 → blocked.
-        let loaded = store.load_policy().unwrap_or_default();
+        let loaded = store.try_load_policy().unwrap().unwrap_or_default();
         let mut daemon = DreamingDaemon::new(loaded);
         let nine_windows: Vec<Vec<String>> = (0..9).map(|_| window(&["a", "b"])).collect();
         let reader1 = FakeReaderMut::new(
@@ -523,7 +526,7 @@ mod tests {
         // Swap to a lenient policy via the store.
         let lenient = DreamingPolicy::default(); // min_attempts = 3
         store.save_policy(lenient);
-        let loaded2 = store.load_policy().unwrap_or_default();
+        let loaded2 = store.try_load_policy().unwrap().unwrap_or_default();
         let mut daemon2 = DreamingDaemon::new(loaded2);
         // New reader — 9 fresh windows so coRecallCount starts at 0 for daemon2.
         let reader2 = FakeReaderMut::new(
@@ -640,7 +643,7 @@ mod tests {
 
     // BANDIT-1: a cycle wires the Thompson-Sampling bandit — it observes the
     // selected arm's reward and re-selects the trigger mode, so the bandit state
-    // advances each cycle (NEURONKIT_SPEC § 3.4).
+    // advances each cycle.
     #[test]
     fn bandit_1_cycle_observes_and_reselects() {
         let reader = FakeReaderMut::empty();
@@ -769,7 +772,7 @@ mod tests {
             ..DreamingPolicy::default()
         };
         store.save_policy(custom);
-        let loaded = store.load_policy().unwrap();
+        let loaded = store.try_load_policy().unwrap().unwrap();
         assert_eq!(loaded.event_observation_threshold, 7, "event_observation_threshold must round-trip");
     }
 

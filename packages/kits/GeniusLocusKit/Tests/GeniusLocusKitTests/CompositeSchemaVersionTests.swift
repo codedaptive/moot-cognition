@@ -13,6 +13,7 @@ import PersistenceKit
 import PersistenceKitInMemory
 import PersistenceKitSQLite
 import PersistenceKitReplication
+import GeniusLocusKitTestSupport
 @testable import GeniusLocusKit
 
 // MARK: - Composite schema-version conformance (nullable entity ext slots ext-slot coupling)

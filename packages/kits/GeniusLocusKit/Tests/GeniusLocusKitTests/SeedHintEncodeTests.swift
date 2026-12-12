@@ -65,7 +65,7 @@ struct SeedHintEncodeTests {
         let handle = try await kit.provision(
             newDatabase: try await newEstateDatabase(storage),
             storage: storage, owner: owner, params: params,
-            embeddingModels: [.deterministic])
+            embeddingModels: [.deterministic], now: fixedReferenceTime)
         return (kit, handle)
     }
 
@@ -96,7 +96,7 @@ struct SeedHintEncodeTests {
         #expect(try await unindexedHintCount(kit, handle) == 0,
                 "the 7 seeded hints must stay indexed after the drain")
         // The encode drain itself is also settled.
-        let statuses = try await kit.drainStatuses(handle)
+        let statuses = try await kit.drainStatuses(handle, now: fixedReferenceTime)
         #expect(DrainStatus.encodeSettled(statuses))
         // The seeded hints are drawers with content and bits 27 and 28 clear,
         // so the span_encode and fact_extraction row-debt lanes are owed by
@@ -126,13 +126,13 @@ struct SeedHintEncodeTests {
         #expect(expectedDebt > 0)
         // The encoder preference is provisioned but no encoder is loaded: the
         // lane is already present, carrying the true debt, and says so.
-        let before = try await kit.drainStatuses(handle)
+        let before = try await kit.drainStatuses(handle, now: fixedReferenceTime)
         let unloaded = try #require(before.first { $0.name == DrainStatus.spanEncodeName })
         #expect(unloaded.pending == expectedDebt)
         #expect(unloaded.detail == "encoder not loaded")
         await kit.registerSpanEncoder(DrainSpanEncoder(), for: handle)
 
-        let statuses = try await kit.drainStatuses(handle)
+        let statuses = try await kit.drainStatuses(handle, now: fixedReferenceTime)
         let span = try #require(statuses.first { $0.name == DrainStatus.spanEncodeName })
         #expect(span.pending == expectedDebt)
         #expect(span.inFlight == 0)

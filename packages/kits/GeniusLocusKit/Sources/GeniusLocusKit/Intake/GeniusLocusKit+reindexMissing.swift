@@ -1,9 +1,7 @@
 import CorpusKit
 import EideticLib
 import Foundation
-import MootProductIdentity
 import LocusKit
-import OSLog
 import SubstrateML
 
 public extension GeniusLocusKit {
@@ -85,7 +83,7 @@ public extension GeniusLocusKit {
             drainWaitBudget: drainWaitBudget)
         let facts = try await encodeOwedFactVectors(handle, now: now)
         if facts > 0 {
-            Self.intakeLog.info(
+            GLKLog.kit.info(
                 "reindexMissing: \(facts, privacy: .public) facts given their span vectors for estate \(handle.estateUUID, privacy: .public)")
         }
         return drawers

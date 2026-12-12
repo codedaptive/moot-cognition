@@ -139,7 +139,7 @@ impl EstateCoordinator {
             }) {
                 // SSC facts BEFORE the index: the corpus adapter reads the
                 // column when it composes the BM25 document (contract §6).
-                crate::intake::write_ssc_facts(estate, hint);
+                crate::intake::write_ssc_facts(estate, hint, now);
                 // Index (BM25 + vector lanes) through the engine's direct
                 // path; the post-ingest settle inside index_content keeps the
                 // young basis covering the growing corpus.

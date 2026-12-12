@@ -19,7 +19,7 @@
 // its own manifest with its own injected Storage, mirroring LocusKit's
 // dependency-injection convention.
 //
-// Platforms: macOS 15 / iOS 18 (Apple Silicon). The Rust version lives
+// Platforms: macOS 27 / iOS 27 (Apple Silicon). The Rust version lives
 // at `rust/` and is conformance-gated against shared test vectors
 // per the SubstrateLib pattern.
 //
@@ -660,7 +660,10 @@ let package = Package(
                 .product(name: "LocusKit", package: "LocusKit"), .product(name: "PersistenceKitInMemory", package: "PersistenceKit"),
                 .product(name: "CorpusKit", package: "CorpusKit"),
                 // PersistenceKitSQLite: `openDrainEstate` opens a SQLite estate.
-                .product(name: "PersistenceKitSQLite", package: "PersistenceKit")],
+                .product(name: "PersistenceKitSQLite", package: "PersistenceKit"),
+                // SynapseKit (and EngramLib through it): `HashFloatProvider` is an
+                // `EmbeddingProvider` that returns an `Engram`.
+                .product(name: "SynapseKit", package: "SynapseKit")],
             path: "Tests/GeniusLocusKitTestSupport"
         ),
         .testTarget(
@@ -702,7 +705,8 @@ let package = Package(
                 .product(name: "PersistenceKit", package: "PersistenceKit"),
                 .product(name: "PersistenceKitInMemory", package: "PersistenceKit"),
                 .product(name: "PersistenceKitReplication", package: "PersistenceKit"),
-                // PersistenceKitSQLite is required by HydrateRoundTripTests.swift — the
+                // PersistenceKitSQLite is required by makeHydrateSQLiteStorage.swift (used by
+                // HydrateRoundTripTests.swift and its sibling suites) — the
                 // round-trip test flushes to an on-disk SQLite backend and hydrates back
                 // into a fresh InMemory instance to verify logical equivalence.
                 .product(name: "PersistenceKitSQLite", package: "PersistenceKit"),
@@ -988,8 +992,10 @@ if ProcessInfo.processInfo.environment["GROUP"] == "integration" {
             .product(name: "ConvergenceKitCloudKit", package: "ConvergenceKit"),
             .product(name: "ConvergenceKitCloudKitTestSupport", package: "ConvergenceKit"),
             .product(name: "FactExtractionKit", package: "FactExtractionKit"),
-            // IntellectusLib: GeniusLocusKitTelemetryTests installs a capturing sink
-            // and toggles the monitoring flag.
+            // FactExtractionDutyTests: the real fact-extraction duty with the bundled extractor providers.
+            .product(name: "FactExtractionKitProviders", package: "FactExtractionKit"),
+            // IntellectusLib: the telemetry suites (GeniusLocusKitTelemetryTests), DegradationCounterGateTests
+            // and OpenCloseWindowTests install sinks and toggle the monitoring flag.
             .product(name: "IntellectusLib", package: "IntellectusLib"),
             .product(name: "LatticeLib", package: "LatticeLib"),
             .product(name: "LocusKit", package: "LocusKit"),
@@ -1007,7 +1013,12 @@ if ProcessInfo.processInfo.environment["GROUP"] == "integration" {
             .product(name: "CorpusKitProviders", package: "CorpusKit"),
             .product(name: "CorpusKitWholeRecordDense", package: "CorpusKit"),
         ],
-        path: "Tests/Integration/GeniusLocusKitIntegrationTests"
+        path: "Tests/Integration/GeniusLocusKitIntegrationTests",
+        swiftSettings: [
+            // The signal-log tests (RecallSignalLogTests, RecallHybridShapeTests+SignalLog)
+            // are `#if MOOTX01_DEVELOPER` and compile to nothing without it.
+            .define("MOOTX01_DEVELOPER", .when(traits: ["Developer"])),
+        ]
     ))
 }
 // Tests/Validation/ selects the validation group (scripts/moot-test): here, the live

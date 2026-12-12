@@ -57,58 +57,6 @@ import GeniusLocusKitTestSupport
 @testable import GeniusLocusKit
 
 // ─────────────────────────────────────────────────────────────────────────────
-// MARK: - Helpers
-// ─────────────────────────────────────────────────────────────────────────────
-
-/// Returns a unique scratch SQLite URL per call (UUID-suffixed temp file).
-/// The caller is responsible for passing the same URL to `sqliteStorageAt(_:)`
-/// when a second connection to the same database is needed.
-private func scratchURL() -> URL {
-    TestScratch.directory
-        .appendingPathComponent("glk-embed-prov-cons-\(UUID().uuidString).sqlite3")
-}
-
-/// Open (or create) a SQLite-backed estate storage at `url`.
-/// Can be called multiple times on the same URL to get independent connection
-/// objects to the same on-disk database — required for close + reopen.
-private func sqliteStorageAt(_ url: URL) throws -> any Storage {
-    // EstateConfiguration.estateID is a placeholder; the authoritative
-    // estate UUID lives in the manifest table written by DrawerStore.
-    try SQLiteStorage(configuration: EstateConfiguration(
-        estateID: UUID(),
-        backend: .sqlite(url: url, busyTimeout: 5.0)))
-}
-
-/// The wiring instant: a fixed value, so the reopen reads no clock.
-private let reopenWiringInstant = Date(timeIntervalSince1970: 1_790_000_100)
-
-/// Reopen a provisioned GLK estate the way serve does: `open`, then
-/// `wireSubstores`, which consumes the manifest's `embedding_provider` key.
-/// Provisioning is creation only (S-234), so a reopen never goes through provision.
-private func reopenAndWire(_ kit: GeniusLocusKit, url: URL, owner: OwnerCredentials) async throws -> EstateHandle {
-    let storage = try sqliteStorageAt(url)
-    let handle = try await kit.open(storage: storage, owner: owner,
-                                    identityKeyStore: InMemoryEstateIdentityKeyStore())
-    try await kit.wireSubstores(for: handle, kind: .glk, backingStorage: storage, now: reopenWiringInstant)
-    return handle
-}
-
-/// Build the standard `.glk` provision params used across all tests.
-/// `estateName` is parameterised so each test gets a distinct manifest label.
-private func glkParams(estateName: String) -> EstateProvisionParams {
-    // lifetime: .ephemeral prevents SQLite-backed estates from writing an
-    // Ed25519 identity key to the real Keychain during test runs.
-    EstateProvisionParams(
-        estateName: estateName,
-        kind: .glk,
-        zoomWindowLow: 1,
-        zoomWindowHigh: 10,
-        frameworkProfile: "KnowledgeWork",
-        syncMode: .none,
-        lifetime: .ephemeral)
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
 // MARK: - Consumption tests
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -127,7 +75,7 @@ struct EmbeddingProviderConsumptionTests {
     @Test("absent embedding_provider key leaves ensemble byte-identical to five-signal default")
     func absentKeyLeavesEnsembleUnchanged() async throws {
         let kit = GeniusLocusKit()
-        let url = scratchURL()
+        let url = scratchURL(prefix: "glk-embed-prov-cons")
         let newDatabase = try newEstateDatabase(at: url)
         let storage = try sqliteStorageAt(url)
         let owner = OwnerCredentials(ownerIdentifier: "embed-cons-absent")
@@ -137,7 +85,7 @@ struct EmbeddingProviderConsumptionTests {
             newDatabase: newDatabase,
             storage: storage,
             owner: owner,
-            params: glkParams(estateName: "ConsumptionAbsentKeyEstate"))
+            params: glkParams(estateName: "ConsumptionAbsentKeyEstate"), now: fixedReferenceTime)
 
         let corpus = try #require(
             await kit.corpusKits[handle],
@@ -160,14 +108,14 @@ struct EmbeddingProviderConsumptionTests {
     @Test("unknown embedding_provider key falls back to default five-signal")
     func unknownKeyFallsBackToDefault() async throws {
         let kit = GeniusLocusKit()
-        let url = scratchURL()
+        let url = scratchURL(prefix: "glk-embed-prov-cons")
         let owner = OwnerCredentials(ownerIdentifier: "embed-cons-unknown")
         let params = glkParams(estateName: "ConsumptionUnknownKeyEstate")
 
         // First provision: no key → default five-signal.
         let newDatabase = try newEstateDatabase(at: url)
         let storage1 = try sqliteStorageAt(url)
-        let handle1 = try await kit.provision(newDatabase: newDatabase, storage: storage1, owner: owner, params: params)
+        let handle1 = try await kit.provision(newDatabase: newDatabase, storage: storage1, owner: owner, params: params, now: fixedReferenceTime)
 
         // Write an unrecognised model ID to the manifest.
         try await kit.provisionEmbeddingProvider("unknown-provider-v99", for: handle1)
@@ -206,14 +154,14 @@ struct EmbeddingProviderConsumptionTests {
     @Test("provisioned apple-nl-v1 adds NL provider slot to corpus ensemble")
     func appleNLProvisionedAddsSlot() async throws {
         let kit = GeniusLocusKit()
-        let url = scratchURL()
+        let url = scratchURL(prefix: "glk-embed-prov-cons")
         let owner = OwnerCredentials(ownerIdentifier: "embed-cons-apple-nl")
         let params = glkParams(estateName: "ConsumptionAppleNLEstate")
 
         // First provision: no key yet → five-signal default.
         let newDatabase = try newEstateDatabase(at: url)
         let storage1 = try sqliteStorageAt(url)
-        let handle1 = try await kit.provision(newDatabase: newDatabase, storage: storage1, owner: owner, params: params)
+        let handle1 = try await kit.provision(newDatabase: newDatabase, storage: storage1, owner: owner, params: params, now: fixedReferenceTime)
 
         // Write "apple-nl-v1" as the provisioned provider.
         // The key is persisted in the manifest table; it survives close.

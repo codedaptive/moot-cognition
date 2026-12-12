@@ -3,6 +3,7 @@ import Foundation
 import GeniusLocusKit
 import LocusKit
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 /// TunnelSuccessor — prediction lens (category 8, SPEC § 4.2). From an
 /// anchor drawer in a wing, read the explicit tunnel graph and return

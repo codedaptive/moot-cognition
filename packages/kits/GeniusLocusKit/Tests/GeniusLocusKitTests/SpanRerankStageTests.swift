@@ -61,8 +61,8 @@ struct SpanRerankStageTests {
         let kit = GeniusLocusKit()
         let owner = OwnerCredentials(ownerIdentifier: ownerID)
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: Self.t0)
+        let handle = try await kit.open(storage: storage, owner: owner, now: Self.t0)
         guard drawers > 0 else { return (kit, handle) }
         let corpus = try await attachedCorpus(
             kit, handle, models: [.lsa(provider: HashFloatProvider(modelID: "test-miniLM-v1"))])
@@ -80,7 +80,7 @@ struct SpanRerankStageTests {
             // Clear the facts capture wrote: BM25 reads them, and with them a tie
             // group of ledger drawers moves across the cut at 20, so the tie window
             // returns more than the limit and (b)'s same-set check cannot hold.
-            try await kit.setSSCFacts(in: handle, nil, for: drawer.id)
+            try await kit.setSSCFacts(in: handle, nil, for: drawer.id, now: Self.t0)
             try await corpus.indexContent(id: drawer.id, now: Self.t0)
         }
         try await kit.registerCorpus(corpus, for: handle)
@@ -100,7 +100,7 @@ struct SpanRerankStageTests {
     func spanColumnIsAtomic() async throws {
         let (kit, handle) = try await openEstate(owner: "span-stage-owner")
 
-        let before = try await kit.recall(handle, request(RecallShape.preset("no_encoder")))
+        let before = try await kit.recall(handle, request(RecallShape.preset("no_encoder")), now: Self.t0.addingTimeInterval(3_600))
         #expect(before.hits.count >= 20)
         // A lexical candidate that is NOT the BM25 leader, so the column has a
         // row the keywords did not put first.
@@ -111,10 +111,8 @@ struct SpanRerankStageTests {
         let target = candidate.id
         let bm25Rank = try #require(before.laneRanks[target]?["bm25"])
         #expect(before.hits.allSatisfy { $0.spanHit == nil })
-        // (c) with no encoder registered, no_encoder, no_vector and the nil shape
-        // are one order: the vector column is out by default.
-        let noVectorBefore = try await kit.recall(handle, request(RecallShape.preset("no_vector")))
-        let defaultBefore = try await kit.recall(handle, request(nil))
+        let noVectorBefore = try await kit.recall(handle, request(RecallShape.preset("no_vector")), now: Self.t0.addingTimeInterval(3_600))
+        let defaultBefore = try await kit.recall(handle, request(nil), now: Self.t0.addingTimeInterval(3_600))
         #expect(noVectorBefore.hits.map(\.id) == before.hits.map(\.id))
         #expect(defaultBefore.hits.map(\.id) == before.hits.map(\.id))
 
@@ -125,12 +123,12 @@ struct SpanRerankStageTests {
         await kit.configureSignalLog(logPath, for: handle)
         #endif
 
-        let balanced = try await kit.recall(handle, request(nil))
+        let balanced = try await kit.recall(handle, request(nil), now: Self.t0.addingTimeInterval(3_600))
         #if MOOTX01_DEVELOPER
         await kit.configureSignalLog(nil, for: handle)
         #endif
-        let noEncoder = try await kit.recall(handle, request(RecallShape.preset("no_encoder")))
-        let noVector = try await kit.recall(handle, request(RecallShape.preset("no_vector")))
+        let noEncoder = try await kit.recall(handle, request(RecallShape.preset("no_encoder")), now: Self.t0.addingTimeInterval(3_600))
+        let noVector = try await kit.recall(handle, request(RecallShape.preset("no_vector")), now: Self.t0.addingTimeInterval(3_600))
 
         // (a) the ablation skips the column: identical to the order before the
         // encoder existed, no span on any hit, no stage named.
@@ -207,9 +205,9 @@ struct SpanRerankStageTests {
             func encodeQuery(_ text: String) async throws -> [Float] { throw Unavailable() }
         }
         let (kit, handle) = try await openEstate(owner: "span-stage-throwing-owner")
-        let before = try await kit.recall(handle, request(nil))
+        let before = try await kit.recall(handle, request(nil), now: Self.t0.addingTimeInterval(3_600))
         await kit.registerSpanRerank(ThrowingEncoder(), spanVectors: OneDrawerRows(itemID: "none"), for: handle)
-        let after = try await kit.recall(handle, request(nil))
+        let after = try await kit.recall(handle, request(nil), now: Self.t0.addingTimeInterval(3_600))
         #expect(after.hits.map(\.id) == before.hits.map(\.id))
         #expect(after.degradedStages.contains("spanRerank"))
         try await kit.close(handle)

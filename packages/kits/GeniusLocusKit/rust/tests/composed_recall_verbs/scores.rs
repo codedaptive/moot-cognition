@@ -32,7 +32,11 @@ fn score_verbs_bm25_span_fact_columns() {
         let scored = match c.signal {
             ScoreSignal::Bm25 => s.coord.score_units_bm25(&s.handle, &units, &query, c.aggregate).expect("bm25"),
             ScoreSignal::Span => s.coord.score_units_span(&s.handle, &units, &query, c.aggregate).expect("span"),
-            ScoreSignal::Fact => Some(s.coord.score_units_fact(&s.handle, &units, &query, c.aggregate).expect("fact")),
+            ScoreSignal::Fact => Some(
+                s.coord
+                    .score_units_fact_at(&s.handle, &units, &query, c.aggregate, s.fixture.time(0))
+                    .expect("fact"),
+            ),
         }
         .unwrap_or_else(|| panic!("case {index}: column present"));
         let observed: Vec<f64> =

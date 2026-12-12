@@ -59,7 +59,7 @@ extension FactVectorLifecycleTests {
                 estateName: "Fact Vector Reopen Estate", kind: .glk,
                 zoomWindowLow: 1, zoomWindowHigh: 10,
                 frameworkProfile: "KnowledgeWork", syncMode: .none),
-            embeddingModels: [.deterministic])
+            embeddingModels: [.deterministic], now: Self.now)
         let store = try #require(await kit.vectorStores[handle])
         // Two owed facts, so a one-fact batch fills its limit and would move
         // the cursor to the fact it attempted.
@@ -74,7 +74,8 @@ extension FactVectorLifecycleTests {
 
         try await kit.close(handle)
         let reopened = try await kit.open(
-            storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore())
+            storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore(),
+            now: Self.now)
         #expect(reopened == handle, "precondition: handles are equal across reopens")
 
         await gate.open()
@@ -93,7 +94,7 @@ extension FactVectorLifecycleTests {
         // the bit clear, so only the rows tell).
         #expect(try await rows(store, "fact-reopen-a").isEmpty,
                 "no row written after the close")
-        let owed = try #require(try await kit.ensureKGStore(for: reopened).getKGFact(id: "fact-reopen-a"))
+        let owed = try #require(try await kit.ensureKGStore(for: reopened, now: Self.now).getKGFact(id: "fact-reopen-a"))
         #expect(owed.isFactVectorsIndexed == false, "the fact still owes on the reopened estate")
         try await kit.close(reopened)
     }
@@ -108,7 +109,7 @@ extension FactVectorLifecycleTests {
         // would move the sweep cursor to the holder it read.
         try await file(kit, handle, "fact-sweep-a")
         try await file(kit, handle, "fact-sweep-b")
-        let kgStore = try await kit.ensureKGStore(for: handle)
+        let kgStore = try await kit.ensureKGStore(for: handle, now: Self.now)
         for id in ["fact-sweep-a", "fact-sweep-b"] {
             try await kgStore.withdrawKGFact(id: id, changedBy: "test", now: Self.now)
         }
@@ -125,7 +126,8 @@ extension FactVectorLifecycleTests {
 
         try await kit.close(handle)
         let reopened = try await kit.open(
-            storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore())
+            storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore(),
+            now: Self.now)
         #expect(reopened == handle, "precondition: handles are equal across reopens")
 
         await gate.open()
@@ -152,7 +154,7 @@ extension FactVectorLifecycleTests {
         // through DrawerStore, which cannot reach the vector store.
         await kit.registerSpanEncoder(StubEncoder(), for: handle)
         try await file(kit, handle, "fact-debt-held")
-        try await kit.ensureKGStore(for: handle).withdrawKGFact(
+        try await kit.ensureKGStore(for: handle, now: Self.now).withdrawKGFact(
             id: "fact-debt-held", changedBy: "test", now: Self.now)
         #expect(try await kit.estate(for: handle).countRetiredFactVectorHolders() == 1,
                 "precondition: one holder")
@@ -169,7 +171,8 @@ extension FactVectorLifecycleTests {
 
         try await kit.close(handle)
         let reopened = try await kit.open(
-            storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore())
+            storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore(),
+            now: Self.now)
         #expect(reopened == handle, "precondition: handles are equal across reopens")
 
         await gate.open()
@@ -184,7 +187,7 @@ extension FactVectorLifecycleTests {
         #expect(result.encoded == 0, "the batch paid nothing after the close")
         #expect(try await rows(heldStore, "fact-debt-owed").isEmpty,
                 "the earlier open's store has no rows for the reopened estate's fact")
-        let fact = try #require(try await kit.ensureKGStore(for: reopened).getKGFact(id: "fact-debt-owed"))
+        let fact = try #require(try await kit.ensureKGStore(for: reopened, now: Self.now).getKGFact(id: "fact-debt-owed"))
         #expect(fact.isFactVectorsIndexed == false, "the fact still owes on the reopened estate")
         try await kit.close(reopened)
     }

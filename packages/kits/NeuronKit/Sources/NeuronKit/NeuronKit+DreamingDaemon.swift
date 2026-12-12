@@ -5,12 +5,12 @@
 import Foundation
 import EideticLib
 
-// MARK: - Autonomic surface: dreaming daemon (§ 3.1)
+// MARK: - Autonomic surface: dreaming daemon
 
 public extension NeuronKit {
 
     /// Construct a dreaming daemon over the supplied substrate seams
-    /// (NEURONKIT_SPEC § 3.1). This is the facade entry point: the
+    /// (NEURONKIT_SPEC § 5 B-1). This is the facade entry point: the
     /// daemon's own `registerDreamingPolicy(...)` and
     /// `triggerDreamingCycle(now:sessionID:)` methods are the spec's registration
     /// and on-demand-trigger API.
@@ -20,7 +20,7 @@ public extension NeuronKit {
     /// `pruneRecallTraces`, `retireTunnel`, and the cycle markers
     /// `dreamCycleWillStart` / `dreamCycleDidEnd`; `policyStore` for the
     /// manifest-resident policy; `rewardSource` for the reward signal; and `bandit` for the
-    /// Thompson-Sampling Beta trigger-mode selector (NEURONKIT_SPEC § 3.4).
+    /// Thompson-Sampling Beta trigger-mode selector (trigger modes: NEURONKIT_SPEC § 12.7).
     ///
     /// - Parameters:
     ///   - reader: substrate read seam.

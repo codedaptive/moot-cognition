@@ -25,7 +25,7 @@ impl EstateCoordinator {
         if job_ids.is_empty() { return; }
         let lease = Arc::new(lease);
         let mut map = self.duty_claim_leases.borrow_mut();
-        let held = map.entry(handle.clone()).or_default();
+        let held = map.entry(*handle).or_default();
         for id in job_ids {
             held.insert(id.0.clone(), Arc::clone(&lease));
         }

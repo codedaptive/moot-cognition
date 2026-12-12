@@ -60,7 +60,9 @@ public enum ConnectedRecall {
     /// Runs connected recall: scored anchor grab → multi-seed walk with
     /// restart over tunnels ∪ associations → RRF fusion → hydrated matches.
     /// Deterministic for fixed inputs: the walk RNG seeds derive from the
-    /// seed drawer ids (FNV-64), never a clock.
+    /// seed drawer ids (FNV-64), never a clock. `now` is the caller's instant:
+    /// the anchor GLK recall runs at it; GLK uses it for the lanes, the fetch
+    /// window and the trace stamps.
     public static func run(
         kit: GeniusLocusKit,
         handle: EstateHandle,
@@ -70,9 +72,11 @@ public enum ConnectedRecall {
         limit: Int,
         seeds: Int = defaultSeeds,
         steps: Int = defaultSteps,
-        restartProbability: Float32 = defaultRestart
+        restartProbability: Float32 = defaultRestart,
+        now: Date
     ) async throws -> [ConnectedMatch] {
         try await run(reads: kit, handle: handle, query: query, wing: wing, filter: filter,
-                      limit: limit, seeds: seeds, steps: steps, restartProbability: restartProbability)
+                      limit: limit, seeds: seeds, steps: steps, restartProbability: restartProbability,
+                      now: now)
     }
 }

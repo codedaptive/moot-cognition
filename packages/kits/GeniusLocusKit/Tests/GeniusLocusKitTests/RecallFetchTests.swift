@@ -45,8 +45,8 @@ struct RecallFetchTests {
         let kit = GeniusLocusKit()
         let credentials = OwnerCredentials(ownerIdentifier: owner)
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: credentials)
-        let handle = try await kit.open(storage: storage, owner: credentials)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: credentials, now: Self.t0)
+        let handle = try await kit.open(storage: storage, owner: credentials, now: Self.t0)
         let corpus = try await attachedCorpus(kit, handle, models: [.lsa(provider: HashFloatProvider(modelID: "test-miniLM-v1"))])
         let vsStorage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
         try await vsStorage.migrate(to: VectorStore.schemaDeclaration)
@@ -81,7 +81,8 @@ struct RecallFetchTests {
 
     /// Plan and fetch `request` the way the director does.
     private func fetch(_ kit: GeniusLocusKit, _ handle: EstateHandle, _ request: GLKRecallRequest) async throws -> RecallFetched {
-        try await kit.planAndFetchUnionBest(handle, request, frontierK: 64, bm25ListCap: 64).fetched
+        try await kit.planAndFetchUnionBest(
+            handle, request, frontierK: 64, bm25ListCap: 64, now: Date(timeIntervalSince1970: 1_800_000_000)).fetched
     }
 
     @Test("a question under a .full frame: one pool load carries every body; no per-id read; no frame scan")

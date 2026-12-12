@@ -24,7 +24,7 @@ struct DreamCycleBracketTests {
         private(set) var events: [(hook: String, sessionID: String, now: Date)] = []
 
         func propose(_ frame: ProposeFrame, now: Date) async throws {}
-        func recordCycleDiary(_ entry: DiaryEntry) async throws {}
+        func recordCycleDiary(_ entry: DiaryEntry, now: Date) async throws {}
         func pruneRecallTraces(olderThan cutoff: Date) async throws -> Int { 0 }
         func dreamCycleWillStart(sessionID: String, now: Date) async {
             events.append(("start", sessionID, now))

@@ -37,8 +37,8 @@ struct BranchBenchmarkTests {
         let kit = GeniusLocusKit()
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
         let credentials = OwnerCredentials(ownerIdentifier: owner)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: credentials)
-        let handle = try await kit.open(storage: storage, owner: credentials)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: credentials, now: captureNow)
+        let handle = try await kit.open(storage: storage, owner: credentials, now: captureNow)
         return (kit, handle)
     }
 
@@ -66,7 +66,7 @@ struct BranchBenchmarkTests {
                 filterChain: [.unconfirmed],
                 hydrationLevel: .structured,
                 ordering: .byEventTimeDesc
-            ))
+            ), now: derivedNow)
             #expect(rows.count == 1)
             let row = try #require(rows.first)
             #expect(row.filedAt == derivedNow)

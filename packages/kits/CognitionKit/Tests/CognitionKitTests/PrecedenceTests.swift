@@ -8,6 +8,7 @@ import NeuronKit
 import SubstrateML
 import SubstrateTypes
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 /// PrecedenceTests — temporal causality antecedent recipe (Lens 3, Prediction).
 /// Verifies the recipe result equals the lens result on the same shaped

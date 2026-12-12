@@ -10,7 +10,7 @@ use std::collections::BTreeSet;
 impl EstateCoordinator {
     pub fn set_local_execution_input_provider(&mut self,handle:&EstateHandle,provider:Option<LocalExecutionInputProvider>)->Result<(),String> {
         self.estate_for_verb(handle).map_err(|e|format!("{e:?}"))?;
-        if let Some(provider)=provider {self.local_execution_input_providers.insert(handle.clone(),provider);}
+        if let Some(provider)=provider {self.local_execution_input_providers.insert(*handle,provider);}
         else {self.local_execution_input_providers.remove(handle);} Ok(())
     }
     pub fn local_execution_eligibility(&self,handle:&EstateHandle,task_id:&str,request:LocalExecutionRequest)->Result<LocalExecutionReport,String> {

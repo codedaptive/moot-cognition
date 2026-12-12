@@ -17,9 +17,9 @@ struct P11FactQueryConsumerTests {
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
         let owner = OwnerCredentials(ownerIdentifier: "p11-fact-query-consumer")
         let newDatabase = try await newEstateDatabase(storage)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: now)
         let handle = try await kit.open(storage: storage, owner: owner,
-            identityKeyStore: InMemoryEstateIdentityKeyStore())
+            identityKeyStore: InMemoryEstateIdentityKeyStore(), now: now)
         _ = try await GLKMigrationCatalog.createCurrentLayout(kit: kit, handle: handle, newDatabase: newDatabase, now: now)
         try await kit.permitFactExtractionForTesting(for: handle, now: now)
         return (kit, handle, storage)
@@ -155,7 +155,7 @@ struct P11FactQueryConsumerTests {
         let old = try await capture(kit, handle, "Jacke works at Northstar.", lineageID: workLineage)
         #expect(try await kit.runFactExtractionBatch(handle, limit: 1, now: now).factsFiled == 1)
         #expect(try await kit.acceptedFactDerivation(handle, sourceID: old.id)?.outcome == .completeWithResults)
-        try await kit.mutate(handle, .init(rowID: old.id, kind: .supersede))
+        try await kit.mutate(handle, .init(rowID: old.id, kind: .supersede), now: now)
         let current = try await capture(kit, handle, "Jacke works at Acme.", lineageID: workLineage,
             sensitivity: .elevated, eventTime: now.addingTimeInterval(2))
         #expect(try await kit.runFactExtractionBatch(handle, limit: 1, now: now).factsFiled == 1)

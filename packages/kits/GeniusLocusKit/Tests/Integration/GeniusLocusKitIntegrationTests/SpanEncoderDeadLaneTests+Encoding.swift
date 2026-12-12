@@ -72,7 +72,7 @@ extension SpanEncoderDeadLaneTests {
         let cause = try #require(await kit.spanEncoderLaneDeadCause(for: handle))
         #expect(try await kit.factsNearest(handle, probe: .text("quartz"), limit: 5).isEmpty)
         #expect(await kit.encoderPlacements(for: handle).filter { $0.kind == .span }.isEmpty)
-        let detail = try #require(try await kit.drainStatuses(handle).first { $0.name == DrainStatus.spanEncodeName }?.detail)
+        let detail = try #require(try await kit.drainStatuses(handle, now: Date(timeIntervalSince1970: 1_750_000_000)).first { $0.name == DrainStatus.spanEncodeName }?.detail)
         #expect(detail == "encoder off: \(cause)")
         try await kit.close(handle)
     }

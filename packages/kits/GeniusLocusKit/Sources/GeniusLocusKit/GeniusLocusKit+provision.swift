@@ -22,10 +22,10 @@ public extension GeniusLocusKit {
     /// This is the composition-aware estate creation surface for the Manager
     /// admin plane. It:
     ///
-    ///   1. Calls `LocusKit.Estate.create(storage:owner:initialValues:)` to
+    ///   1. Calls `LocusKit.Estate.create(storage:owner:manifest:now:)` to
     ///      seed the manifest with the params (name, zoom window, kind-prefixed
-    ///      framework profile).
-    ///   2. Calls `self.open(storage:owner:)` to admit the estate into the
+    ///      framework profile), stamped with `now`.
+    ///   2. Calls `open(storage:owner:identityKeyStore:federate:now:)` to admit the estate into the
     ///      registry and issue an `EstateHandle`.
     ///   3. For `.glk` kind: creates a `Corpus` on `corpusStorage`'s storage (or
     ///      `storage` if `corpusStorage` is nil) and a `VectorStore` on the same storage,
@@ -46,7 +46,7 @@ public extension GeniusLocusKit {
     ///     own token, or, without a token, that does not classify as new or
     ///     stamped current.
     /// `duplicateEstate` is left for a genuine UUID clash with an estate
-    /// already open in this registry.
+    /// already open in this registry, or one whose `close` is still running.
     ///
     /// The `frameworkProfile` parameter is stored as `"<kind.rawValue>:<frameworkProfile>"`
     /// so the kind survives a process restart and can be inferred from the manifest
@@ -77,11 +77,14 @@ public extension GeniusLocusKit {
     ///     default Corpus ensemble.
     ///     Pass an explicit single-element list (e.g. `[.deterministic]`) only when a caller
     ///     specifically wants one signal. Ignored for `.locusOnly` kind.
+    ///   - now: The estate's creation instant. The manifest is stamped with it,
+    ///     and the format stamp, settings import mark and wing hints carry it.
     /// - Returns: An `EstateHandle` for the newly created and wired estate.
     /// - Throws:
     ///   - `GeniusLocusKitError.underlyingEstateFailure` on any step-0 refusal
     ///     above, or if LocusKit.Estate.create fails.
-    ///   - `GeniusLocusKitError.duplicateEstate` if this UUID is already in the registry.
+    ///   - `GeniusLocusKitError.duplicateEstate` if this UUID is already in the registry,
+    ///     or its `close` is still running.
     ///   - `GeniusLocusKitError.invalidManifest` if the manifest is malformed.
     func provision(
         newDatabase: NewEstateDatabase,
@@ -89,7 +92,8 @@ public extension GeniusLocusKit {
         corpusStorage: EstateBackingStorage? = nil,
         owner: OwnerCredentials,
         params: EstateProvisionParams,
-        embeddingModels: [EmbeddingModel] = CorpusEnsemble.defaultEnsemble()
+        embeddingModels: [EmbeddingModel] = CorpusEnsemble.defaultEnsemble(),
+        now: Date
     ) async throws -> EstateHandle {
         // Validate params before touching storage.
         guard !params.estateName.isEmpty else {
@@ -124,11 +128,9 @@ public extension GeniusLocusKit {
         // Supply a placeholder UUID in the required non-optional fields; DrawerStore
         // mints the real estate_uuid at schema creation time.
         //
-        // createdAt and lastModified are set to epoch zero as placeholders — these
-        // fields are not written to the manifest by Estate.create (only estateName,
-        // frameworkProfile, and zoomWindow are written). DrawerStore sets the real
-        // timestamps at schema creation time. Using epoch zero avoids Date() inside
-        // the engine per the determinism rule.
+        // createdAt and lastModified are epoch-zero placeholders: Estate.create
+        // writes only estateName, frameworkProfile and zoomWindow from these
+        // values, and stamps the manifest's timestamps with the caller's `now`.
         let initialManifest = ManifestValues(
             manifestVersion: "v1",
             schemaVersion: "v1",
@@ -144,7 +146,7 @@ public extension GeniusLocusKit {
             provenanceDefaults: 0,
             activeStorageMode: syncModeToStorageMode(params.syncMode),
             tablesPresent: "",
-            createdAt: Date(timeIntervalSince1970: 0),  // placeholder; DrawerStore mints real timestamp
+            createdAt: Date(timeIntervalSince1970: 0),  // placeholder; Estate.create stamps `now`
             lastModified: Date(timeIntervalSince1970: 0),
             bitmapLayoutVersion: LocusKit.Estate.expectedBitmapLayoutVersion,
             provenanceBitmapVersion: "v1.0",
@@ -159,7 +161,8 @@ public extension GeniusLocusKit {
             _ = try await LocusKit.Estate.create(
                 storage: storage,
                 owner: owner,
-                manifest: initialManifest
+                manifest: initialManifest,
+                now: now
             )
         } catch {
             throw GeniusLocusKitError.underlyingEstateFailure(
@@ -183,12 +186,10 @@ public extension GeniusLocusKit {
         // A provisioned estate is one this install owns: it federates, so its
         // identity is minted here into the caller's key store.
         let handle = try await open(storage: storage, owner: owner,
-                                    identityKeyStore: identityKeyStore, federate: true)
-        // The one instant provision stamps with: the estate's own creation
-        // time, read back from the manifest DrawerStore wrote when the schema
-        // was created in step 1. The format stamp (2b) and the wing hints (2c)
-        // both carry it, so provision reads no clock of its own (the engine
-        // determinism rule).
+                                    identityKeyStore: identityKeyStore, federate: true, now: now)
+        // The one instant provision stamps with: the caller's `now`, which
+        // Estate.create wrote to the manifest in step 1, read back from it here.
+        // The format stamp (2b) and the wing hints (2c) both carry it.
         let createdAt = try await estate(for: handle).manifest.createdAt
 
         // Step 2a: a fresh estate is born with the span encoder as its default

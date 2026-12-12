@@ -6,6 +6,7 @@ import NeuronKit
 import PersistenceKit
 import PersistenceKitInMemory
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 /// Fixed capture instant keeps fixture filing times deterministic.
 private let biasCaptureNow = Date(timeIntervalSince1970: 1_800_000_000)

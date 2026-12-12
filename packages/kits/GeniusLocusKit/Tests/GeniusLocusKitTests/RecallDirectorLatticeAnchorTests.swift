@@ -27,8 +27,8 @@ struct RecallDirectorLatticeAnchorTests {
         let owner = OwnerCredentials(ownerIdentifier: "owner-m4-anchor-tests")
         let config = EstateConfiguration(estateID: UUID(), backend: .inMemory)
         let storage = InMemoryStorage(configuration: config)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
+        let handle = try await kit.open(storage: storage, owner: owner, now: fixedReferenceTime)
         let frame = CaptureFrame(
             content: "rio de janeiro travel trip brazil",
             channel: .typed,
@@ -53,7 +53,7 @@ struct RecallDirectorLatticeAnchorTests {
             frame: frame, mode: .locusOnly, scoring: .raw,
             limit: 10, fallback: .failClosed,
             queryText: "Where is Rio de Janeiro?",
-            origin: .internal))
+            origin: .internal), now: directorCaptureNow.addingTimeInterval(3_600))
         // locusOnly compiles no sketch — anchor derivation never runs.
         #expect(result.queryLatticeAnchor == nil)
         try await kit.close(handle)
@@ -78,7 +78,7 @@ struct RecallDirectorLatticeAnchorTests {
             limit: 10, fallback: .allowDegraded,
             // Golden-pin query: "rio de janeiro" is a phrase in QIDFacts → Q8678.
             queryText: "Where is Rio de Janeiro?",
-            origin: .internal))
+            origin: .internal), now: directorCaptureNow.addingTimeInterval(3_600))
         // The no-corpus sketch path runs QueryLatticeAnchor.derive once and stores
         // the result. "rio de janeiro" matches QIDFacts → Q8678 (cross-port pin).
         #expect(result.queryLatticeAnchor != nil)

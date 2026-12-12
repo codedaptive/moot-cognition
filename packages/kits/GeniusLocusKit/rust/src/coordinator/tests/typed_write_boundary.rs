@@ -77,8 +77,11 @@ fn typed_write_boundary_captures_settles_and_stamps_fixed_fdc_key() {
         .expect("fixed-key floor stamp");
     assert_eq!(estate.meta("aria.fdc.recalced_data_version").unwrap().as_deref(), Some("fdc-v4-test"));
 
+    // Later than every stamp drawn above (NOW, NOW + 1), so the store's HLC
+    // takes this instant as is and the audit event's physical time shows it.
+    let reanchor_now = NOW + 1_000;
     coord
-        .reanchor_anchor(
+        .reanchor_anchor_at(
             &handle,
             &dataset.id,
             LatticeAnchor {
@@ -89,6 +92,7 @@ fn typed_write_boundary_captures_settles_and_stamps_fixed_fdc_key() {
             },
             "anchor-reviewer",
             "typed anchor correction",
+            reanchor_now,
         )
         .expect("typed reanchor");
     let reanchored = estate.get_drawer(&dataset.id).unwrap().unwrap();
@@ -99,9 +103,9 @@ fn typed_write_boundary_captures_settles_and_stamps_fixed_fdc_key() {
     let reanchor_event = estate.audit_trail(&dataset.id).unwrap().pop().unwrap();
     assert_eq!(reanchor_event.actor, "anchor-reviewer");
     assert_eq!(reanchor_event.reason.as_deref(), Some("typed anchor correction"));
-    // The reanchor API generates its timestamp internally;
-    // it must still append a post-capture HLC event.
-    assert!(reanchor_event.hlc.physical_time > NOW * 1_000);
+    // The caller's instant reaches the audit HLC unchanged, in epoch
+    // milliseconds: NOW + 1_000 written out, so a unit slip fails here.
+    assert_eq!(reanchor_event.hlc.physical_time, 1_700_000_001_000);
 }
 
 #[test]
@@ -119,4 +123,37 @@ fn typed_write_boundary_rejects_quiesced_and_stale_handles() {
         .stamp_fdc_recalculation_floor(&handle, "stale")
         .expect_err("stale stamp must fail");
     assert!(matches!(err, VerbDispatchError::EstateNotOpen { .. }));
+}
+
+#[test]
+fn compute_dataset_signatures_at_stamps_the_container_fingerprint_with_the_callers_instant() {
+    use locus_kit::dataset_handle::DatasetColumnSummary;
+    use persistence_kit::types::TypedValue;
+
+    let mut coord = EstateCoordinator::new();
+    let store: Arc<dyn DrawerStore> = Arc::new(InMemoryDrawerStore::new(NOW, None).unwrap());
+    let handle = coord
+        .open_with_federation(Arc::clone(&store), OwnerCredentials::new("owner"), 0, 100, true)
+        .expect("open");
+    let columns = vec![DatasetColumnSummary { name: "name".to_string(), data_type: "TEXT".to_string() }];
+    let dataset = coord
+        .capture_dataset_handle(
+            &handle, Uuid::new_v4(), columns.clone(), 0, "signature stamp test",
+            Some("dataset wing"), "dataset room", "agent", 0, "004", NOW,
+        )
+        .expect("dataset capture");
+
+    // NOW + 5_000: neither the capture's stamp nor a wall-clock read.
+    coord
+        .compute_dataset_signatures_at(&handle, &dataset.id, &columns, &HashMap::new(), &[], 1_700_000_005_000)
+        .expect("signatures");
+
+    let rows = store.storage().expect("storage").row_store()
+        .query("container_fingerprints", None, &[], None, None)
+        .expect("fingerprint rows");
+    let room = rows.iter().find(|row| {
+        row.get("wing") == Some(&TypedValue::Text("dataset wing".to_string()))
+            && row.get("room") == Some(&TypedValue::Text("dataset room".to_string()))
+    }).expect("the dataset room's fingerprint row");
+    assert_eq!(room.get("updatedAt"), Some(&TypedValue::Timestamp(1_700_000_005_000)));
 }

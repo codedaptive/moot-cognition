@@ -6,8 +6,6 @@ import Foundation
 import CorpusKit
 import CorpusKitProviders
 import LocusKit
-import MootProductIdentity
-import OSLog
 
 extension GeniusLocusKit {
 
@@ -84,14 +82,14 @@ extension GeniusLocusKit {
             let failures = failuresSoFar + 1
             let wait = crossEncoderTimings.retryWaitSeconds(afterFailures: failures)
             pairScorers[handle] = .retrying(directory: directory, failures: failures, retryAt: now.addingTimeInterval(wait))
-            Self.crossEncoderLog.warning(
+            GLKLog.kit.warning(
                 "mootx01 cross encoder: estate \(uuid, privacy: .public) \(profile.modelID, privacy: .public) load failed (\(String(describing: error), privacy: .public)); temporarily unavailable, reranking skipped, retry in \(Int(wait), privacy: .public) s (attempt \(failures, privacy: .public))"
             )
             return .unavailable(CrossEncoderStage.Reason.temporarilyUnavailable)
         }
         func loaded(_ scorer: any PairScorer, unit: String) -> PairScorerLoad {
             pairScorers[handle] = .resident(scorer: scorer, directory: directory, lastUsed: now, inFlight: holding ? 1 : 0)
-            Self.crossEncoderLog.notice(
+            GLKLog.kit.notice(
                 "mootx01 cross encoder: estate \(uuid, privacy: .public) loaded \(profile.modelID, privacy: .public) (\(scorer.backend, privacy: .public)) on \(unit, privacy: .public) from \(directory.path, privacy: .public)"
             )
             return .loaded(scorer: scorer, coldLoad: true)

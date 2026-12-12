@@ -17,7 +17,7 @@ public extension GeniusLocusKit {
     /// Apply a named mutation to a drawer in the estate addressed by
     /// `handle`.
     ///
-    /// Dispatches to `LocusKit.Estate.mutate(rowID:kind:payload:)`, which
+    /// Dispatches to `LocusKit.Estate.mutate(rowID:kind:payload:now:)`, which
     /// implements every `MutationKind` as a real transition through the
     /// established mutate machinery (bitmap mutation + one sealed audit row):
     ///   - `.confirm` moves the confirmation axis (provenance bits 18–23)
@@ -38,14 +38,17 @@ public extension GeniusLocusKit {
     /// head. A live, rejected or tombstoned source, or a superseded source
     /// whose successor still lives, fails loud per the validator (see
     /// `LocusKit.Estate.mutate`).
-    func mutate(_ handle: EstateHandle, _ frame: MutateFrame) async throws {
+    ///
+    /// - Parameter now: the caller's instant (SPEC I-8). LocusKit's audit
+    ///   row and GLK's derived-source fold carry it.
+    func mutate(_ handle: EstateHandle, _ frame: MutateFrame, now: Date) async throws {
         try requireMounted(handle, verb: "mutate")
         let estate = try estate(for: handle)
         let previous = try await estate.drawerById(rowID: frame.rowID)
         do {
-            try await estate.mutate(rowID: frame.rowID, kind: frame.kind, payload: frame.payload)
+            try await estate.mutate(rowID: frame.rowID, kind: frame.kind, payload: frame.payload, now: now)
             let current = try await estate.drawerById(rowID: frame.rowID)
-            try await foldDerivedSourceMutation(handle, previous: previous, current: current, now: Date())
+            try await foldDerivedSourceMutation(handle, previous: previous, current: current, now: now)
         } catch {
             throw remap(verb: "mutate", estateID: handle.estateUUID.uuidString, error: error)
         }

@@ -115,8 +115,8 @@ pub fn run(
     // Query-side GENIUSLOCUS_ENGINEERING_COOKBOOK § 8.3 (lattice distance) anchor. It lets lattice-bearing compositions fire;
     // the default text composition never reads it.
     //
-    // The anchor is derived once, inside the GLK recall director
-    // (recall_scored_multi_lane), and carried on the result. Read it here. Do not
+    // The anchor is derived once, in the GLK UnionBest fetch (recall_scored ->
+    // recall_union_best -> recall_fetch::run), and carried on the result. Read it here. Do not
     // call query_anchor again on the same text. An unanchorable query leaves both
     // fields empty, so the lattice signal stays neutral.
     let mut reduction_query = ReductionQuery::new(query);

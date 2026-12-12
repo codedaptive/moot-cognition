@@ -20,12 +20,12 @@ public extension GeniusLocusKit {
     /// Pulls the latest audit rows from the estate's LocusKit tier
     /// (`feedAuditLog`) so the check runs against current history, then
     /// runs `AuditChainVerifier` over the merged log. Returns an
-    /// `AuditChainReport` per NEURONKIT_SPEC §3.5 / invariant C-12:
+    /// `AuditChainReport` per NEURONKIT_SPEC § 9 C-4 / invariant C-12:
     /// `valid == false` with `firstBrokenAt` set on the first broken
     /// entry, `valid == true` and `firstBrokenAt == nil` on a clean
     /// chain (including an empty one).
     ///
-    /// The §3.5 monitor may also emit an `AuditIntegrityProposal` on a break.
+    /// The C-4 monitor may also emit an `AuditIntegrityProposal` on a break.
     /// That side effect belongs to the NeuronKit layer that wraps this verb.
     ///
     /// - Throws: `GeniusLocusKitError.estateNotOpen` if `handle` is

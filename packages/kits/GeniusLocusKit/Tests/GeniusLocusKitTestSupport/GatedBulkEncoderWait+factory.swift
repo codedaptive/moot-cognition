@@ -1,4 +1,4 @@
-@testable import GeniusLocusKit
+import GeniusLocusKit
 
 /// A wait whose timer the test fires: every arm yields one `entries` element,
 /// and `overrun()` fires every timer armed and not yet cancelled.

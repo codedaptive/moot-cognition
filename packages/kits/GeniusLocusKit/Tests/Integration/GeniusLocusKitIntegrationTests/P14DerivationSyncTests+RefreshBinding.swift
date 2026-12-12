@@ -46,7 +46,7 @@ extension P14DerivationSyncTests {
         #expect(try await p.b.acceptTransferredDerivation(p.bh, resultID: refreshed.resultID, policies: policies, now: now) == .accepted)
         #expect(try await rows(p.sb, "fact_derivation_bindings").first { $0["id"] == .text(factID) }?["result_id"] == .text(refreshed.resultID))
         #expect(try await visible(p).map(\.id) == [factID], "served under the new result")
-        let reasons = try await p.b.ensureKGStore(for: p.bh).auditEventsForRow(RowKeyDerivation.deterministicRowKey(from: factID))
+        let reasons = try await p.b.ensureKGStore(for: p.bh, now: now).auditEventsForRow(RowKeyDerivation.deterministicRowKey(from: factID))
             .compactMap(\.reason).filter { $0.hasPrefix("refreshed by grounded extraction generation") }
         #expect(reasons.count == 1 && reasons.first?.contains("result \(p.result.resultID) -> \(refreshed.resultID),") == true,
             "the reason names the stale binding the repair moved")
@@ -72,7 +72,7 @@ extension P14DerivationSyncTests {
         let facts = try GeniusLocusKit.receivedFacts(artifacts).facts
         let context = FactDerivationPublicationContext(resultID: p.result.resultID, workKeyDigest: try p.result.workKey.digest(),
             sourceRevisionDigest: try p.result.workKey.sourceRevision.digest(), expectedContentKind: 0)
-        let store = try await p.b.ensureKGStore(for: p.bh)
+        let store = try await p.b.ensureKGStore(for: p.bh, now: now)
         do {
             _ = try await store.refreshTransferredFacts(sourceID: p.source.id, facts: facts, context: context, now: now,
                 acceptDerivation: { _, _ in .publish })

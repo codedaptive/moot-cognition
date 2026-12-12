@@ -8,7 +8,7 @@
 import Foundation
 import PersistenceKit
 import PersistenceKitSQLite
-@testable import GeniusLocusKit
+import GeniusLocusKit
 
 /// Settles the span-encode duty, sets the duty checkpoint bound to
 /// `boundPages`, truncates the estate and queue logs (closing a bulk-write

@@ -6,6 +6,7 @@ import NeuronKit
 import PersistenceKit
 import PersistenceKitInMemory
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 /// Fixed capture instant keeps fixture filing times deterministic.
 private let latentThemesCaptureNow = Date(timeIntervalSince1970: 1_800_000_000)
@@ -53,7 +54,9 @@ struct LatentThemesTests {
         let fake = RecipeEstateReadsFake(recallFrame: { _, _ in drawers })
 
         let themes = try await LatentThemesLens.run(
-            reads: fake, handle: handle, frame: allRows, k: 2)
+            reads: fake, handle: handle, frame: allRows, k: 2, now: latentThemesCaptureNow)
+        #expect((await fake.calls).filter { $0.hasPrefix("recall(frame)") && $0.hasSuffix(" now: 1800000000.0") }.count == 1,
+                "every recall runs at the caller's instant")
 
         #expect(themes.k == 2)
         // The study/prose field-values cluster together, distinct from work/code.
@@ -71,7 +74,7 @@ struct LatentThemesTests {
         let fake = RecipeEstateReadsFake(recallFrame: { _, _ in [] })
 
         let themes = try await LatentThemesLens.run(
-            reads: fake, handle: handle, frame: allRows, k: 2)
+            reads: fake, handle: handle, frame: allRows, k: 2, now: latentThemesCaptureNow)
 
         #expect(themes.loadings.isEmpty)
     }

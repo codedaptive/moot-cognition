@@ -47,7 +47,7 @@ extension EstateOpenPostureTests {
         let configuration = EstateConfiguration(
             estateID: UUID(), backend: .sqlite(url: manifest.estateURL, busyTimeout: 5.0),
             encryptionConfig: resolved.encryption)
-        #expect(try await drawerCount(of: configuration) == manifest.drawerCount)
+        #expect(try await drawerCount(of: configuration, now: fixedReferenceTime) == manifest.drawerCount)
     }
 
     // MARK: - Ciphertext estate with no key fails closed

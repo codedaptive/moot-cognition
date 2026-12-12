@@ -68,14 +68,14 @@ struct IDLookupBothSpellingsTests {
     private func wingLexiconFold(_ storage: any Storage) async throws {
         let kit = GeniusLocusKit()
         let owner = OwnerCredentials(ownerIdentifier: "id-lookup-glk")
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
         let root = try #require(try await NodeStore(storage: storage).rootNode())
         let wing = UUID(uuidString: "a1b2c3d4-0000-4000-8000-00000000000a")!
         let room = UUID(uuidString: "b1b2c3d4-0000-4000-8000-00000000000b")!
         try await insertRustNode(storage, id: wing, parent: root.id, name: "Rust Wing", depth: 1)
         try await insertRustNode(storage, id: room, parent: wing, name: "notes", depth: 2)
 
-        let handle = try await kit.open(storage: storage, owner: owner)
+        let handle = try await kit.open(storage: storage, owner: owner, now: fixedReferenceTime)
         let corpus = try await attachedCorpus(kit, handle, models: [.deterministic])
         try await storage.migrate(to: WingLexiconStore.payloadSchemaDeclaration)
         try await kit.registerCorpus(corpus, for: handle)
@@ -100,7 +100,7 @@ struct IDLookupBothSpellingsTests {
             storage: storage, owner: owner,
             params: EstateProvisionParams(estateName: "Id Lookup", kind: .glk, zoomWindowLow: 1, zoomWindowHigh: 10,
                                           frameworkProfile: "KnowledgeWork", syncMode: .none, lifetime: .ephemeral),
-            embeddingModels: [.deterministic])
+            embeddingModels: [.deterministic], now: fixedReferenceTime)
         func capture(_ content: String, now: Date) async throws -> Drawer {
             try await kit.capture(handle, CaptureFrame(content: content, channel: .typed, room: "cohort",
                 latticeAnchor: .udc("000"), addedBy: "id-lookup-anomaly", embeddingModelID: "test-model-v1"), now: now)
@@ -127,8 +127,8 @@ struct IDLookupBothSpellingsTests {
         let kit = GeniusLocusKit()
         let owner = OwnerCredentials(ownerIdentifier: "id-lookup-grant")
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner, federate: true)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
+        let handle = try await kit.open(storage: storage, owner: owner, federate: true, now: fixedReferenceTime)
         let grant = try await kit.issueGrant(handle, GrantOptions(
             granteeEstateID: UUID(), scope: .wholeEstate, custodyMode: .mediated, lifetime: .permanent),
             now: Date(timeIntervalSince1970: 1_780_272_000)).grant

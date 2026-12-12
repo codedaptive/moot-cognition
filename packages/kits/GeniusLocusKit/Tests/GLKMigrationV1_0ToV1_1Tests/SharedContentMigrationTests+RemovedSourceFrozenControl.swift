@@ -51,7 +51,7 @@ extension SharedContentMigrationTests {
         let reopenedKit = GeniusLocusKit()
         let reopenedHandle = try await reopenedKit.open(
             storage: reopenedStorage, owner: OwnerCredentials(ownerIdentifier: "scm-owner"),
-            identityKeyStore: InMemoryEstateIdentityKeyStore(), frozen: true)
+            identityKeyStore: InMemoryEstateIdentityKeyStore(), frozen: true, now: now)
         try await reopenedKit.wireGLKSubstores(
             for: reopenedHandle, backingStorage: reopenedStorage,
             embeddingModels: [.deterministic], frozen: true, now: now)

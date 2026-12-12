@@ -114,7 +114,7 @@ func makeGeometryEstate(
     // LocusKit.Estate.create runs DDL migrations (CREATE TABLE IF NOT EXISTS) on the
     // reserve=12 file. No ATTACH is issued — pure DDL — so this succeeds even with
     // nonzero reserve geometry.
-    _ = try await LocusKit.Estate.create(storage: storage, owner: geoTestOwner)
+    _ = try await LocusKit.Estate.create(storage: storage, owner: geoTestOwner, now: geoFixtureNow)
     try await EstateFormatStore(storage: storage).stamp(.current, now: geoFixtureNow)
     let kit = GeniusLocusKit()
     // InMemoryEstateIdentityKeyStore: keeps the Ed25519 signing key out of the Keychain
@@ -122,7 +122,7 @@ func makeGeometryEstate(
     let handle = try await kit.open(
         storage: storage,
         owner: geoTestOwner,
-        identityKeyStore: InMemoryEstateIdentityKeyStore())
+        identityKeyStore: InMemoryEstateIdentityKeyStore(), now: geoFixtureNow)
     return (kit, handle, storage)
 }
 

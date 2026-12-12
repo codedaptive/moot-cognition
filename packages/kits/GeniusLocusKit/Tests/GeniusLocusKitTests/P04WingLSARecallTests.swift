@@ -66,10 +66,10 @@ private func p04Environment() async throws -> P04Environment {
     let now = Date(timeIntervalSince1970: 1_800_000_000)
     let owner = OwnerCredentials(ownerIdentifier: "p04-wing-lsa-tests")
     let locusStorage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-    _ = try await LocusKit.Estate.create(storage: locusStorage, owner: owner)
+    _ = try await LocusKit.Estate.create(storage: locusStorage, owner: owner, now: now)
     let kit = GeniusLocusKit()
-    let handle = try await kit.open(storage: locusStorage, owner: owner)
-    let locus = try await LocusKit.Estate.open(storage: locusStorage, owner: owner)
+    let handle = try await kit.open(storage: locusStorage, owner: owner, now: now)
+    let locus = try await LocusKit.Estate.open(storage: locusStorage, owner: owner, now: now)
     let corpus = try await attachedCorpus(kit, handle, models: [.lsa(provider: LsaProvider(rank: 4, svdSweeps: 12))])
     try await kit.registerCorpus(corpus, for: handle)
 

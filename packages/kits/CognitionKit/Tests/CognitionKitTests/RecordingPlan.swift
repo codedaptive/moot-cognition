@@ -68,7 +68,7 @@ enum RecordingPlan {
         runs: [.init(recipe: "distilled", query: "economics quarterly", limit: nil, pool: nil, composition: nil)]),
     ]
 
-    /// Capture-order anchor of the precise estates (PreciseRecallTests' `now`).
+    /// Capture-order anchor of the precise estates (`preciseNow`).
     static let preciseNow = Date(timeIntervalSinceReferenceDate: 1_000_000)
 
     /// The DistilledRecallTests estate: an in-memory estate, every body
@@ -83,20 +83,41 @@ enum RecordingPlan {
         return (kit, handle, ids)
     }
 
+    enum InstantError: Error, Equatable {
+        case unknownRecipe(String)
+        case noRun(snapshot: String)
+    }
+
+    static func now(recipe: String) throws -> Date {
+        switch recipe {
+        case "distilled": DistilledRecallTests().t0
+        case "precise": preciseNow
+        default: throw InstantError.unknownRecipe(recipe)
+        }
+    }
+
+    static func now(snapshot: String) throws -> Date {
+        guard let recipe = snapshots.first(where: { $0.snapshot == snapshot })?.runs.first?.recipe else {
+            throw InstantError.noRun(snapshot: snapshot)
+        }
+        return try now(recipe: recipe)
+    }
+
     static func execute(
         _ run: GLKRecallRecording.RunInputs, reads: some RecipeEstateReads, handle: EstateHandle
     ) async throws -> RunOutput {
+        let now = try now(recipe: run.recipe)
         if run.recipe == "distilled" {
-            let suite = DistilledRecallTests()
             let output = try await DistilledRecall().run(
                 input: DistilledRecall.Input(
-                    query: run.query, referenceExpansionLimits: suite.limits, now: suite.t0),
+                    query: run.query, referenceExpansionLimits: DistilledRecallTests().limits, now: now),
                 estate: handle, reads: reads)
             return RunOutput(distilled: output.matches, discrimination: output.discrimination)
         }
         let matches = try await PreciseRecall.run(
             reads: reads, handle: handle, query: run.query, filter: .unconfirmed,
-            limit: run.limit ?? 10, pool: run.pool ?? PreciseRecall.defaultPool, composition: run.composition)
+            limit: run.limit ?? 10, pool: run.pool ?? PreciseRecall.defaultPool, composition: run.composition,
+            now: now)
         return RunOutput(precise: matches)
     }
 }

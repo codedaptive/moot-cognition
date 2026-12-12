@@ -5,9 +5,7 @@
 // Part of the estate lifecycle; the design contract is in EstateLifecycle.swift.
 
 import Foundation
-import MootProductIdentity
 import IntellectusLib
-import OSLog
 import CorpusKit
 import CorpusKitProviders
 import LocusKit
@@ -68,24 +66,11 @@ public extension GeniusLocusKit {
             // composite open the hydrate launch path performs in
             // open(inMemory:owner:hydrateFrom:now:).
             if frozen {
-                let stored = try await backingStorage.currentSchemaVersion(for: GeniusLocusKitSchema.kitID)
                 // A frozen estate is opened read-only with the historical
-                // composite for its ledger version; format 1.14 (LocusKit v21,
-                // before the ADR-037 template mask) and format 1.15
-                // (GeniusLocusKitDerivations v1, before the quality rank)
-                // each have their own declaration.
-                let preTemplateMask = GeniusLocusKitSchema.preTemplateMaskEstateSchemaDeclaration
-                let preQualityRank = GeniusLocusKitSchema.preQualityRankEstateSchemaDeclaration
-                let schema = stored < GeniusLocusKitSchema.preP06EstateSchemaDeclaration.version
-                    ? GeniusLocusKitSchema.preP03EstateSchemaDeclaration
-                    : stored < preTemplateMask.version
-                        ? GeniusLocusKitSchema.preP06EstateSchemaDeclaration
-                        : stored < preQualityRank.version
-                            ? preTemplateMask
-                            : stored < GeniusLocusKitSchema.version
-                                ? preQualityRank
-                                : GeniusLocusKitSchema.estateSchemaDeclaration
-                try await backingStorage.openExisting(schema: schema)
+                // composite for its ledger version.
+                let stored = try await backingStorage.currentSchemaVersion(for: GeniusLocusKitSchema.kitID)
+                try await backingStorage.openExisting(
+                    schema: GeniusLocusKitSchema.frozenEstateSchemaDeclaration(storedVersion: stored))
             } else {
                 try await backingStorage.open(schema: GeniusLocusKitSchema.estateSchemaDeclaration)
             }
@@ -158,11 +143,11 @@ public extension GeniusLocusKit {
             // queue, so this ordering is equally correct there.
             if !frozen {
                 do { try await noteContainerCentroidsBornEmpty(handle, now: now) }
-                catch { Self.lifecycleLog.warning("born-empty centroid token not written: \(error, privacy: .public)") }
+                catch { GLKLog.kit.warning("born-empty centroid token not written: \(error, privacy: .public)") }
                 await wireCorpusRoomRollup(corpus, for: handle, now: now)
                 try await corpus.mountIngestQueue()
             }
-            Self.lifecycleLog.info(
+            GLKLog.kit.info(
                 "wired GLK estate \(handle.estateUUID, privacy: .public) (Corpus + VectorStore + encode queue)"
             )
 
@@ -198,13 +183,13 @@ public extension GeniusLocusKit {
                 await wireCorpusRoomRollup(corpus, for: handle, now: now)
                 try await corpus.mountIngestQueue()
             }
-            Self.lifecycleLog.info(
+            GLKLog.kit.info(
                 "wired CorpusOnly estate \(handle.estateUUID, privacy: .public) (Corpus + encode queue)"
             )
 
         case .locusOnly:
             // LocusKit only. No sub-store wiring needed.
-            Self.lifecycleLog.info(
+            GLKLog.kit.info(
                 "wired LocusOnly estate \(handle.estateUUID, privacy: .public) (LocusKit only)"
             )
         }
@@ -306,7 +291,7 @@ public extension GeniusLocusKit {
             // Unknown provisioned ID — fall back to the caller-supplied ensemble.
             // One warning per open so a silently-ignored selection cannot mislabel
             // benchmark arms. The estate UUID is included for log correlation.
-            Self.lifecycleLog.warning(
+            GLKLog.kit.warning(
                 "wireSubstores: unknown provisioned embedding_provider '\(provisionedID, privacy: .public)' falling back to default ensemble (estate: \(handle.estateUUID, privacy: .public))"
             )
             return baseModels
@@ -315,7 +300,7 @@ public extension GeniusLocusKit {
         // NaturalLanguage is unavailable on this platform. Any provisioned model ID
         // requiring it is treated as unknown. Emit one warning so the caller can
         // diagnose unexpected ensemble fallbacks in logs.
-        Self.lifecycleLog.warning(
+        GLKLog.kit.warning(
             "wireSubstores: provisioned embedding_provider '\(provisionedID, privacy: .public)' cannot be selected (NaturalLanguage unavailable on this platform) falling back to default ensemble (estate: \(handle.estateUUID, privacy: .public))"
         )
         return baseModels

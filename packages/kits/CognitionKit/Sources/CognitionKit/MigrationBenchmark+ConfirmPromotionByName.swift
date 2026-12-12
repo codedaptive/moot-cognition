@@ -11,7 +11,7 @@ extension MigrationBenchmark {
     ///
     /// `now` is the caller's confirmation instant, separate from the benchmark
     /// run's input time. It is required and forwarded unchanged to
-    /// `NeuronKit.promoteBranch`.
+    /// `NeuronKit.promoteBranch` and to each losing branch's `discard(now:)`.
     ///
     /// - Throws:
     ///   - `RecipeError.silentConceptLoss` if `winnerPlanName` names a
@@ -88,7 +88,7 @@ extension MigrationBenchmark {
         // branches (I-4).
         for (planName, branch) in output.branchesByPlan
         where planName != winnerPlanName {
-            try await branch.discard()
+            try await branch.discard(now: now)
         }
     }
 }

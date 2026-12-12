@@ -34,7 +34,7 @@ impl EstateCoordinator {
                 return Ok((report.written, report.refused, report.skipped_inadmissible));
             }
             DutyKind::FactsBackfill => self
-                .backfill_ssc_facts(handle)
+                .backfill_ssc_facts(handle, now_millis)
                 .map_err(|e| Self::duty_failure(kind, format!("{e:?}"))),
             DutyKind::FactExtraction => self
                 .run_fact_extraction_batch(handle, self.duty_limits(handle).fact_extraction_batch, now_millis)

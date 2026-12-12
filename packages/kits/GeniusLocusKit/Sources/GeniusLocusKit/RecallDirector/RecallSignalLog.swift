@@ -62,11 +62,8 @@
 
 #if MOOTX01_DEVELOPER
 import Foundation
-import MootProductIdentity
-import OSLog
 
 enum RecallSignalLog {
-    private static let log = Logger(subsystem: MootProductIdentity.Logging.subsystem, category: "GeniusLocusKit")
 
     /// The door that writes the configured file itself. Every other door
     /// writes a sibling file whose name carries the door as a prefix.
@@ -99,7 +96,7 @@ enum RecallSignalLog {
             try handle.seekToEnd()
             try handle.write(contentsOf: payload)
         } catch {
-            log.error("RecallSignalLog: append to \(path, privacy: .public) failed: \(String(describing: error), privacy: .public)")
+            GLKLog.kit.error("RecallSignalLog: append to \(path, privacy: .public) failed: \(String(describing: error), privacy: .public)")
         }
     }
 

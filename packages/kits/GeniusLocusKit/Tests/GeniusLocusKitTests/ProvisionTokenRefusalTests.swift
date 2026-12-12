@@ -66,7 +66,7 @@ struct ProvisionTokenRefusalTests {
         await expectRefused(kit, exactly: "backing database is neither new nor current: notAnEstate") {
             try await kit.provision(newDatabase: sourceToken, storage: source,
                                     corpusStorage: EstateBackingStorage(storage: backing, newDatabase: nil),
-                                    owner: owner, params: params, embeddingModels: [.deterministic])
+                                    owner: owner, params: params, embeddingModels: [.deterministic], now: fixedReferenceTime)
         }
         try await expectUntouched(source, "source")
         try await expectUntouched(backing, "backing")
@@ -82,7 +82,7 @@ struct ProvisionTokenRefusalTests {
         await expectRefused(kit, exactly: "the backing new-database token was minted for another database") {
             try await kit.provision(newDatabase: sourceToken, storage: source,
                                     corpusStorage: EstateBackingStorage(storage: backing, newDatabase: otherToken),
-                                    owner: owner, params: params, embeddingModels: [.deterministic])
+                                    owner: owner, params: params, embeddingModels: [.deterministic], now: fixedReferenceTime)
         }
         try await expectUntouched(source, "source")
         try await expectUntouched(backing, "backing")
@@ -101,7 +101,7 @@ struct ProvisionTokenRefusalTests {
         await expectRefused(kit, exactly: "the backing new-database token was minted for another database") {
             try await kit.provision(newDatabase: sourceToken, storage: source,
                                     corpusStorage: EstateBackingStorage(storage: backing, newDatabase: otherToken),
-                                    owner: owner, params: locusOnly)
+                                    owner: owner, params: locusOnly, now: fixedReferenceTime)
         }
         try await expectUntouched(source, "source")
         try await expectUntouched(backing, "backing")
@@ -114,7 +114,7 @@ struct ProvisionTokenRefusalTests {
         let otherToken = try await newEstateDatabase(inMemory())
         await expectRefused(kit, exactly: "the new-database token was minted for another database") {
             try await kit.provision(newDatabase: otherToken, storage: source,
-                                    owner: owner, params: params, embeddingModels: [.deterministic])
+                                    owner: owner, params: params, embeddingModels: [.deterministic], now: fixedReferenceTime)
         }
         try await expectUntouched(source, "source")
     }

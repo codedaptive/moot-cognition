@@ -63,9 +63,7 @@
 //   facts_nearest       a probe (text or vector)  vs every fact's two halves
 //   facts_matching_text a text, BM25              vs every fact's search projection
 //                                                   (the whole fact when it has none)
-//   memories_for_fact   one fact's two halves     vs every readable drawer's spans
 //   memories_for_facts  the same for many facts, one pass over the drawers
-//   facts_for_memory    one drawer's spans        vs every fact's two halves
 //   facts_like_fact     one fact's two halves     vs every other fact's halves
 //
 // A probe is scored against both halves alike; which half matched is
@@ -114,12 +112,13 @@ mod fact_vector_page;
 mod fact_vector_pass;
 mod fact_vector_pass_steps;
 mod fact_vector_texts;
-mod facts_for_memory;
+mod facts_for_memory_at;
 mod facts_like_fact;
 mod facts_matching_text;
 mod facts_nearest;
 mod inline_write;
-mod memories_for_facts;
+mod memories_for_fact_at;
+mod memories_for_facts_at;
 mod read_helpers;
 mod reclaim_and_delete;
 mod retired_fact_sweep;

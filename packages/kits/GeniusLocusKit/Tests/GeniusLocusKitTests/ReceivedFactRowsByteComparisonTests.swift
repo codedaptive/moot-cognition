@@ -42,8 +42,8 @@ struct ReceivedFactRowsByteComparisonTests {
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
         let owner = OwnerCredentials(ownerIdentifier: "2s21g-rows")
         let newDatabase = try await newEstateDatabase(storage)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore())
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: now)
+        let handle = try await kit.open(storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore(), now: now)
         _ = try await GLKMigrationCatalog.createCurrentLayout(kit: kit, handle: handle, newDatabase: newDatabase, now: now)
         try await kit.permitFactExtractionForTesting(for: handle, now: now)
         let source = try await kit.capture(handle, CaptureFrame(content: Self.quote, channel: .typed, room: "rows",

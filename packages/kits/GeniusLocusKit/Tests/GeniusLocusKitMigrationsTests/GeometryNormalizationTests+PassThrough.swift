@@ -27,12 +27,12 @@ extension GeometryNormalizationTests {
         // stamped current so prepare takes its current-stamp path.
         let storage = try SQLiteStorage(configuration: EstateConfiguration(
             estateID: UUID(), backend: .sqlite(url: url, busyTimeout: 5.0)))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: geoTestOwner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: geoTestOwner, now: now)
         try await EstateFormatStore(storage: storage).stamp(.current, now: now)
         let kit = GeniusLocusKit()
         let handle = try await kit.open(
             storage: storage, owner: geoTestOwner,
-            identityKeyStore: InMemoryEstateIdentityKeyStore())
+            identityKeyStore: InMemoryEstateIdentityKeyStore(), now: now)
 
         let prep = try await GLKMigrationCatalog.prepare(kit: kit, handle: handle, now: now, offlineUpgrade: true)
         #expect(prep.migrated == false, "reserve=0 estate must not trigger normalization")
@@ -52,11 +52,11 @@ extension GeometryNormalizationTests {
         let newDatabase = try #require(try EstateDatabaseClassifier.sqliteFile(at: url))
         let storage = try SQLiteStorage(configuration: EstateConfiguration(
             estateID: UUID(), backend: .sqlite(url: url, busyTimeout: 5.0)))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: geoTestOwner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: geoTestOwner, now: now)
         let kit = GeniusLocusKit()
         let handle = try await kit.open(
             storage: storage, owner: geoTestOwner,
-            identityKeyStore: InMemoryEstateIdentityKeyStore())
+            identityKeyStore: InMemoryEstateIdentityKeyStore(), now: now)
         _ = try await GLKMigrationCatalog.createCurrentLayout(
             kit: kit, handle: handle, newDatabase: newDatabase, now: now)
 
@@ -89,13 +89,13 @@ extension GeometryNormalizationTests {
             estateID: UUID(),
             backend: .sqlite(url: url, busyTimeout: 5.0),
             encryptionConfig: .fullDatabase(key: Data(keyData))))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: geoTestOwner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: geoTestOwner, now: now)
         // Stamped current so prepare takes its current-stamp path.
         try await EstateFormatStore(storage: storage).stamp(.current, now: now)
         let kit = GeniusLocusKit()
         let handle = try await kit.open(
             storage: storage, owner: geoTestOwner,
-            identityKeyStore: InMemoryEstateIdentityKeyStore())
+            identityKeyStore: InMemoryEstateIdentityKeyStore(), now: now)
         _ = keyHex // used for encryption config; suppress warning
 
         let prep = try await GLKMigrationCatalog.prepare(kit: kit, handle: handle, now: now, offlineUpgrade: true)

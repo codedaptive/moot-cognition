@@ -35,13 +35,13 @@ fn mutate_revive_from_withdrawn_round_trip() {
 
     // revive: withdrawn → active through the GLK verb surface.
     coord
-        .mutate(&handle, &drawer.id, MutationKind::Revive, None)
+        .mutate_at(&handle, &drawer.id, MutationKind::Revive, None, NOW)
         .expect("revive should succeed from withdrawn");
 
     // The row is now active; a second revive must refuse with the
     // already-live domain rule (proves the state actually flipped).
     let err = coord
-        .mutate(&handle, &drawer.id, MutationKind::Revive, None)
+        .mutate_at(&handle, &drawer.id, MutationKind::Revive, None, NOW)
         .unwrap_err();
     assert_eq!(
         err,

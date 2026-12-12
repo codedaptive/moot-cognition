@@ -105,7 +105,7 @@ fn consolidation_recall_quiet_window_uses_epoch_milliseconds() {
                     )
                 })
                 .collect();
-            coord.insert_recall_traces(&handle, &traces).expect("seed traces");
+            coord.insert_recall_traces_at(&handle, &traces, NOW_MS).expect("seed traces");
             let in_window = coord
                 .recent_recall_traces(&handle, &format_iso8601(window_start), &format_iso8601(NOW_MS))
                 .expect("recent recall traces")

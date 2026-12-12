@@ -2,11 +2,15 @@
 //
 // `DreamingPolicyStore` for `InMemoryDreamingPolicyStore`.
 
-use super::{DreamingPolicy, DreamingPolicyStore, DreamingDaemonState, InMemoryDreamingPolicyStore};
+use super::{
+    DreamingDaemonState, DreamingPolicy, DreamingPolicyLoadError, DreamingPolicyStore,
+    InMemoryDreamingPolicyStore,
+};
 
 impl DreamingPolicyStore for InMemoryDreamingPolicyStore {
-    fn load_policy(&self) -> Option<DreamingPolicy> {
-        self.stored
+    /// An in-memory read cannot fail.
+    fn try_load_policy(&self) -> Result<Option<DreamingPolicy>, DreamingPolicyLoadError> {
+        Ok(self.stored)
     }
 
     fn save_policy(&mut self, policy: DreamingPolicy) {

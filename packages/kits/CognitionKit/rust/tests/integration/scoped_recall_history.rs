@@ -17,7 +17,7 @@ use locus_kit::frames::TunnelCaptureFrame;
 
 use crate::support::attached_corpus::attached_corpus;
 use crate::support::flat_provider::FlatProvider;
-use crate::support::scoped_frame::frame;
+use crate::scoped_frame::frame;
 
 const NOW: i64 = 1_700_000_000;
 

@@ -32,7 +32,9 @@ use locus_kit::drawer_store_inmemory::InMemoryDrawerStore;
 use locus_kit::estate_types::{LatticeAnchor, OwnerCredentials};
 use locus_kit::frames::{CaptureFrame, MutationKind};
 
-const NOW: i64 = 1_700_000_000;
+/// The suite's one instant, epoch milliseconds: the Swift twin's
+/// `writeInstant`, `Date(timeIntervalSince1970: 1_800_000_000)` (ExpungePartialLineageTests).
+const NOW: i64 = 1_800_000_000_000;
 
 fn open_one() -> (EstateCoordinator, genius_locus_kit::handle::EstateHandle) {
     let mut coord = EstateCoordinator::new();
@@ -82,10 +84,10 @@ fn seed_accepted_sibling_lineage(
         )
         .expect("capture d1");
     coord
-        .mutate(h, &d1.id, MutationKind::CorrectTrust(Trust::Canonical), None)
+        .mutate_at(h, &d1.id, MutationKind::CorrectTrust(Trust::Canonical), None, NOW)
         .expect("correct trust to canonical");
     coord
-        .mutate(h, &d1.id, MutationKind::Accept, None)
+        .mutate_at(h, &d1.id, MutationKind::Accept, None, NOW)
         .expect("promote d1 to accepted");
 
     let mut d2_frame = cap_frame("active ruthenium draft note superseding nothing yet");

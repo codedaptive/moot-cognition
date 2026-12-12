@@ -25,6 +25,7 @@ mod vector_similarity_read_failures;
 mod frontier_and_graph_lanes;
 mod text_lanes;
 mod bm25_read_failures;
+mod brain_pass_read_failures;
 mod read_failure_stage_naming;
 mod browse_and_graph_read_failures;
 mod hamming_read_failures;

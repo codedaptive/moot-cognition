@@ -11,7 +11,7 @@ fn encoder_lane_off_once_set_follows_the_open() {
     use locus_kit::encoder_model_store::EncoderModelStore;
     let mut coord = EstateCoordinator::new();
     let store: Arc<dyn DrawerStore> =
-        Arc::new(locus_kit::drawer_store_inmemory::InMemoryDrawerStore::new(1_700_000_000, None).unwrap());
+        Arc::new(locus_kit::drawer_store_inmemory::InMemoryDrawerStore::new(super::support::NOW, None).unwrap());
     let handle = coord
         .open(store, OwnerCredentials::new("encoder-lane-off-once"), 0, i64::MAX)
         .expect("open");
@@ -57,7 +57,7 @@ fn encoder_lane_off_once_set_records_an_unreadable_registry() {
     use persistence_kit::types::TypedValue;
     let mut coord = EstateCoordinator::new();
     let store: Arc<dyn DrawerStore> =
-        Arc::new(locus_kit::drawer_store_inmemory::InMemoryDrawerStore::new(1_700_000_000, None).unwrap());
+        Arc::new(locus_kit::drawer_store_inmemory::InMemoryDrawerStore::new(super::support::NOW, None).unwrap());
     let handle = coord
         .open(store, OwnerCredentials::new("encoder-lane-off-unreadable"), 0, i64::MAX)
         .expect("open");

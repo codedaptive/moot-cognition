@@ -14,7 +14,7 @@ use crate::recall::{UNION_BEST_MMR_BODY_CAP_SCALARS, UNION_BEST_MMR_SHINGLE_BUDG
 pub fn union_best_mmr_shingles(
     bodies: &[Option<&str>],
 ) -> (Vec<Option<std::collections::BTreeSet<String>>>, bool) {
-    let non_empty = bodies.iter().filter(|b| b.map_or(false, |b| !b.is_empty())).count();
+    let non_empty = bodies.iter().filter(|b| b.is_some_and(|b| !b.is_empty())).count();
     let prefix = if non_empty == 0 {
         UNION_BEST_MMR_BODY_CAP_SCALARS
     } else {

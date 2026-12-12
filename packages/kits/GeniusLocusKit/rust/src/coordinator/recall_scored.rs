@@ -20,15 +20,22 @@ impl EstateCoordinator {
     ///
     /// **Hybrid** — runs all three lanes: locus (bitmap), BM25 (`bm25_top_k_by_source`
     /// on the registered `Corpus`), and vector (`find_nearest` on the registered
-    /// `VectorStore`). Fuses via RRF (k=60). Falls back to rank-normalised locus-only
-    /// when neither corpus nor vector store is registered for this handle.
+    /// `VectorStore`). Fuses via RRF (k=60). The BM25 and vector lanes need a
+    /// registered corpus, whatever vector store is: without one the locus lane
+    /// is fused alone under its Shape weight, with no query lattice anchor.
     ///
-    /// **CorpusOnly** — BM25 + vector lanes only (locus lane excluded). Falls back
-    /// to rank-normalised locus-only when neither is registered.
+    /// **CorpusOnly** — BM25 + vector lanes only (locus lane excluded). With no
+    /// corpus registered: under `AllowDegraded` the LocusOnly recall under a
+    /// LocusOnly plan, `corpusOnly.degraded` first in the degraded stages;
+    /// under `FailClosed`, `RecallLaneUnavailable(Corpus)`.
     ///
-    /// **UnionBest** — all three lanes + union profile. No fallback: the full
-    /// pipeline runs over the locus and graph lanes alone when neither corpus
-    /// nor vector store is registered.
+    /// **UnionBest** — all three lanes + union profile. No fallback: each lane
+    /// proposes when its inputs exist (`plan_union_best`): the graph lane
+    /// always; BM25 and dense with a corpus and query text; Hamming with a
+    /// corpus, a vector store and query text; the fingerprint lane with a
+    /// vector store and query text; the locus lane unless a corpus and query
+    /// text are both present. With no query text, or with neither a corpus nor
+    /// a vector store, the locus and graph lanes run alone.
     ///
     /// **NodeTreeNative** — host-tree topology path. Drawer retrieval delegates to
     /// the LocusOnly bitmap lane; tree-edge union is performed in `recall_tunnels`.
@@ -150,6 +157,15 @@ impl EstateCoordinator {
                 self.developer_log_target_for_door(handle, lane_request.door.as_deref()),
                 cross_encoder_limits, recall_settings, &routed_request,
             ),
+            // CorpusOnly with no corpus reads no lane of its own: refused under
+            // FailClosed, the LocusOnly recall under AllowDegraded. Its result
+            // goes through the same admission gate, directive report, route and
+            // trace write below as every other arm's.
+            GLKRecallMode::CorpusOnly if !self.corpus_kits.contains_key(handle) => {
+                Self::recall_scored_corpus_only_without_corpus(
+                    estate, lane_request.clone(), plan, now, self.live_content_filter(handle),
+                )
+            }
             GLKRecallMode::Hybrid | GLKRecallMode::CorpusOnly => {
                 let corpus = self.corpus_kits.get(handle).cloned();
                 let vector = self.vector_stores.get(handle).cloned();
@@ -313,7 +329,7 @@ impl EstateCoordinator {
                         .with_attribution(request.door.clone(), Some(composition.clone()), packed)
                     })
                     .collect();
-                if estate.insert_recall_traces(&traces).is_err() {
+                if estate.insert_recall_traces_at(&traces, now).is_err() {
                     result.degraded_stages.push("recall.trace_write_failed".to_string());
                 }
             }

@@ -5,32 +5,40 @@ import GeniusLocusKitTestSupport
 import Testing
 @testable import GeniusLocusKit
 
-/// Encodes every call; from its second call on it cancels the task it runs
-/// in, so the page that call serves writes nothing and the pass throws at
-/// the next page's cancellation check.
-private actor CancelOnSecondPageEncoder: SpanEncoder {
-    nonisolated let spec: EncoderModelSpec = .floor
-    private var calls = 0
-
-    func encodeQuery(_ text: String) async throws -> [Float] { [0.25, 0.75] }
-
-    func encodeSpans(_ spans: [String]) async throws -> [[Float]] {
-        calls += 1
-        if calls > 1 { withUnsafeCurrentTask { $0?.cancel() } }
-        return spans.map { _ in [0.5, 0.5] }
-    }
-}
-
 @Suite struct FactVectorPassCensusTests {
-    @Test func anInterruptedFactPassLeavesSpanEncodeDirty() async throws {
+    @Test("a fact pass cannot mark the census after close or reopen", arguments: [false, true])
+    func factPassCloseDuringEncodeWritesNoCensus(reopened: Bool) async throws {
         let now = Date(timeIntervalSince1970: 1_790_000_000)
-        let (kit, handle, estate, _) = try await makeKit(owner: "interrupted-fact-pass")
+        let (kit, handle, estate, _) = try await makeKit(owner: "fact-pass-close")
+        _ = try await addKGFact(kit, handle, subject: "owed fact")
+        let encoder = CloseDuringFactEncoding {
+            await kit.simulateFactEncodingClose(handle, reopened: reopened)
+        }
+        await kit.registerSpanEncoder(encoder, for: handle)
+        await #expect(throws: GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID)) {
+            _ = try await kit.encodeOwedFactVectors(handle, now: now)
+        }
+        #expect(await encoder.calls > 0)
+        #expect(await kit.dutyCensusByHandle[handle] == nil)
+        await kit.restoreFactEncodingEstate(estate, for: handle)
+        try await kit.close(handle)
+    }
+
+    /// Rows: the call the encoder cancels from, the fact debt left, and whether
+    /// `.spanEncode` is dirty. Cancelled from call 2, the first page wrote and
+    /// marks the census; cancelled from call 1, no page wrote, so the census
+    /// stays clean (a mark set at the start of the pass would fail this row).
+    @Test("an interrupted fact pass marks the census only for the pages it wrote",
+          arguments: [(2, 2, true), (1, 3, false)])
+    func anInterruptedFactPassMarksSpanEncodePerWrittenPage(row: (cancelFromCall: Int, debt: Int, dirty: Bool)) async throws {
+        let now = Date(timeIntervalSince1970: 1_790_000_000)
+        let (kit, handle, estate, _) = try await makeKit(owner: "interrupted-fact-pass-\(row.cancelFromCall)")
         // Filed with no encoder registered: each fact owes its vectors.
         for subject in ["owed fact one", "owed fact two", "owed fact three"] {
             _ = try await addKGFact(kit, handle, subject: subject)
         }
         await kit.setTestEncoderBatchRead { _ in 1 }
-        await kit.registerSpanEncoder(CancelOnSecondPageEncoder(), for: handle)
+        await kit.registerSpanEncoder(CancelFromCallEncoder(cancelFromCall: row.cancelFromCall), for: handle)
         // The span-encode duty counts only on an estate provisioned for the
         // encoder with a vector store (its prerequisites; `makeKit` registers
         // the store); without them `dutyDebt` answers 0 and
@@ -44,8 +52,8 @@ private actor CancelOnSecondPageEncoder: SpanEncoder {
             _ = try await Task { try await kit.encodeOwedFactVectors(handle, now: now) }.value
         }
 
-        #expect(try await estate.countFactVectorDebt() == 2, "the first page wrote, the rest stayed owed")
-        #expect(await kit.dutyCensusByHandle[handle]?.dirty.contains(.spanEncode) == true)
+        #expect(try await estate.countFactVectorDebt() == row.debt, "the pages before the cancelling call wrote, the rest stayed owed")
+        #expect((await kit.dutyCensusByHandle[handle]?.dirty.contains(.spanEncode) == true) == row.dirty)
         try await kit.close(handle)
     }
 }

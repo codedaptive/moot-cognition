@@ -21,13 +21,13 @@ func makeEstate(
 ) async throws -> (kit: GeniusLocusKit, handle: EstateHandle, storage: any Storage) {
     let storage = InMemoryStorage(
         configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-    _ = try await LocusKit.Estate.create(storage: storage, owner: testOwner)
+    _ = try await LocusKit.Estate.create(storage: storage, owner: testOwner, now: testNow)
     if let stamp {
         try await EstateFormatStore(storage: storage).stamp(stamp, now: testNow)
     }
     let kit = GeniusLocusKit()
     let handle = try await kit.open(
-        storage: storage, owner: testOwner, identityKeyStore: InMemoryEstateIdentityKeyStore())
+        storage: storage, owner: testOwner, identityKeyStore: InMemoryEstateIdentityKeyStore(), now: testNow)
     return (kit, handle, storage)
 }
 

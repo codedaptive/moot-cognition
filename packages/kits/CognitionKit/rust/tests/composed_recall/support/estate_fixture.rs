@@ -83,8 +83,16 @@ impl EstateFixture {
             .map(|d| d.key.clone())
             .unwrap_or_else(|| id.to_string())
     }
+    /// The fixture instant `offset` seconds after the base, in epoch seconds:
+    /// the unit of `ComposedRecallRequest.as_of`.
     pub(crate) fn time(&self, offset: i64) -> i64 {
         self.base_time + offset
+    }
+    /// The fixture instant `offset` seconds after the base, in epoch
+    /// milliseconds: the unit LocusKit stores in `Drawer.event_time` and
+    /// `filed_at` and in tunnel times, and the unit of the recall `now`.
+    pub(crate) fn time_ms(&self, offset: i64) -> i64 {
+        (self.base_time + offset) * 1_000
     }
 }
 

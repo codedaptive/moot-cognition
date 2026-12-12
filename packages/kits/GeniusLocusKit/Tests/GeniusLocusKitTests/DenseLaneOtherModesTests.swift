@@ -33,7 +33,7 @@ struct DenseLaneOtherModesTests {
             fallback: .failClosed,
             origin: .internal
         )
-        let result = try await kit.recall(handle, request)
+        let result = try await kit.recall(handle, request, now: testSupportEstateInstant)
         #expect(result.denseLaneStatus == nil,
             "locusOnly denseLaneStatus must be nil; got '\(result.denseLaneStatus ?? "nil")'")
     }
@@ -51,7 +51,7 @@ struct DenseLaneOtherModesTests {
             queryText: "some query text",
             origin: .internal
         )
-        let result = try await kit.recall(handle, request)
+        let result = try await kit.recall(handle, request, now: testSupportEstateInstant)
         #expect(result.denseLaneStatus == nil,
             "hybrid denseLaneStatus must be nil; got '\(result.denseLaneStatus ?? "nil")'")
     }
@@ -69,7 +69,7 @@ struct DenseLaneOtherModesTests {
             queryText: "some query text",
             origin: .internal
         )
-        let result = try await kit.recall(handle, request)
+        let result = try await kit.recall(handle, request, now: testSupportEstateInstant)
         #expect(result.denseLaneStatus == nil,
             "corpusOnly (degraded to locusOnly) denseLaneStatus must be nil; got '\(result.denseLaneStatus ?? "nil")'")
     }

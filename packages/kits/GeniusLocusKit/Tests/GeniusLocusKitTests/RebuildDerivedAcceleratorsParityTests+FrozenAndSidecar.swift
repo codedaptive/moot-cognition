@@ -57,10 +57,10 @@ extension RebuildDerivedAcceleratorsParityTests {
             estateID: UUID(),
             backend: .sqlite(url: directory.appendingPathComponent("frozen.sqlite")),
             encryptionConfig: .plaintext))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: Self.now)
         let kit = GeniusLocusKit()
         let handle = try await kit.open(storage: storage, owner: owner,
-                                        identityKeyStore: InMemoryEstateIdentityKeyStore(), frozen: true)
+                                        identityKeyStore: InMemoryEstateIdentityKeyStore(), frozen: true, now: Self.now)
         try await fileTwoDrawers(kit, handle)
 
         try await kit.rebuildDerivedAccelerators(for: handle, now: Self.now)

@@ -18,7 +18,7 @@ extension EstatePreferenceTableTests {
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
         let handle = try await kit.provision(newDatabase: try await newEstateDatabase(storage), storage: storage, owner: OwnerCredentials(ownerIdentifier: "prefs-tests"),
             params: EstateProvisionParams(estateName: "Prefs", kind: .glk, zoomWindowLow: 1, zoomWindowHigh: 10,
-                                          frameworkProfile: "KnowledgeWork", syncMode: .none))
+                                          frameworkProfile: "KnowledgeWork", syncMode: .none), now: fixedReferenceTime)
         #expect(try await kit.preferenceTable(for: handle).exists())
         // Born after the move: the import marker is set, so no later upgrade copies the shared
         // settings file's stale values into it; the marker names no preference.

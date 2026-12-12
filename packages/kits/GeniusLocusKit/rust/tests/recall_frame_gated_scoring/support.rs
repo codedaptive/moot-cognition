@@ -29,7 +29,7 @@ pub(super) fn open_one(owner_suffix: &str) -> (EstateCoordinator, EstateHandle) 
     let store: Arc<dyn DrawerStore> =
         Arc::new(InMemoryDrawerStore::new(NOW, None).unwrap());
     let handle = coord
-        .open(store, OwnerCredentials::new(&format!("owner-{owner_suffix}")), 0, 100)
+        .open(store, OwnerCredentials::new(format!("owner-{owner_suffix}")), 0, 100)
         .expect("open");
     (coord, handle)
 }

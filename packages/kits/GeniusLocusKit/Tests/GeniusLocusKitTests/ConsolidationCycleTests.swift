@@ -55,7 +55,7 @@ struct ConsolidationCycleTests {
         let handle = try await kit.provision(
             newDatabase: try await newEstateDatabase(storage),
             storage: storage, owner: owner, params: params,
-            embeddingModels: [.deterministic])
+            embeddingModels: [.deterministic], now: Self.captureNow)
         return (kit, handle, ())
     }
 

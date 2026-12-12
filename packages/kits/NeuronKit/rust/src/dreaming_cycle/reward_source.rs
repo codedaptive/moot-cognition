@@ -6,7 +6,7 @@ use super::{RecallTraceItem, RewardSourceKind};
 
 /// Reward seam: derive a reward in `[0, 1]` from a recall-trace row.
 ///
-/// Derivation per NEURONKIT_SPEC § 3.1 step 1.
+/// Derivation per NEURONKIT_SPEC § 9 C-15.
 /// Implementations must report their `kind()` so callers and conformance
 /// tests can assert which source is wired.
 pub trait RewardSource {

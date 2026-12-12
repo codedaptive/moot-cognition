@@ -41,7 +41,7 @@
 //         with a matching query produces hits with score.bm25 > 0.
 //   C-2  BM25 lane source evidence: hits from BM25 lane carry CorpusBm25 source.
 //   C-3  Corpus-only mode returns CorpusBm25 hits without LocusBitmap source.
-//   C-4  Without registration, hybrid falls back to locus-only ranked path
+//   C-4  Without registration, hybrid fuses its locus lane alone
 //         (bm25=0, vector=0 in all hit scores).
 //   C-5  BM25 lane with empty query_text produces no BM25 contribution.
 //   C-6  Vector lane contributes: after the drawer is indexed and the corpus
@@ -49,6 +49,7 @@
 //   C-7  UnionBest with registered corpus+vector populates union_profile.
 //
 // GROUP E — P1 fail-loud degradation contract (force-injection tests).
+//   Mirrors the Swift RecallDirectorDegradation suite (13 tests across RecallDirectorDegradationTests and its split-out siblings; 2 Rust stages).
 //   E-1  forced vectorHamming.findNearest failure:
 //         - degraded_stages contains "vectorHamming.findNearest"
 //         - query survives (recall_scored returns Ok)
@@ -72,7 +73,8 @@
 //   matrix_aware_columns.rs, locus_read_failures.rs).
 //
 // GROUP H — scoring-fallback disposition parity: each mode+scoring combo that
-//   falls back names its fallback (scoring_fallback.rs; H-1 to H-6), and the
+//   falls back names its fallback (scoring_fallback.rs; H-1 to H-6), the
+//   no-corpus CorpusOnly and Hybrid recalls (no_corpus_parity.rs), and the
 //   dense lane's per-signal fan-out (dense_fan_out.rs).
 //
 // This file is also loaded by `#[path]` from the integration program, so each
@@ -96,6 +98,8 @@ mod locus_read_failures;
 mod matrix_aware_columns;
 #[path = "recall_scored_parity/matrix_aware_scoring.rs"]
 mod matrix_aware_scoring;
+#[path = "recall_scored_parity/no_corpus_parity.rs"]
+mod no_corpus_parity;
 #[path = "recall_scored_parity/no_degraded_stages.rs"]
 mod no_degraded_stages;
 #[path = "recall_scored_parity/scored_modes.rs"]

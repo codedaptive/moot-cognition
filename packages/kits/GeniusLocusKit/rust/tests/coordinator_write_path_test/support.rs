@@ -20,7 +20,9 @@ use locus_kit::{
     estate_types::OwnerCredentials,
 };
 
-pub(super) const NOW: i64 = 1_700_000_000;
+/// The fixed clock in epoch milliseconds, the unit every verb and the
+/// in-memory store take.
+pub(super) const NOW: i64 = 1_700_000_000_000;
 
 pub(super) fn open_one() -> (EstateCoordinator, EstateHandle) {
     let mut coord = EstateCoordinator::new();

@@ -78,7 +78,34 @@ struct ComposedRecallFixture: Decodable {
     struct PickCase: Decodable {
         let name: String; let replaced_by: [Int?]; let mode: PickMode; let limit: Int; let expected: [Int]
     }
+    /// A `whole_seconds` row: an id and an epoch-millisecond event time.
+    struct MsRow: Decodable {
+        let id: String; let event_time_ms: Int
+        /// The row at `event_time_ms` / 1000 seconds, unfloored, in wing and room "whole-seconds".
+        var row: ComposedRow {
+            ComposedRow(id: id, eventTime: Date(timeIntervalSince1970: Double(event_time_ms) / 1000),
+                        wing: "whole-seconds", room: "whole-seconds")
+        }
+    }
+    struct MsSplitCase: Decodable { let name: String; let rows: [MsRow]; let rule: SplitRule; let expected: [[String]] }
+    struct MsOrderCase: Decodable { let name: String; let rows: [MsRow]; let newest_first: Bool; let expected: [String] }
+    struct MsOrderUnitsCase: Decodable {
+        let name: String; let units: [[MsRow]]; let by: UnitOrder; let newest_first: Bool; let expected: [[String]]
+    }
+    struct MsThresholdCase: Decodable {
+        let name: String; let units: [[MsRow]]; let ops: [UnitThreshold]; let as_of_ms: Int?; let expected: [Int]
+        /// `as_of_ms` as a Date, or nil.
+        var asOf: Date? { as_of_ms.map { Date(timeIntervalSince1970: Double($0) / 1000) } }
+    }
+    /// Cases whose event times disagree raw and floored to whole epoch seconds.
+    struct WholeSeconds: Decodable {
+        let split: [MsSplitCase]
+        let order: [MsOrderCase]
+        let order_units: [MsOrderUnitsCase]
+        let threshold: [MsThresholdCase]
+    }
     struct Operators: Decodable {
+        let whole_seconds: WholeSeconds
         let order: [OrderCase]
         let split: [SplitCase]
         let order_units: [OrderUnitsCase]
@@ -189,6 +216,9 @@ struct ComposedRecallFixture: Decodable {
         default: fatalError("unknown state \(state)")
         }
     }
+
+    /// A unit over `whole_seconds` rows.
+    static func unit(_ rows: [MsRow]) -> ComposedUnit { ComposedUnit(members: rows.map(\.row)) }
 
     /// Unit member keys, for comparing against the fixture.
     func keys(_ units: [ComposedUnit]) -> [[String]] { units.map { $0.members.map { key($0.id) } } }

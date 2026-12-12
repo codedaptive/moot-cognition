@@ -63,8 +63,8 @@ impl EstateCoordinator {
         now_unix: i64,
     ) -> Result<FederatedRecallResult, GeniusLocusKitError> {
         // 1. Resolve both handles fail-closed.
-        let _ = self.estate_for(&source)?;
-        let _ = self.estate_for(&requested_by)?;
+        let _ = self.estate_for(source)?;
+        let _ = self.estate_for(requested_by)?;
 
         let requester_uuid = Uuid::from_bytes(requested_by.estate_uuid);
         let source_uuid = Uuid::from_bytes(source.estate_uuid);
@@ -301,7 +301,7 @@ impl EstateCoordinator {
             .and_then(|store| store.all_drawers_bounded(None).ok())
             .unwrap_or_default()
             .into_iter()
-            .filter(|drawer| drawer.adjective_sensitivity().raw_value() <= effective_content_level as i64)
+            .filter(|drawer| drawer.adjective_sensitivity().raw_value() <= effective_content_level)
             .collect::<Vec<_>>();
         let authorized_node_names = build_node_name_map(
             self.node_stores.get(source), &authorized_candidates);
@@ -350,7 +350,7 @@ impl EstateCoordinator {
         let content_max = effective_content_level;
         let drawers: Vec<_> = drawers
             .into_iter()
-            .filter(|d| d.adjective_sensitivity().raw_value() <= content_max as i64)
+            .filter(|d| d.adjective_sensitivity().raw_value() <= content_max)
             .collect();
 
         // 9. Scope subtree filter — GLK primary enforcement.
@@ -392,8 +392,8 @@ impl EstateCoordinator {
             drawers,
             withheld_by_sensitivity,
             grant: authorizing_grant,
-            source_handle: source.clone(),
-            requester_handle: requested_by.clone(),
+            source_handle: *source,
+            requester_handle: *requested_by,
         })
     }
 }

@@ -27,7 +27,7 @@ fn published_canonical_facts_history_and_source_work_coverage_use_the_glk_consum
         .accepted(&FactDerivationAdapter::typed_work_key(&estate_id, &old_source)).unwrap().unwrap();
     assert_eq!(accepted.outcome, DerivationOutcome::CompleteWithResults);
 
-    coordinator.mutate(&handle, &old_id, MutationKind::Supersede, None)
+    coordinator.mutate_at(&handle, &old_id, MutationKind::Supersede, None, NOW)
         .expect("supersede prior source");
     let current_id = capture(&coordinator, &handle, "Jacke works at Acme.", work_lineage, AdjectiveSensitivity::Elevated, NOW + 2);
     assert_eq!(run_one(&coordinator, &handle).facts_filed, 1);

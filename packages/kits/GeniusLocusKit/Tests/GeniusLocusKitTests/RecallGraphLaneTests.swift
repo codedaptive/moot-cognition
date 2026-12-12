@@ -40,8 +40,8 @@ struct RecallGraphLaneTests {
         let owner = OwnerCredentials(ownerIdentifier: "owner-graph-lane-tests-\(UUID().uuidString)")
         let config = EstateConfiguration(estateID: UUID(), backend: .inMemory)
         let storage = InMemoryStorage(configuration: config)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: Self.captureNow)
+        let handle = try await kit.open(storage: storage, owner: owner, now: Self.captureNow)
         let estate = try await kit.estate(for: handle)
         return (kit, handle, estate)
     }
@@ -120,7 +120,7 @@ struct RecallGraphLaneTests {
             fallback: .allowDegraded,
             origin: .internal
         )
-        let result = try await kit.recall(handle, request)
+        let result = try await kit.recall(handle, request, now: Self.captureNow.addingTimeInterval(3_600))
 
         // drawerB must appear in results.
         let hitB = result.hits.first { $0.id == drawerB.id }
@@ -150,7 +150,7 @@ struct RecallGraphLaneTests {
             fallback: .allowDegraded,
             origin: .internal
         )
-        let result = try await kit.recall(handle, request)
+        let result = try await kit.recall(handle, request, now: Self.captureNow.addingTimeInterval(3_600))
 
         let hit = result.hits.first { $0.id == drawer.id }
         let sources = hit?.sources ?? []
@@ -196,7 +196,7 @@ struct RecallGraphLaneTests {
             fallback: .allowDegraded,
             origin: .internal
         )
-        let result = try await kit.recall(handle, request)
+        let result = try await kit.recall(handle, request, now: Self.captureNow.addingTimeInterval(3_600))
 
         let hitB = result.hits.first { $0.id == drawerB.id }
         let sources = hitB?.sources ?? []
@@ -250,7 +250,7 @@ struct RecallGraphLaneTests {
             fallback: .allowDegraded,
             origin: .internal
         )
-        let result = try await kit.recall(handle, request)
+        let result = try await kit.recall(handle, request, now: Self.captureNow.addingTimeInterval(3_600))
         #expect(result.hits.count == 3, "all three drawers must surface (got \(result.hits.count))")
 
         func locus(_ id: String) -> Float {

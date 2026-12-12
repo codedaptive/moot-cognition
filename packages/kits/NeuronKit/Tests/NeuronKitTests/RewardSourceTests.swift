@@ -1,7 +1,7 @@
 // RewardSourceTests.swift
 //
-// Conformance tests for the two-source reward seam (NEURONKIT_SPEC § 3.1
-// step 1). Verifies that:
+// Conformance tests for the two-source reward seam (NEURONKIT_SPEC § 9
+// C-15). Verifies that:
 //  - ExplicitDiaryRewardSource returns the explicit reward when present.
 //  - ExplicitDiaryRewardSource falls back to RecallTraceRewardSource when
 //    the target has no explicit reward.
@@ -13,7 +13,7 @@ import Foundation
 import GeniusLocusKit
 @testable import NeuronKit
 
-@Suite("RewardSource — two-source seam (NEURONKIT_SPEC § 3.1 step 1)")
+@Suite("RewardSource — two-source seam (NEURONKIT_SPEC § 9 C-15)")
 struct RewardSourceTests {
 
     private func item(_ target: String, used: Bool) -> RecallTraceItem {
@@ -24,7 +24,7 @@ struct RewardSourceTests {
         )
     }
 
-    // MARK: - RecallTraceRewardSource (step 1b)
+    // MARK: - RecallTraceRewardSource
 
     @Test("RecallTraceRewardSource: used=true yields 1.0")
     func recallTraceUsedYieldsOne() {
@@ -43,7 +43,7 @@ struct RewardSourceTests {
         #expect(RecallTraceRewardSource().kind == .recallTrace)
     }
 
-    // MARK: - ExplicitDiaryRewardSource (step 1a)
+    // MARK: - ExplicitDiaryRewardSource
 
     @Test("ExplicitDiaryRewardSource: explicit reward returned for known target")
     func explicitRewardReturnedForKnownTarget() {

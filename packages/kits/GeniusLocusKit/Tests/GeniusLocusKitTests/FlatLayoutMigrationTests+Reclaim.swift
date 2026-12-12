@@ -12,7 +12,6 @@ import Testing
 @testable import GeniusLocusKit   // moveOrder, to pin the fixture against the move's list; seedDefaultWings
 
 extension FlatLayoutMigrationTests {
-    // slow: seeds and captures into a real SQLite estate before the reclaim check.
     @Test("Refusing user content leaves both layouts byte-identical")
     func reclaimRefusalDoesNotWriteEitherLayout() async throws {
         let configuration = try makeConfigurationDirectory()
@@ -26,7 +25,7 @@ extension FlatLayoutMigrationTests {
         let before = try snapshot(configuration: configuration, record: record)
         var relocations = 0
         let outcome = try await FlatLayoutMigration.reclaimDefaultSlot(
-            configurationDirectory: configuration, record: record, ownerIdentifier: "flat-layout-tests"
+            configurationDirectory: configuration, record: record, ownerIdentifier: "flat-layout-tests", now: fixedReferenceTime
         ) { _, _ in relocations += 1; return false }
         guard case .refused(_, _, .userContent) = outcome else {
             Issue.record("expected user-content refusal, got \(outcome)")
@@ -49,7 +48,7 @@ extension FlatLayoutMigrationTests {
 
         var relocations = 0
         let outcome = try await FlatLayoutMigration.reclaimDefaultSlot(
-            configurationDirectory: configuration, record: record, ownerIdentifier: "flat-layout-tests"
+            configurationDirectory: configuration, record: record, ownerIdentifier: "flat-layout-tests", now: fixedReferenceTime
         ) { _, _ in relocations += 1; return false }
         guard case .reclaimed(let retired, let moved) = outcome else {
             Issue.record("expected .reclaimed, got \(outcome)")
@@ -78,7 +77,7 @@ extension FlatLayoutMigrationTests {
 
         var relocations = 0
         let outcome = try await FlatLayoutMigration.reclaimDefaultSlot(
-            configurationDirectory: configuration, record: record, ownerIdentifier: "flat-layout-tests"
+            configurationDirectory: configuration, record: record, ownerIdentifier: "flat-layout-tests", now: fixedReferenceTime
         ) { _, _ in relocations += 1; return false }
         guard case .refused(let flat, let catalog, let reason) = outcome else {
             Issue.record("expected .refused, got \(outcome)")
@@ -93,7 +92,7 @@ extension FlatLayoutMigrationTests {
             estateID: UUID(), backend: .sqlite(url: record.databaseURL)))
         let estate = try await LocusKit.Estate.open(
             storage: storage, owner: OwnerCredentials(ownerIdentifier: "flat-layout-tests"),
-            identityKeyStore: InMemoryEstateIdentityKeyStore())
+            identityKeyStore: InMemoryEstateIdentityKeyStore(), now: fixedReferenceTime)
         let drawers = try await estate.allDrawers()
         try await estate.close()
         await storage.close()
@@ -112,7 +111,7 @@ extension FlatLayoutMigrationTests {
         // Not a database at all: the open fails and the check cannot prove anything.
         try write([EstateCatalogNames.database], in: record.directory)
         let outcome = try await FlatLayoutMigration.reclaimDefaultSlot(
-            configurationDirectory: configuration, record: record, ownerIdentifier: "flat-layout-tests"
+            configurationDirectory: configuration, record: record, ownerIdentifier: "flat-layout-tests", now: fixedReferenceTime
         ) { _, _ in false }
         guard case .refused(_, _, let reason) = outcome, case .unreadable = reason else {
             Issue.record("expected an unreadable refusal, got \(outcome)")

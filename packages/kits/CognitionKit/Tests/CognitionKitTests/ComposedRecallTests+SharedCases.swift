@@ -11,6 +11,10 @@ import Testing
 
 extension ComposedRecallTests {
 
+    /// The caller's instant every case runs its GLK reads at: four days past
+    /// the fixture's base time, after its latest event (offset 259 800 s).
+    fileprivate static let readOffset = 345_600
+
     // Executes each configuration, one parallel case per shared fixture case,
     // over the full drawer, fact, tunnel and span fixture.
     // slow: end-to-end product validation (live estate, FDC build)
@@ -19,7 +23,8 @@ extension ComposedRecallTests {
     fileprivate func sharedCases(_ c: Cases.Case) async throws {
         let s = try await (c.span ? Self.withSpan : Self.withoutSpan).value
         let request = ComposedRecallRequest(
-            config: c.config, filter: filter(c.filter, s.fixture), asOf: c.as_of.map(s.fixture.time))
+            config: c.config, filter: filter(c.filter, s.fixture), asOf: c.as_of.map(s.fixture.time),
+            now: s.fixture.time(Self.readOffset))
         let result = try await ComposedRecall().run(input: request, estate: s.handle, kit: s.kit)
         let units = result.units.map { $0.unit.members.map { s.fixture.key($0.id) } }
         #expect(units == c.expected.units, "\(c.name): units \(units)")
@@ -57,7 +62,8 @@ extension ComposedRecallTests {
         let unopened = GeniusLocusKit()
         for r in shared.refusals {
             let request = ComposedRecallRequest(
-                config: r.config, filter: .currentlyBelieve, asOf: r.as_of.map(fixture.time))
+                config: r.config, filter: .currentlyBelieve, asOf: r.as_of.map(fixture.time),
+                now: fixture.time(Self.readOffset))
             await #expect(throws: RecipeError.invalidConfiguration(parameter: r.parameter, reason: r.reason),
                           "\(r.name)") {
                 _ = try await ComposedRecall().run(input: request, estate: makeTestHandle(), kit: unopened)
@@ -65,7 +71,8 @@ extension ComposedRecallTests {
         }
         let unregistered = try await Self.withoutSpan.value
         let r = shared.absent_refusal
-        let request = ComposedRecallRequest(config: r.config, filter: .currentlyBelieve, asOf: nil)
+        let request = ComposedRecallRequest(
+            config: r.config, filter: .currentlyBelieve, asOf: nil, now: unregistered.fixture.time(Self.readOffset))
         await #expect(throws: RecipeError.invalidConfiguration(parameter: r.parameter, reason: r.reason), "\(r.name)") {
             _ = try await ComposedRecall().run(input: request, estate: unregistered.handle, kit: unregistered.kit)
         }

@@ -1,6 +1,6 @@
 // GeniusLocusKit+drainStatuses.swift
 //
-// Over 150 lines: drainStatuses(_:) is one function; splitting its body would be a logic change.
+// Over 150 lines: drainStatuses(_:now:) is one function; splitting its body would be a logic change.
 //
 // The GeniusLocusKit accessor that assembles the status (`DrainStatus`, a
 // read-only snapshot of one long-running background drain) of every drain the
@@ -30,7 +30,7 @@
 // inline at read time (Encoder Rerank contract sheet §9), so no row ever
 // owes one.
 //
-// `drainStatuses(_:)` returns a LIST so future drains append entries with
+// `drainStatuses(_:now:)` returns a LIST so future drains append entries with
 // no wire reshape.
 
 import CorpusKit
@@ -55,8 +55,10 @@ extension GeniusLocusKit {
     /// Read-only: assembles the report by OBSERVING each drain's frontiers; it
     /// never claims, drains, or mutates, so it is safe to poll while drains run.
     ///
+    /// - Parameter now: the caller's instant (GENIUSLOCUSKIT_SPEC I-8); the
+    ///   fact-extraction work status and the census lanes' ages are taken at it.
     /// - Throws: `GeniusLocusKitError.estateNotOpen` if `handle` is stale.
-    public func drainStatuses(_ handle: EstateHandle) async throws -> [DrainStatus] {
+    public func drainStatuses(_ handle: EstateHandle, now: Date) async throws -> [DrainStatus] {
         // Validate the handle up front so a stale handle surfaces estateNotOpen
         // rather than silently returning an empty list — an empty list means
         // "this estate runs no drains", which must not be confused with "this
@@ -221,7 +223,7 @@ extension GeniusLocusKit {
                 name: DrainStatus.factExtractionName, pending: 0, inFlight: 0,
                 detail: "fact_extraction off"))
         } else {
-            let facts = try await factExtractionWorkStatus(handle, now: Date())
+            let facts = try await factExtractionWorkStatus(handle, now: now)
             statuses.append(DrainStatus(
                 name: DrainStatus.factExtractionName,
                 pending: facts.runnable + facts.retrying + facts.blocked,
@@ -238,7 +240,6 @@ extension GeniusLocusKit {
         // last census answer (DutyCensus.swift), never counted here: each
         // count loads every wing's or room's cohort, too slow for a status poll.
         if corpusKits[handle] != nil {
-            let now = Date()
             let basisOwed = try await basisRetrainOwed(for: handle)
             statuses.append(DrainStatus(
                 name: DrainStatus.retrainBasisName, pending: basisOwed ? 1 : 0, inFlight: 0,

@@ -33,8 +33,8 @@ private actor ObservedEstateSink: DreamingProposalSink {
         try await base.writeDreamedTunnels(pairs, changedBy: changedBy, now: now)
     }
 
-    func recordCycleDiary(_ entry: DiaryEntry) async throws {
-        try await base.recordCycleDiary(entry)
+    func recordCycleDiary(_ entry: DiaryEntry, now: Date) async throws {
+        try await base.recordCycleDiary(entry, now: now)
     }
 
     func pruneRecallTraces(olderThan cutoff: Date) async throws -> Int {
@@ -64,8 +64,9 @@ struct DreamingAlphaDeclaredEstateTests {
         let kit = GeniusLocusKit()
         let owner = OwnerCredentials(ownerIdentifier: "alpha-declared-integration")
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore())
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: cycleNow)
+        let handle = try await kit.open(storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore(),
+            now: cycleNow)
         do {
             var ids: [String] = []
             for index in 0..<drawers {
@@ -86,17 +87,18 @@ struct DreamingAlphaDeclaredEstateTests {
         await storage.close()
     }
 
-    /// Swift's public recall takes its own boundary clock. These tests depend
-    /// on the real co-recall queue, not the trace timestamp: zero reward and
-    /// baseline zero give confidence 0.5, with an independently exercised
-    /// attempts gate. No wall-clock wait or injected queue is involved.
+    /// Recall at `cycleNow`, so its traces fall inside the cycle's reward
+    /// window; none is marked used, so every evidence reward is 0. These tests
+    /// depend on the real co-recall queue: zero reward and baseline zero give
+    /// confidence 0.5, with an independently exercised attempts gate. No
+    /// wall-clock wait or injected queue is involved.
     private func coRecall(_ kit: GeniusLocusKit, _ handle: EstateHandle, ids: [String]) async throws {
         let request = GLKRecallRequest(
             frame: RecallFrame(filterChain: [.currentlyBelieve], limit: 10),
             mode: .locusOnly, scoring: .raw, limit: 10,
             fallback: .failClosed, origin: .external
         )
-        let result = try await kit.recall(handle, request)
+        let result = try await kit.recall(handle, request, now: cycleNow)
         #expect(Set(result.drawers.map(\.id)) == Set(ids))
     }
 

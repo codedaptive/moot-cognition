@@ -35,9 +35,10 @@ public struct DistilledRecall: Recipe {
         /// ContextDistillLib. The v23 converter used here does not consume them.
         /// The recipe neither loads settings nor supplies default bounds.
         public let referenceExpansionLimits: ReferenceExpansionLimits
-        /// Caller-supplied clock. It stamps the learned-compression scorer
-        /// deadline (`now` plus `LearnedEvidenceCompressor.scorerDeadlineAllowance`);
-        /// the recipe never reads the wall clock.
+        /// Caller-supplied clock. It is the instant the GLK recall runs at and
+        /// stamps the learned-compression scorer deadline (`now` plus
+        /// `LearnedEvidenceCompressor.scorerDeadlineAllowance`); the recipe never
+        /// reads the wall clock.
         public let now: Date
         /// ARIA adjective filter applied by the recall frame. Normal recall
         /// liveness, trust, and sensitivity defaults are enforced by the

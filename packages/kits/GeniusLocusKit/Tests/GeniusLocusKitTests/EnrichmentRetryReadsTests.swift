@@ -29,7 +29,7 @@ struct EnrichmentRetryReadsTests {
             owner: OwnerCredentials(ownerIdentifier: "retry"),
             params: EstateProvisionParams(estateName: "Retry", kind: .glk, zoomWindowLow: 1,
                 zoomWindowHigh: 10, frameworkProfile: "KnowledgeWork", syncMode: .none),
-            embeddingModels: [.deterministic])
+            embeddingModels: [.deterministic], now: fixedReferenceTime)
         let estate = try await kit.estate(for: handle)
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         let id = "00000000-0000-4000-8000-000000000001"
@@ -63,7 +63,7 @@ struct EnrichmentRetryReadsTests {
                 estateName: "Retry Reads Estate", kind: .glk,
                 zoomWindowLow: 1, zoomWindowHigh: 10,
                 frameworkProfile: "KnowledgeWork", syncMode: .none),
-            embeddingModels: [.deterministic])
+            embeddingModels: [.deterministic], now: fixedReferenceTime)
         let estate = try await kit.estate(for: handle)
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         // The retry read does not resolve nodes, so one fixed parent serves.
@@ -113,7 +113,7 @@ struct EnrichmentRetryReadsTests {
                 estateName: "Retry Reads Estate", kind: .glk,
                 zoomWindowLow: 1, zoomWindowHigh: 10,
                 frameworkProfile: "KnowledgeWork", syncMode: .none),
-            embeddingModels: [.deterministic])
+            embeddingModels: [.deterministic], now: fixedReferenceTime)
         let estate = try await kit.estate(for: handle)
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         let parent = "70000000-0000-4000-8000-000000000000"

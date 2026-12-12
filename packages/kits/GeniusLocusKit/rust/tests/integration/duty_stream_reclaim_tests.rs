@@ -1,7 +1,7 @@
 use genius_locus_kit::brain::duty_queue::DutyKind;
 use queuekit::{DrainLease, QueueBackend};
 
-use crate::duty_stream_support::{claimed, corpus, grow_corpus, open, queue, KIND, NOW};
+use crate::duty_stream_support::{claimed, corpus, grow_corpus, open, queue, wall_now_ms, KIND, NOW};
 
 #[test]
 fn reclaim_at_mount_dead_holder() {
@@ -64,16 +64,16 @@ fn resident_list_runs_owed_retrain() {
                 assert!(coord.reindex_corpus(&handle, NOW).unwrap(), "{case}");
                 grow_corpus(&coord, &handle, 30);
                 assert!(coord.basis_retrain_owed(&handle).unwrap(), "{case}");
-                assert_eq!(coord.duty_debt(&handle, KIND).unwrap(), 1, "{case}");
+                assert_eq!(coord.duty_debt_at(&handle, KIND, wall_now_ms()).unwrap(), 1, "{case}");
                 coord.enqueue_owed_duties(&handle, NOW).unwrap();
                 let (q, _) = queue(storage.as_ref());
                 assert_eq!(q.pending_count_for_stream(&KIND.stream_id()).unwrap(), 1, "{case}");
                 return;
             }
             if case == "direct_retrain_settles_census" {
-                assert_eq!(coord.duty_debt(&handle, KIND).unwrap(), 1, "{case}");
+                assert_eq!(coord.duty_debt_at(&handle, KIND, wall_now_ms()).unwrap(), 1, "{case}");
                 assert!(coord.reindex_corpus(&handle, NOW).unwrap(), "{case}");
-                assert_eq!(coord.duty_debt(&handle, KIND).unwrap(), 0, "{case}");
+                assert_eq!(coord.duty_debt_at(&handle, KIND, wall_now_ms()).unwrap(), 0, "{case}");
                 return;
             }
             // Force the lazy duty queue mount before observing its sibling.
@@ -86,7 +86,7 @@ fn resident_list_runs_owed_retrain() {
                 assert_eq!((report.jobs_run, report.units_paid), (1, 1), "{case}");
             }
             if case == "owed_again_after_growth" {
-                assert_eq!(coord.duty_debt(&handle, KIND).unwrap(), 0, "{case}");
+                assert_eq!(coord.duty_debt_at(&handle, KIND, wall_now_ms()).unwrap(), 0, "{case}");
                 coord.enqueue_owed_duties(&handle, NOW).unwrap();
                 assert_eq!(q.pending_count_for_stream(&KIND.stream_id()).unwrap(), 0, "{case}");
                 grow_corpus(&coord, &handle, 30);
@@ -112,12 +112,12 @@ fn record_retrain_outcome_settles_or_stays_owed() {
             let scratch = crate::scratch::ScratchDir::new("duty-outcome");
             let (mut coord, handle, storage) = open(&scratch.file("estate.sqlite"));
             corpus(&mut coord, &handle, 8);
-            assert_eq!(coord.duty_debt(&handle, KIND).unwrap(), 1, "{case}");
+            assert_eq!(coord.duty_debt_at(&handle, KIND, wall_now_ms()).unwrap(), 1, "{case}");
             coord.claim_duty_jobs(&handle, DutyKind::SpanEncode, NOW).unwrap();
             for &completed in outcomes {
                 coord.record_retrain_outcome(&handle, completed);
             }
-            assert_eq!(coord.duty_debt(&handle, KIND).unwrap(), debt, "{case}");
+            assert_eq!(coord.duty_debt_at(&handle, KIND, wall_now_ms()).unwrap(), debt, "{case}");
             if grow {
                 grow_corpus(&coord, &handle, 30);
                 assert!(coord.basis_retrain_owed(&handle).unwrap(), "{case}");

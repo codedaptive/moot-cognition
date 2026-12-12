@@ -30,7 +30,7 @@ extension FactVectorLifecycleTests {
         func encodeQuery(_ text: String) async throws -> [Float] { StubEncoder.vector(text) }
         func encodeSpans(_ spans: [String]) async throws -> [[Float]] {
             if spans.contains(factSubject),
-               let fact = try await kit.ensureKGStore(for: handle).getKGFact(id: factID),
+               let fact = try await kit.ensureKGStore(for: handle, now: FactVectorLifecycleTests.now).getKGFact(id: factID),
                fact.adjectiveBitmap & 0x3F < 16 {
                 try await kit.retireKGFact(handle, rowID: factID, changedBy: "test",
                                            now: FactVectorLifecycleTests.now)
@@ -61,7 +61,7 @@ extension FactVectorLifecycleTests {
         // rows written after the verb's delete would still be here.
         #expect(try await rows(store, "fact-raced").isEmpty,
                 "the writer deletes the rows it wrote for a fact retired during its encode")
-        let retired = try #require(try await kit.ensureKGStore(for: handle).getKGFact(id: "fact-raced"))
+        let retired = try #require(try await kit.ensureKGStore(for: handle, now: Self.now).getKGFact(id: "fact-raced"))
         #expect(retired.adjectiveBitmap & 0x3F >= 16, "precondition: the fact is retired")
 
         // And the sweep finds nothing left to do.

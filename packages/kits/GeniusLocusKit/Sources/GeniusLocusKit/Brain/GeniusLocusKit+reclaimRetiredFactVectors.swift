@@ -1,13 +1,9 @@
 import Foundation
-import MootProductIdentity
 import CorpusKit
 import LocusKit
-import OSLog
 import SubstrateKernel
 import SubstrateTypes
 import SynapseKit
-
-private let log = Logger(subsystem: MootProductIdentity.Logging.subsystem, category: "GeniusLocusKit")
 
 extension GeniusLocusKit {
     /// The retired-fact sweep: up to `limit` retired facts still holding
@@ -30,7 +26,7 @@ extension GeniusLocusKit {
                 reclaimed += 1
             } catch {
                 failed += 1
-                log.warning("factVectors: delete for retired fact=\(factID, privacy: .public) failed (\(error, privacy: .public)) — bit stays set, retried by a later sweep")
+                GLKLog.kit.warning("factVectors: delete for retired fact=\(factID, privacy: .public) failed (\(error, privacy: .public)) — bit stays set, retried by a later sweep")
             }
         }
         return (reclaimed, failed, holders.count, holders.last)

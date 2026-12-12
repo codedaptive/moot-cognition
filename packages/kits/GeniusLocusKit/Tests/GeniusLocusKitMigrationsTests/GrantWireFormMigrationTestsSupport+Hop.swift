@@ -18,7 +18,7 @@ extension GrantWireFormMigrationTests {
     {
         let owner = OwnerCredentials(ownerIdentifier: "owner-grant-wire-form-chain")
         let storage = try sqlite(url)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: now)
         let store = try await GrantStore(storage: storage)
         var unreadableID: UUID?
         if unreadable {
@@ -29,7 +29,7 @@ extension GrantWireFormMigrationTests {
         }
         try await EstateFormatStore(storage: storage).stamp(.v1_16, now: now)
         let handle = try await kit.open(storage: storage, owner: owner,
-                                        identityKeyStore: InMemoryEstateIdentityKeyStore())
+                                        identityKeyStore: InMemoryEstateIdentityKeyStore(), now: now)
         return (handle, storage, unreadableID)
     }
 

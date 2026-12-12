@@ -29,6 +29,8 @@
 // through the GLK coordinator.
 
 mod maintenance_kind_to_glk;
+#[cfg(test)]
+mod maintenance_kind_to_glk_tests;
 mod is_system_state_kind;
 mod estate_maintenance_sink_impl;
 mod maintenance_proposal_sink_for_estate_maintenance_sink;

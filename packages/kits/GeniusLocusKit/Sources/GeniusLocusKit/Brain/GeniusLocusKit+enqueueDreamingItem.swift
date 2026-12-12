@@ -1,7 +1,5 @@
 
 import Foundation
-import MootProductIdentity
-import OSLog
 import PersistenceKit
 import PersistenceKitSQLite
 import PersistenceKitInMemory
@@ -22,6 +20,10 @@ internal extension GeniusLocusKit {
     /// storage error does NOT propagate — recall must never fail because the
     /// dreaming side-effect failed.
     ///
+    /// A close, or a close and reopen, while the queue is mounted returns
+    /// with nothing stored or sent: the clock and queue belong to the open
+    /// that closed.
+    ///
     /// `now` is the caller's wall-clock snapshot (Date). No Date() call inside
     /// this engine — determinism rule per GENIUSLOCUSKIT_SPEC I-8.
     ///
@@ -31,6 +33,7 @@ internal extension GeniusLocusKit {
     ///   - handle: The estate the recall ran against. Must be open.
     ///   - now: The wall-clock instant at which the recall completed.
     func enqueueDreamingItem(drawers: [Drawer], handle: EstateHandle, now: Date) async {
+        let openGeneration = derivedRebuildGenerations[handle] // read before any await
         // Deduplicate ids while preserving result order (first occurrence wins).
         // The guard is strictly >1 distinct ids — a set of one makes no pair.
         var seen = Set<String>()
@@ -52,7 +55,7 @@ internal extension GeniusLocusKit {
         do {
             queueHandle = try await ensureDreamingQueue(for: handle)
         } catch {
-            Self.dreamLog.error(
+            GLKLog.kit.error(
                 "DreamingQueueAPI: ensureDreamingQueue failed (estate \(handle.estateUUID, privacy: .public)): \(error.localizedDescription, privacy: .public)"
             )
             return
@@ -70,7 +73,7 @@ internal extension GeniusLocusKit {
         } catch {
             // DreamingItem encoding cannot fail (all fields are String / [String]),
             // but surface the error rather than crash if something unexpected happens.
-            Self.dreamLog.error(
+            GLKLog.kit.error(
                 "DreamingQueueAPI: DreamingItem encoding failed (estate \(handle.estateUUID, privacy: .public)): \(error.localizedDescription, privacy: .public)"
             )
             return
@@ -84,11 +87,14 @@ internal extension GeniusLocusKit {
         do {
             stamp = try sendStamp(&queueHandle.hlc, now: physMillis)
         } catch {
-            Self.dreamLog.error(
+            GLKLog.kit.error(
                 "DreamingQueueAPI: HLC stamp refused, dreaming job withheld (estate \(handle.estateUUID, privacy: .public)): \(error.localizedDescription, privacy: .public)"
             )
             return
         }
+        // The mount was an await: after a close the clock would be cached
+        // again for an estate that is gone, and the job sent to its queue.
+        guard isStillOpen(handle, since: openGeneration) else { return }
         // Write the mutated HLC back to the stored dictionary. HLCGenerator is a
         // value type and send(now:) is mutating: the mutation above advances the
         // LOCAL copy only. Without this write-back, every enqueue call restarts from
@@ -110,7 +116,7 @@ internal extension GeniusLocusKit {
         } catch {
             // Enqueue failure is non-fatal — the recall result is already prepared.
             // Log at error level so operators can trace queue.sqlite health issues.
-            Self.dreamLog.error(
+            GLKLog.kit.error(
                 "DreamingQueueAPI: dreaming enqueue failed (estate \(handle.estateUUID, privacy: .public)): \(error.localizedDescription, privacy: .public)"
             )
         }

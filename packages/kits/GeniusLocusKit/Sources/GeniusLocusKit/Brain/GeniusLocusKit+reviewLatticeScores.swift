@@ -9,8 +9,8 @@ public extension GeniusLocusKit {
     /// change, or profile switch hides old immutable results immediately.
     func reviewLatticeScores(_ handle: EstateHandle, sourceIDs: [String],
                              catalog: LatticeLabelCatalog, policy: LatticeScorePolicy) async throws -> [LatticeSuggestion] {
-        guard catalog.catalogID == policy.catalogID,
-              let storage = storages[handle] else { throw LatticeScoreError.invalidPolicy }
+        guard catalog.catalogID == policy.catalogID else { throw LatticeScoreError.invalidPolicy }
+        let storage = try openStorage(handle)
         let estate = try estate(for: handle)
         let derivations = DerivationStore(storage: storage)
         let estateID = handle.estateUUID.uuidString.lowercased()

@@ -22,8 +22,9 @@ struct EstateDreamingReaderTests {
         // In-memory estate: create the schema first, then open via the GLK coordinator.
         let config = EstateConfiguration(estateID: UUID(), backend: .inMemory)
         let storage = InMemoryStorage(configuration: config)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: now)
+        let handle = try await kit.open(storage: storage, owner: owner, now: now)
         return (kit, handle)
     }
 

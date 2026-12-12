@@ -14,7 +14,10 @@ impl EstateCoordinator {
         } else { None };
         if kind == DutyKind::FactExtraction && extraction.is_none() {
             let remaining_debt = self.duty_debt_at(handle, kind, now_millis)?;
-            // An extractor is registered and debt is owed, so the only reason
+            // With an extractor registered and debt owed, preparation still
+            // returns None when the fact-extraction policy gate refuses, no
+            // recipe id is registered, the limit is 0, or the drain lease is
+            // not acquired; `lease_held` is set for all four.
             let lease_held = self.fact_extractors.contains_key(handle) && remaining_debt > 0;
             return Ok(DutyDrainReport { kind, jobs_run: 0, units_paid: 0,
                 refused: 0, skipped_inadmissible: 0, remaining_debt, made_progress: false, lease_held });

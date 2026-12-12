@@ -105,7 +105,7 @@ fn file_and_sweep_facts(coord: &EstateCoordinator, h: &EstateHandle) {
     };
     file("fact-retired");
     coord.estate_for(h).unwrap().withdraw_kg_fact("fact-retired", "test", None, NOW).expect("withdraw");
-    coord.begin_deferred_fact_vectors(h);
+    coord.begin_deferred_fact_vectors(h).unwrap();
     file("fact-owed");
     let vectors = coord.vector_store_for(h).expect("vector store");
     coord

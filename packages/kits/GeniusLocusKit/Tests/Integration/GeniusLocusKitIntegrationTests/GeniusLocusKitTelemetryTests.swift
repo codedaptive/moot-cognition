@@ -81,7 +81,7 @@ struct GLKTelemetrySuite {
 
                 let kit = GeniusLocusKit()
                 let storage = makeStorage()
-                let handle = try await kit.open(storage: storage, owner: testOwner)
+                let handle = try await kit.open(storage: storage, owner: testOwner, now: testSupportEstateInstant)
 
                 let transitions = sink.metrics(named: "geniuslocus.estate.mount_state_transition")
                 // Filter to transitions for THIS estate specifically, identified by the
@@ -108,7 +108,7 @@ struct GLKTelemetrySuite {
             try await withIntellectusLock {
                 let kit = GeniusLocusKit()
                 let storage = makeStorage()
-                let handle = try await kit.open(storage: storage, owner: testOwner)
+                let handle = try await kit.open(storage: storage, owner: testOwner, now: testSupportEstateInstant)
 
                 let sink = CapturingSink()
                 Intellectus.install(sink: sink)

@@ -69,9 +69,16 @@ public enum ScopedRecall {
     ///   - scopeHits: how many cue hits seed the scope.
     ///   - seedFacts: how many facts each fact read (vector, BM25) seeds.
     ///   - factMatches: how many memories each seed fact adds by span vector.
+    ///   - now: the caller's instant. Both GLK recalls and the fact-match
+    ///     read run at it. The fact-match read passes it to LocusKit's
+    ///     drawer recall, which stamps it only on trace rows. The two GLK
+    ///     recalls also release an idle cross encoder, run the lanes and
+    ///     key the fetch-cache window at it. It does not decide which
+    ///     drawers a read sees.
     /// - Returns: matches in the question search's rank order, each tagged
     ///   with how it entered the scope. Empty when the cue finds no hit, no
     ///   fact source and no fact-matched memory.
+    ///   lane being unavailable, which reads as no cue hits.
     public static func run(
         kit: GeniusLocusKit,
         handle: EstateHandle,
@@ -82,10 +89,11 @@ public enum ScopedRecall {
         limit: Int,
         scopeHits: Int = defaultScopeHits,
         seedFacts: Int = defaultSeedFacts,
-        factMatches: Int = defaultFactMatches
+        factMatches: Int = defaultFactMatches,
+        now: Date
     ) async throws -> [ScopedMatch] {
         try await run(
             reads: kit, handle: handle, cue: cue, query: query, filter: filter, wing: wing,
-            limit: limit, scopeHits: scopeHits, seedFacts: seedFacts, factMatches: factMatches)
+            limit: limit, scopeHits: scopeHits, seedFacts: seedFacts, factMatches: factMatches, now: now)
     }
 }

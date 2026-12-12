@@ -41,24 +41,28 @@ public enum EstateDivergenceLens {
     ///
     /// Distributions are keyed by resolved room names (not parentNodeId
     /// UUIDs), so estates with identically-named rooms compare correctly.
+    ///
+    /// `now` is the caller's instant: every GLK recall the recipe makes runs
+    /// at it; GLK uses it for the lanes, the fetch window and the trace stamps.
     public static func run(
         kit: GeniusLocusKit,
         handleA: EstateHandle,
         handleB: EstateHandle,
-        frame: LocusKit.RecallFrame
+        frame: LocusKit.RecallFrame,
+        now: Date
     ) async throws -> EstateDivergence {
-        try await run(reads: kit, handleA: handleA, handleB: handleB, frame: frame)
+        try await run(reads: kit, handleA: handleA, handleB: handleB, frame: frame, now: now)
     }
 
-    /// Compare resolved room distributions of two estates through the supplied reads.
     static func run(
         reads: some RecipeEstateReads,
         handleA: EstateHandle,
         handleB: EstateHandle,
-        frame: LocusKit.RecallFrame
+        frame: LocusKit.RecallFrame,
+        now: Date
     ) async throws -> EstateDivergence {
-        let drawersA = try await reads.recall(handleA, frame)
-        let drawersB = try await reads.recall(handleB, frame)
+        let drawersA = try await reads.recall(handleA, frame, now: now)
+        let drawersB = try await reads.recall(handleB, frame, now: now)
 
         guard !drawersA.isEmpty, !drawersB.isEmpty else {
             return EstateDivergence(

@@ -93,6 +93,38 @@ fn assert_failed_cycle(estate: &Estate, expected: VerbDispatchError) {
 }
 
 #[test]
+fn zit_forbidden_scan_reads_admitted_rows_and_capture_refuses_secret_public() {
+    use genius_locus_kit::verbs::lexicon::VerbError;
+    use locus_kit::adjectives::{AdjectiveExportability, AdjectiveSensitivity};
+
+    let estate = estate();
+    for (content, sensitivity, exportability) in [
+        ("secret private", AdjectiveSensitivity::Secret, AdjectiveExportability::Private),
+        ("normal public", AdjectiveSensitivity::Normal, AdjectiveExportability::Public),
+    ] {
+        let mut frame = CaptureFrame::new(content, CaptureChannel::Typed, "maintenance",
+            LatticeAnchor::udc("000"), "integration", "no-embedding");
+        frame.sensitivity = sensitivity;
+        frame.exportability = exportability;
+        estate.coordinator.capture(&estate.handle, frame, NOW_MILLIS).expect("admitted capture");
+    }
+    let mut forbidden = CaptureFrame::new("secret public", CaptureChannel::Typed, "maintenance",
+        LatticeAnchor::udc("000"), "integration", "no-embedding");
+    forbidden.sensitivity = AdjectiveSensitivity::Secret;
+    forbidden.exportability = AdjectiveExportability::Public;
+    match estate.coordinator.capture(&estate.handle, forbidden, NOW_MILLIS) {
+        Err(VerbDispatchError::Verb(VerbError::UnderlyingEstateFailure { verb, reason })) => {
+            assert_eq!(verb, "capture");
+            assert!(reason.contains("I-22: secret row cannot be exportable"), "{reason}");
+        }
+        other => panic!("expected I-22 capture refusal, got {other:?}"),
+    }
+    let scan = EstateMaintenanceReader::new(&estate.coordinator, &estate.handle, NOW_SECONDS)
+        .scan().expect("scan");
+    assert!(scan.forbidden_drawer_ids.is_empty());
+}
+
+#[test]
 fn rit_closed_estate_scan_error_reaches_cycle_without_writes_or_health_duty() {
     let mut estate = estate();
     estate.coordinator.close(&estate.handle).expect("close estate");

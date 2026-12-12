@@ -11,13 +11,13 @@ fn incremental_lanes_match_a_rebuild() {
     for room in 0..3 {
         base.extend(add_encoded_drawers(&coordinator, &handle, &vectors, &format!("eq-{room}"), 4, &format!("e{room}"), &fixture.model_version));
     }
-    coordinator.fold_freshly_encoded_container_centroid_sources(&handle, &base, NOW * 1000).unwrap();
+    coordinator.fold_freshly_encoded_container_centroid_sources(&handle, &base, NOW).unwrap();
     // Remove one drawer's vectors, move another, and re-fold the mover by membership.
     let (removed, mover) = (base[1].clone(), base[0].clone());
-    coordinator.remove_container_centroid_sources(&handle, &[removed.clone()], NOW * 1000).unwrap();
+    coordinator.remove_container_centroid_sources(&handle, std::slice::from_ref(&removed), NOW).unwrap();
     vectors.delete_all_vectors(&removed, MODEL_ID).unwrap();
-    coordinator.reanchor(&handle, &mover, Some("eq-2"), Some("engineering"), None).unwrap();
-    coordinator.fold_container_centroid_sources(&handle, &[mover.clone()], NOW * 1000).unwrap();
+    coordinator.reanchor_at(&handle, &mover, Some("eq-2"), Some("engineering"), None, NOW).unwrap();
+    coordinator.fold_container_centroid_sources(&handle, std::slice::from_ref(&mover), NOW).unwrap();
     let estate = coordinator.estate_for(&handle).unwrap();
     let rooms: BTreeSet<String> = base.iter().filter_map(|id| estate.drawer_by_id(id).unwrap()).map(|d| d.parent_node_id.to_lowercase()).collect();
     // Per room: (count, member digest, Arctic digest) exactly, and the sum, which a subtraction can
@@ -35,7 +35,7 @@ fn incremental_lanes_match_a_rebuild() {
     let incremental = room_lanes();
     assert_eq!(incremental.len(), 3);
     assert!(membership(&coordinator, &handle, &base).values().all(|s| !s.contains(&removed)), "the removed drawer is in no lane");
-    coordinator.rebuild_all_container_centroid_lanes(&handle, NOW * 1000, 10_000).unwrap();
+    coordinator.rebuild_all_container_centroid_lanes(&handle, NOW, 10_000).unwrap();
     let rebuilt = room_lanes();
     assert_eq!(rebuilt.keys().collect::<BTreeSet<_>>(), incremental.keys().collect::<BTreeSet<_>>());
     for (node, (exact, sum)) in &incremental {
@@ -51,8 +51,8 @@ fn incremental_lanes_match_a_rebuild() {
 fn earlier_format_lane_row_is_replaced_and_owes_rebuild() {
     let (fixture, coordinator, handle, vectors, _, _) = environment();
     let base = add_encoded_drawers(&coordinator, &handle, &vectors, "legacy-room", 3, "g", &fixture.model_version);
-    coordinator.fold_freshly_encoded_container_centroid_sources(&handle, &base, NOW * 1000).unwrap();
-    coordinator.settle_container_centroids(&handle, NOW * 1000).unwrap();
+    coordinator.fold_freshly_encoded_container_centroid_sources(&handle, &base, NOW).unwrap();
+    coordinator.settle_container_centroids(&handle, NOW).unwrap();
     assert!(!coordinator.container_centroids_owed(&handle).unwrap());
     // Rewrite the room's lane row in the earlier format: members listed inside the row, no
     // incarnation or digests.
@@ -70,11 +70,11 @@ fn earlier_format_lane_row_is_replaced_and_owes_rebuild() {
     assert!(store.compare_and_swap(&queuekit::JobId(key.clone()), &queuekit::StreamId("p05-container-centroids".into()), Some(&bytes),
         &serde_json::to_vec(&legacy).unwrap(), substrate_types::hlc::HLC { physical_time: 1, logical_count: 0, node_id: 0 }).unwrap());
     let fresh = add_encoded_drawers(&coordinator, &handle, &vectors, "legacy-room", 1, "h", &fixture.model_version);
-    coordinator.fold_freshly_encoded_container_centroid_sources(&handle, &fresh, NOW * 1000).unwrap();
+    coordinator.fold_freshly_encoded_container_centroid_sources(&handle, &fresh, NOW).unwrap();
     let replaced = as_json(&lane_checkpoints(&coordinator, &handle)[&key]);
     assert!(replaced["incarnation"] == 0 && replaced["accumulator"].get("sources").is_none(), "the fold writes the current format over the earlier row");
     assert!(coordinator.container_centroids_owed(&handle).unwrap(), "an earlier-format row leaves the estate owed a rebuild");
-    coordinator.settle_container_centroids(&handle, NOW * 1000).unwrap();
+    coordinator.settle_container_centroids(&handle, NOW).unwrap();
     let all: Vec<String> = base.iter().chain(&fresh).cloned().collect();
     assert_eq!(membership(&coordinator, &handle, &all).get(&key), Some(&all.iter().cloned().collect::<BTreeSet<_>>()), "the rebuild restores every member");
 }
@@ -86,11 +86,11 @@ fn moved_drawer_fold_matches_a_rebuild() {
     for room in 0..4 {
         base.extend(add_encoded_drawers(&coordinator, &handle, &vectors, &format!("move-{room}"), 3, &format!("m{room}"), &fixture.model_version));
     }
-    coordinator.fold_freshly_encoded_container_centroid_sources(&handle, &base, NOW * 1000).unwrap();
+    coordinator.fold_freshly_encoded_container_centroid_sources(&handle, &base, NOW).unwrap();
     let mover = base[0].clone();
-    coordinator.reanchor(&handle, &mover, Some("move-3"), Some("engineering"), None).unwrap();
+    coordinator.reanchor_at(&handle, &mover, Some("move-3"), Some("engineering"), None, NOW).unwrap();
     let incremental = membership(&coordinator, &handle, &base);
     assert_eq!(incremental.values().filter(|s| s.contains(&mover)).count(), 2, "the mover sits in its new room and the wing only");
-    coordinator.rebuild_all_container_centroid_lanes(&handle, NOW * 1000, 10_000).unwrap();
+    coordinator.rebuild_all_container_centroid_lanes(&handle, NOW, 10_000).unwrap();
     assert_eq!(membership(&coordinator, &handle, &base), incremental, "the incremental fold of a move equals a from-scratch rebuild");
 }

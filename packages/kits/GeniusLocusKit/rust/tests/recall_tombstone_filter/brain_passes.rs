@@ -68,19 +68,15 @@ const CLUSTER_BODIES: [&str; 4] = [
     "Project Falcon deadline moved to March. Falcon deploy target remains the staging cluster. Maria owns the Falcon rollout checklist.",
 ];
 
-/// Epoch-millisecond clock and day offset for the consolidation fixtures only.
-const SWEEP_NOW_MS: i64 = NOW * 1000;
-const SWEEP_DAY_MS: i64 = DAY * 1000;
-
 /// Capture the cluster and write every drawer's structural fingerprint at epoch milliseconds.
-fn fingerprinted_cluster(coord: &EstateCoordinator, handle: &EstateHandle) -> Vec<String> {
+pub(super) fn fingerprinted_cluster(coord: &EstateCoordinator, handle: &EstateHandle) -> Vec<String> {
     let mut ids = Vec::new();
     for (i, body) in CLUSTER_BODIES.iter().enumerate() {
-        ids.push(coord.capture(handle, frame(body, "inbox"), SWEEP_NOW_MS + i as i64 * 1000).expect("capture").id);
+        ids.push(coord.capture(handle, frame(body, "inbox"), NOW + i as i64 * 1000).expect("capture").id);
     }
     let estate = coord.estate_for(handle).expect("estate");
     for d in estate.all_drawers().expect("all_drawers") {
-        coord.write_structural_fingerprint(handle, &d.id, &d.content, SWEEP_NOW_MS).expect("fingerprint");
+        coord.write_structural_fingerprint(handle, &d.id, &d.content, NOW).expect("fingerprint");
     }
     ids
 }
@@ -95,7 +91,7 @@ fn consolidation_clusters_only_live_content() {
     tombstone(&ids[0], &storage);
 
     let produced = coord
-        .consolidation_sweep(&handle, SWEEP_NOW_MS + 91 * SWEEP_DAY_MS, &ConsolidationConfig::default(), None)
+        .consolidation_sweep(&handle, NOW + 91 * DAY, &ConsolidationConfig::default(), None)
         .expect("consolidation sweep");
     assert_eq!(produced, 1);
     let full = coord.vague_recall(&handle, "Project Falcon rollout checklist", 8, 8, 32).expect("vague");
@@ -111,7 +107,7 @@ fn vague_recall_drops_tombstoned_vague_item() {
     let (coord, handle, storage) = provision_glk_estate();
     fingerprinted_cluster(&coord, &handle);
     coord
-        .consolidation_sweep(&handle, SWEEP_NOW_MS + 91 * SWEEP_DAY_MS, &ConsolidationConfig::default(), None)
+        .consolidation_sweep(&handle, NOW + 91 * DAY, &ConsolidationConfig::default(), None)
         .expect("consolidation sweep");
     let before = coord.vague_recall(&handle, "Project Falcon rollout checklist", 8, 8, 32).expect("vague");
     let vague = before.vague_hits.first().expect("a vague hit").clone();

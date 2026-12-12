@@ -22,7 +22,7 @@ pub(super) fn subject_cut_to_contract(answer: &str) -> String {
     if let Some(boundary) = (1..window.len()).rev().find(|&i| is_space(window[i])) {
         let mut kept = &window[..boundary];
         while let Some((last, rest)) = kept.split_last() {
-            if !is_space(*last) {
+            if !is_space(last) {
                 break;
             }
             kept = rest;

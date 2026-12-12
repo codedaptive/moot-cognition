@@ -22,7 +22,7 @@ fn sqlite_access_change_between_runs_restarts_inference_at_byte_zero() {
     let first=a.run_fact_extraction_batch(&ah,16,NOW).unwrap();
     assert_eq!((first.chunks_processed,first.facts_filed,extractor.fact_calls.load(Ordering::SeqCst)),(1,0,1));
     seed_checkpoint(&a,&ah,&id,|state| { state["partialPasses"]=1.into(); state["coordinationFirstOwedAt"]=1234.into(); });
-    a.mutate(&ah,&id,MutationKind::CorrectSensitivity(locus_kit::adjectives::AdjectiveSensitivity::Elevated),None).unwrap();
+    a.mutate_at(&ah,&id,MutationKind::CorrectSensitivity(locus_kit::adjectives::AdjectiveSensitivity::Elevated),None,NOW).unwrap();
     let second=a.run_fact_extraction_batch(&ah,16,NOW+1000).unwrap();
     assert_eq!((second.chunks_processed,second.facts_filed),(1,0),"no fact inferred under the old policy is published under the new one");
     assert_eq!(checkpoint_of(&a,&ah,&id)["coordinationFirstOwedAt"].as_i64(),Some(1234),"the restart keeps the source's first-owed time");
@@ -43,7 +43,7 @@ fn sqlite_held_output_with_a_rewound_cursor_is_pinned() {
     let (mut a,ah,astore,id,extractor)=two_window_source(&root,"held-output-pin",1);
     assert_eq!(a.run_fact_extraction_batch(&ah,16,NOW).unwrap().facts_filed,0);
     seed_checkpoint(&a,&ah,&id,|state| { state["nextStart"]=0.into(); state["nextStartUTF8Byte"]=0.into(); });
-    a.mutate(&ah,&id,MutationKind::CorrectSensitivity(locus_kit::adjectives::AdjectiveSensitivity::Elevated),None).unwrap();
+    a.mutate_at(&ah,&id,MutationKind::CorrectSensitivity(locus_kit::adjectives::AdjectiveSensitivity::Elevated),None,NOW).unwrap();
     a.pay_duty_until_settled(&ah,crate::brain::duty_queue::DutyKind::FactExtraction,NOW+1000).unwrap();
     assert!(extractor.fact_calls.load(Ordering::SeqCst)>=2);
     assert!(astore.kg_facts_for_drawer(&id).unwrap().is_empty(),"a candidate inferred under the old policy is never published under the new one");
@@ -72,7 +72,7 @@ fn sqlite_pin_restart_keeps_the_backoff() {
     assert_eq!(a.run_fact_extraction_batch(&ah,16,NOW).unwrap().facts_filed,0);
     let later=(NOW as f64)/1000.0+10_000.0;
     seed_checkpoint(&a,&ah,&id,|state| state["nextAttemptAt"]=later.into());
-    a.mutate(&ah,&id,MutationKind::CorrectSensitivity(locus_kit::adjectives::AdjectiveSensitivity::Elevated),None).unwrap();
+    a.mutate_at(&ah,&id,MutationKind::CorrectSensitivity(locus_kit::adjectives::AdjectiveSensitivity::Elevated),None,NOW).unwrap();
     let second=a.run_fact_extraction_batch(&ah,16,NOW+1000).unwrap();
     assert_eq!((second.chunks_processed,second.facts_filed),(0,0));
     assert_eq!(extractor.fact_calls.load(Ordering::SeqCst),1,"a backed-off source is not re-inferred early");
@@ -87,7 +87,7 @@ fn sqlite_pin_restart_keeps_the_lease() {
     assert_eq!(a.run_fact_extraction_batch(&ah,16,NOW).unwrap().facts_filed,0);
     let held=(NOW as f64)/1000.0+10_000.0;
     seed_checkpoint(&a,&ah,&id,|state| { state["leaseUntil"]=held.into(); state["leaseToken"]="other-worker".into(); });
-    a.mutate(&ah,&id,MutationKind::CorrectSensitivity(locus_kit::adjectives::AdjectiveSensitivity::Elevated),None).unwrap();
+    a.mutate_at(&ah,&id,MutationKind::CorrectSensitivity(locus_kit::adjectives::AdjectiveSensitivity::Elevated),None,NOW).unwrap();
     let second=a.run_fact_extraction_batch(&ah,16,NOW+1000).unwrap();
     assert_eq!((second.chunks_processed,second.facts_filed),(0,0));
     assert_eq!(extractor.fact_calls.load(Ordering::SeqCst),1,"a leased source is not claimed from its holder");

@@ -64,8 +64,8 @@ struct RecallUnionProfileSeedTests {
         let owner = OwnerCredentials(ownerIdentifier: ownerID)
         let config = EstateConfiguration(estateID: UUID(), backend: .inMemory)
         let storage = InMemoryStorage(configuration: config)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: Self.t0)
+        let handle = try await kit.open(storage: storage, owner: owner, now: Self.t0)
         return (kit, handle)
     }
 
@@ -142,7 +142,7 @@ struct RecallUnionProfileSeedTests {
         _ = try await captureDrawer(content: "seed-2-middle", kit: kit, handle: handle, now: Self.t0.addingTimeInterval(1))
         _ = try await captureDrawer(content: "seed-3-newest", kit: kit, handle: handle, now: Self.t0.addingTimeInterval(2))
 
-        let result = try await kit.recall(handle, matrixAwareRequest())
+        let result = try await kit.recall(handle, matrixAwareRequest(), now: Self.t0.addingTimeInterval(3))
         let profile = try #require(result.unionProfile, "unionBest returns a profile")
 
         // Population standard deviation of the normalised locus column 1.0 / 0.5 / 0.0.
@@ -162,7 +162,7 @@ struct RecallUnionProfileSeedTests {
     func matrixAwareProfileReadsTheLaneMaxFinalOnTextEstate() async throws {
         let (kit, handle, query) = try await openTextEstate()
 
-        let result = try await kit.recall(handle, matrixAwareRequest(query: query))
+        let result = try await kit.recall(handle, matrixAwareRequest(query: query), now: Self.t0.addingTimeInterval(100))
         let profile = try #require(result.unionProfile, "unionBest returns a profile")
 
         #expect(!result.hits.isEmpty, "the recall returns hits")

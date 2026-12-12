@@ -23,7 +23,7 @@ struct ChestDutyTests {
             estateName: "Chest Duty Test Estate", kind: .glk, zoomWindowLow: 1, zoomWindowHigh: 10,
             frameworkProfile: "KnowledgeWork", syncMode: .none, lifetime: .ephemeral)
         let handle = try await kit.provision(newDatabase: try await newEstateDatabase(storage), storage: storage, owner: owner, params: params,
-                                             embeddingModels: [.deterministic])
+                                             embeddingModels: [.deterministic], now: fixedReferenceTime)
         return (kit, handle)
     }
 
@@ -83,7 +83,7 @@ struct ChestDutyTests {
         // something was captured into it.
         _ = try await kit.capture(handle, frame("seed for the destination room", room: "elsewhere"), now: t0.addingTimeInterval(2))
         _ = try await kit.runAnomalySweepBatch(handle, limit: 8, now: t0.addingTimeInterval(2))
-        try await kit.reanchor(handle, ReanchorFrame(rowID: outlier.id, toRoom: "elsewhere"))
+        try await kit.reanchor(handle, ReanchorFrame(rowID: outlier.id, toRoom: "elsewhere"), now: t0.addingTimeInterval(2))
         let moved = try await estate.getDrawers(ids: [outlier.id])[0]
         let owedMove = Set(try await kit.anomalySweepOwedContainers(handle, now: t0.addingTimeInterval(3)).map { $0.nodeId.lowercased() })
         #expect(owedMove == Set([outlier.parentNodeId.lowercased(), moved.parentNodeId.lowercased()]))

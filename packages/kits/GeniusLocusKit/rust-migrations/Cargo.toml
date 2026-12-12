@@ -94,30 +94,30 @@ migration-floor-1-7 = ["migration-v1-7-to-v1-8", "migration-v1-8-to-v1-9", "migr
 
 [dependencies]
 genius-locus-kit = { path = "../rust" }
-corpus-kit = { package = "corpus-kit", git = "https://github.com/codedaptive/moot-memory", tag = "v1.1.8" }
-corpus-kit-providers = { package = "corpus-kit-providers", git = "https://github.com/codedaptive/moot-memory", tag = "v1.1.8" }
+corpus-kit = { package = "corpus-kit", git = "https://github.com/codedaptive/moot-memory", tag = "v1.1.9" }
+corpus-kit-providers = { package = "corpus-kit-providers", git = "https://github.com/codedaptive/moot-memory", tag = "v1.1.9" }
 # locus-kit: the shared-content capsule opens the Locus estate through the
 # coordinator seam. Layering: migrations sit above every kit they migrate; no
 # inversion.
-locus-kit = { package = "locus-kit", git = "https://github.com/codedaptive/moot-memory", tag = "v1.1.8" }
-persistence-kit = { package = "persistence-kit", git = "https://github.com/codedaptive/moot-system", tag = "v1.1.8" }
+locus-kit = { package = "locus-kit", git = "https://github.com/codedaptive/moot-memory", tag = "v1.1.9" }
+persistence-kit = { package = "persistence-kit", git = "https://github.com/codedaptive/moot-system", tag = "v1.1.9" }
 # fact-extraction-kit: the template-fact re-projection reads each template's
 # projection block from the installed library. Layering: genius-locus-kit
 # already depends on it; no inversion.
-fact-extraction-kit = { package = "fact-extraction-kit", git = "https://github.com/codedaptive/moot-memory", tag = "v1.1.8" }
-synapsekit = { package = "synapsekit", git = "https://github.com/codedaptive/moot-memory", tag = "v1.1.8" }
+fact-extraction-kit = { package = "fact-extraction-kit", git = "https://github.com/codedaptive/moot-memory", tag = "v1.1.9" }
+synapsekit = { package = "synapsekit", git = "https://github.com/codedaptive/moot-memory", tag = "v1.1.9" }
 # moot-product-identity: the Windows base-directory adoption capsule resolves
 # the process home through `storage::process_home()` rather than spelling the
 # `USERPROFILE` rule a second time. Layering: the identity library is a pure
 # string/path library below every kit; no inversion.
-moot-product-identity = { package = "moot-product-identity", git = "https://github.com/codedaptive/moot-core", tag = "v1.1.8" }
+moot-product-identity = { package = "moot-product-identity", git = "https://github.com/codedaptive/moot-core", tag = "v1.1.9" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { workspace = true, features = ["preserve_order"] }
 # rusqlite: required by geometry_normalization.rs (production code) for its ATTACH-based
 # repair sequence. Its module header explains why ATTACH ... KEY '' does not bypass the
 # SQLCipher heuristic and why the repair uses the inverse connection order.
 # The features select how libsqlite3-sys links: `sqlcipher` links the engine the
-# `sqlcipher` crate compiles (SQLCipher 4.16.0 on SQLite 3.53.1). The set is identical
+# `sqlcipher` crate compiles. The set is identical
 # to persistence-kit's rusqlite entry. "limits" is not called from this crate; it is
 # listed only so the set matches exactly. Cargo unifies features across a build, so a
 # `bundled-sqlcipher*` feature here would make libsqlite3-sys compile and link its own
@@ -129,7 +129,7 @@ rusqlite = { version = "0.31", features = ["sqlcipher", "limits", "modern_sqlite
 # `extern crate sqlcipher;`. The direct entry is what lets tests/linked_sqlite_engine_tests.rs
 # name the crate too, so that module links on its own. The test program also links
 # persistence-kit through its other modules; both paths reach the same engine.
-sqlcipher = { package = "sqlcipher", git = "https://github.com/codedaptive/moot-system", tag = "v1.1.8" }
+sqlcipher = { package = "sqlcipher", git = "https://github.com/codedaptive/moot-system", tag = "v1.1.9" }
 
 [dev-dependencies]
 # test-seams: EstateCoordinator::permit_fact_extraction_for_testing, which the
@@ -142,27 +142,27 @@ genius-locus-kit = { path = "../rust", features = ["test-seams"] }
 # with_sqlite_initialize_override for geometry normalization init-refusal tests.
 # This dev-dependency feature is absent from the production dependency above.
 # pg-test-support supplies the exported per-test PostgreSQL database guard.
-persistence-kit = { package = "persistence-kit", git = "https://github.com/codedaptive/moot-system", tag = "v1.1.8", features = ["test-support", "pg-test-support"] }
+persistence-kit = { package = "persistence-kit", git = "https://github.com/codedaptive/moot-system", tag = "v1.1.9", features = ["test-support", "pg-test-support"] }
 # test-support: the direct VectorStore constructors (new, open and their
 # variants) that the whole-record float vacuum tests call. A dev-dependency
 # feature: it is absent from the production dependency above.
-synapsekit = { package = "synapsekit", git = "https://github.com/codedaptive/moot-memory", tag = "v1.1.8", features = ["test-support"] }
+synapsekit = { package = "synapsekit", git = "https://github.com/codedaptive/moot-memory", tag = "v1.1.9", features = ["test-support"] }
 # test-seams: InMemoryDrawerStore::with_dyn_storage, which builds a drawer store
 # over the reopen gates' refusing storage decorator (tests/main.rs). A
 # dev-dependency feature: it is absent from the production dependency above.
-locus-kit = { package = "locus-kit", git = "https://github.com/codedaptive/moot-memory", tag = "v1.1.8", features = ["test-seams"] }
-lattice-lib = { package = "lattice-lib", git = "https://github.com/codedaptive/moot-semantics", tag = "v1.1.8" }
-corpus-kit-providers = { package = "corpus-kit-providers", git = "https://github.com/codedaptive/moot-memory", tag = "v1.1.8" }
+locus-kit = { package = "locus-kit", git = "https://github.com/codedaptive/moot-memory", tag = "v1.1.9", features = ["test-seams"] }
+lattice-lib = { package = "lattice-lib", git = "https://github.com/codedaptive/moot-semantics", tag = "v1.1.9" }
+corpus-kit-providers = { package = "corpus-kit-providers", git = "https://github.com/codedaptive/moot-memory", tag = "v1.1.9" }
 # engram-lib: the whole-record float vacuum tests probe the binary lane with
 # an Engram before and after the capsule. Already a transitive dependency via
 # synapsekit; named here because a test program cannot use a transitive crate.
-engram-lib = { package = "engram-lib", git = "https://github.com/codedaptive/moot-core", tag = "v1.1.8" }
-substrate-types = { package = "substrate-types", git = "https://github.com/codedaptive/moot-core", tag = "v1.1.8" }
+engram-lib = { package = "engram-lib", git = "https://github.com/codedaptive/moot-core", tag = "v1.1.9" }
+substrate-types = { package = "substrate-types", git = "https://github.com/codedaptive/moot-core", tag = "v1.1.9" }
 # convergence-kit: the grant wire-form hop tests sign a grant and verify it
 # after the hop, as federation verifies it. Already a dependency of
 # genius-locus-kit; named here because a test program cannot use a transitive
 # crate.
-convergence-kit = { package = "convergence-kit", git = "https://github.com/codedaptive/moot-system", tag = "v1.1.8" }
+convergence-kit = { package = "convergence-kit", git = "https://github.com/codedaptive/moot-system", tag = "v1.1.9" }
 uuid = { version = "1", features = ["v4"] }
 # Must match the [dependencies] rusqlite entry exactly: the same features select the
 # same libsqlite3-sys link, so the test build links the same engine as the library.

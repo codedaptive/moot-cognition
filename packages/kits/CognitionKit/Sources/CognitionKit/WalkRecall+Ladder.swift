@@ -86,7 +86,8 @@ extension WalkRecall {
             filter: filter,
             limit: limit,
             pool: PreciseRecall.defaultPool,
-            composition: stage2Composition)
+            composition: stage2Composition,
+            now: now)
 
         let stage2Matches = stage2Precise.map { m in
             WalkMatch(id: m.id, room: m.room, content: m.content,

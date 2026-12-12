@@ -90,8 +90,8 @@ extension RecallDirector004Tests {
         let owner = OwnerCredentials(ownerIdentifier: "test-mmr-fixture")
         let config = EstateConfiguration(estateID: UUID(), backend: .inMemory)
         let storage = InMemoryStorage(configuration: config)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
+        let handle = try await kit.open(storage: storage, owner: owner, now: fixedReferenceTime)
 
         // Capture three drawers: A and B are near-duplicates (same content),
         // C has distinct content. unionBest's MMR should suppress one of A/B
@@ -113,7 +113,7 @@ extension RecallDirector004Tests {
             fallback: .allowDegraded,
             origin: .internal
         )
-        let result = try await kit.recall(handle, request)
+        let result = try await kit.recall(handle, request, now: directorCaptureNow.addingTimeInterval(4))
 
         // The limit is respected.
         #expect(result.hits.count <= 3,
@@ -129,8 +129,8 @@ extension RecallDirector004Tests {
         let owner = OwnerCredentials(ownerIdentifier: "test-mode-fallback")
         let config = EstateConfiguration(estateID: UUID(), backend: .inMemory)
         let storage = InMemoryStorage(configuration: config)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
+        let handle = try await kit.open(storage: storage, owner: owner, now: fixedReferenceTime)
 
         let f = CaptureFrame(content: "fallback test content", channel: .typed, room: "test",
                              latticeAnchor: .udc("000"), addedBy: "test",
@@ -147,7 +147,7 @@ extension RecallDirector004Tests {
             fallback: .allowDegraded,
             origin: .internal
         )
-        let result = try await kit.recall(handle, request)
+        let result = try await kit.recall(handle, request, now: directorCaptureNow)
         // Degraded to locusOnly — must return the captured drawer.
         #expect(result.hits.count >= 1,
                 "allowDegraded should fall back to locusOnly and return the captured drawer")

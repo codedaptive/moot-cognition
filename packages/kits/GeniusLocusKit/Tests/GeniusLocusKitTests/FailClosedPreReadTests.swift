@@ -44,13 +44,13 @@ struct FailClosedPreReadTests {
         let owner = OwnerCredentials(ownerIdentifier: "owner-fail-closed-expunge")
         let config = EstateConfiguration(estateID: UUID(), backend: .inMemory)
         let storage = InMemoryStorage(configuration: config)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
 
         // Wire the faulting wrapper targeting the "drawers" table. The cell starts
         // disarmed so the estate-open and seed writes pass through unchanged.
         let cell = FaultCell(table: "drawers")
         let faulting = FaultingStorage(wrapping: storage, cell: cell)
-        let handle = try await kit.open(storage: faulting, owner: owner)
+        let handle = try await kit.open(storage: faulting, owner: owner, now: fixedReferenceTime)
 
         // Seed a drawer while the fault is disarmed.
         let frame = CaptureFrame(
@@ -70,7 +70,8 @@ struct FailClosedPreReadTests {
         do {
             _ = try await kit.expunge(
                 handle,
-                ExpungeFrame(rowID: drawer.id, reason: "fault-test", confirmation: true)
+                ExpungeFrame(rowID: drawer.id, reason: "fault-test", confirmation: true),
+                now: testNow
             )
         } catch {
             thrownError = error
@@ -117,13 +118,13 @@ struct FailClosedPreReadTests {
         let owner = OwnerCredentials(ownerIdentifier: "owner-fail-closed-retire-kg")
         let config = EstateConfiguration(estateID: UUID(), backend: .inMemory)
         let storage = InMemoryStorage(configuration: config)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
 
         // Wire the faulting wrapper targeting the "kg_facts" table. The cell starts
         // disarmed so the estate-open, seed writes, and KGFact capture pass through.
         let cell = FaultCell(table: "kg_facts")
         let faulting = FaultingStorage(wrapping: storage, cell: cell)
-        let handle = try await kit.open(storage: faulting, owner: owner)
+        let handle = try await kit.open(storage: faulting, owner: owner, now: fixedReferenceTime)
 
         // Seed a source drawer (disarmed — passes through).
         let drawerFrame = CaptureFrame(

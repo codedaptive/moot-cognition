@@ -35,10 +35,10 @@ extension CrossEstateFederationTests {
             custodyMode: .mediated,
             lifetime: .permanent,
             contentLevel: 0
-        ))
+        ), now: Self.captureNow)
         let dB = try await capture(into: hB, tag: "mediated-key", kit: kit)
 
-        let result = try await kit.federatedRecall(unconfirmedFrame, from: hB, requestedBy: hA)
+        let result = try await kit.federatedRecall(unconfirmedFrame, from: hB, requestedBy: hA, now: Self.captureNow)
         #expect(result.drawers.map(\.id).contains(dB.id),
             "mode-1 (mediated) grant with vault key must allow federated read")
     }
@@ -91,7 +91,7 @@ extension CrossEstateFederationTests {
         let hA = try await openEstate(in: kit, owner: owner)
         let hB = try await openEstate(in: kit, owner: owner)
 
-        let issued = try await kit.issueGrant(hB, grantOptions(to: hA))
+        let issued = try await kit.issueGrant(hB, grantOptions(to: hA), now: Self.captureNow)
         _ = try await capture(into: hB, tag: "budget-debit", kit: kit)
 
         // Read the budget before the first federated recall.
@@ -101,7 +101,7 @@ extension CrossEstateFederationTests {
         #expect(budgetBefore == 1.0, "fresh grant must have budget 1.0")
 
         // Perform one federated recall.
-        _ = try await kit.federatedRecall(unconfirmedFrame, from: hB, requestedBy: hA)
+        _ = try await kit.federatedRecall(unconfirmedFrame, from: hB, requestedBy: hA, now: Self.captureNow)
 
         // Re-read the stored budget; it must have decreased by budgetDebitPerRead.
         let (storeAfter, _) = try await kit.ensureGrantSurface(for: hB)
@@ -127,7 +127,7 @@ extension CrossEstateFederationTests {
 
         // Issue a grant and then manually set budget to 0.0 via the store
         // to simulate an exhausted grant without running 100 reads.
-        let issued = try await kit.issueGrant(hB, grantOptions(to: hA))
+        let issued = try await kit.issueGrant(hB, grantOptions(to: hA), now: Self.captureNow)
         _ = try await capture(into: hB, tag: "budget-exhausted", kit: kit)
 
         let (store, _) = try await kit.ensureGrantSurface(for: hB)
@@ -135,7 +135,7 @@ extension CrossEstateFederationTests {
         try await store.debitBudget(id: issued.grant.id, amount: 1.0)
 
         let thrown = await #expect(throws: GeniusLocusKitError.self) {
-            try await kit.federatedRecall(unconfirmedFrame, from: hB, requestedBy: hA)
+            try await kit.federatedRecall(unconfirmedFrame, from: hB, requestedBy: hA, now: Self.captureNow)
         }
         if case .crossEstateReadRefused(_, _, let reason)? = thrown {
             #expect(reason == .budgetExhausted,
@@ -157,7 +157,7 @@ extension CrossEstateFederationTests {
         let hA = try await openEstate(in: kit, owner: owner)
         let hB = try await openEstate(in: kit, owner: owner)
 
-        let issued = try await kit.issueGrant(hB, grantOptions(to: hA))
+        let issued = try await kit.issueGrant(hB, grantOptions(to: hA), now: Self.captureNow)
 
         // Debit more than the full budget (1.0) in one call.
         let (store, _) = try await kit.ensureGrantSurface(for: hB)
@@ -201,7 +201,7 @@ extension CrossEstateFederationTests {
 
         _ = try await capture(into: hB, tag: "debit-before-check", kit: kit)
 
-        let issued = try await kit.issueGrant(hB, grantOptions(to: hA))
+        let issued = try await kit.issueGrant(hB, grantOptions(to: hA), now: Self.captureNow)
 
         // Exhaust the budget fully so preBudget == 0.0 at the next debit.
         let (store, _) = try await kit.ensureGrantSurface(for: hB)
@@ -219,7 +219,7 @@ extension CrossEstateFederationTests {
         // the concurrent case where two callers both see budget > 0 before
         // either debit lands; that storage-level gap is tracked separately.
         let thrown = await #expect(throws: GeniusLocusKitError.self) {
-            try await kit.federatedRecall(unconfirmedFrame, from: hB, requestedBy: hA)
+            try await kit.federatedRecall(unconfirmedFrame, from: hB, requestedBy: hA, now: Self.captureNow)
         }
         if case .crossEstateReadRefused(_, _, let reason)? = thrown {
             #expect(reason == .budgetExhausted,

@@ -21,8 +21,8 @@ struct GLK_COW_01_BranchTests {
         let kit = GeniusLocusKit()
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
         let credentials = OwnerCredentials(ownerIdentifier: owner)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: credentials)
-        let handle = try await kit.open(storage: storage, owner: credentials)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: credentials, now: fixedReferenceTime)
+        let handle = try await kit.open(storage: storage, owner: credentials, now: fixedReferenceTime)
         return (kit, handle)
     }
 
@@ -50,7 +50,7 @@ struct GLK_COW_01_BranchTests {
             hydrationLevel: .full,
             ordering: .byEventTimeDesc
         )
-        return try await kit.recall(handle, frame)
+        return try await kit.recall(handle, frame, now: Self.writeInstant.addingTimeInterval(2))
     }
 
     // MARK: - Test 1: deriveBranch returns active BranchHandle
@@ -115,7 +115,7 @@ struct GLK_COW_01_BranchTests {
             hydrationLevel: .structured,
             ordering: .byEventTimeDesc
         )
-        let branchRows = try await branch.recall(recallFrame)
+        let branchRows = try await branch.recall(recallFrame, now: Self.writeInstant.addingTimeInterval(1))
         #expect(branchRows.contains(where: { $0.id == stored.id }),
             "Branch recall should return the branch-captured row")
     }
@@ -145,14 +145,14 @@ struct GLK_COW_01_BranchTests {
 
     // MARK: - Test 5: discard transitions status to .discarded
 
-    /// `BranchHandle.discard()` transitions the branch status to `.discarded`.
+    /// `BranchHandle.discard(now:)` transitions the branch status to `.discarded`.
     @Test
     func discardTransitionsStatus() async throws {
         let (kit, handle) = try await openEstate()
         let branch = try await kit.glkDeriveBranch(name: "discard-branch", from: handle, now: Self.writeInstant)
         #expect(branch.status == .active)
 
-        try await branch.discard()
+        try await branch.discard(now: Self.writeInstant)
         #expect(branch.status == .discarded)
     }
 
@@ -177,7 +177,7 @@ struct GLK_COW_01_BranchTests {
         )
         _ = try await branch.capture(branchFrame, now: Self.writeInstant.addingTimeInterval(1))
 
-        try await branch.discard()
+        try await branch.discard(now: Self.writeInstant)
         #expect(branch.status == .discarded)
 
         let recallFrame = RecallFrame(
@@ -185,18 +185,19 @@ struct GLK_COW_01_BranchTests {
             hydrationLevel: .structured,
             ordering: .byEventTimeDesc
         )
-        let branchRows = try await branch.recall(recallFrame)
+        let branchRows = try await branch.recall(recallFrame, now: Self.writeInstant.addingTimeInterval(1))
         #expect(branchRows.isEmpty,
             "Discarded branch releases its rows; only the status shell is retained")
     }
 
-    /// Recall `branch` rows matching the unconfirmed filter at `.full` hydration.
+    /// Recall `branch` rows matching the unconfirmed filter at `.full` hydration,
+    /// at `writeInstant`.
     func recallAll(_ branch: any BranchHandle) async throws -> [Drawer] {
         try await branch.recall(RecallFrame(
             filterChain: [.unconfirmed],
             hydrationLevel: .full,
             ordering: .byEventTimeDesc
-        ))
+        ), now: Self.writeInstant)
     }
 
     // The active-branch quota semantics (refuse past maxActiveBranches;

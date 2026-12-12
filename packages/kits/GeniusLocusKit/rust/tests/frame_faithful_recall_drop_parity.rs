@@ -8,7 +8,7 @@
 // ports assert the SAME A/B/C outcomes.
 //
 // A (WITHDRAWN DROP) is also covered at the ARIA dispatch level by
-//   packages/kits/AriaMcpKit/rust/tests/dispatch_tests.rs::withdraw_memory_removes_from_unconfirmed_set.
+//   packages/kits/AriaMcpKit/rust/tests/dispatch_tests/memory_mutations.rs::withdraw_memory_removes_from_unconfirmed_set.
 //   It is reasserted here at the GLK level for symmetry with Swift.
 // B (FRAME OVERRIDE SURFACES) proves the drop honors the frame, not a hardcode.
 // C (BURST 100%) proves the join drops zero valid active drawers.

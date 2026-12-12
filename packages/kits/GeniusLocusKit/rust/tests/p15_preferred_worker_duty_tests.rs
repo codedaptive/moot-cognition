@@ -61,7 +61,7 @@ fn qualification_scope_expiry_override_and_mobile_only() {
     let select=|device:&DeviceExecutionPreference,regs:&[ProviderRegistration],lang:&str,now|preferred_producer(&work,lang,&shapes,"scope","phone",&FeaturePreference::enabled("fact-extraction"),device,regs,&[],&catalog,NOW,now,&CoordinationPolicy::default());
     assert_eq!(select(&device,&[phone.clone(),desk.clone()],"en",NOW).execution,WorkerExecution::Deferred);
     assert_eq!(select(&device,&[phone.clone(),desk.clone()],"en",NOW+100).execution,WorkerExecution::Local);
-    assert_eq!(select(&device,&[phone.clone()],"en",NOW).execution,WorkerExecution::Local);
+    assert_eq!(select(&device,std::slice::from_ref(&phone),"en",NOW).execution,WorkerExecution::Local);
     assert_eq!(select(&device,&[phone.clone(),desk.clone()],"fr",NOW).execution,WorkerExecution::Unavailable);
     device.mode=DeviceExecutionMode::Local;
     assert_eq!(select(&device,&[phone,desk],"en",NOW).execution,WorkerExecution::Local);

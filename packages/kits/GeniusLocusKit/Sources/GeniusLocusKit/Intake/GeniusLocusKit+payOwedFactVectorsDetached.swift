@@ -1,9 +1,7 @@
 import CorpusKit
 import EideticLib
 import Foundation
-import MootProductIdentity
 import LocusKit
-import OSLog
 import SubstrateML
 
 public extension GeniusLocusKit {
@@ -36,19 +34,19 @@ public extension GeniusLocusKit {
                 do {
                     let facts = try await encodeOwedFactVectors(handle, now: now)
                     if facts > 0 {
-                        Self.intakeLog.info(
+                        GLKLog.kit.info(
                             "reindexMissingDeferred: \(facts, privacy: .public) facts given their span vectors for estate \(handle.estateUUID, privacy: .public)")
                     }
                 } catch is CancellationError {
-                    Self.intakeLog.info(
+                    GLKLog.kit.info(
                         "reindexMissingDeferred: fact vector pass cancelled for estate \(handle.estateUUID, privacy: .public); the rest stays owed for the duty")
                 } catch GeniusLocusKitError.estateNotOpen {
                     // The estate closed before (or while) this detached pass
                     // ran: a normal end, like cancellation, not a failure.
-                    Self.intakeLog.info(
+                    GLKLog.kit.info(
                         "reindexMissingDeferred: estate \(handle.estateUUID, privacy: .public) closed, fact vector pass stopped; the rest stays owed for the duty")
                 } catch {
-                    Self.intakeLog.error(
+                    GLKLog.kit.error(
                         "reindexMissingDeferred: fact vector pass failed for estate \(handle.estateUUID, privacy: .public): \(error, privacy: .public)")
                 }
             } while await factVectorPassShouldRerun(handle, serial: serial)

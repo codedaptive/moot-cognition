@@ -4,7 +4,8 @@ extension ComposedRecallOperators {
     // MARK: threshold
 
     /// Apply `ops` in order, each keeping a subset of the units the previous
-    /// op kept; the order of the units never changes.
+    /// op kept; the order of the units never changes. `timeWindow` and
+    /// `lastUnits` compare `asOf` and unit last times in whole epoch seconds.
     ///
     /// - Throws: `ComposedRecallError.absentColumn` when a score op names a
     ///   column some unit does not carry; `.timeWindowWithoutAsOf` for a
@@ -31,12 +32,13 @@ extension ComposedRecallOperators {
             case .timeWindow(let seconds):
                 guard let asOf else { throw ComposedRecallError.timeWindowWithoutAsOf }
                 kept = kept.filter { unit in
-                    let age = asOf.timeIntervalSince(unit.lastTime)
+                    let age = wholeSeconds(asOf) - wholeSeconds(unit.lastTime)
                     return age >= 0 && age <= Double(seconds)
                 }
             case .lastUnits(let k):
                 let ranked = kept.indices.sorted { a, b in
-                    if kept[a].lastTime != kept[b].lastTime { return kept[a].lastTime > kept[b].lastTime }
+                    let ta = wholeSeconds(kept[a].lastTime), tb = wholeSeconds(kept[b].lastTime)
+                    if ta != tb { return ta > tb }
                     return tieBefore(kept, a, b)
                 }
                 let keep = Set(ranked.prefix(Swift.max(0, k)))

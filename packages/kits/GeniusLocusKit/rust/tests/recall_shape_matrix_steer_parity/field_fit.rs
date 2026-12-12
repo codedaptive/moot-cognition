@@ -20,7 +20,7 @@ fn field_fit_weight_zero_excludes_column() {
 
     let neutral_finals = finals(&neutral);
     let changed = excluded.hits.iter().any(|hit| {
-        neutral_finals.get(&hit.id).map_or(false, |b| *b != hit.score.final_score)
+        neutral_finals.get(&hit.id).is_some_and(|b| *b != hit.score.final_score)
     });
     assert!(
         changed,

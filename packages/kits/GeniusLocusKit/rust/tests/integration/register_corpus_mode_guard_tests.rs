@@ -3,7 +3,7 @@ use std::sync::Arc;
 use corpus_kit::{CorpusContentEngine, CorpusIndexUnitPolicy, CorpusOperatingMode, EmbeddingModelConfig};
 use genius_locus_kit::coordinator::{EstateCoordinator, GeniusLocusKitError, VerbDispatchError};
 use genius_locus_kit::recall::{
-    GLKRecallMode, GLKRecallRequest, GLKRecallScoring, RecallFallbackPolicy, RecallOrigin,
+    GLKRecallMode, GLKRecallRequest, GLKRecallScoring, RecallFallbackPolicy, RecallLane, RecallOrigin,
 };
 use locus_kit::drawer_operational::CaptureChannel;
 use locus_kit::drawer_store_inmemory::InMemoryDrawerStore;
@@ -50,7 +50,7 @@ fn standalone_corpus_is_refused() {
     ).with_query_text("quasar");
     assert!(matches!(
         coord.recall_scored(&handle, request, NOW),
-        Err(VerbDispatchError::RecallLaneUnavailable { .. })
+        Err(VerbDispatchError::RecallLaneUnavailable { lane: RecallLane::Corpus })
     ));
 }
 

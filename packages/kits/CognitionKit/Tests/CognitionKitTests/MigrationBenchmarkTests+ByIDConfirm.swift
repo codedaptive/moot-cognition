@@ -15,6 +15,7 @@ import PersistenceKitSQLite
 import QueueKit
 import Synchronization
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 extension MigrationBenchmarkTests {
 
@@ -79,7 +80,7 @@ extension MigrationBenchmarkTests {
         // winner, with no disqualification claim supplied by the caller, must
         // raise silentConceptLoss BEFORE any promotion (C-5 across the boundary).
         let branch = ledger.derive("p")
-        try await branch.discard()
+        try await branch.discard(now: branchSetupNow)
         await #expect {
             try await ledger.recipe.confirmPromotion(
                 winnerBranchID: branch.branchID,

@@ -1,7 +1,5 @@
 // Over 150 lines: the actor's stored properties and its designated init stay in the primary declaration.
 import Foundation
-import MootProductIdentity
-import OSLog
 // ─────────────────────────────────────────────────────────────────
 // DO NOT REIMPLEMENT SUBSTRATE MATH.
 //
@@ -59,14 +57,11 @@ import LocusKit
 /// Out of scope: resource budgeting against `ResourceCostEstimate`. The
 ///
 /// Determinism: the scheduler accepts `now: Date` on every tick call;
-/// no `Date()` is read inside the scheduler. Same inputs in, same
-/// emission ordering out, regardless of wall-clock.
+/// no `Date()` is read for emission handling. The one exception is the
+/// drain lease in `drainAll(now:)`, which reads the wall clock because the
+/// lease is infrastructure, not engine state. Same inputs in, same emission
+/// ordering out, regardless of wall-clock.
 public actor StandingSignalScheduler {
-
-    /// Fleet-standard logger.
-    internal static let logger = Logger(
-        subsystem: MootProductIdentity.Logging.subsystem,
-        category: "StandingSignalScheduler")
 
     /// The estate this scheduler serves. One scheduler per estate so
     /// the single-serial-lane decision applies per-estate, never
@@ -177,6 +172,6 @@ public actor StandingSignalScheduler {
         self.dispatcher = dispatcher
         self.queue = queue
         self.drainLease = drainLease
-        Self.logger.debug("StandingSignalScheduler opened for estate \(handle.estateUUID, privacy: .public)")
+        GLKLog.standingSignalScheduler.debug("StandingSignalScheduler opened for estate \(handle.estateUUID, privacy: .public)")
     }
 }

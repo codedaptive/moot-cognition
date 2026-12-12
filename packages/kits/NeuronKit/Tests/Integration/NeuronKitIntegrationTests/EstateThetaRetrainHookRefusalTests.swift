@@ -43,20 +43,20 @@ struct EstateThetaRetrainHookRefusalTests {
         let storage = try SQLiteStorage(configuration: EstateConfiguration(
             estateID: UUID(), backend: .sqlite(url: url), encryptionConfig: .plaintext))
         let owner = OwnerCredentials(ownerIdentifier: "theta-retrain-refusal")
+        let now = Date()
         let initial = GeniusLocusKit()
         let initialHandle = try await initial.provision(
             newDatabase: token, storage: storage, owner: owner,
             params: EstateProvisionParams(estateName: "THETA refusal", kind: .glk,
                 zoomWindowLow: 1, zoomWindowHigh: 10, frameworkProfile: "KnowledgeWork",
-                syncMode: .none, lifetime: .ephemeral), embeddingModels: [.deterministic])
+                syncMode: .none, lifetime: .ephemeral), embeddingModels: [.deterministic], now: now)
         try await initial.close(initialHandle)
 
         let reopened = try SQLiteStorage(configuration: EstateConfiguration(
             estateID: UUID(), backend: .sqlite(url: url), encryptionConfig: .plaintext))
         let kit = GeniusLocusKit()
         let handle = try await kit.open(storage: reopened, owner: owner,
-            identityKeyStore: InMemoryEstateIdentityKeyStore())
-        let now = Date()
+            identityKeyStore: InMemoryEstateIdentityKeyStore(), now: now)
         try await kit.wireGLKSubstores(for: handle, backingStorage: reopened, now: now)
         let frames = (0..<25).map { i in
             CaptureFrame(content: "orchard passage \(i) harbor tide lantern", channel: .typed,

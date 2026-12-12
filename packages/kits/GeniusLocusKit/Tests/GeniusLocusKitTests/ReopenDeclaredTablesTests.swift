@@ -30,7 +30,7 @@ struct ReopenDeclaredTablesTests {
         let storage = try reopened(url, estateID: estateID)
         let kit = GeniusLocusKit()
         let handle = try await kit.open(storage: storage, owner: reopenOwner,
-                                        identityKeyStore: InMemoryEstateIdentityKeyStore())
+                                        identityKeyStore: InMemoryEstateIdentityKeyStore(), now: reopenNow)
         #expect(try await kit.provisionedPreference(.consolidation, for: handle) == .off,
                 "the stored off, not the default on")
         #expect(storage.ledger.refused.isEmpty, "refused: \(storage.ledger.refused)")
@@ -46,7 +46,7 @@ struct ReopenDeclaredTablesTests {
         let storage = try reopened(url, estateID: estateID)
         let kit = GeniusLocusKit()
         let handle = try await kit.open(storage: storage, owner: reopenOwner,
-                                        identityKeyStore: InMemoryEstateIdentityKeyStore())
+                                        identityKeyStore: InMemoryEstateIdentityKeyStore(), now: reopenNow)
         let preparation = try await GLKMigrationCatalog.prepare(kit: kit, handle: handle, now: reopenNow,
                                                                 offlineUpgrade: true)
         #expect(preparation.format == .current)
@@ -73,7 +73,7 @@ struct ReopenDeclaredTablesTests {
         let storage = try reopened(url, estateID: estateID)
         let kit = GeniusLocusKit()
         let handle = try await kit.open(storage: storage, owner: reopenOwner,
-                                        identityKeyStore: InMemoryEstateIdentityKeyStore())
+                                        identityKeyStore: InMemoryEstateIdentityKeyStore(), now: reopenNow)
         try await kit.wireSubstores(for: handle, kind: kind, backingStorage: storage, now: reopenNow)
         for table in ["model_provider_registrations", "derivation_work_claims", "derivation_results",
                       "derivation_result_parts", "derivation_acceptance", "fact_derivation_bindings",
@@ -100,7 +100,7 @@ struct ReopenDeclaredTablesTests {
         let storage = try reopened(url, estateID: estateID)
         let kit = GeniusLocusKit()
         let handle = try await kit.open(storage: storage, owner: reopenOwner,
-                                        identityKeyStore: InMemoryEstateIdentityKeyStore())
+                                        identityKeyStore: InMemoryEstateIdentityKeyStore(), now: reopenNow)
         for table in ["glk_estate_format", "derivation_acceptance"] {
             #expect(storage.ledger.isDeclared(table), "\(table) is not declared after a \(kind.rawValue) open")
             _ = try await storage.rowStore.count(table: table, where: nil)

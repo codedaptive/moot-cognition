@@ -104,8 +104,8 @@ extension RecallDirector004Tests {
         let owner = OwnerCredentials(ownerIdentifier: "test-matrix-ordering")
         let config = EstateConfiguration(estateID: UUID(), backend: .inMemory)
         let storage = InMemoryStorage(configuration: config)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
+        let handle = try await kit.open(storage: storage, owner: owner, now: fixedReferenceTime)
 
         // Capture two drawers.
         let f1 = CaptureFrame(content: "alpha estate content", channel: .typed, room: "test",
@@ -152,7 +152,7 @@ extension RecallDirector004Tests {
             fallback: .allowDegraded,
             origin: .internal
         )
-        let result = try await kit.recall(handle, request)
+        let result = try await kit.recall(handle, request, now: directorCaptureNow.addingTimeInterval(1))
 
         #expect(result.hits.count <= 2, "unionBest must not exceed limit")
         // At least one hit must have explanation lines (the explainer ran).

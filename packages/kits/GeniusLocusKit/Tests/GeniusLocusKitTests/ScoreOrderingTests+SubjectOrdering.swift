@@ -42,7 +42,7 @@ extension ScoreOrderingTests {
             handle,
             recallRequest(
                 query: "score-ordering-subject-order identical content",
-                limit: 10))
+                limit: 10), now: Self.writeInstant)
 
         let subjects = result.hits.compactMap { $0.drawer?.subject }
 
@@ -79,7 +79,7 @@ extension ScoreOrderingTests {
         for subject in subjects {
             _ = try await kitA.capture(handleA, frame(content: content, subject: subject), mode: .impatient, now: Self.writeInstant)
         }
-        let resultA = try await kitA.recall(handleA, recallRequest(query: query, limit: 10))
+        let resultA = try await kitA.recall(handleA, recallRequest(query: query, limit: 10), now: Self.writeInstant)
         let subjectsA = resultA.hits.compactMap { $0.drawer?.subject }
 
         // Estate B — identical recipe, fresh UUID draw.
@@ -88,7 +88,7 @@ extension ScoreOrderingTests {
         for subject in subjects {
             _ = try await kitB.capture(handleB, frame(content: content, subject: subject), mode: .impatient, now: Self.writeInstant)
         }
-        let resultB = try await kitB.recall(handleB, recallRequest(query: query, limit: 10))
+        let resultB = try await kitB.recall(handleB, recallRequest(query: query, limit: 10), now: Self.writeInstant)
         let subjectsB = resultB.hits.compactMap { $0.drawer?.subject }
 
         // Both estates are provisioned with a KnowledgeWork profile which seeds wing
@@ -128,7 +128,7 @@ extension ScoreOrderingTests {
 
         let result = try await kit.recall(
             handle,
-            recallRequest(query: "score-payload-test canary", limit: 5))
+            recallRequest(query: "score-payload-test canary", limit: 5), now: Self.writeInstant)
 
         #expect(!result.hits.isEmpty, "estate must produce at least one hit")
         for hit in result.hits {
@@ -177,10 +177,9 @@ extension ScoreOrderingTests {
                 mode: .impatient, now: Self.writeInstant)
         }
 
-        // --- Recall ---
         let result = try await kit.recall(
             handle,
-            recallRequest(query: fixture.query, limit: 20))
+            recallRequest(query: fixture.query, limit: 20), now: Self.writeInstant)
 
         let subjects = result.hits.compactMap { $0.drawer?.subject }
 

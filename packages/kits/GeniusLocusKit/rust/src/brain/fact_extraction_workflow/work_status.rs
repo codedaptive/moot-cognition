@@ -9,14 +9,18 @@ use super::{failure, stream, FactExtractionWorkStatus, Progress};
 use crate::brain::fact_extraction_duty::source_digest;
 use crate::local_execution_eligibility::*;
 use crate::{
-    coordinator::{EstateCoordinator, GeniusLocusKitError},
+    coordinator::{EstateCoordinator, GeniusLocusKitError, VerbDispatchError},
     handle::EstateHandle,
 };
 
 impl EstateCoordinator {
     pub fn fact_extraction_work_status(&self,handle:&EstateHandle,now:i64)
         ->Result<FactExtractionWorkStatus,GeniusLocusKitError> {
-        let estate=self.estate_for_verb(handle).map_err(failure)?;
+        // A stale handle keeps its own error (spec B-2); a quiesced one is an estate failure here.
+        let estate=self.estate_for_verb(handle).map_err(|e| match e {
+            VerbDispatchError::EstateNotOpen {estate_uuid}=>GeniusLocusKitError::EstateNotOpen {estate_uuid},
+            other=>failure(other),
+        })?;
         let recipe_id=self.fact_extractor_recipe_ids.get(handle);
         let mut status=FactExtractionWorkStatus {runnable:estate.count_fact_extraction_debt().map_err(failure)?,
             extractor_registered:recipe_id.is_some(),rejected:estate.count_fact_extraction_rejected().map_err(failure)?,

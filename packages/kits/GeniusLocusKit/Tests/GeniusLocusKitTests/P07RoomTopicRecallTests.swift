@@ -36,7 +36,7 @@ struct P07RoomTopicRecallTests {
         let kit = GeniusLocusKit(); let owner = OwnerCredentials(ownerIdentifier: "p07-topic-tests")
         let handle = try await kit.provision(newDatabase: try await newEstateDatabase(storage), storage: storage, owner: owner, params: .init(
             estateName: "P07 room topics", kind: .glk, zoomWindowLow: 1, zoomWindowHigh: 10,
-            frameworkProfile: "KnowledgeWork", syncMode: .none), embeddingModels: [.deterministic])
+            frameworkProfile: "KnowledgeWork", syncMode: .none), embeddingModels: [.deterministic], now: now)
         let estate = try await kit.estate(for: handle)
         // Provision attaches Corpus to the canonical Drawer source. Capture is
         // the source write; direct Corpus ingest is correctly forbidden here.
@@ -136,13 +136,13 @@ struct P07RoomTopicRecallTests {
         let other = try await e.kit.rebuildRoomTopics(e.handle, roomID: e.otherRoomID, now: e.now, options: f.options)
         #expect(other.completed)
         let privateID = try #require(e.sources["reliability-a"]?.id)
-        try await e.kit.mutate(e.handle, .init(rowID: privateID, kind: .correctSensitivity(.restricted)))
+        try await e.kit.mutate(e.handle, .init(rowID: privateID, kind: .correctSensitivity(.restricted)), now: e.now)
         let privateRead = try await read(e)
         #expect(privateRead.items.isEmpty && privateRead.readReceipt.availability != "available" && privateRead.readReceipt.generation == nil)
         #expect(try await read(e, room: e.otherRoomID).readReceipt.generation == other.newGeneration)
         _ = try await e.kit.rebuildRoomTopics(e.handle, roomID: e.roomID, now: e.now.addingTimeInterval(1), options: f.options)
         let deleteID = try #require(e.sources["reliability-b"]?.id)
-        _ = try await e.kit.expunge(e.handle, ExpungeFrame(rowID: deleteID, reason: "P07 deletion", confirmation: true))
+        _ = try await e.kit.expunge(e.handle, ExpungeFrame(rowID: deleteID, reason: "P07 deletion", confirmation: true), now: e.now)
         let deleted = try await read(e)
         #expect(deleted.items.isEmpty && deleted.readReceipt.availability != "available")
         _ = try await e.kit.rebuildRoomTopics(e.handle, roomID: e.roomID, now: e.now.addingTimeInterval(2), options: f.options)

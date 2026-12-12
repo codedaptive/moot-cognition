@@ -57,7 +57,7 @@ extension CrossEstateFederationTests {
         let hB = try await openEstate(in: kit, owner: owner)
 
         // contentLevel: 0 (default) — only normal-sensitivity rows should pass.
-        _ = try await kit.issueGrant(hB, grantOptions(to: hA, contentLevel: 0))
+        _ = try await kit.issueGrant(hB, grantOptions(to: hA, contentLevel: 0), now: Self.captureNow)
 
         // Capture one normal drawer and one elevated drawer in source estate B.
         // Sensitivity is set at capture time via CaptureFrame.sensitivity so
@@ -69,7 +69,7 @@ extension CrossEstateFederationTests {
         // `.sensitivityAtMost(.elevated)` ceiling so the GLK contentLevel
         // gate is the sole filter under test. Without this override, the
         // recall itself would exclude restricted drawers before GLK can act.
-        let result = try await kit.federatedRecall(allSensitivityFrame, from: hB, requestedBy: hA)
+        let result = try await kit.federatedRecall(allSensitivityFrame, from: hB, requestedBy: hA, now: Self.captureNow)
         let ids = result.drawers.map(\.id)
 
         #expect(ids.contains(dNormal.id),
@@ -91,13 +91,13 @@ extension CrossEstateFederationTests {
         let hB = try await openEstate(in: kit, owner: owner)
 
         // contentLevel: 16 — normal (0) and elevated (16) pass; restricted (32) blocked.
-        _ = try await kit.issueGrant(hB, grantOptions(to: hA, contentLevel: 16))
+        _ = try await kit.issueGrant(hB, grantOptions(to: hA, contentLevel: 16), now: Self.captureNow)
 
         let dNormal   = try await captureWithSensitivity(into: hB, tag: "cl16-normal",     sensitivity: .normal,     kit: kit)
         let dElevated = try await captureWithSensitivity(into: hB, tag: "cl16-elevated",   sensitivity: .elevated,   kit: kit)
         let dRestrict = try await captureWithSensitivity(into: hB, tag: "cl16-restricted", sensitivity: .restricted, kit: kit)
 
-        let result = try await kit.federatedRecall(allSensitivityFrame, from: hB, requestedBy: hA)
+        let result = try await kit.federatedRecall(allSensitivityFrame, from: hB, requestedBy: hA, now: Self.captureNow)
         let ids = result.drawers.map(\.id)
 
         #expect(ids.contains(dNormal.id),
@@ -114,7 +114,7 @@ extension CrossEstateFederationTests {
         let owner = OwnerCredentials(ownerIdentifier: "owner-fed-withheld")
         let requester = try await openEstate(in: kit, owner: owner)
         let source = try await openEstate(in: kit, owner: owner)
-        _ = try await kit.issueGrant(source, grantOptions(to: requester, contentLevel: 48))
+        _ = try await kit.issueGrant(source, grantOptions(to: requester, contentLevel: 48), now: Self.captureNow)
 
         let normal = try await captureWithSensitivity(
             into: source, tag: "withheld-normal", sensitivity: .normal, kit: kit)
@@ -122,7 +122,7 @@ extension CrossEstateFederationTests {
             into: source, tag: "withheld-restricted", sensitivity: .restricted, kit: kit)
 
         let result = try await kit.federatedRecall(
-            unconfirmedFrame, from: source, requestedBy: requester)
+            unconfirmedFrame, from: source, requestedBy: requester, now: Self.captureNow)
         #expect(result.drawers.map(\.id).contains(normal.id))
         #expect(!result.drawers.map(\.id).contains(restricted.id))
         #expect(result.withheldBySensitivity == 1,
@@ -142,14 +142,14 @@ extension CrossEstateFederationTests {
         let hB = try await openEstate(in: kit, owner: owner)
 
         // contentLevel: 48 — all four tiers pass (AdjectiveSensitivity.secret.rawValue == 48).
-        _ = try await kit.issueGrant(hB, grantOptions(to: hA, contentLevel: 48))
+        _ = try await kit.issueGrant(hB, grantOptions(to: hA, contentLevel: 48), now: Self.captureNow)
 
         let dNormal   = try await captureWithSensitivity(into: hB, tag: "clmax-normal",     sensitivity: .normal,     kit: kit)
         let dElevated = try await captureWithSensitivity(into: hB, tag: "clmax-elevated",   sensitivity: .elevated,   kit: kit)
         let dRestrict = try await captureWithSensitivity(into: hB, tag: "clmax-restricted", sensitivity: .restricted, kit: kit)
         let dSecret   = try await captureWithSensitivity(into: hB, tag: "clmax-secret",     sensitivity: .secret,     kit: kit)
 
-        let result = try await kit.federatedRecall(allSensitivityFrame, from: hB, requestedBy: hA)
+        let result = try await kit.federatedRecall(allSensitivityFrame, from: hB, requestedBy: hA, now: Self.captureNow)
         let ids = result.drawers.map(\.id)
 
         #expect(ids.contains(dNormal.id),

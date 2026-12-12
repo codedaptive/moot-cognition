@@ -31,9 +31,7 @@ extension GeniusLocusKit {
         // A recall's cached fetch never outlives this write: bumped at entry and exit.
         bumpRecallGeneration(handle)
         defer { bumpRecallGeneration(handle) }
-        guard let storage = storages[handle] else {
-            throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID)
-        }
+        let storage = try openStorage(handle)
         if let worker = matrixRefreshWorkers[handle] {
             await worker.close()
             matrixRefreshWorkers[handle] = nil
@@ -43,7 +41,7 @@ extension GeniusLocusKit {
         try await snapshotStore.invalidate(estateID: handle.estateUUID)
         // Direct DrawerStore access for live-drawer enumeration — offline
         // maintenance context, same justification as recordPhysicalRemovalEvents.
-        let drawerStore = try await DrawerStore(storage: storage)
+        let drawerStore = try await DrawerStore(storage: storage, now: now)
         await drawerStore.installFactDerivationAcceptanceSource(GLKFactDerivationAcceptanceSource(storage: storage))
 
         // corpusKits holds CorpusContentEngine. Its SPI method rebuilds BM25,
@@ -89,7 +87,7 @@ extension GeniusLocusKit {
         affectedWingIDs: [String],
         now: Date
     ) async throws -> (rebuiltRooms: Int, rebuiltWings: Int) {
-        let drawerStore = try await DrawerStore(storage: storage)
+        let drawerStore = try await DrawerStore(storage: storage, now: now)
         await drawerStore.installFactDerivationAcceptanceSource(GLKFactDerivationAcceptanceSource(storage: storage))
         let bundleStore = try await NodeBundleStore(storage: storage)
         let estateID = await estate.estateUUID

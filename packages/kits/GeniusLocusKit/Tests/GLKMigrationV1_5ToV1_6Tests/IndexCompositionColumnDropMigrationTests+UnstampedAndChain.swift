@@ -22,10 +22,10 @@ extension IndexCompositionColumnDropMigrationTests {
     @Test
     func unstampedEstateIsRefusedWithoutRunningTheCapsule() async throws {
         let storage = inMemory()
-        _ = try await LocusKit.Estate.create(storage: storage, owner: testOwner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: testOwner, now: testNow)
         let kit = GeniusLocusKit()
         let handle = try await kit.open(
-            storage: storage, owner: testOwner, identityKeyStore: InMemoryEstateIdentityKeyStore())
+            storage: storage, owner: testOwner, identityKeyStore: InMemoryEstateIdentityKeyStore(), now: testNow)
         await #expect(throws: GLKMigrationCatalogError.migrationRequired) {
             try await GLKMigrationCatalog.prepare(kit: kit, handle: handle, now: testNow, offlineUpgrade: true)
         }
@@ -53,7 +53,7 @@ extension IndexCompositionColumnDropMigrationTests {
         do {
             let writer = try SQLiteStorage(configuration: EstateConfiguration(
                 estateID: estateID, backend: .sqlite(url: url, busyTimeout: 5.0)))
-            _ = try await LocusKit.Estate.create(storage: writer, owner: testOwner)
+            _ = try await LocusKit.Estate.create(storage: writer, owner: testOwner, now: testNow)
             try await writer.migrate(to: legacyCheckpointDeclaration(kitID: "CompositeFixture"))
             try await insertLegacyCheckpoint(writer)
             try await EstateFormatStore(storage: writer).stamp(.v1_5, now: testNow)
@@ -64,7 +64,7 @@ extension IndexCompositionColumnDropMigrationTests {
             estateID: estateID, backend: .sqlite(url: url, busyTimeout: 5.0)))
         let kit = GeniusLocusKit()
         let handle = try await kit.open(
-            storage: storage, owner: testOwner, identityKeyStore: InMemoryEstateIdentityKeyStore())
+            storage: storage, owner: testOwner, identityKeyStore: InMemoryEstateIdentityKeyStore(), now: testNow)
 
         let prep = try await GLKMigrationCatalog.prepare(kit: kit, handle: handle, now: testNow, offlineUpgrade: true)
         #expect(prep.format == .current)

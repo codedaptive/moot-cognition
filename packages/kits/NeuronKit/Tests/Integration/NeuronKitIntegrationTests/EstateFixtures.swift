@@ -16,20 +16,20 @@ func makeRetrainOwedEstate(root: URL) async throws -> (GeniusLocusKit, EstateHan
     let storage = try SQLiteStorage(configuration: EstateConfiguration(
         estateID: UUID(), backend: .sqlite(url: url), encryptionConfig: .plaintext))
     let owner = OwnerCredentials(ownerIdentifier: "alpha-retrain-claim")
+    let now = Date()
     let initial = GeniusLocusKit()
     let initialHandle = try await initial.provision(
         newDatabase: token, storage: storage, owner: owner,
         params: EstateProvisionParams(estateName: "ALPHA claim", kind: .glk,
             zoomWindowLow: 1, zoomWindowHigh: 10, frameworkProfile: "KnowledgeWork",
-            syncMode: .none, lifetime: .ephemeral), embeddingModels: [.deterministic])
+            syncMode: .none, lifetime: .ephemeral), embeddingModels: [.deterministic], now: now)
     try await initial.close(initialHandle)
 
     let reopened = try SQLiteStorage(configuration: EstateConfiguration(
         estateID: UUID(), backend: .sqlite(url: url), encryptionConfig: .plaintext))
     let kit = GeniusLocusKit()
     let handle = try await kit.open(storage: reopened, owner: owner,
-        identityKeyStore: InMemoryEstateIdentityKeyStore())
-    let now = Date()
+        identityKeyStore: InMemoryEstateIdentityKeyStore(), now: now)
     try await kit.wireGLKSubstores(for: handle, backingStorage: reopened, now: now)
     let frames = (0..<25).map { i in
         CaptureFrame(content: "orchard passage \(i) harbor tide lantern", channel: .typed,
@@ -52,7 +52,7 @@ func reopenRetrainEstate(root: URL, kit: GeniusLocusKit, now: Date) async throws
         estateID: UUID(), backend: .sqlite(url: root.appendingPathComponent("estate.sqlite")),
         encryptionConfig: .plaintext))
     let handle = try await kit.open(storage: storage, owner: OwnerCredentials(ownerIdentifier: "alpha-retrain-claim"),
-        identityKeyStore: InMemoryEstateIdentityKeyStore())
+        identityKeyStore: InMemoryEstateIdentityKeyStore(), now: now)
     try await kit.wireGLKSubstores(for: handle, backingStorage: storage, now: now)
     return handle
 }
@@ -73,10 +73,10 @@ struct SnapshotEstate {
     static func make() async throws -> SnapshotEstate {
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
         let owner = OwnerCredentials(ownerIdentifier: "topology-containment")
-        let estate = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let kit = GeniusLocusKit()
-        let handle = try await kit.open(storage: storage, owner: owner)
         let now = Date(timeIntervalSince1970: 1_750_000_000)
+        let estate = try await LocusKit.Estate.create(storage: storage, owner: owner, now: now)
+        let kit = GeniusLocusKit()
+        let handle = try await kit.open(storage: storage, owner: owner, now: now)
         let rows: [(String, String, AdjectiveSensitivity, String)] = [
             ("first apple", "Alpha", .normal, "Orchard"), ("second pear", "Beta", .normal, "Orchard"),
             ("private plum", "Hidden", .restricted, "Orchard"), ("secret fig", "Secret", .secret, "Orchard"),

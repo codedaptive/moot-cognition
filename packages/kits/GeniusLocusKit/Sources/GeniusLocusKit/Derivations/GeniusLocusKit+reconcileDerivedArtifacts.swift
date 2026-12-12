@@ -37,7 +37,7 @@ public extension GeniusLocusKit {
                                    policies: DerivationReceiverPolicies) async throws -> DerivationReceiverReport {
         try requireMounted(handle, verb: "reconcileDerivedArtifacts")
         guard (1...256).contains(limit) else { throw DerivationStoreError.invalid("invalid receiver limit") }
-        guard let storage = storages[handle] else { throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID) }
+        let storage = try openStorage(handle)
         let checkpoints = try await factCheckpoints(handle)
         let stream = Self.derivationAcceptanceStream
         let job = Self.derivationAcceptanceCursor
@@ -94,7 +94,7 @@ public extension GeniusLocusKit {
     @discardableResult
     func rewindDerivationAcceptance(_ handle: EstateHandle) async throws -> Bool {
         try requireMounted(handle, verb: "rewindDerivationAcceptance")
-        guard storages[handle] != nil else { throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID) }
+        _ = try estate(for: handle)
         return try await factCheckpoints(handle).delete(id: Self.derivationAcceptanceCursor,
                                                          stream: Self.derivationAcceptanceStream)
     }

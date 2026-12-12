@@ -9,7 +9,7 @@ import CorpusKit
 import Dispatch
 
 /// The bounded wait on a bulk encoder load.
-struct BulkEncoderWait: Sendable {
+package struct BulkEncoderWait: Sendable {
     /// How a bulk-lane wait for an encoder load ended.
     enum Outcome: Sendable {
         /// The load returned first: its encoder, or `nil` for a failed load.
@@ -22,14 +22,14 @@ struct BulkEncoderWait: Sendable {
 
     /// Schedules `fire` to run once after a duration and returns the cancel
     /// that stops it from running.
-    typealias Arm = @Sendable (Duration, @escaping @Sendable () -> Void) -> @Sendable () -> Void
+    package typealias Arm = @Sendable (Duration, @escaping @Sendable () -> Void) -> @Sendable () -> Void
 
     /// How long a waiter gives the load.
     let bound: Duration
     /// The timer the bound is measured on.
     let arm: Arm
 
-    init(bound: Duration, arm: @escaping Arm) {
+    package init(bound: Duration, arm: @escaping Arm) {
         self.bound = bound
         self.arm = arm
     }

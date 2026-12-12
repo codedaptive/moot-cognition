@@ -1,6 +1,6 @@
 // GeniusLocusKit+fetchSpanRows.swift — GeniusLocusKit
 //
-// Part of the FETCH stage of the union-best recall; RecallFetch.swift's
+// Part of the FETCH stage of the union-best recall; GeniusLocusKit+recallFetch.swift's
 // header gives the stage's read order.
 
 import CorpusKit
@@ -36,7 +36,7 @@ extension GeniusLocusKit {
             f.reads.spanRowReads += 1
             for id in missing { f.spanRowsByID[id] = rows[id] ?? [] }
         } catch {
-            Self.recallLog.error(
+            GLKLog.kit.error(
                 "RecallDirector unionBest: span column degraded (column stays unscored): \(error, privacy: .public)")
             f.spanFailed = true
             f.transientFailure = true

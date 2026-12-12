@@ -3,8 +3,6 @@ import CorpusKit
 import CorpusKitWholeRecordDense
 import EngramLib
 import Foundation
-import MootProductIdentity
-import OSLog
 import LocusKit
 import SubstrateML
 import SynapseKit
@@ -23,12 +21,15 @@ public extension GeniusLocusKit {
     ///
     /// When no corpus is registered:
     /// - `.failClosed` → throws `recallLaneUnavailable(.corpus)`.
-    /// - `.allowDegraded` → degrades to `locusOnly` with updated plan mode.
+    /// - `.allowDegraded` → degrades to `locusOnly` with updated plan mode,
+    ///   recording `corpusOnly.degraded` and the scoring fallback under its
+    ///   corpusOnly stage name.
     internal func recallCorpusOnly(
         estate: LocusKit.Estate,
         request: GLKRecallRequest,
         plan: RecallPlan,
-        handle: EstateHandle
+        handle: EstateHandle,
+        now: Date
     ) async throws -> GLKRecallResult {
         guard let corpus = corpusKits[handle] else {
             if request.fallback == .allowDegraded {
@@ -37,23 +38,28 @@ public extension GeniusLocusKit {
                     frontierK: plan.frontierK,
                     weights: plan.weights
                 )
-                Self.recallLog.debug("RecallDirector corpusOnly: no corpus registered — degrading to locusOnly")
-                // Run the locusOnly delegate. Its result may carry a
-                // "locusOnly.matrixAware" stage if the request uses matrixAware
-                // scoring — but from the caller's perspective the lane was
-                // corpusOnly, so the stage vocabulary must reflect that.
+                GLKLog.kit.debug("RecallDirector corpusOnly: no corpus registered — degrading to locusOnly")
+                // Run the locusOnly delegate. Its result carries a
+                // "locusOnly.matrixAware" or "locusOnly.discriminative" stage
+                // when the request uses that scoring — but the caller asked for
+                // corpusOnly, and the no-corpus path keeps the requested mode's
+                // stage name (GENIUSLOCUSKIT_SPEC § FAIL_LOUD). The delegate's fallback
+                // metric stays the locusOnly one, as in the Rust port.
                 let inner = try await recallLocusOnly(
-                    estate: estate, request: request, plan: degradedPlan, handle: handle)
+                    estate: estate, request: request, plan: degradedPlan, handle: handle, now: now)
                 // Remap stage labels from the inner locusOnly call to their
                 // corpusOnly equivalents so the caller sees accurate vocabulary:
                 //   "corpusOnly.degraded" — always present; signals the corpus
                 //     lane was unavailable and execution fell back to locusOnly.
-                //   "corpusOnly.matrixAware" — replaces "locusOnly.matrixAware"
-                //     when matrixAware scoring was requested; the score fallback
-                //     originates from the corpusOnly request context, not a
-                //     locusOnly request that the caller issued directly.
+                //   "corpusOnly.matrixAware" / "corpusOnly.discriminative" —
+                //     replace "locusOnly.matrixAware" / "locusOnly.discriminative"
+                //     when that scoring was requested.
                 let remappedStages: [String] = inner.degradedStages.map { stage in
-                    stage == "locusOnly.matrixAware" ? "corpusOnly.matrixAware" : stage
+                    switch stage {
+                    case "locusOnly.matrixAware": return "corpusOnly.matrixAware"
+                    case "locusOnly.discriminative": return "corpusOnly.discriminative"
+                    default: return stage
+                    }
                 }
                 return inner.replacing(
                     degradedStages: ["corpusOnly.degraded"] + remappedStages)
@@ -66,7 +72,7 @@ public extension GeniusLocusKit {
         var degradedStages: [String] = []
 
         let sketch = await compileSketch(
-            from: request, corpus: corpus, handle: handle, degradedStages: &degradedStages)
+            from: request, corpus: corpus, handle: handle, now: now, degradedStages: &degradedStages)
 
         // BM25 lane: top-frontierK source-level hits from the keyword index.
         var bm25List: [(id: String, score: Float)]
@@ -124,7 +130,7 @@ public extension GeniusLocusKit {
                 // matches. The lane returns empty, so no unfiltered row is served, and
                 // the failure is named as the tombstone stage, not the vector stage.
                 // Deduplicated: the fingerprint lane below can name the same stage.
-                Self.recallLog.warning(
+                GLKLog.kit.warning(
                     "RecallDirector corpusOnly: corpus.tombstones read failed in the Hamming lane: \(error, privacy: .public)")
                 if !degradedStages.contains("corpus.tombstones") {
                     degradedStages.append("corpus.tombstones")
@@ -133,13 +139,13 @@ public extension GeniusLocusKit {
             case .failure(let error):
                 // Lane A DEGRADED — query survives on BM25 only (Lane B may still
                 // contribute below if fingerprint entries exist).
-                Self.recallLog.error(
+                GLKLog.kit.error(
                     "RecallDirector corpusOnly: vectorHamming.findNearest degraded: \(error, privacy: .public)")
                 glkEmit(
                     name: GLKMetricName.vectorHammingDegraded,
                     value: 1.0,
                     tags: ["estate_id": handle.estateUUID.uuidString, "lane": "corpusOnly"],
-                    now: Date()
+                    now: now
                 )
                 degradedStages.append("vectorHamming.findNearest")
                 // vectorList stays []
@@ -181,7 +187,7 @@ public extension GeniusLocusKit {
                 // contributes nothing, so no unfiltered row is served, and the failure
                 // is named as the tombstone stage. Deduplicated: the Hamming lane above
                 // can name the same stage.
-                Self.recallLog.warning(
+                GLKLog.kit.warning(
                     "RecallDirector corpusOnly: corpus.tombstones read failed in the fingerprint lane: \(error, privacy: .public)")
                 if !degradedStages.contains("corpus.tombstones") {
                     degradedStages.append("corpus.tombstones")
@@ -191,7 +197,7 @@ public extension GeniusLocusKit {
                 // above). Expected on estates with no fingerprint entries.
                 // No telemetry: a dark Lane B is a normal operating state for any
                 // corpus whose drawers have not been encoded yet.
-                Self.recallLog.debug(
+                GLKLog.kit.debug(
                     "RecallDirector corpusOnly: fingerprint lane dark (expected before any drawer is encoded): \(error, privacy: .public)")
             }
         }
@@ -261,23 +267,23 @@ public extension GeniusLocusKit {
         let fused: [(id: String, score: Float)]
         do {
             if request.scoring == .matrixAware {
-                Self.recallLog.debug(
+                GLKLog.kit.debug(
                     "RecallDirector corpusOnly: matrixAware requested but no matrix pass in this lane — degraded to rrf")
                 glkEmit(
                     name: GLKMetricName.corpusOnlyMatrixAwareFallback,
                     value: 1.0,
                     tags: ["estate_id": handle.estateUUID.uuidString],
-                    now: Date()
+                    now: now
                 )
                 degradedStages.append("corpusOnly.matrixAware")
             } else if request.scoring == .discriminative {
-                Self.recallLog.debug(
+                GLKLog.kit.debug(
                     "RecallDirector corpusOnly: discriminative requested but discrimination factor not computed in this lane — degraded to rrf")
                 glkEmit(
                     name: GLKMetricName.corpusOnlyDiscriminativeFallback,
                     value: 1.0,
                     tags: ["estate_id": handle.estateUUID.uuidString],
-                    now: Date()
+                    now: now
                 )
                 degradedStages.append("corpusOnly.discriminative")
             }
@@ -312,6 +318,7 @@ public extension GeniusLocusKit {
             hammingByID: hammingByID,
             level: request.frame.hydrationLevel,
             handle: handle,
+            now: now,
             degradedStages: &degradedStages
         )
 
@@ -326,7 +333,7 @@ public extension GeniusLocusKit {
             return subA < subB
         }
 
-        Self.recallLog.debug(
+        GLKLog.kit.debug(
             "RecallDirector corpusOnly: bm25=\(bm25List.count, privacy: .public) vector=\(vectorList.count, privacy: .public) fused=\(sortedHits.count, privacy: .public) degraded=\(degradedStages, privacy: .public)"
         )
 

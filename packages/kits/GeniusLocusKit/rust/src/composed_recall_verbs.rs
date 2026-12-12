@@ -11,7 +11,6 @@
 //! score_units_bm25  one scoped CorpusKit BM25 read over every member
 //! span_scores /     the span encoder's query vector, the members' resident
 //! score_units_span  span rows, `span_rerank::score` (no body)
-//! score_units_fact  `facts_matching_text`, then `memories_for_facts`
 //! apply_revisions   one batched `supersedes` read plus a by-id load
 //! hydrate_units     the counted hydration gate
 //! ```
@@ -30,7 +29,7 @@ mod chain_walk;
 mod hydrate_units;
 mod ids;
 mod score_units_bm25;
-mod score_units_fact;
+mod score_units_fact_at;
 mod score_units_span;
 mod span_scores;
 mod tunnels_among;

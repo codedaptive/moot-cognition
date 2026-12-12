@@ -1,7 +1,7 @@
-@testable import GeniusLocusKit
+import GeniusLocusKit
 
 public struct GatedBulkEncoderWait: Sendable {
-    public let wait: BulkEncoderWait
+    package let wait: BulkEncoderWait
     public let entries: AsyncStream<Void>
     private let release: AsyncStream<Void>.Continuation
 

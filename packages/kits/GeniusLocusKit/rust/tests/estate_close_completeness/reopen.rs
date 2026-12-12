@@ -53,7 +53,7 @@ fn reopen_does_not_resurrect_the_subject_producer() {
 
     // And the drain lane is dark again (barrier safety: the benchmarker gates
     // unknown lanes, so a lane rendering as live is itself the damage).
-    let drains = coord.drain_statuses(&reopened).expect("drain_statuses");
+    let drains = coord.drain_statuses_at(&reopened, NOW).expect("drain_statuses");
     assert!(
         !drains.iter().any(|d| d.name == DrainStatus::SUBJECT_BACKFILL_NAME),
         "subject_backfill lane must be dark on the reopened handle: {drains:?}"

@@ -42,8 +42,9 @@
 //! let stats_by_col = columns.iter()
 //!     .map(|c| Ok((c.name.clone(), dataset_store.column_stats(dataset_id, &c.name)?)))
 //!     .collect::<Result<_, _>>()?;
+//! // now_ms: the caller's instant, epoch milliseconds.
 //! let updated_drawer = compute_dataset_signatures(
-//!     &estate, &drawer_id, &columns, &stats_by_col, &sampled_rows
+//!     &estate, &drawer_id, &columns, &stats_by_col, &sampled_rows, now_ms
 //! )?;
 //! ```
 

@@ -9,13 +9,9 @@
 
 import CorpusKit
 import Foundation
-import MootProductIdentity
 import LocusKit
-import OSLog
 import PersistenceKit
 import SubstrateLib
-
-private let compositionLog = Logger(subsystem: MootProductIdentity.Logging.subsystem, category: "GeniusLocusKit.MerkleComposition")
 
 public extension GeniusLocusKit {
 
@@ -71,7 +67,7 @@ public extension GeniusLocusKit {
                 merkleRoot: CorpusContentDigest.digest(folded)
             ))
 
-            compositionLog.info("MerkleComposition: \(corpusAttestations.count) corpus coverage attestations for estate \(handle.estateUUID)")
+            GLKLog.merkleComposition.info("MerkleComposition: \(corpusAttestations.count) corpus coverage attestations for estate \(handle.estateUUID)")
         }
 
         return try await estate.createSnapshot(

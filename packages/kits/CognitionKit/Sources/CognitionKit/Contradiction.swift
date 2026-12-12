@@ -26,29 +26,29 @@ public enum Contradiction {
     /// hydration level is overridden to `.full` unconditionally. The rest
     /// of the frame (filter chain, limit, ordering, asOf) is preserved as
     /// supplied.
+    ///
+    /// `now` is the caller's instant: every GLK recall the recipe makes runs
+    /// at it; GLK uses it for the lanes, the fetch window and the trace stamps.
     public static func run(
         kit: GeniusLocusKit,
         handle: EstateHandle,
         frame: LocusKit.RecallFrame,
-        threshold: Float
+        threshold: Float,
+        now: Date
     ) async throws -> ContradictionOutput {
-        try await run(reads: kit, handle: handle, frame: frame, threshold: threshold)
+        try await run(reads: kit, handle: handle, frame: frame, threshold: threshold, now: now)
     }
 
-    /// Find low-cohesion outliers in fully hydrated drawers through the supplied reads.
     static func run(
         reads: some RecipeEstateReads,
         handle: EstateHandle,
         frame: LocusKit.RecallFrame,
-        threshold: Float
+        threshold: Float,
+        now: Date
     ) async throws -> ContradictionOutput {
-        // Override hydration to .full: shingleSimilarity operates on
-        // drawer.content, which is always "" under .structured (LOCUSKIT_SPEC § 5 B-12).
-        // Without .full the pairwise similarity is uniformly 0 and the
-        // outlier detector runs on a flat cohesion vector, which is silent garbage.
         var fullFrame = frame
         fullFrame.hydrationLevel = .full
-        let drawers = try await reads.recall(handle, fullFrame)
+        let drawers = try await reads.recall(handle, fullFrame, now: now)
         let count = drawers.count
         guard count >= 3 else {
             return ContradictionOutput(outliers: [], considered: count)

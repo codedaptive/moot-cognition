@@ -60,8 +60,8 @@ private func openEstateWithDrawers(_ contents: [String], owner ownerID: String) 
     let owner = OwnerCredentials(ownerIdentifier: ownerID)
     let config = EstateConfiguration(estateID: UUID(), backend: .inMemory)
     let storage = InMemoryStorage(configuration: config)
-    _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-    let handle = try await kit.open(storage: storage, owner: owner)
+    _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: t0)
+    let handle = try await kit.open(storage: storage, owner: owner, now: t0)
 
     var drawers: [LocusKit.Drawer] = []
     for content in contents {
@@ -99,7 +99,7 @@ struct DenseLaneSingleProviderTests {
         try await corpus.indexContent(id: drawers[0].id, now: t0)
         try await kit.registerCorpus(corpus, for: handle)
 
-        let result = try await kit.recall(handle, unionBestRRF(queryText: content))
+        let result = try await kit.recall(handle, unionBestRRF(queryText: content), now: t0.addingTimeInterval(3_600))
 
         // Dense lane produced hits → no dark marker (pre-6b semantics).
         #expect(result.denseLaneStatus == nil,
@@ -158,7 +158,7 @@ struct DenseLaneConsensusTests {
         try await corpus.indexContent(id: singleID, now: t0)
         try await kit.registerCorpus(corpus, for: handle)
 
-        let result = try await kit.recall(handle, unionBestRRF(queryText: queryText, limit: 10))
+        let result = try await kit.recall(handle, unionBestRRF(queryText: queryText, limit: 10), now: t0.addingTimeInterval(3_600))
 
         // Both drawers should surface.
         let consensusHit = result.hits.first { $0.id == consensusID }

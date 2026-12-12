@@ -46,7 +46,7 @@ extension RecallFrameGatedScoringTests {
             handleA, restrictedFrame(content: "oracle canary alpha fact"),
             mode: .impatient, now: Self.writeInstant)
 
-        let resultA = try await kitA.recall(handleA, recallRequest(query: "oracle canary", limit: 3))
+        let resultA = try await kitA.recall(handleA, recallRequest(query: "oracle canary", limit: 3), now: Self.writeInstant)
         let contentsA = resultA.hits.compactMap { $0.drawer?.content }
 
         // --- Estate B: restricted decoy with completely different content that
@@ -62,7 +62,7 @@ extension RecallFrameGatedScoringTests {
             handleB, restrictedFrame(content: "zeta quantum unrelated decoy"),
             mode: .impatient, now: Self.writeInstant)
 
-        let resultB = try await kitB.recall(handleB, recallRequest(query: "oracle canary", limit: 3))
+        let resultB = try await kitB.recall(handleB, recallRequest(query: "oracle canary", limit: 3), now: Self.writeInstant)
         let contentsB = resultB.hits.compactMap { $0.drawer?.content }
 
         // Same count: the restricted decoy must not steal a slot from an admissible
@@ -91,8 +91,7 @@ extension RecallFrameGatedScoringTests {
             handle, restrictedFrame(content: "oracle probe canary restricted override"),
             mode: .impatient, now: Self.writeInstant)
 
-        // Default frame excludes restricted.
-        let defaultResult = try await kit.recall(handle, recallRequest(query: "oracle probe canary"))
+        let defaultResult = try await kit.recall(handle, recallRequest(query: "oracle probe canary"), now: Self.writeInstant)
         #expect(!defaultResult.hits.contains { $0.id == restricted.id },
             "restricted drawer must be absent under default frame")
 
@@ -109,7 +108,7 @@ extension RecallFrameGatedScoringTests {
             queryText: "oracle probe canary",
             origin: .internal)
 
-        let overrideResult = try await kit.recall(handle, overrideRequest)
+        let overrideResult = try await kit.recall(handle, overrideRequest, now: Self.writeInstant)
         #expect(overrideResult.hits.contains { $0.id == restricted.id },
             "restricted drawer MUST surface when frame ceiling includes .restricted (proves frame-driven, not hardcoded)")
     }
@@ -168,7 +167,7 @@ extension RecallFrameGatedScoringTests {
             queryText: "mmr oracle canary",
             origin: .internal)
 
-        let resultA = try await kitA.recall(handleA, mmrRequestA)
+        let resultA = try await kitA.recall(handleA, mmrRequestA, now: Self.writeInstant)
         let contentsA = resultA.hits.compactMap { $0.drawer?.content }
 
         // --- Estate B: restricted decoy with unrelated content — no shingle overlap
@@ -196,7 +195,7 @@ extension RecallFrameGatedScoringTests {
             queryText: "mmr oracle canary",
             origin: .internal)
 
-        let resultB = try await kitB.recall(handleB, mmrRequestB)
+        let resultB = try await kitB.recall(handleB, mmrRequestB, now: Self.writeInstant)
         let contentsB = resultB.hits.compactMap { $0.drawer?.content }
 
         // Restricted decoy must never appear in either result.

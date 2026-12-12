@@ -25,8 +25,8 @@ struct EstateMaintenanceReaderTests {
         let owner = OwnerCredentials(ownerIdentifier: "maintenance-reader-test")
         let config = EstateConfiguration(estateID: UUID(), backend: .inMemory)
         let storage = InMemoryStorage(configuration: config)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: captureNow)
+        let handle = try await kit.open(storage: storage, owner: owner, now: captureNow)
         return (kit, handle)
     }
 
@@ -83,7 +83,8 @@ struct EstateMaintenanceReaderTests {
             let diaryEntries = try await kit.readDiaryEntries(
                 in: handle,
                 agentName: "maintenance-daemon",
-                lastN: 10
+                lastN: 10,
+                now: cycleNow
             )
             #expect(diaryEntries.count == 1, "exactly one diary entry per cycle")
             #expect(diaryEntries[0].topic == "maintenance-cycle")

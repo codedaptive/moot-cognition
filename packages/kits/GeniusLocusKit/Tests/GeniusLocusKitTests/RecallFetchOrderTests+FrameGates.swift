@@ -41,7 +41,7 @@ extension RecallFetchOrderTests {
         for effort in [CrossEncoderEffort.low, .high] {
             let cap = RecallSettings.bm25ListCap(effort: effort, frontierK: Self.frontierK)
             let f = try await kit.planAndFetchUnionBest(
-                handle, request(Self.keptOnly, directive: nil), frontierK: Self.frontierK, bm25ListCap: cap).fetched
+                handle, request(Self.keptOnly, directive: nil), frontierK: Self.frontierK, bm25ListCap: cap, now: Date(timeIntervalSince1970: 1_800_000_000)).fetched
             #expect(f.reads.frameScans == 0, "a room frame under a question scans nothing")
             #expect(f.lexicalRankByID.keys.allSatisfy { rooms[$0] == "kept" }, "\(effort): an excluded row holds a lexical rank")
             #expect(f.lexicalScoreByID.keys.allSatisfy { rooms[$0] == "kept" })
@@ -60,7 +60,7 @@ extension RecallFetchOrderTests {
         let (kit, handle, tags, _) = try await openEstate(
             owner: "fetch-order-withheld", withDropped: false, withRestricted: true)
         let restrictedTag = "tag\(Self.rows(withDropped: false, withRestricted: true).count - 1)zz"
-        let result = try await kit.recall(handle, request([], directive: nil))
+        let result = try await kit.recall(handle, request([], directive: nil), now: Date(timeIntervalSince1970: 1_800_000_000))
         #expect(!result.hits.contains { tags[$0.id] == restrictedTag }, "the restricted row never surfaces")
         #expect(result.withheldBySensitivity == 1, "the one withheld lexical match is the question's withheld count")
     }
@@ -75,7 +75,7 @@ extension RecallFetchOrderTests {
         let result = try await kit.recall(handle, GLKRecallRequest(
             frame: RecallFrame(filterChain: [], hydrationLevel: .full, ordering: .byEventTimeDesc),
             mode: .unionBest, scoring: .matrixAware, limit: 20,
-            fallback: .allowDegraded, queryText: Self.query, origin: .internal))
+            fallback: .allowDegraded, queryText: Self.query, origin: .internal), now: Date(timeIntervalSince1970: 1_800_000_000))
         #expect(result.degradedStages.contains("pool.getDrawers"))
         // The pool load is the one frame-matched read that decides admissibility
         // and counts the withheld rows (GENIUSLOCUSKIT_SPEC § Pool ceiling, Bob's
@@ -91,7 +91,7 @@ extension RecallFetchOrderTests {
         await kit._inject(poolGetDrawersError: Forced())
         let cap = RecallSettings.bm25ListCap(effort: .low, frontierK: Self.frontierK)
         let f = try await kit.planAndFetchUnionBest(
-            handle, request(Self.keptOnly, directive: nil), frontierK: Self.frontierK, bm25ListCap: cap).fetched
+            handle, request(Self.keptOnly, directive: nil), frontierK: Self.frontierK, bm25ListCap: cap, now: Date(timeIntervalSince1970: 1_800_000_000)).fetched
         #expect(f.degradedStages.contains("pool.getDrawers"))
         #expect(f.transientFailure, "a degraded fetch is never cached")
         #expect(f.reads.poolLoads == 0)

@@ -2,7 +2,7 @@ import Foundation
 import GeniusLocusKit
 
 /// Production adapter that binds `DreamingSubstrateReader` to a live
-/// GeniusLocusKit estate (NEURONKIT_SPEC § 3.1).
+/// GeniusLocusKit estate (NEURONKIT_SPEC § 5 B-1).
 ///
 /// `DreamingSubstrateReader` is the read seam the daemon uses during a
 /// cycle. This adapter satisfies it by delegating to the four substrate

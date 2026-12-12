@@ -5,8 +5,9 @@
 //
 // Each test exercises the Rust EstateCoordinator surface against an in-memory
 // estate, mirroring the Swift `VerbSurface` write-path tests. The authority
-// for field semantics is the Swift verbs under Verbs/ and
-// Brain/GeniusLocusKit+addDiaryEntry.swift.
+// for field semantics is the Swift verbs under Verbs/,
+// Brain/GeniusLocusKit+addDiaryEntry.swift and
+// Brain/GeniusLocusKit+readDiaryEntries.swift.
 //
 // Pieces: the KG-fact writes in `kg_facts`, the revive round-trip in
 // `revive`, the diary writes and reads in `diary`, the composed round-trip in

@@ -1,8 +1,6 @@
 // Over 150 lines: glkMergeDrawers(_:into:now:) is one declaration plus the file's required header; splitting its body would be a logic change.
 import Foundation
-import MootProductIdentity
 import IntellectusLib
-import OSLog
 import CryptoKit
 import CorpusKit
 import EngramLib
@@ -85,7 +83,12 @@ public extension GeniusLocusKit {
             hydrationLevel: .full,
             ordering: .byEventTimeDesc
         )
-        let branchRows = try await concreteBranch.recall(frame)
+        // The read files at the verb's own `now`, so the whole verb runs at
+        // one instant (GENIUSLOCUSKIT_SPEC I-8).
+        var branchRows: [Drawer] = []
+        for await page in await concreteBranch.branchEstate.recall(frame, now: now) {
+            branchRows.append(contentsOf: page.rows)
+        }
         let rowsByID = Dictionary(uniqueKeysWithValues: branchRows.map { ($0.id, $0) })
 
         // Resolve parentNodeId → (wing, room) names once for all branch rows.
@@ -148,8 +151,8 @@ public extension GeniusLocusKit {
         // merged rows live in the parent estate now). The O(1) .merged shell
         // stays in the registry.
         concreteBranch.setStatus(.merged)
-        try await concreteBranch.releaseRows()
-        Self.verbLog.debug("glkMergeDrawers '\(branch.name, privacy: .public)' → .merged (\(merged.count) merged, \(skipped.count) skipped)")
+        try await concreteBranch.releaseRows(now: now)
+        GLKLog.kit.debug("glkMergeDrawers '\(branch.name, privacy: .public)' → .merged (\(merged.count) merged, \(skipped.count) skipped)")
 
         return MergeReport(merged: merged, conflicts: [], skipped: skipped)
     }

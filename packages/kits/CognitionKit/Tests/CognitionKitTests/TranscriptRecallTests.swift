@@ -1,7 +1,9 @@
+import Foundation
 import Testing
 import GeniusLocusKit
 import LocusKit
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 @Suite("TranscriptRecall")
 struct TranscriptRecallTests {
@@ -27,8 +29,13 @@ struct TranscriptRecallTests {
         }
 
         let output = try await TranscriptRecall().run(
-            input: .init(query: "file review", filter: .currentlyBelieve), estate: handle, reads: reads)
+            input: .init(query: "file review", filter: .currentlyBelieve, now: Date(timeIntervalSince1970: 1_700_000_000)),
+            estate: handle, reads: reads)
         #expect(output.outcome.status == .unavailable)
         #expect(output.matches.isEmpty)
+        // The input's instant reaches the recall: the fake's now-form call line.
+        let recalls = await reads.calls.filter { $0.hasPrefix("recall(request):") }
+        #expect(recalls.count == 1)
+        #expect(recalls.allSatisfy { $0.hasSuffix(" now: 1700000000.0") })
     }
 }

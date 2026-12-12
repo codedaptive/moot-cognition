@@ -381,7 +381,7 @@ impl CentroidResources {
         // canonical write retry on it (see `fold_derived_source_mutation` and
         // `fold_impatient_capture_centroids`). The test seam loses
         // the commit the same way, before any checkpoint row is written.
-        if self.commit_losses.fetch_update(Relaxed, Relaxed, |n| n.checked_sub(1)).is_ok() {
+        if self.commit_losses.try_update(Relaxed, Relaxed, |n| n.checked_sub(1)).is_ok() {
             return Err(SignalReadError::CentroidCommitLost);
         }
         if !checkpoints.commit(&writes, stamp).map_err(centroid_error)? {

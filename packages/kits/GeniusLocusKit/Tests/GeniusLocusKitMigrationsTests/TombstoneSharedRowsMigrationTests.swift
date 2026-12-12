@@ -85,7 +85,7 @@ struct TombstoneSharedRowsMigrationTests {
         let owner = OwnerCredentials(ownerIdentifier: "owner-tombstone-shared-rows-hop")
         let storage = try SQLiteStorage(configuration: EstateConfiguration(
             estateID: UUID(), backend: .sqlite(url: url, busyTimeout: 5)))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: now)
         try await storage.migrate(to: CorpusIndexStateStore.schemaDeclaration)
         let indexState = CorpusIndexStateStore(storage: storage)
         for id in ["live", "legacy", "marked"] {
@@ -97,7 +97,7 @@ struct TombstoneSharedRowsMigrationTests {
         try await indexState.softRemove(contentID: "marked", now: now, sharedRowsRetained: true)
         try await EstateFormatStore(storage: storage).stamp(.v1_17, now: now)
         let handle = try await kit.open(storage: storage, owner: owner,
-                                        identityKeyStore: InMemoryEstateIdentityKeyStore())
+                                        identityKeyStore: InMemoryEstateIdentityKeyStore(), now: now)
         return (handle, storage)
     }
 

@@ -1,8 +1,6 @@
 // Over 150 lines: glkPromoteBranch(_:replacing:now:) is one declaration plus the file's required header; splitting its body would be a logic change.
 import Foundation
-import MootProductIdentity
 import IntellectusLib
-import OSLog
 import CryptoKit
 import CorpusKit
 import EngramLib
@@ -78,7 +76,12 @@ public extension GeniusLocusKit {
             hydrationLevel: .full,
             ordering: .byEventTimeDesc
         )
-        let branchRows = try await concreteBranch.recall(frame)
+        // The read files at the verb's own `now`, so the whole verb runs at
+        // one instant (GENIUSLOCUSKIT_SPEC I-8).
+        var branchRows: [Drawer] = []
+        for await page in await concreteBranch.branchEstate.recall(frame, now: now) {
+            branchRows.append(contentsOf: page.rows)
+        }
         let newRows = branchRows.filter { !concreteBranch.snapshotIDs.contains($0.id) }
 
         // Re-capture each new row into the parent estate. A new ID is
@@ -136,7 +139,7 @@ public extension GeniusLocusKit {
         // copy (the promoted rows live in the parent estate). The O(1) .won
         // shell stays in the registry.
         concreteBranch.setStatus(.won)
-        try await concreteBranch.releaseRows()
-        Self.verbLog.debug("glkPromoteBranch '\(branch.name, privacy: .public)' → .won (\(newRows.count) rows promoted)")
+        try await concreteBranch.releaseRows(now: now)
+        GLKLog.kit.debug("glkPromoteBranch '\(branch.name, privacy: .public)' → .won (\(newRows.count) rows promoted)")
     }
 }

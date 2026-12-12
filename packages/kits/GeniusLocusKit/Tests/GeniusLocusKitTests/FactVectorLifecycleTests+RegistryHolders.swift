@@ -111,10 +111,9 @@ private final class ScriptedRegistryStorage: Storage {
     func migrate(to schema: SchemaDeclaration) async throws { try await inner.migrate(to: schema) }
 }
 
-/// Drops the estate's retained storage while the estate stays registered:
-/// the state a close leaves a reopened handle in when it clears the
-/// storages after the reopen was admitted. Swift only: the Rust coordinator
-/// borrow admits no reopen during a close.
+/// Drops the estate's retained storage while the estate stays registered,
+/// so the handle is mounted with no storage. Production never builds this
+/// state; the test uses it to reach the no-storage branch.
 fileprivate extension GeniusLocusKit {
     func dropRetainedStorage(_ handle: EstateHandle) {
         storages[handle] = nil
@@ -138,7 +137,7 @@ extension FactVectorLifecycleTests {
                 estateName: "Fact Vector Registry Estate", kind: .glk,
                 zoomWindowLow: 1, zoomWindowHigh: 10,
                 frameworkProfile: "KnowledgeWork", syncMode: .none),
-            embeddingModels: [.deterministic])
+            embeddingModels: [.deterministic], now: Self.now)
         let store = try #require(await kit.vectorStores[handle])
         return (kit, handle, store, registry)
     }
@@ -149,7 +148,7 @@ extension FactVectorLifecycleTests {
         defer { Task { try? await kit.close(handle) } }
         await kit.registerSpanEncoder(StubEncoder(), for: handle)
         try await file(kit, handle, "fact-unread")
-        let kgStore = try await kit.ensureKGStore(for: handle)
+        let kgStore = try await kit.ensureKGStore(for: handle, now: Self.now)
         try await kgStore.withdrawKGFact(id: "fact-unread", changedBy: "test", now: Self.now)
         let estate = try await kit.estate(for: handle)
         #expect(try await rows(store, "fact-unread").count == 2)
@@ -183,7 +182,7 @@ extension FactVectorLifecycleTests {
         // directly, as an encoder that is no longer known would have left
         // them.
         try await file(kit, handle, "fact-laneless")
-        let kgStore = try await kit.ensureKGStore(for: handle)
+        let kgStore = try await kit.ensureKGStore(for: handle, now: Self.now)
         let fact = try #require(try await kgStore.getKGFact(id: "fact-laneless"))
         let vectors = FactVectorHalves.texts(of: fact).map(StubEncoder.vector)
         try await store.writeSpanVectors(
@@ -215,7 +214,7 @@ extension FactVectorLifecycleTests {
         defer { Task { try? await kit.close(handle) } }
         await kit.registerSpanEncoder(StubEncoder(), for: handle)
         try await file(kit, handle, "fact-unstored")
-        let kgStore = try await kit.ensureKGStore(for: handle)
+        let kgStore = try await kit.ensureKGStore(for: handle, now: Self.now)
         try await kgStore.withdrawKGFact(id: "fact-unstored", changedBy: "test", now: Self.now)
         let estate = try await kit.estate(for: handle)
 

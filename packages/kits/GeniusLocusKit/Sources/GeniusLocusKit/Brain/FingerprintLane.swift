@@ -98,9 +98,7 @@ public extension GeniusLocusKit {
         drawers: [(id: String, content: String)],
         now: Date
     ) async throws -> Int {
-        guard storages[handle] != nil else {
-            throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID)
-        }
+        _ = try estate(for: handle)
         guard let vectorStore = vectorStores[handle] else { return 0 }
 
         var entries: [(itemID: String, engram: Fingerprint256)] = []

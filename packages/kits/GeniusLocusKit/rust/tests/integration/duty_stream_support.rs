@@ -45,7 +45,7 @@ pub fn claimed(path: &str) -> std::path::PathBuf {
 
 fn index_documents(coord: &EstateCoordinator, handle: &EstateHandle, corpus: &corpus_kit::CorpusContentEngine, documents: usize, now: i64) {
     let frames = (0..documents).map(|i| CaptureFrame::new(
-        &format!("harbour crossing ferry timetable document {now}-{i}"), CaptureChannel::Typed,
+        format!("harbour crossing ferry timetable document {now}-{i}"), CaptureChannel::Typed,
         "retrain", LatticeAnchor::udc("100"), "duty-reclaim", "test",
     )).collect();
     let drawers = coord.estate_for(handle).unwrap().capture_batch(frames, now).unwrap();
@@ -58,7 +58,14 @@ pub fn corpus(coord: &mut EstateCoordinator, handle: &EstateHandle, documents: u
     crate::attached_corpus::register_attached(coord, handle, corpus);
 }
 
+/// The wall clock in epoch milliseconds, narrowed from seconds by the
+/// census's rounding rule. These tests' census readings follow it, so a write
+/// stamped after it is folded by the next reading.
+pub fn wall_now_ms() -> i64 {
+    substrate_types::epoch_millis::epoch_millis_from_secs(queuekit::wall_now_secs())
+}
+
 pub fn grow_corpus(coord: &EstateCoordinator, handle: &EstateHandle, documents: usize) {
-    let now = substrate_types::epoch_millis::epoch_millis_from_secs(queuekit::wall_now_secs()).max(NOW) + 1_000;
+    let now = wall_now_ms().max(NOW) + 1_000;
     index_documents(coord, handle, coord.corpus_for(handle).unwrap().as_ref(), documents, now);
 }

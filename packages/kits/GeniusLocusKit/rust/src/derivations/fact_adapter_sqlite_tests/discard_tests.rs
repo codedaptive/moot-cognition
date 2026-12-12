@@ -82,11 +82,11 @@ fn sqlite_refused_and_discarded_publication_keeps_partial_coverage() {
     let coordinator=Arc::new(std::sync::Mutex::new(a));
     // The first model call re-grades the source's trust: a change that lands
     // between inference and publication.
-    let (weak,handle,target,changed)=(Arc::downgrade(&coordinator),ah.clone(),id.clone(),AtomicBool::new(false));
+    let (weak,handle,target,changed)=(Arc::downgrade(&coordinator),ah,id.clone(),AtomicBool::new(false));
     let extractor=occupation_extractor("lib-a",move |_: &str, _: &fact_extraction_kit::FactWorkBudget| {
         if !changed.swap(true,Ordering::SeqCst) {
             weak.upgrade().expect("the test's coordinator outlives the batch").lock().unwrap()
-                .mutate(&handle,&target,MutationKind::CorrectTrust(locus_kit::adjectives::Trust::Derived),None).expect("change during inference");
+                .mutate_at(&handle,&target,MutationKind::CorrectTrust(locus_kit::adjectives::Trust::Derived),None,NOW).expect("change during inference");
         }
         Ok(r#"{"occupation":[{"subject":"Jane","value":"engineer","qualifier":"Acme"}]}"#.to_string())
     });

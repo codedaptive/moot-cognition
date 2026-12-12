@@ -130,7 +130,7 @@ struct SensitivityInheritanceDiaryTests {
         let handle = try await kit.provision(
             newDatabase: try await newEstateDatabase(storage),
             storage: storage, owner: owner, params: params,
-            embeddingModels: [.deterministic])
+            embeddingModels: [.deterministic], now: fixedReferenceTime)
 
         // Capture a drawer whose content contains the sentinel.
         let frame = CaptureFrame(
@@ -154,7 +154,7 @@ struct SensitivityInheritanceDiaryTests {
             filedAt: Date(timeIntervalSince1970: 1_700_000_000),
             embeddingModelID: "no-embedding"
         )
-        try await kit.addDiaryEntry(in: handle, diaryEntry)
+        try await kit.addDiaryEntry(in: handle, diaryEntry, now: fixedReferenceTime)
 
         // Read all diary entries and assert none contain the sentinel.
         let entries = try await kit.recallDiaryEntries(handle)

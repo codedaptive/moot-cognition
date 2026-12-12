@@ -37,7 +37,7 @@ private func provisionedEstate() async throws -> (GeniusLocusKit, EstateHandle, 
     let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
     let handle = try await kit.provision(newDatabase: try await newEstateDatabase(storage), storage: storage, owner: OwnerCredentials(ownerIdentifier: "recall-settings-tests"),
         params: EstateProvisionParams(estateName: "RecallSettings", kind: .glk, zoomWindowLow: 1, zoomWindowHigh: 10,
-                                      frameworkProfile: "KnowledgeWork", syncMode: .none, lifetime: .ephemeral))
+                                      frameworkProfile: "KnowledgeWork", syncMode: .none, lifetime: .ephemeral), now: fixedReferenceTime)
     return (kit, handle, storage)
 }
 

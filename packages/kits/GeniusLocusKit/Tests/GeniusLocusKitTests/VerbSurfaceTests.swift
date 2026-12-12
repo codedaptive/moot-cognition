@@ -5,6 +5,7 @@ import LocusKit
 import PersistenceKit
 import PersistenceKitInMemory
 @testable import GeniusLocusKit
+import GeniusLocusKitTestSupport
 
 /// One round-trip per verb against a composed estate, plus the
 /// AriaLexiconLib §7.2 acceptance-matrix conformance.
@@ -38,8 +39,8 @@ struct VerbSurfaceTests {
         let kit = GeniusLocusKit()
         let owner = OwnerCredentials(ownerIdentifier: "owner-verb-tests")
         let storage = makeStorage()
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: Self.writeInstant)
+        let handle = try await kit.open(storage: storage, owner: owner, now: Self.writeInstant)
         return (kit, handle)
     }
 
@@ -54,21 +55,6 @@ struct VerbSurfaceTests {
             latticeAnchor: .udc("000"),
             addedBy: "verb-tests",
             embeddingModelID: "test-model-v1"
-        )
-    }
-
-    /// A recall frame that matches every newly captured row in the
-    /// test estate. Uses `.unconfirmed` because the evaluator's default
-    /// insertion (§7.9.5) sets a know-now state cluster when no
-    /// explicit state filter is provided, so a confirmation-axis
-    /// filter alone is the simplest one-row-class match. Ordering is
-    /// capture-time descending so the most recently filed row appears
-    /// first. Matches the pattern used by the GLK fan-out tests.
-    func recallAllActive() -> RecallFrame {
-        RecallFrame(
-            filterChain: [.unconfirmed],
-            hydrationLevel: .structured,
-            ordering: .byEventTimeDesc
         )
     }
 
@@ -122,7 +108,7 @@ struct VerbSurfaceTests {
         let (kit, handle) = try await openOneEstate()
         let stored = try await kit.capture(handle, captureFrame(content: "already live revive target"), now: Self.writeInstant)
         let thrown = await #expect(throws: VerbError.self) {
-            try await kit.mutate(handle, MutateFrame(rowID: stored.id, kind: .revive))
+            try await kit.mutate(handle, MutateFrame(rowID: stored.id, kind: .revive), now: Self.writeInstant)
         }
         guard case .disciplineViolation(let verb, let from, let to, let reason)? = thrown else {
             Issue.record("expected typed disciplineViolation, got \(String(describing: thrown))")
@@ -142,7 +128,7 @@ struct VerbSurfaceTests {
     func captureThenRecall() async throws {
         let (kit, handle) = try await openOneEstate()
         let stored = try await kit.capture(handle, captureFrame(content: "captured row"), now: Self.writeInstant)
-        let rows = try await kit.recall(handle, recallAllActive())
+        let rows = try await kit.recall(handle, recallAllActive(), now: Self.writeInstant)
         #expect(rows.contains { $0.id == stored.id },
                 "captured drawer should appear in recall results")
     }

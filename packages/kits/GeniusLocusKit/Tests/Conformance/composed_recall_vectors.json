@@ -1,5 +1,5 @@
 {
- "description": "Composed recall shared fixture, read by Swift ComposedRecallOperatorTests.swift / ComposedRecallVerbTests.swift and Rust composed_recall_operators.rs / composed_recall_verbs.rs. Two people (wings alice and bob), each a profile and three sessions a day apart (two exchanges each, 600 s apart), the exchanges of a session joined by respondsTo (the reply is the source), every exchange parent to its profile; one active supersedes pair (a-s3-1 supersedes a-s1-2, whose state is superseded); a superseded drawer (b-s1-2) whose lineage continues in b-s2-2 with no tunnel; a tombstoned parent edge from bob's b-s1-1 to alice's profile; a cross-wing references edge; a restricted drawer (a-s3-2). Times are offsets in seconds from base_time (Swift Date(timeIntervalSince1970:), Rust epoch seconds; tunnel filed_at is milliseconds in Rust). Drawers carry fixed ids so every tie by id is pinned. Span rows are one int8 row [k,0,0,0] at scale 1/128 against the query vector [1,0,0,0], so each cosine is k/128 exactly. BM25 scores are CorpusKit's quantised impact sums. Operator cases name drawers by key and give their own tunnels; enum parameters are written in the cross-port Codable shape and decoded by each port's Codable/serde. Every expected list is exact and ordered.",
+ "description": "Composed recall shared fixture, read by Swift ComposedRecallOperatorTests.swift / ComposedRecallVerbTests.swift and Rust composed_recall_operators.rs / composed_recall_verbs.rs. Two people (wings alice and bob), each a profile and three sessions a day apart (two exchanges each, 600 s apart), the exchanges of a session joined by respondsTo (the reply is the source), every exchange parent to its profile; one active supersedes pair (a-s3-1 supersedes a-s1-2, whose state is superseded); a superseded drawer (b-s1-2) whose lineage continues in b-s2-2 with no tunnel; a tombstoned parent edge from bob's b-s1-1 to alice's profile; a cross-wing references edge; a restricted drawer (a-s3-2). base_time is epoch seconds and every offset is seconds after it; each port converts them when it seeds (Swift Date(timeIntervalSince1970:); Rust Drawer.event_time, drawer filed_at and tunnel filed_at are epoch milliseconds, and Rust ComposedRow.event_time is epoch seconds). Drawers carry fixed ids so every tie by id is pinned. Span rows are one int8 row [k,0,0,0] at scale 1/128 against the query vector [1,0,0,0], so each cosine is k/128 exactly. BM25 scores are CorpusKit's quantised impact sums. Operator cases name drawers by key and give their own tunnels; enum parameters are written in the cross-port Codable shape and decoded by each port's Codable/serde. Every expected list is exact and ordered.",
  "base_time": 1760000000,
  "model_id": "composed-fixture-w4",
  "model_version": "v1",
@@ -1860,7 +1860,25 @@
    {
     "pickMode": "change"
    }
-  ]
+  ],
+  "whole_seconds": {
+   "description": "Event times as epoch milliseconds. Both ports compare whole epoch seconds floored toward minus infinity (Rust: ms.div_euclid(1000) into ComposedRow.event_time; Swift: Date(ms/1000) floored where it compares). Rows take wing and room \"whole-seconds\".",
+   "split": [
+    {"name": "0 ms and 60500 ms under time gap 60 keep one unit (seconds 0 and 60)", "rows": [{"id": "ws-a", "event_time_ms": 0}, {"id": "ws-b", "event_time_ms": 60500}], "rule": {"timeGap": {"seconds": 60}}, "expected": [["ws-a", "ws-b"]]},
+    {"name": "a pre-epoch fractional instant floors toward minus infinity: -500 ms is second -1, so 60000 ms is 61 s later and splits", "rows": [{"id": "ws-a", "event_time_ms": -500}, {"id": "ws-b", "event_time_ms": 60000}], "rule": {"timeGap": {"seconds": 60}}, "expected": [["ws-a"], ["ws-b"]]}
+   ],
+   "order": [
+    {"name": "two instants in one whole second tie, broken by id", "rows": [{"id": "ws-b", "event_time_ms": 1200}, {"id": "ws-a", "event_time_ms": 1700}], "newest_first": false, "expected": ["ws-a", "ws-b"]}
+   ],
+   "order_units": [
+    {"name": "first times in one whole second tie, broken by first member id", "units": [[{"id": "ws-b", "event_time_ms": 1200}], [{"id": "ws-a", "event_time_ms": 1700}]], "by": "firstTime", "newest_first": false, "expected": [["ws-a"], ["ws-b"]]}
+   ],
+   "threshold": [
+    {"name": "a sub-second as_of at the time-window bound: as_of 10.2 s and a unit last at 10.7 s are both second 10, age 0 keeps it", "units": [[{"id": "ws-a", "event_time_ms": 10700}]], "ops": [{"timeWindow": {"seconds": 0}}], "as_of_ms": 10200, "expected": [0]},
+    {"name": "as_of 10.5 s against a unit last at 10 s is age 0 under bound 0 and kept", "units": [[{"id": "ws-a", "event_time_ms": 10000}]], "ops": [{"timeWindow": {"seconds": 0}}], "as_of_ms": 10500, "expected": [0]},
+    {"name": "last units compares whole seconds: 5.9 s and 5.1 s tie, broken by first member id", "units": [[{"id": "ws-b", "event_time_ms": 5900}], [{"id": "ws-a", "event_time_ms": 5100}]], "ops": [{"lastUnits": {"k": 1}}], "as_of_ms": null, "expected": [1]}
+   ]
+  }
  },
  "verbs": {
   "chain_walk": [

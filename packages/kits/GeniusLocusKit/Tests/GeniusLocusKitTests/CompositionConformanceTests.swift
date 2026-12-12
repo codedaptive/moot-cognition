@@ -39,7 +39,7 @@ struct CompositionConformanceTests {
         let storage = InMemoryStorage(configuration: EstateConfiguration(
             estateID: UUID(), backend: .inMemory
         ))
-        let store = try await DrawerStore(storage: storage)
+        let store = try await DrawerStore(storage: storage, now: fixedReferenceTime)
         try await store.setMeta(key: "zoom_window_low", value: String(low))
         try await store.setMeta(key: "zoom_window_high", value: String(high))
         return storage

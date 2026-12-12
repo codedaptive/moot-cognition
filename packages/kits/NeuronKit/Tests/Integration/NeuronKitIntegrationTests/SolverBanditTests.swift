@@ -20,7 +20,7 @@ struct SolverBanditDaemonWiringTests {
         var proposals: [ProposeFrame] = []
         var diaryEntries: [DiaryEntry] = []
         func propose(_ frame: ProposeFrame, now: Date) async throws { proposals.append(frame) }
-        func recordCycleDiary(_ entry: DiaryEntry) async throws { diaryEntries.append(entry) }
+        func recordCycleDiary(_ entry: DiaryEntry, now: Date) async throws { diaryEntries.append(entry) }
         func pruneRecallTraces(olderThan cutoff: Date) async throws -> Int { 0 }
     }
 

@@ -41,8 +41,8 @@ extension FactVectorLifecycleTests {
         #expect(encoder.calls == 3, "inline filing: one encoder call per fact")
 
         encoder.reset()
-        await kit.beginDeferredFactVectors(handle)
-        await kit.beginDeferredFactVectors(handle)
+        try await kit.beginDeferredFactVectors(handle)
+        try await kit.beginDeferredFactVectors(handle)
         for (i, pair) in pairs.enumerated() { try await file(kit, handle, "deferred-\(i)", subject: pair.0, object: pair.1) }
         #expect(encoder.calls == 0, "no fact is encoded inside the deferral")
         let estate = try await kit.estate(for: handle)
@@ -52,14 +52,14 @@ extension FactVectorLifecycleTests {
         #expect(encoder.calls == 1, "the three facts are paid in one encoder call")
         #expect(try await estate.countFactVectorDebt() == 0)
         for i in pairs.indices {
-            let fact = try #require(try await kit.ensureKGStore(for: handle).getKGFact(id: "deferred-\(i)"))
+            let fact = try #require(try await kit.ensureKGStore(for: handle, now: Self.now).getKGFact(id: "deferred-\(i)"))
             #expect(fact.isFactVectorsIndexed)
             func strip(_ rows: [SpanVectorRow]) -> [String] { rows.map { "\($0.index) \($0.startWord) \($0.endWord) \($0.int8)" } }
             #expect(strip(try await rows(store, "deferred-\(i)")) == strip(try await rows(store, "inline-\(i)")), "fact \(i)")
         }
         // After the deferral, filing is inline again.
         try await file(kit, handle, "after")
-        #expect(try #require(try await kit.ensureKGStore(for: handle).getKGFact(id: "after")).isFactVectorsIndexed)
+        #expect(try #require(try await kit.ensureKGStore(for: handle, now: Self.now).getKGFact(id: "after")).isFactVectorsIndexed)
     }
 
     /// The stub encoder plus a fixed cost per `encodeSpans` call, standing in
@@ -90,7 +90,7 @@ extension FactVectorLifecycleTests {
             await kit.registerSpanEncoder(SlowEncoder(callMillis: callMillis), for: handle)
             let clock = ContinuousClock()
             let started = clock.now
-            if deferred { await kit.beginDeferredFactVectors(handle) }
+            if deferred { try await kit.beginDeferredFactVectors(handle) }
             for i in 0..<count { try await file(kit, handle, "fact-\(i)", subject: "subject \(i)", object: "object \(i)") }
             if deferred { try await kit.endDeferredFactVectors(handle, now: Self.now) }
             let elapsed = started.duration(to: clock.now)
@@ -109,7 +109,7 @@ extension FactVectorLifecycleTests {
         try await file(kit, handle, "fact-inline")
 
         #expect(try await rows(store, "fact-inline").map(\.index) == [0, 1])
-        let fact = try #require(try await kit.ensureKGStore(for: handle).getKGFact(id: "fact-inline"))
+        let fact = try #require(try await kit.ensureKGStore(for: handle, now: Self.now).getKGFact(id: "fact-inline"))
         #expect(fact.isFactVectorsIndexed)
         let lane = try await factLane(kit, handle)
         #expect(lane.pending == 0)
@@ -126,7 +126,7 @@ extension FactVectorLifecycleTests {
             extractorProviderID: "", extractorModelID: "", extractorModelVersion: "",
             extractionSchemaVersion: "", searchProjection: "", searchProjectionVersion: "",
             operationalBitmap: KGFact.factVectorsIndexedFlag | (1 << 13))
-        let kgStore = try await kit.ensureKGStore(for: handle)
+        let kgStore = try await kit.ensureKGStore(for: handle, now: Self.now)
 
         // No encoder: the caller's bit 14 reaches neither the returned value
         // nor the stored row.

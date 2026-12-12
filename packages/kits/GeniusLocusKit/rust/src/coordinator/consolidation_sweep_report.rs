@@ -186,16 +186,22 @@ impl EstateCoordinator {
         let live = self.live_content_filter(handle);
         let live_pool_ids: std::collections::HashSet<String> = live
             .live_ids(pool.iter().map(|d| d.id.clone()).collect())
-            .map_err(|e| VerbDispatchError::RecallLaneUnavailable { reason: format!("tombstone read: {e:?}") })?
+            .map_err(|e| VerbDispatchError::Verb(VerbError::UnderlyingEstateFailure {
+                verb: "consolidation_sweep_report".to_string(),
+                reason: format!("tombstone read: {e:?}"),
+            }))?
             .into_iter()
             .collect();
         let mut engrams: BTreeMap<String, substrate_types::Fingerprint256> = BTreeMap::new();
         for drawer in pool.iter().filter(|d| live_pool_ids.contains(&d.id)) {
             let stored = vector_store
                 .vectors_for_item(&drawer.id)
-                .map_err(|e| VerbDispatchError::RecallLaneUnavailable { reason: format!("vectors_for_item: {e:?}") })?;
+                .map_err(|e| VerbDispatchError::Verb(VerbError::UnderlyingEstateFailure {
+                    verb: "consolidation_sweep_report".to_string(),
+                    reason: format!("vectors_for_item: {e:?}"),
+                }))?;
             if let Some(fp) = stored.iter().find(|v| v.model_id == DISTILLATION_LANE_MODEL_ID) {
-                engrams.insert(drawer.id.clone(), fp.engram.clone());
+                engrams.insert(drawer.id.clone(), fp.engram);
             }
         }
         let clusterable: Vec<&locus_kit::drawer::Drawer> =
@@ -280,7 +286,10 @@ impl EstateCoordinator {
             let d_vague = (drawer.operational_bitmap & DrawerFeatureFlags::IS_VAGUE) != 0;
             let matches = live
                 .nearest(&vector_store, probe, DISTILLATION_LANE_MODEL_ID, config.neighbor_probe_limit, synapsekit::engine::metric::DenseMetric::HAMMING)
-                .map_err(|e| VerbDispatchError::RecallLaneUnavailable { reason: format!("find_nearest: {e:?}") })?;
+                .map_err(|e| VerbDispatchError::Verb(VerbError::UnderlyingEstateFailure {
+                    verb: "consolidation_sweep_report".to_string(),
+                    reason: format!("find_nearest: {e:?}"),
+                }))?;
             for m in matches {
                 if m.item_id == drawer.id {
                     continue;
@@ -340,7 +349,7 @@ impl EstateCoordinator {
             .map(|d| (d.id.clone(), d))
             .collect();
         for drawer in &clusterable {
-            if is_fold_target(*drawer) {
+            if is_fold_target(drawer) {
                 fold_target_by_id.insert(drawer.id.clone(), (*drawer).clone());
             }
         }
@@ -504,7 +513,10 @@ impl EstateCoordinator {
             if fingerprint != substrate_types::Fingerprint256::ZERO {
                 vector_store
                     .add_vector(&v2.id, &fingerprint, DISTILLATION_LANE_MODEL_ID, "1", now_ms)
-                    .map_err(|e| VerbDispatchError::RecallLaneUnavailable { reason: format!("add_vector: {e:?}") })?;
+                    .map_err(|e| VerbDispatchError::Verb(VerbError::UnderlyingEstateFailure {
+                        verb: "consolidation_sweep_report".to_string(),
+                        reason: format!("add_vector: {e:?}"),
+                    }))?;
             }
             fold_ins += 1;
         }
@@ -618,7 +630,10 @@ impl EstateCoordinator {
             if fingerprint != substrate_types::Fingerprint256::ZERO {
                 vector_store
                     .add_vector(&vague.id, &fingerprint, DISTILLATION_LANE_MODEL_ID, "1", now_ms)
-                    .map_err(|e| VerbDispatchError::RecallLaneUnavailable { reason: format!("add_vector: {e:?}") })?;
+                    .map_err(|e| VerbDispatchError::Verb(VerbError::UnderlyingEstateFailure {
+                        verb: "consolidation_sweep_report".to_string(),
+                        reason: format!("add_vector: {e:?}"),
+                    }))?;
             }
             produced += 1;
         }

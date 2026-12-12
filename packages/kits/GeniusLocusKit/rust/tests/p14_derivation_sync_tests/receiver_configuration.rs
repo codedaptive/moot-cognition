@@ -38,7 +38,7 @@ fn product_transport_hook_loads_trusted_worker_file_and_recovers_without_receive
     let policies = loaded.unwrap().expect("local receiver configuration").policies;
     let coordinator = Arc::new(Mutex::new(std::mem::replace(&mut b.coordinator, EstateCoordinator::new())));
     b.engine.disable().unwrap();
-    let installed = policies.install(peer_manifest(&b), coordinator.clone(), b.handle.clone());
+    let installed = policies.install(peer_manifest(&b), coordinator.clone(), b.handle);
     assert!(installed.post_apply_integrity_hook.is_some());
     b.engine.enable(installed, b.sync_storage.clone()).unwrap();
     let mut sequence = 0;

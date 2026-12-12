@@ -68,7 +68,7 @@ fn hybrid_rrf_does_not_supply_graph_only_candidates() {
         "Hybrid has no graph lane, so the tunnel target outside the locus frontier is absent"
     );
     assert!(
-        hybrid.lane_ranks.get(&target.id).is_none(),
+        !hybrid.lane_ranks.contains_key(&target.id),
         "no Hybrid lane ranked the target (got {:?})",
         hybrid.lane_ranks.get(&target.id)
     );

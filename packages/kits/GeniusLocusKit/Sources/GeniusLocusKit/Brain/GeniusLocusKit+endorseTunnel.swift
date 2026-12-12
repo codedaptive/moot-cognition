@@ -26,10 +26,6 @@
 //   with reviewer identity, and `reviewedBy` on every transition.
 
 import Foundation
-import MootProductIdentity
-import OSLog
-
-private let logger = Logger(subsystem: MootProductIdentity.Logging.subsystem, category: "GeniusLocusKit")
 import LocusKit
 
 public extension GeniusLocusKit {
@@ -89,7 +85,7 @@ public extension GeniusLocusKit {
         } catch LocusKitError.tunnelNoLongerProposed {
             // Concurrent respondToTunnel moved the lifecycle between our read
             // and this write — the model vote is a no-op; the user's decision prevails.
-            logger.info("stale model vote: tunnel \(tunnelID) no longer proposed — endorsement not applied")
+            GLKLog.kit.info("stale model vote: tunnel \(tunnelID) no longer proposed — endorsement not applied")
             return TunnelEndorsementOutcome(
                 tunnelID: tunnelID,
                 newEndorser: false,

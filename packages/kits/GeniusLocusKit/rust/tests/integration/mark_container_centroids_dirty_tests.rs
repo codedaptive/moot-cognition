@@ -13,7 +13,11 @@ use persistence_kit::{BackendConfiguration, EstateConfiguration, Storage};
 use synapsekit::{SpanVectorInput, VectorStore};
 use uuid::Uuid;
 
-const NOW: i64 = 1_800_000_000;
+/// The suite's one instant, epoch milliseconds: the Swift twin's
+/// `Date(timeIntervalSince1970: 1_800_000_000)`.
+const NOW: i64 = 1_800_000_000_000;
+/// The instant the verbs under test run at: one millisecond after the settle at `NOW`.
+const VERB_NOW: i64 = NOW + 1;
 
 #[test]
 fn mark_container_centroids_dirty_after_committed_verbs() {
@@ -50,16 +54,16 @@ fn mark_container_centroids_dirty_after_committed_verbs() {
             }], NOW).unwrap();
             ids.push(drawer.id);
         }
-        coordinator.fold_freshly_encoded_container_centroid_sources(&handle, &ids, NOW * 1000).unwrap();
-        coordinator.settle_container_centroids(&handle, NOW * 1000).unwrap();
+        coordinator.fold_freshly_encoded_container_centroid_sources(&handle, &ids, NOW).unwrap();
+        coordinator.settle_container_centroids(&handle, NOW).unwrap();
         assert!(!coordinator.container_centroids_owed(&handle).unwrap(), "{name}: settled setup");
 
         coordinator.force_centroid_commit_losses_for_tests(3);
         coordinator.force_centroid_dirty_marker_rivals_for_tests(&rivals);
         let result = match name {
-            "mutate_dirty" | "mutate_clean" => coordinator.mutate(&handle, &ids[0], MutationKind::Contest, None),
-            "withdraw_dirty" => coordinator.withdraw(&handle, &ids[0], Some("obsolete"), NOW),
-            "reanchor_dirty" => coordinator.reanchor(&handle, &ids[0], Some("destination"), Some("engineering"), None),
+            "mutate_dirty" | "mutate_clean" => coordinator.mutate_at(&handle, &ids[0], MutationKind::Contest, None, VERB_NOW),
+            "withdraw_dirty" => coordinator.withdraw(&handle, &ids[0], Some("obsolete"), VERB_NOW),
+            "reanchor_dirty" => coordinator.reanchor_at(&handle, &ids[0], Some("destination"), Some("engineering"), None, VERB_NOW),
             _ => unreachable!(),
         };
         let drawer = estate.drawer_by_id(&ids[0]).unwrap().unwrap();

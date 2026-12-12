@@ -19,11 +19,11 @@ internal struct SchedulerDispatcher: SignalDispatcher {
     /// The owning GLK actor, held as a strong reference.
     let kit: GeniusLocusKit
 
-    func dispatchPropose(handle: EstateHandle, frame: ProposeFrame) async throws {
-        try await kit.propose(handle, frame)
+    func dispatchPropose(handle: EstateHandle, frame: ProposeFrame, now: Date) async throws {
+        try await kit.propose(handle, frame, now: now)
     }
 
-    func dispatchAssociate(handle: EstateHandle, frame: AssociateFrame) async throws {
-        try await kit.associate(handle, frame)
+    func dispatchAssociate(handle: EstateHandle, frame: AssociateFrame, now: Date) async throws {
+        try await kit.associate(handle, frame, now: now)
     }
 }

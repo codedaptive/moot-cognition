@@ -20,15 +20,16 @@
 // proposals. Candidate IDs are minted here at the I/O edge so the daemon
 // remains deterministic. GLK leaves declared pairs untouched.
 //
-// `propose(_:now:)` delegates to `GeniusLocusKit.propose(_:_:)`, which maps the
+// `propose(_:now:)` delegates to `GeniusLocusKit.propose(_:_:now:)`; the
+// caller's cycle instant stamps the proposal's `filedAt`. GLK maps the
 // Brain-layer `ProposalKind` to the substrate's `LocusKit.ProposalKind` via
 // `mapBrainKindToSubstrate` and dispatches to `Estate.propose`. The GLK verb
 // surface is the only legal write path (B-1).
 //
-// `recordCycleDiary(_:)` delegates to `GeniusLocusKit.addDiaryEntry(in:_:)`,
-// a GLK Brain-layer extension method that caches a `DrawerStore` per
-// handle (the same lazy-registry pattern GrantStore uses) and forwards to
-// `DrawerStore.addDiaryEntry`. The estate's diary store sits inside the same
+// `recordCycleDiary(_:now:)` delegates to `GeniusLocusKit.addDiaryEntry(in:_:now:)`,
+// passing the caller's cycle instant. That GLK Brain-layer extension method
+// caches a `DrawerStore` per handle (the same lazy-registry pattern GrantStore
+// uses) and forwards to `DrawerStore.addDiaryEntry`. The estate's diary store sits inside the same
 // LocusKit SQLite database as the estate's drawers; sharing the cached store
 // keeps writes serialised through the LocusKit actor without a second file
 // handle.
@@ -46,7 +47,7 @@ import SubstrateTypes
 /// - `writeDreamedTunnels(_:changedBy:now:)` → `GeniusLocusKit.writeDreamedTunnels`
 ///   (passing ALPHA pairs; creates or revives dreamed tunnels, never proposals)
 /// - `propose(_:now:)` → `GeniusLocusKit.propose` (THETA consolidation proposals)
-/// - `recordCycleDiary(_:)` → `GeniusLocusKit.addDiaryEntry`
+/// - `recordCycleDiary(_:now:)` → `GeniusLocusKit.addDiaryEntry`
 /// - `pruneRecallTraces(olderThan:)` → `GeniusLocusKit.pruneRecallTraces`
 /// - `retireTunnel(id:changedBy:now:)` → `GeniusLocusKit.retireTunnel`
 /// - Cycle start/end markers → `GeniusLocusKit.appendDreamCycleMarker`
@@ -56,8 +57,8 @@ import SubstrateTypes
 public struct EstateDreamingSink: DreamingProposalSink {
 
     private let estateUUID: UUID
-    private let writeProposal: @Sendable (ProposeFrame) async throws -> Proposal
-    private let writeDiary: @Sendable (DiaryEntry) async throws -> Void
+    private let writeProposal: @Sendable (ProposeFrame, Date) async throws -> Proposal
+    private let writeDiary: @Sendable (DiaryEntry, Date) async throws -> Void
     private let pruneTraces: @Sendable (Date) async throws -> Int
     private let retire: @Sendable (String, String, Date) async throws -> Void
     private let writeDreams: @Sendable ([DreamedTunnelCandidate], Int, String, Date) async throws -> DreamedTunnelReport
@@ -72,8 +73,8 @@ public struct EstateDreamingSink: DreamingProposalSink {
     public init(handle: EstateHandle, kit: GeniusLocusKit) {
         self.init(
             estateUUID: handle.estateUUID,
-            propose: { try await kit.propose(handle, $0) },
-            addDiaryEntry: { try await kit.addDiaryEntry(in: handle, $0) },
+            propose: { try await kit.propose(handle, $0, now: $1) },
+            addDiaryEntry: { try await kit.addDiaryEntry(in: handle, $0, now: $1) },
             pruneRecallTraces: { try await kit.pruneRecallTraces(in: handle, olderThan: $0) },
             retireTunnel: { try await kit.retireTunnel(in: handle, id: $0, changedBy: $1, now: $2) },
             writeDreamedTunnels: {
@@ -91,8 +92,8 @@ public struct EstateDreamingSink: DreamingProposalSink {
     /// Inject only the estate writes; proposal telemetry stays in the adapter.
     internal init(
         estateUUID: UUID,
-        propose: @escaping @Sendable (ProposeFrame) async throws -> Proposal,
-        addDiaryEntry: @escaping @Sendable (DiaryEntry) async throws -> Void,
+        propose: @escaping @Sendable (ProposeFrame, Date) async throws -> Proposal,
+        addDiaryEntry: @escaping @Sendable (DiaryEntry, Date) async throws -> Void,
         pruneRecallTraces: @escaping @Sendable (Date) async throws -> Int,
         retireTunnel: @escaping @Sendable (String, String, Date) async throws -> Void,
         writeDreamedTunnels: @escaping @Sendable ([DreamedTunnelCandidate], Int, String, Date) async throws -> DreamedTunnelReport,
@@ -133,14 +134,14 @@ public struct EstateDreamingSink: DreamingProposalSink {
 
     /// Emit a proposal for a novel candidate alignment (step 6).
     ///
-    /// Delegates to `GeniusLocusKit.propose(_:_:)`, which maps the
+    /// Delegates to `GeniusLocusKit.propose(_:_:now:)`, which maps the
     /// Brain-layer `ProposeFrame.kind` to the substrate ProposalKind
     /// via `mapBrainKindToSubstrate` and dispatches to `Estate.propose`.
     /// After a successful write, notifies the topology worker via
-    /// `Intellectus.report(.event(kind: .think, ...))` stamped with the caller's
-    /// row; this parameter controls the topology event, not that storage clock.
+    /// `Intellectus.report(.event(kind: .think, ...))`. The caller's cycle
+    /// `now` stamps both the stored proposal's `filedAt` and the think event.
     public func propose(_ frame: ProposeFrame, now: Date) async throws {
-        let proposal = try await writeProposal(frame)
+        let proposal = try await writeProposal(frame, now)
         Intellectus.report(.event(
             kind: .think,
             nounType: Int(NounType.proposal.rawValue),
@@ -152,11 +153,11 @@ public struct EstateDreamingSink: DreamingProposalSink {
 
     /// Record exactly one diary entry summarising the cycle (step 7).
     ///
-    /// Delegates to `GeniusLocusKit.addDiaryEntry(in:_:)`, which
-    /// resolves the estate handle to its cached DrawerStore and calls
-    /// `DrawerStore.addDiaryEntry`.
-    public func recordCycleDiary(_ entry: DiaryEntry) async throws {
-        try await writeDiary(entry)
+    /// Delegates to `GeniusLocusKit.addDiaryEntry(in:_:now:)` with the
+    /// caller's cycle `now`, which resolves the estate handle to its cached
+    /// DrawerStore and calls `DrawerStore.addDiaryEntry`.
+    public func recordCycleDiary(_ entry: DiaryEntry, now: Date) async throws {
+        try await writeDiary(entry, now)
     }
 
     /// Delete recall-trace rows whose `recalledAt` is strictly before

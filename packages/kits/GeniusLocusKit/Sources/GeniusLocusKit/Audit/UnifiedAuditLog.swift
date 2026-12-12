@@ -38,9 +38,7 @@
 //   history.
 
 import Foundation
-import MootProductIdentity
 import SubstrateKernel
-import OSLog
 import SubstrateTypes
 
 // MARK: - Local HLC
@@ -110,7 +108,7 @@ public struct UnifiedAuditLog: Sendable {
     /// through `add` or `merge` to obtain it.
     public mutating func add(_ entry: UnifiedAuditEntry) {
         guard entry.contentIDMatches() else {
-            Self.logger.error(
+            GLKLog.unifiedAuditLog.error(
                 "audit entry rejected on add: id does not match SHA-256 of wire encoding (codex a477800)"
             )
             rejectedEntryCount += 1

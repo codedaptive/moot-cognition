@@ -30,12 +30,14 @@ struct HybridRecallSource: Sendable {
     /// - Parameters:
     ///   - glk: The GeniusLocusKit actor that owns the estate.
     ///   - handle: The estate to recall from.
-    static func estate(glk: GeniusLocusKit, handle: EstateHandle) -> HybridRecallSource {
+    ///   - now: The caller's instant, passed to both recall lanes, which
+    ///     run at that instant (GENIUSLOCUSKIT_SPEC I-8).
+    static func estate(glk: GeniusLocusKit, handle: EstateHandle, now: Date) -> HybridRecallSource {
         HybridRecallSource(
             estateUUID: handle.estateUUID,
             provisionedRecallTuning: { try await glk.provisionedRecallTuning(for: handle) },
             provisionedPreference: { key in try await glk.provisionedPreference(key, for: handle) },
-            recallFrame: { frame in try await glk.recall(handle, frame) },
-            recallScored: { request in try await glk.recall(handle, request) })
+            recallFrame: { frame in try await glk.recall(handle, frame, now: now) },
+            recallScored: { request in try await glk.recall(handle, request, now: now) })
     }
 }

@@ -40,8 +40,8 @@ struct RecallShapeSignedWeightTests {
         let owner = OwnerCredentials(ownerIdentifier: ownerID)
         let storage = InMemoryStorage(
             configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: Self.now)
+        let handle = try await kit.open(storage: storage, owner: owner, now: Self.now)
 
         let corpus = try await attachedCorpus(kit, handle)
         let vsStorage = InMemoryStorage(
@@ -71,14 +71,6 @@ struct RecallShapeSignedWeightTests {
         try await kit.registerCorpus(corpus, for: handle)
         await kit.registerVectorStore(vectorStore, for: handle)
         return (kit: kit, handle: handle, ids: ids)
-    }
-
-    private func recallAllActive() -> RecallFrame {
-        RecallFrame(
-            filterChain: [.unconfirmed],
-            hydrationLevel: .structured,
-            ordering: .byEventTimeDesc
-        )
     }
 
     /// A hybrid `.rrf` request — the lane that routes locus/bm25/hamming through

@@ -48,9 +48,9 @@ public enum Bias {
     /// preference (Bradley-Terry over confirmations vs withdrawals).
     /// Read-only; a recall failure propagates.
     ///
-    /// - Parameter now: Caller-supplied timestamp. It is forwarded to
-    ///   NeuronKit's `learnedPreference`, which stamps the Bradley-Terry
-    ///   telemetry with it. This recipe never reads the clock.
+    /// - Parameter now: Caller-supplied timestamp. Every GLK recall the
+    ///   recipe makes runs at it, and NeuronKit's `learnedPreference` stamps
+    ///   the Bradley-Terry telemetry with it. This recipe never reads the clock.
     public static func run(
         kit: GeniusLocusKit,
         handle: EstateHandle,
@@ -67,9 +67,9 @@ public enum Bias {
         reference: [(label: String, mass: Double)],
         now: Date
     ) async throws -> BiasReport {
-        let active = try await reads.recall(handle, frame(for: .active))
-        let confirmed = try await reads.recall(handle, confirmedFrame)
-        let withdrawn = try await reads.recall(handle, frame(for: .withdrawn))
+        let active = try await reads.recall(handle, frame(for: .active), now: now)
+        let confirmed = try await reads.recall(handle, confirmedFrame, now: now)
+        let withdrawn = try await reads.recall(handle, frame(for: .withdrawn), now: now)
 
         let activeByRoom = roomCounts(active)
         // Sorted parentNodeId keys give a deterministic category order.

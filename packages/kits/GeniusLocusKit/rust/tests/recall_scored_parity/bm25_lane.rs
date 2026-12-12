@@ -134,14 +134,14 @@ fn c3_corpus_only_mode_uses_bm25_not_locus() {
     );
 }
 
-// C-4: Without registration, hybrid falls back to locus-only ranked path —
+// C-4: Without registration, hybrid fuses its locus lane alone —
 // all hit scores must have bm25=0 and vector=0.
 #[test]
-fn c4_hybrid_without_registration_falls_back_to_locus_ranked() {
+fn c4_hybrid_without_registration_runs_the_locus_lane_alone() {
     let (coord, h) = open_one();
     coord.capture(&h, cap_frame("cryptography hash function blockchain", "security"), NOW).expect("capture");
 
-    // No register_corpus, no register_vector_store — pure fallback.
+    // No register_corpus, no register_vector_store: the locus lane alone.
     let req = GLKRecallRequest::new(
         RecallFrame::new(vec![Filter::Unconfirmed]),
         GLKRecallMode::Hybrid,
@@ -153,7 +153,7 @@ fn c4_hybrid_without_registration_falls_back_to_locus_ranked() {
         .with_query_text("cryptography");
 
     let result = coord.recall_scored(&h, req, NOW + 1).expect("recall_scored");
-    assert!(!result.hits.is_empty(), "locus fallback must still return hits");
+    assert!(!result.hits.is_empty(), "the locus lane must still return hits");
 
     for hit in &result.hits {
         assert_eq!(hit.score.bm25, 0.0, "bm25 must be 0 without corpus registration");
@@ -190,7 +190,7 @@ fn c5_bm25_lane_skipped_when_query_text_absent() {
     req.limit = 10;
 
     let result = coord.recall_scored(&h, req, NOW + 1).expect("recall_scored");
-    // Falls back to locus-only when no query is provided (BM25 and vector return empty).
+    // With no query the locus lane alone supplies hits (BM25 and vector return empty).
     for hit in &result.hits {
         assert_eq!(hit.score.bm25, 0.0, "bm25 must be 0 without query_text");
     }

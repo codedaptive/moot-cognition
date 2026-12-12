@@ -7,7 +7,8 @@
 // ...), and each operator over values already read has its own
 // `ComposedRecallOperators+<name>.swift`: `order`, `split`, `orderUnits`,
 // `scoreUnits` (the per-unit aggregation the score verbs share), `threshold`,
-// `applyRevisions` (the revision rule), `pick` and `budgeted`. Nothing here
+// `applyRevisions` (the revision rule), `pick` and `budgeted`; the shared
+// `wholeSeconds` floor is in `ComposedRecallOperators+wholeSeconds.swift`. Nothing here
 // reads an estate; the handle-scoped verbs that do (chain walk, bound,
 // tunnels among, the three score reads, revisions, hydration) live in
 // `Verbs/GeniusLocusKit+chainWalk.swift` and its siblings and hand their

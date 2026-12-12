@@ -86,7 +86,6 @@ pub fn decide(input: &Inputs) -> Outcome {
     }
 
     // Step 1: forbidden-combination scan (invariant I-3).
-    let forbidden_combinations = input.forbidden_drawer_ids.len();
     for id in input.forbidden_drawer_ids {
         consider(
             &mut proposed,
@@ -153,7 +152,6 @@ pub fn decide(input: &Inputs) -> Outcome {
     Outcome {
         emitted,
         suppressed_duplicates: suppressed,
-        forbidden_combinations,
         decay_candidates,
         tombstone_candidates,
         by_reference_drifts,

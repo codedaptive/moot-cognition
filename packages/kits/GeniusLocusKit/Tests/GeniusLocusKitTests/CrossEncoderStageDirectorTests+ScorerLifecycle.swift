@@ -44,8 +44,8 @@ extension CrossEncoderStageDirectorTests {
 
         // Fire two concurrent applies from an empty slot.
         let results = try await withThrowingTaskGroup(of: GLKRecallResult.self) { group in
-            group.addTask { try await kit.recall(handle, self.request(directive: .apply())) }
-            group.addTask { try await kit.recall(handle, self.request(directive: .apply())) }
+            group.addTask { try await kit.recall(handle, self.request(directive: .apply()), now: Self.t0.addingTimeInterval(3_600)) }
+            group.addTask { try await kit.recall(handle, self.request(directive: .apply()), now: Self.t0.addingTimeInterval(3_600)) }
             var out: [GLKRecallResult] = []
             for try await r in group { out.append(r) }
             return out
@@ -128,18 +128,18 @@ extension CrossEncoderStageDirectorTests {
 
         let (kit, handle) = try await openEstate(owner: "ce-packaged")
         await kit.setModelDirectoryResolver(BundledModelDirectoryResolver(dataDirectory: scratch))
-        let first = try await kit.recall(handle, request(directive: .apply()))
+        let first = try await kit.recall(handle, request(directive: .apply()), now: Self.t0.addingTimeInterval(3_600))
         let report = try #require(first.crossEncoder)
         #expect(report.status == .applied, "\(report)")
         #expect(report.backend == "coreai")
         #expect(report.coldLoad)
         #expect(report.scored == report.head)
         #expect(first.hits.count == 20)
-        let second = try await kit.recall(handle, request(directive: .apply()))
+        let second = try await kit.recall(handle, request(directive: .apply()), now: Self.t0.addingTimeInterval(3_600))
         #expect(second.crossEncoder?.status == .applied)
         #expect(second.crossEncoder?.coldLoad == false)
         #expect(second.hits.map(\.id) == first.hits.map(\.id))
-        let bypass = try await kit.recall(handle, request(directive: .bypass()))
+        let bypass = try await kit.recall(handle, request(directive: .bypass()), now: Self.t0.addingTimeInterval(3_600))
         #expect(bypass.crossEncoder?.status == .bypassed)
     }
 #endif

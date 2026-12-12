@@ -26,7 +26,7 @@ extension GRT01_GrantTests {
             experimentalIPClearanceConfirmed: true
         )
         do {
-            _ = try await kit.issueGrant(handle, options(mode3))
+            _ = try await kit.issueGrant(handle, options(mode3), now: fixedReferenceTime)
             Issue.record("threshold=0 must throw invalidCustodyParameters")
         } catch let error as GrantError {
             guard case .invalidCustodyParameters = error else {
@@ -47,7 +47,7 @@ extension GRT01_GrantTests {
             experimentalIPClearanceConfirmed: true
         )
         do {
-            _ = try await kit.issueGrant(handle, options(mode3))
+            _ = try await kit.issueGrant(handle, options(mode3), now: fixedReferenceTime)
             Issue.record("totalShares < threshold must throw invalidCustodyParameters")
         } catch let error as GrantError {
             guard case .invalidCustodyParameters = error else {
@@ -69,7 +69,7 @@ extension GRT01_GrantTests {
             experimentalIPClearanceConfirmed: true
         )
         do {
-            _ = try await kit.issueGrant(handle, options(mode3))
+            _ = try await kit.issueGrant(handle, options(mode3), now: fixedReferenceTime)
             Issue.record("totalShares > 255 must throw invalidCustodyParameters")
         } catch let error as GrantError {
             guard case .invalidCustodyParameters = error else {
@@ -91,6 +91,6 @@ extension GRT01_GrantTests {
             experimentalIPClearanceConfirmed: true
         )
         // Must not throw.
-        _ = try await kit.issueGrant(handle, options(mode3))
+        _ = try await kit.issueGrant(handle, options(mode3), now: fixedReferenceTime)
     }
 }

@@ -11,10 +11,14 @@
 ///   `UnionBest`   — all lanes with union profile and greedy MMR deduplication.
 ///   `NodeTreeNative` — host-tree topology path (see below).
 ///
-/// For CorpusOnly/Hybrid/UnionBest: lanes activate only when a `Corpus` or
-/// `VectorStore` is registered via `EstateCoordinator::register_corpus` /
-/// `register_vector_store`. Without registrations, falls back to rank-normalised
-/// locus-only scoring.
+/// For CorpusOnly/Hybrid: the BM25 and vector lanes activate only with a
+/// `Corpus` registered via `EstateCoordinator::register_corpus`; a
+/// `VectorStore` (`register_vector_store`) adds the vector lanes beside it.
+/// Without a Corpus, CorpusOnly refuses with `RecallLaneUnavailable(Corpus)`
+/// under FailClosed; under AllowDegraded it runs the LocusOnly recall under a
+/// LocusOnly plan, with the `corpusOnly.degraded` stage first. Hybrid fuses
+/// its locus lane alone under the Shape's locus weight. UnionBest takes no
+/// such fallback: it runs its full pipeline over the lanes that are registered.
 ///
 /// `NodeTreeNative` activates the host-tree topology path: a registered
 /// `NodeTopologyProvider` is called once per recall start (G1), the result

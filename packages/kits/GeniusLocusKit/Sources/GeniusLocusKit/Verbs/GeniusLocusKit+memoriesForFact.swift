@@ -20,10 +20,14 @@ public extension GeniusLocusKit {
     /// The single-fact form of `memoriesForFacts`, which it calls with one
     /// id; the scan and the scores are that read's.
     ///
+    /// - Parameter now: the caller's instant (GENIUSLOCUSKIT_SPEC I-8), passed
+    ///   to `memoriesForFacts`, whose drawer recall runs at it.
     /// - Throws: `GeniusLocusKitError.estateNotOpen` if `handle` is stale;
     ///   `GeniusLocusKitError.underlyingEstateFailure` when the drawer read
     ///   degraded (a partial drawer set is never scored).
-    func memoriesForFact(_ handle: EstateHandle, factID: String, limit: Int) async throws -> [FactMemoryMatch] {
-        try await memoriesForFacts(handle, factIDs: [factID], limit: limit)[factID] ?? []
+    func memoriesForFact(
+        _ handle: EstateHandle, factID: String, limit: Int, now: Date
+    ) async throws -> [FactMemoryMatch] {
+        try await memoriesForFacts(handle, factIDs: [factID], limit: limit, now: now)[factID] ?? []
     }
 }

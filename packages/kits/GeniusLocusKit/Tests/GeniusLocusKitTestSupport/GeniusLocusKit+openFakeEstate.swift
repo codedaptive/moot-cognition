@@ -1,31 +1,22 @@
 import Foundation
 import CorpusKit
 import LocusKit
-@testable import GeniusLocusKit
+import PersistenceKit
+import PersistenceKitInMemory
+import GeniusLocusKit
 
 public extension GeniusLocusKit {
-    func openFakeEstate(spec: EncoderModelSpec) throws -> EstateHandle {
-        // ManifestValues' memberwise initializer only constructs data; it opens no estate.
-        let manifest = ManifestValues(
-            manifestVersion: "1", schemaVersion: "1",
-            estateUUID: "00000000-0000-0000-0000-000000000001", estateName: "test",
-            ownerIdentifier: "test", latticeCitation: "test", frameworkProfile: "test",
-            frameworkProfileDefinition: "{}", zoomWindowLow: 0, zoomWindowHigh: 1,
-            accessPosture: 0, provenanceDefaults: 0, activeStorageMode: 0, tablesPresent: "",
-            createdAt: Date(timeIntervalSince1970: 0), lastModified: Date(timeIntervalSince1970: 0),
-            bitmapLayoutVersion: "1", provenanceBitmapVersion: "1", federationGroupID: nil,
-            miningPatternsHash: nil, tinyModelID: nil, tinyModelTrainingCorpusSize: nil,
-            operationalBitmapLayouts: nil)
-        let handle = try EstateHandle(manifest: manifest)
-        storages[handle] = GLKInertStorage(estateID: handle.estateUUID)
-        assignDerivedRebuildGeneration(handle)
-        let row = EncoderModelRow(
-            modelID: spec.modelID, modelVersion: spec.modelVersion, dim: spec.dim,
-            queryPrefix: spec.queryPrefix, docPrefix: spec.docPrefix,
-            pooling: spec.pooling == .cls ? .cls : .mean, tokenizerHash: spec.tokenizerHash,
-            windowWords: spec.windowWords, overlapDivisor: spec.overlapDivisor,
-            maxSpans: spec.maxSpans, maxSequence: spec.maxSequence, isActive: true)
-        testActiveEncoderModelRecord = { _ in row }
+    /// A really open in-memory estate (in the estate registry, with its
+    /// storage and open generation), whose `encoder_models` table holds
+    /// `spec` as the one active row. The registry is the open check, so a
+    /// handle outside it would make every open-checked path do nothing.
+    func openFakeEstate(spec: EncoderModelSpec) async throws -> EstateHandle {
+        let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
+        let owner = OwnerCredentials(ownerIdentifier: "test")
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: testSupportEstateInstant)
+        let handle = try await open(storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore(),
+                                      now: testSupportEstateInstant)
+        try await EncoderModelStore(storage: openStorage(handle)).upsert(.active(spec))
         return handle
     }
 
@@ -33,7 +24,10 @@ public extension GeniusLocusKit {
         assignDerivedRebuildGeneration(handle)
     }
 
+    /// The state a finished `close` leaves for the lane paths: the registry
+    /// entry, the storage and the open generation are gone.
     func fakeClose(_ handle: EstateHandle) {
+        registry[handle] = nil
         storages[handle] = nil
         derivedRebuildGenerations[handle] = nil
     }

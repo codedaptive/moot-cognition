@@ -62,7 +62,7 @@ struct EstateKeyLifetimeTests {
             newDatabase: try await newEstateDatabase(storage),
             storage: storage, owner: owner,
             params: makeParams(name: name, lifetime: lifetime, kind: kind),
-            embeddingModels: [.deterministic])
+            embeddingModels: [.deterministic], now: Self.captureNow)
         return (handle, storage)
     }
 
@@ -157,10 +157,11 @@ struct EstateKeyLifetimeTests {
         let owner = OwnerCredentials(ownerIdentifier: "destroy-keeps-identity")
         // A non-federating create mints no key; the federating open then mints the
         // Ed25519 identity key into the injected in-memory store, never the Keychain.
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
         let keyStore = InMemoryEstateIdentityKeyStore()
         let handle = try await kit.open(
-            storage: storage, owner: owner, identityKeyStore: keyStore, federate: true)
+            storage: storage, owner: owner, identityKeyStore: keyStore, federate: true,
+            now: fixedReferenceTime)
         let estateID = handle.estateUUID
 
         let keyBefore = try keyStore.loadPrivateKey(forEstateID: estateID)

@@ -30,7 +30,7 @@ fn a_source_regraded_on_the_producer_after_acceptance_reaches_the_receivers_fact
         DerivationDisposition::Accepted);
     let ids: Vec<String> = visible(&b, &source_id).into_iter().map(|fact| fact.id).collect();
     assert!(!ids.is_empty());
-    a.coordinator.mutate(&a.handle, &source_id, MutationKind::CorrectSensitivity(AdjectiveSensitivity::Elevated), None).unwrap();
+    a.coordinator.mutate_at(&a.handle, &source_id, MutationKind::CorrectSensitivity(AdjectiveSensitivity::Elevated), None, NOW).unwrap();
     let drawer = rows(&a, "drawers").into_iter()
         .find(|row| row.get("id") == Some(&TypedValue::Text(source_id.clone()))).unwrap();
     // The producer's own re-grade also queued its fact rows (which the
@@ -74,7 +74,7 @@ fn a_receiver_trust_regrade_before_the_result_arrives_still_accepts_with_the_hel
         let (mut a, mut b, source_id, result_id, policies) = produced();
         let mut sequence = 0;
         for table in ["nodes", "drawers"] { send(&mut a, &mut b, table, &mut sequence); }
-        b.coordinator.mutate(&b.handle, &source_id, MutationKind::CorrectTrust(Trust::Derived), None).unwrap();
+        b.coordinator.mutate_at(&b.handle, &source_id, MutationKind::CorrectTrust(Trust::Derived), None, NOW).unwrap();
         for table in ["derivation_results", "derivation_result_parts", "kg_facts", "fact_derivation_bindings",
             "kg_fact_canonical_values"] { send(&mut a, &mut b, table, &mut sequence); }
         if respelled { respell_source(&b, &source_id); }

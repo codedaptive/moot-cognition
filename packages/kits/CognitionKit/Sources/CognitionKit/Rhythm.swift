@@ -31,7 +31,6 @@ public enum Rhythm {
     ///     back the series extends from `endingAt`.
     ///   - endingAt: Closed right edge of the last bucket.
     ///   - topK: Maximum dominant periods to return.
-    ///   - now: Current clock tick for determinism (I-6).
     public static func run(
         kit: GeniusLocusKit,
         handle: EstateHandle,
@@ -45,7 +44,6 @@ public enum Rhythm {
         try await run(reads: kit, handle: handle, bit: bit, bucketSeconds: bucketSeconds, bucketCount: bucketCount, endingAt: endingAt, topK: topK, now: now)
     }
 
-    /// Extract dominant periods from fingerprint-bit activity through the supplied reads.
     static func run(
         reads: some RecipeEstateReads,
         handle: EstateHandle,
@@ -61,7 +59,8 @@ public enum Rhythm {
             bit: bit,
             bucketSeconds: bucketSeconds,
             bucketCount: bucketCount,
-            endingAt: endingAt)
+            endingAt: endingAt,
+            now: now)
 
         let periods = NeuronKit.rhythm(
             buckets: buckets,

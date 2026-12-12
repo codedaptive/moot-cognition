@@ -60,7 +60,7 @@ struct DerivedObserverOrderTests {
         ]))
         try await base.open(schema: DerivationStore.schemaDeclaration)
         _ = try await base.rowStore.insert(table: "drawers", values: ["id": .text(Self.drawerID),
-            "content": .text("source body"), "adjectiveBitmap": .int(1)])
+            "content": .text("source body"), "adjectiveBitmap": .int(0)])
         let result = try DerivationResult(workKey: WorkKey(sourceRevision: SourceRevision(estateID: "estate",
                 sourceID: Self.drawerID, contentDigest: DerivationIdentity.contentDigest("source body"),
                 contextRevision: "kind:0"),

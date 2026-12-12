@@ -108,7 +108,7 @@ extension RecallRoomDisplayNameTests {
         // No wing: the orphan's node is unknown, so a wing filter would drop it.
         let matches = try await ScopedRecall.run(
             reads: reads, handle: makeTestHandle(), cue: Self.query, query: Self.query,
-            filter: .unconfirmed, wing: "", limit: 10)
+            filter: .unconfirmed, wing: "", limit: 10, now: Self.seedTime)
         try expectRooms(matches.map { ($0.id, $0.room) }, anchor: Self.anchor, orphan: Self.orphanHit)
     }
 
@@ -116,7 +116,7 @@ extension RecallRoomDisplayNameTests {
     func temporalRoomIsDisplayName() async throws {
         let out = try await TemporalRecall.run(
             reads: await estateReads([Self.anchor, Self.orphanHit]), handle: makeTestHandle(),
-            query: Self.query, filter: .unconfirmed, limit: 10)
+            query: Self.query, filter: .unconfirmed, limit: 10, now: Self.seedTime)
         try expectRooms(out.matches.map { ($0.id, $0.room) }, anchor: Self.anchor, orphan: Self.orphanHit)
     }
 }

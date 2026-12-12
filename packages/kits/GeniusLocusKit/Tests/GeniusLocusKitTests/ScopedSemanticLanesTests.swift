@@ -50,8 +50,8 @@ struct ScopedSemanticLanesTests {
         let kit = GeniusLocusKit()
         let credentials = OwnerCredentials(ownerIdentifier: owner)
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: credentials)
-        let handle = try await kit.open(storage: storage, owner: credentials)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: credentials, now: Self.t0)
+        let handle = try await kit.open(storage: storage, owner: credentials, now: Self.t0)
         let corpus = try await attachedCorpus(
             kit, handle, models: [.lsa(provider: HashFloatProvider(modelID: "test-miniLM-v1"))])
         let vsStorage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
@@ -88,7 +88,8 @@ struct ScopedSemanticLanesTests {
 
     private func fetch(_ fx: Fixture, _ chain: [LocusKit.Filter]) async throws -> RecallFetched {
         // The BM25 list cap at the default (low) effort level is frontierK.
-        try await fx.kit.planAndFetchUnionBest(fx.handle, request(chain), frontierK: Self.frontierK, bm25ListCap: Self.frontierK).fetched
+        try await fx.kit.planAndFetchUnionBest(fx.handle, request(chain), frontierK: Self.frontierK,
+                                           bm25ListCap: Self.frontierK, now: Date(timeIntervalSince1970: 1_800_000_000)).fetched
     }
 
     // slow: the 300 near and 80 far bodies keep the scoped top-64 oracle comparable to the recorded unscoped fixture.

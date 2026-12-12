@@ -14,8 +14,10 @@ public extension GeniusLocusKit {
     /// 0; the values are aggregated per unit by `aggregate` (so `.max` is
     /// "some member states a matched fact", `.sum` counts such members,
     /// `.mean` is their share).
+    /// `now` is the caller's instant, passed to the fact-to-memory read's drawer recall (SPEC I-8); the recall
+    /// only stamps it on trace rows, and none are written here.
     func scoreUnitsFact(
-        _ handle: EstateHandle, units: [ComposedUnit], query: String, aggregate: ScoreAggregate
+        _ handle: EstateHandle, units: [ComposedUnit], query: String, aggregate: ScoreAggregate, now: Date
     ) async throws -> [ComposedUnit] {
         _ = try estate(for: handle)
         var scores: [String: Double] = [:]
@@ -24,7 +26,8 @@ public extension GeniusLocusKit {
                 handle, text: query, limit: ComposedRecallOperators.factSeedDepth)
             if !matched.isEmpty {
                 let stated = try await memoriesForFacts(
-                    handle, factIDs: matched.map(\.factID), limit: ComposedRecallOperators.factMatchesPerFact)
+                    handle, factIDs: matched.map(\.factID), limit: ComposedRecallOperators.factMatchesPerFact,
+                    now: now)
                 for matches in stated.values {
                     for match in matches { scores[match.drawerID] = 1 }
                 }

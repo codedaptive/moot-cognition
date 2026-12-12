@@ -7,8 +7,8 @@ extension ComposedRecall {
 
     /// One source's ids. A search runs the door as a GLK recall under the
     /// request's filter (plus `Filter.idIn(scope)` under feed) with a
-    /// body-free frame; a chain walk under feed keeps only the ids `scope`
-    /// holds. Ids are kept once each (case-insensitively), in the order the
+    /// body-free frame, at `request.now` when it is set; a chain walk under
+    /// feed keeps only the ids `scope` holds. Ids are kept once each (case-insensitively), in the order the
     /// verb returned them.
     static func gatherIDs(
         _ source: GatherSource, scope: [String]?, request: ComposedRecallRequest,
@@ -24,10 +24,8 @@ extension ComposedRecall {
                 frame: frame, mode: .unionBest, scoring: .matrixAware, limit: limit,
                 fallback: .allowDegraded, queryText: query ?? request.config.query, origin: .internal,
                 door: door,
-                // Gather does not use sub-span scoring, an additive-cost stage,
-                // so it is switched off explicitly.
                 subSpanScoring: .off)
-            let result = try await kit.recall(estate, recall)
+            let result = try await kit.recall(estate, recall, now: request.now)
             return distinct(result.hits.map(\.id))
         case .chain(let anchorIDs, let kinds, let direction, let depth):
             let reached = try await kit.chainWalk(

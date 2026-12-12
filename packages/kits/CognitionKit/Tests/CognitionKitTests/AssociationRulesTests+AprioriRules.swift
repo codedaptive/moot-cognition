@@ -10,6 +10,7 @@ import LocusKit
 import NeuronKit
 import SubstrateML
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 // MARK: - AprioriRules recipe tests
 

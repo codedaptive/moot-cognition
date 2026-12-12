@@ -28,7 +28,7 @@ extension P05ArcticCentroidTests {
             owner: OwnerCredentials(ownerIdentifier: "centroid-filing-tests"),
             params: EstateProvisionParams(estateName: "Centroid filing instant", kind: .glk,
                 zoomWindowLow: 1, zoomWindowHigh: 10, frameworkProfile: "KnowledgeWork",
-                syncMode: .none, lifetime: .ephemeral), embeddingModels: [.deterministic])
+                syncMode: .none, lifetime: .ephemeral), embeddingModels: [.deterministic], now: fixedReferenceTime)
         let vectors = try #require(await kit.vectorStores[handle])
         let encoder = P05FixedEncoder()
         await kit.registerSpanEncoder(encoder, for: handle)
@@ -174,7 +174,7 @@ extension P05ArcticCentroidTests {
 
         let compiler = try #require(env.captured["compiler-build"])
         _ = try await env.kit.expunge(env.handle, ExpungeFrame(rowID: compiler.drawer.id,
-            reason: "P05 centroid lifecycle", confirmation: true))
+            reason: "P05 centroid lifecycle", confirmation: true), now: env.now)
         let afterExpunge = try await env.kit.queryContainerSignal(env.handle,
             query: env.fixture.query, limit: 16)
         #expect(!afterExpunge.items.contains { $0.id == operations.id && $0.container?.distinctSourceCount == 4 },

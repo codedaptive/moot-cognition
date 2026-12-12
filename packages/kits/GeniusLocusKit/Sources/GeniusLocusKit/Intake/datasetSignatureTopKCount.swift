@@ -1,7 +1,7 @@
 // datasetSignatureTopKCount.swift
 //
 // The tier-2 sketch size of the dataset signatures; the design is in the
-// header of DatasetSignatures.swift.
+// header of datasetSignatureSampleSize.swift.
 
 /// Number of most-frequent values included in each column's tier-2 sketch.
 ///

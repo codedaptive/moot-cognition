@@ -43,12 +43,16 @@ extension GeniusLocusKit {
     ///   - hitLimit: max vague items returned by hop 1.
     ///   - constituentsPerHit: D12 K — max constituents hydrated per hit.
     ///   - totalConstituents: D12 M — max constituents hydrated overall.
+    ///   - now: the caller's instant, passed to the sensitivity-withheld count;
+    ///     it seeds the estate clock only when that count builds the handle's
+    ///     KG store.
     public func vagueRecall(
         _ handle: EstateHandle,
         query: String,
         hitLimit: Int = 8,
         constituentsPerHit: Int = 8,   // D12 K placeholder (ratified)
-        totalConstituents: Int = 32    // D12 M placeholder (ratified)
+        totalConstituents: Int = 32,   // D12 M placeholder (ratified)
+        now: Date
     ) async throws -> VagueRecallResult {
         let estate = try estate(for: handle)
         guard let vectorStore = vectorStores[handle] else {
@@ -85,10 +89,12 @@ extension GeniusLocusKit {
         let primaryCandidates = matchedIDs.compactMap { byID[$0] }.filter {
             $0.isVague && $0.isCurrentlyBelieved
         }
+        // The caller's instant; it seeds the KG store only if this builds it.
         let withheldBySensitivity = await sensitivityWithheldCount(
             for: RecallFrame(filterChain: [.unconfirmed]),
             handle: handle,
-            candidates: primaryCandidates)
+            candidates: primaryCandidates,
+            now: now)
         // Preserve lane order (distance ASC per the oracle contract).
         // Hop 1 admits Cluster A vague items (states 0, 1, 2, 3). A fold-in
         // supersedes the prior version in the same lineage, and its lane entry

@@ -66,8 +66,8 @@ struct FingerprintLaneTests {
         let owner = OwnerCredentials(ownerIdentifier: "fp-lane-tests-\(ownerSuffix)")
         let config = EstateConfiguration(estateID: UUID(), backend: .inMemory)
         let storage = InMemoryStorage(configuration: config)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: t0)
+        let handle = try await kit.open(storage: storage, owner: owner, now: t0)
 
         try await kit.registerCorpus(try await attachedCorpus(kit, handle, models: [.lsa(provider: provider)]), for: handle)
 
@@ -135,7 +135,7 @@ struct FingerprintLaneTests {
     }
 
     /// Build a unionBest recall request with matrixAware scoring.
-    func unionBestRequest(queryText: String) -> GLKRecallRequest {
+    func fingerprintUnionBestRequest(queryText: String) -> GLKRecallRequest {
         GLKRecallRequest(
             frame: RecallFrame(filterChain: [], hydrationLevel: .full, limit: 20),
             mode: .unionBest,

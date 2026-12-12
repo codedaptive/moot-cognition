@@ -31,8 +31,8 @@ extension GLKNodeTopologyProviderTests {
         let owner = OwnerCredentials(ownerIdentifier: "g5-privacy-test")
         let config = EstateConfiguration(estateID: UUID(), backend: .inMemory)
         let storage = InMemoryStorage(configuration: config)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
+        let handle = try await kit.open(storage: storage, owner: owner, now: fixedReferenceTime)
 
         // Capture one drawer per wing, creating distinct node trees:
         //   root → wing-alpha-node → alpha-room-node
@@ -100,8 +100,8 @@ extension GLKNodeTopologyProviderTests {
         let owner = OwnerCredentials(ownerIdentifier: "g5-root-name-test")
         let config = EstateConfiguration(estateID: UUID(), backend: .inMemory)
         let storage = InMemoryStorage(configuration: config)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
+        let handle = try await kit.open(storage: storage, owner: owner, now: fixedReferenceTime)
         let estate = try await kit.estate(for: handle)
         let nodeStore = await estate.nodeStore
         let now = Date(timeIntervalSince1970: 0)

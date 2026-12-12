@@ -110,7 +110,7 @@ pub use catalog::{recipe_catalog, recipe_descriptor, recipe_names, RecipeDescrip
 pub use constellation_recipe::run_constellation;
 pub use contradiction_recipe::{run_contradiction, ContradictionOutput};
 pub use drift_recipe::{run_drift, DriftOutput};
-pub use error::{AnchorNotInRecalledSetError, RecipeError, RecipeRunError, SubstrateError};
+pub use error::{AnchorNotInRecalledSetError, DistilledRecallError, RecipeError, RecipeRunError, SubstrateError};
 pub use estate_divergence_recipe::EstateDivergence;
 pub use try_run_estate_divergence::try_run_estate_divergence;
 pub use feels_like_recipe::{run_partial_cue_recall, CueMatch, CueMode};

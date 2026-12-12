@@ -13,8 +13,9 @@ impl<'a> MaintenanceSubstrateReader for EstateMaintenanceReader<'a> {
     /// Build the `MaintenanceScan` by reading the estate at call time.
     ///
     /// Drawer corpus is bounded to `scan_cap` rows (B-10a:
-    /// internal read, no trace rows), except the QID-pending retry batch,
-    /// which is drawn from every drawer in the estate. Reference drift is computed from all
+    /// internal read, no trace rows), except the I-3 forbidden-combination ids
+    /// and the QID-pending retry batch, which are drawn from every drawer in
+    /// the estate. Reference drift is computed from all
     /// non-tombstoned learned references via `drift_severity` bitmap decoding,
     /// and the audit verdict from a read-only chain verification (see module comment).
     /// Returns the first failed coordinator read's `VerbDispatchError`.

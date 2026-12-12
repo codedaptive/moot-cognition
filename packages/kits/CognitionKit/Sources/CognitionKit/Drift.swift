@@ -25,23 +25,27 @@ public enum Drift {
     /// event time is before `splitAt` and those at/after it. A window
     /// with no drawers yields zero drift (nothing to compare).
     /// Read-only; a recall failure propagates.
+    ///
+    /// `now` is the caller's instant: every GLK recall the recipe makes runs
+    /// at it; GLK uses it for the lanes, the fetch window and the trace stamps.
     public static func run(
         kit: GeniusLocusKit,
         handle: EstateHandle,
         frame: LocusKit.RecallFrame,
-        splitAt: Date
+        splitAt: Date,
+        now: Date
     ) async throws -> DriftOutput {
-        try await run(reads: kit, handle: handle, frame: frame, splitAt: splitAt)
+        try await run(reads: kit, handle: handle, frame: frame, splitAt: splitAt, now: now)
     }
 
-    /// Compare room distributions split by event time through the supplied reads.
     static func run(
         reads: some RecipeEstateReads,
         handle: EstateHandle,
         frame: LocusKit.RecallFrame,
-        splitAt: Date
+        splitAt: Date,
+        now: Date
     ) async throws -> DriftOutput {
-        let drawers = try await reads.recall(handle, frame)
+        let drawers = try await reads.recall(handle, frame, now: now)
 
         var before: [String: Double] = [:]
         var after: [String: Double] = [:]

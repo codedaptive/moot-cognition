@@ -11,6 +11,7 @@ import NeuronKit
 import PersistenceKit
 import PersistenceKitInMemory
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 extension CognitionKitTelemetrySuite {
 

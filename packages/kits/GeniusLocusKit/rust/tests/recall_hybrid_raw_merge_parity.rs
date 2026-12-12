@@ -13,8 +13,8 @@
 // Tests:
 //  1. hybrid_raw_returns_the_locus_order_on_text_free_estate: three drawers,
 //     no corpus: capture-time DESC order with final 1.0 / 0.984375 / 0.96875
-//     at frontier_k 64. A control: the no-corpus locus-ranked fallback already
-//     agrees.
+//     at frontier_k 64. With no corpus Hybrid fuses its locus lane alone,
+//     so the merge is the locus list.
 //  2. hybrid_raw_returns_the_locus_order_and_ramp_on_text_estate: six drawers
 //     with a corpus and a vector store, a query every drawer matches: the
 //     Hybrid `Raw` order is the locus order (newest first) and every final is
@@ -58,7 +58,7 @@ fn open_one(suffix: &str) -> (EstateCoordinator, genius_locus_kit::handle::Estat
     let mut coord = EstateCoordinator::new();
     let store: Arc<dyn DrawerStore> = Arc::new(InMemoryDrawerStore::new(NOW, None).unwrap());
     let handle = coord
-        .open(store, OwnerCredentials::new(&format!("owner-raw-merge-{suffix}")), 0, 100)
+        .open(store, OwnerCredentials::new(format!("owner-raw-merge-{suffix}")), 0, 100)
         .expect("open estate");
     (coord, handle)
 }

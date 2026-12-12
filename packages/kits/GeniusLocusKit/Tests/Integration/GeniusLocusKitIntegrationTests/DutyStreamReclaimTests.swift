@@ -17,9 +17,9 @@ struct DutyStreamReclaimTests {
         let url = root.appendingPathComponent("estate.sqlite")
         let owner = OwnerCredentials(ownerIdentifier: "duty-reclaim")
         let storage = try SQLiteStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .sqlite(url: url)))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: factOffNow)
         let first = GeniusLocusKit()
-        let firstHandle = try await first.open(storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore())
+        let firstHandle = try await first.open(storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore(), now: factOffNow)
         let now = Date()
         #expect(try await first.enqueueDuty(.retrainBasis, in: firstHandle, now: now))
         let (queue, _) = try await first.ensureDreamingQueue(for: firstHandle)
@@ -47,7 +47,7 @@ struct DutyStreamReclaimTests {
         }
         let secondStorage = try SQLiteStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .sqlite(url: url)))
         let second = GeniusLocusKit()
-        let secondHandle = try await second.open(storage: secondStorage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore())
+        let secondHandle = try await second.open(storage: secondStorage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore(), now: now)
         let live = holder == "holderLive"
         // The first call on the fresh open is the drain itself: its mount must still reclaim its own stream.
         if holder != "holderAbsentFirstDrain" {

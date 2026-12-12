@@ -46,7 +46,7 @@ fn a_refreshed_row_beside_the_previous_binding_is_repaired() {
             sequence += 1;
             a.engine.enqueue(SyncRecord::new(table, SyncEventKind::Insert, key,
                 Some(SyncValueMap::from_typed(values.values)), HLC { physical_time: millis,
-                    logical_count: sequence as i32, node_id: 14 }, manifest().schema_version, KIT)).unwrap();
+                    logical_count: sequence, node_id: 14 }, manifest().schema_version, KIT)).unwrap();
         }
     }
     a.engine.push().unwrap();

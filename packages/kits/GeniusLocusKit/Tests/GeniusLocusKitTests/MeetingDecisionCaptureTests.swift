@@ -25,10 +25,10 @@ struct MeetingDecisionCaptureTests {
         let storage = InMemoryStorage(configuration: EstateConfiguration(
             estateID: UUID(), backend: .inMemory))
         let creds = OwnerCredentials(ownerIdentifier: owner)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: creds)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: creds, now: Self.captureNow)
         let handle = try await kit.open(
             storage: storage, owner: creds,
-            identityKeyStore: InMemoryEstateIdentityKeyStore())
+            identityKeyStore: InMemoryEstateIdentityKeyStore(), now: Self.captureNow)
         return (kit, handle)
     }
 

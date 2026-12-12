@@ -54,7 +54,7 @@ struct ExpungeEncoderLaneTests {
         let handle = try await kit.provision(
             newDatabase: try await newEstateDatabase(storage),
             storage: storage, owner: owner, params: params,
-            embeddingModels: [.deterministic])
+            embeddingModels: [.deterministic], now: Self.now)
         return (kit, handle)
     }
 
@@ -155,7 +155,7 @@ struct ExpungeEncoderLaneTests {
         let ids = try await seedTwoDrawersWithSpanRows(kit: kit, handle: handle, vectorStore: vectorStore)
 
         let outcome = try await kit.expunge(handle, ExpungeFrame(
-            rowID: ids.erase, reason: "encoder lane test", confirmation: true))
+            rowID: ids.erase, reason: "encoder lane test", confirmation: true), now: Self.now)
         #expect(outcome.refusedSiblingIDs.isEmpty)
 
         #expect(try await spanCount(vectorStore, ids.erase) == 0,
@@ -183,7 +183,7 @@ struct ExpungeEncoderLaneTests {
         let ids = try await seedTwoDrawersWithSpanRows(kit: kit, handle: handle, vectorStore: vectorStore)
 
         _ = try await kit.expunge(handle, ExpungeFrame(
-            rowID: ids.erase, reason: "encoder lane test", confirmation: true))
+            rowID: ids.erase, reason: "encoder lane test", confirmation: true), now: Self.now)
 
         #expect(try await spanCount(vectorStore, ids.erase) == 0,
                 "expunge must delete the span rows under the registered encoder's model id")

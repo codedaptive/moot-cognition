@@ -22,5 +22,6 @@ mod filing;
 mod nearest;
 mod registry_holders;
 mod retirement;
+mod stale_handle;
 mod stuck_holder;
 mod support;

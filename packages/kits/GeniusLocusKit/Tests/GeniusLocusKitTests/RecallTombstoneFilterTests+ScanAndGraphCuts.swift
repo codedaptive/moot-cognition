@@ -35,7 +35,7 @@ extension RecallTombstoneFilterTests {
         try await tombstone(newest, storage: storage)
         await kit.bumpRecallGeneration(handle)
 
-        let result = try await kit.recall(handle, recallRequest(frontierK: 64, limit: 100))
+        let result = try await kit.recall(handle, recallRequest(frontierK: 64, limit: 100), now: now.addingTimeInterval(3_600))
         #expect(!result.hits.contains { $0.id == newest },
                 "the tombstoned newest drawer is not in the browse head")
         #expect(Set(result.hits.map(\.id)) == Set(ids.dropLast()),
@@ -56,7 +56,7 @@ extension RecallTombstoneFilterTests {
         // query reads. A `.regular` capture waits for the Corpus drain worker.
         let anchor = try await kit.capture(handle, frame("zyzzyva anchor drawer"), mode: .impatient, now: now)
         let victim = try await kit.capture(handle, frame("graph cap victim drawer"), mode: .impatient, now: now)
-        let store = try await kit.ensureKGStore(for: handle)
+        let store = try await kit.ensureKGStore(for: handle, now: now)
         func link(_ target: String, label: String, filedAt: Date) async throws {
             _ = try await store.addTunnel(Tunnel(
                 id: "cap-\(label)", sourceWing: "tombstone-filter", sourceRoom: "tombstone-filter",
@@ -73,7 +73,7 @@ extension RecallTombstoneFilterTests {
         try await tombstone(victim.id, storage: storage)
         await kit.bumpRecallGeneration(handle)
 
-        let result = try await kit.recall(handle, recallRequest(query: "zyzzyva"))
+        let result = try await kit.recall(handle, recallRequest(query: "zyzzyva"), now: now.addingTimeInterval(3_600))
         #expect(!result.hits.contains { $0.id == victim.id },
                 "the tombstoned target is not recalled as a graph neighbour")
         let last = result.hits.first { $0.id == lastLive }

@@ -17,7 +17,8 @@
 // batch that paid a full encoder batch subtracts what it paid from the
 // census's count instead of counting the estate again.
 //
-// Twin of AriaMcpKit's Rust `rust/tests/integration/drain_checkpoint_tests.rs`. Its span
+// Twin of the Rust test `packages/kits/AriaMcpKit/rust/tests/integration/drain_checkpoint_tests.rs`
+// (the entry); this case is `wal_checkpoint.rs` in its folder `drain_checkpoint_tests/`. Its span
 // drain provisions the same 88 drawers in 2-drawer encoder batches, as this one does:
 // 44 batches under the same 64-batch cap.
 //
@@ -93,7 +94,7 @@ struct DrainCheckpointTests {
 
         // Pay four drawers behind the census's back: the span bit is written
         // without an audit event, so only a fresh count would see them.
-        for drawer in try await estate.spanIndexDebtBatch(limit: 4) { _ = try await estate.setSpanIndexed(drawerId: drawer.id) }
+        for drawer in try await estate.spanIndexDebtBatch(limit: 4) { _ = try await estate.setSpanIndexed(drawerId: drawer.id, now: Self.now) }
         _ = try await kit.enqueueDuty(.spanEncode, in: handle, now: Self.now)
         let second = try await kit.drainDuty(.spanEncode, in: handle, now: Self.now)
         #expect(second.unitsPaid == 16)

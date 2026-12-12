@@ -50,7 +50,7 @@ extension ShapedRecall {
             query: input.query, filter: input.filter, limit: input.limit,
             shape: shape, frontierK: input.frontierK,
             fallback: .allowDegraded)
-        let result = try await reads.recall(estate, request)
+        let result = try await reads.recall(estate, request, now: input.now)
 
         // Each hit becomes a PreciseMatch, in the fused rank order. score.final
         // is the fused score the shape produced, reported as the precision. The

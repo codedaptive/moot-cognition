@@ -15,20 +15,20 @@ extension GeniusLocusKit {
             case .heldByOther:
                 continue
             case .unavailable(let reason):
-                Self.dreamLog.error(
+                GLKLog.kit.error(
                     "duty \(kind.rawValue, privacy: .public) claim lease unavailable, claims not reclaimed (estate \(handle.estateUUID, privacy: .public)): \(reason, privacy: .public)")
             case .held(let lease):
                 do {
                     total += try await queue.reclaimInFlight(stream: kind.streamID)
                 } catch {
-                    Self.dreamLog.error(
+                    GLKLog.kit.error(
                         "duty \(kind.rawValue, privacy: .public) reclaim failed (estate \(handle.estateUUID, privacy: .public)): \(String(describing: error), privacy: .public)")
                 }
                 lease.release()
             }
         }
         if total > 0 {
-            Self.dreamLog.info(
+            GLKLog.kit.info(
                 "reclaimed \(total) orphaned duty job(s) for estate \(handle.estateUUID, privacy: .public)")
         }
         return total

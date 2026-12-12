@@ -31,8 +31,8 @@ struct BlockedEncodeDrainLaneTests {
         let owner = OwnerCredentials(ownerIdentifier: "blocked-lane-owner")
         let estateStorage = InMemoryStorage(
             configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: estateStorage, owner: owner)
-        let handle = try await kit.open(storage: estateStorage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: estateStorage, owner: owner, now: fixedReferenceTime)
+        let handle = try await kit.open(storage: estateStorage, owner: owner, now: fixedReferenceTime)
 
         // An attached corpus whose source, the estate, holds one drawer the
         // queue has a reference for.
@@ -46,7 +46,7 @@ struct BlockedEncodeDrainLaneTests {
         let corpus = try await attachedCorpus(kit, handle, models: [.deterministic])
         try await kit.registerCorpus(corpus, for: handle)
 
-        let healthy = try await kit.drainStatuses(handle)
+        let healthy = try await kit.drainStatuses(handle, now: now)
         #expect(!healthy.contains { $0.name == DrainStatus.corpusEncodeBlockedName },
                 "a healthy estate renders no blocked lane")
 
@@ -65,7 +65,7 @@ struct BlockedEncodeDrainLaneTests {
         let aged = Date().addingTimeInterval(GeniusLocusKit.encodeOwedCacheTTL + 1)
         await kit.setOwedClock { aged }
 
-        let statuses = try await kit.drainStatuses(handle)
+        let statuses = try await kit.drainStatuses(handle, now: now)
         let encode = try #require(statuses.first { $0.name == DrainStatus.corpusEncodeName })
         #expect(encode.pending == 0 && encode.inFlight == 0, "the queue reads idle")
         let blocked = try #require(
@@ -82,7 +82,7 @@ struct BlockedEncodeDrainLaneTests {
             .upsert(id: record.id, revision: record.revision, digest: record.digest),
             cursor: nil, writeInstant: now.addingTimeInterval(1))
         try await corpus.awaitIngestDrain(timeout: .seconds(30))
-        let repaired = try await kit.drainStatuses(handle)
+        let repaired = try await kit.drainStatuses(handle, now: now.addingTimeInterval(1))
         #expect(!repaired.contains { $0.name == DrainStatus.corpusEncodeBlockedName })
         await corpus.dropIngestQueue()
     }

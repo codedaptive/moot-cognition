@@ -1,7 +1,5 @@
 import Foundation
-import os
 import CorpusKit
-import MootProductIdentity
 import LocusKit
 import QueueKit
 
@@ -42,7 +40,7 @@ public extension GeniusLocusKit {
             leases = try await queue.drain(stream: streamID, limit: QueueClaim.defaultBatchLimit)
         } catch {
             // drain failure is non-fatal: no items returned, caller gets empty windows.
-            Self.dreamLog.error(
+            GLKLog.kit.error(
                 "DreamingReads: drain failed for estate \(handle.estateUUID, privacy: .public): \(error.localizedDescription, privacy: .public)"
             )
             return []
@@ -61,7 +59,7 @@ public extension GeniusLocusKit {
                 windows.append(item.drawerIds)
             } else {
                 // Corrupt payload: skip but still reply Done to consume the job.
-                Self.dreamLog.error(
+                GLKLog.kit.error(
                     "DreamingReads: failed to decode DreamingItem payload for job \(job.id.rawValue, privacy: .public)"
                 )
             }
@@ -71,7 +69,7 @@ public extension GeniusLocusKit {
         do {
             try await queue.reply(batch: completions)
         } catch {
-            Self.dreamLog.error(
+            GLKLog.kit.error(
                 "DreamingReads: batch reply-Done failed for estate \(handle.estateUUID, privacy: .public): \(error.localizedDescription, privacy: .public)"
             )
         }

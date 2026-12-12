@@ -114,7 +114,7 @@ extension EstateOpenPostureTests {
         // Write the ciphertext file under that key, as newEstateIsCiphertextAndReopens does.
         _ = try await drawerCount(of: EstateConfiguration(
             estateID: UUID(), backend: .sqlite(url: record.databaseURL, busyTimeout: 5.0),
-            encryptionConfig: first.encryption))
+            encryptionConfig: first.encryption), now: fixedReferenceTime)
         #expect(EstateOpenPosture.fileState(at: record.databaseURL) == .ciphertext, "premise: the estate is ciphertext on disk")
 
         let second = try EstateOpenPosture.resolveWithKeyOrigin(for: record, custody: custody)

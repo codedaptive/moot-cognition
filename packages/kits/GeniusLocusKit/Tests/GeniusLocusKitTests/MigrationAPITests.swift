@@ -6,12 +6,13 @@
 // + idempotency coverage for the adapter → bridge import path lives in
 // VaultKit's ExchangeAdapterTests per data-movement privacy tiers
 //
-// The remaining five tests cover:
+// The remaining six tests cover:
 //   1. runParallel writes to target in .writeToTarget mode
 //   2. runParallel stop() prevents further captures
 //   3. verifyMigration returns .identical for fully migrated corpus
 //   4. verifyMigration returns .diverged for missing entry
-//   5. MigrationReport is fully Sendable (compile-time check)
+//   5. verifyMigration skips blank-content entries
+//   6. MigrationReport is fully Sendable (compile-time check)
 
 import Testing
 import Foundation
@@ -65,7 +66,7 @@ struct MigrationAPITests {
         corpus: ExternalCorpus,
         now: Date
     ) async throws -> EstateHandle {
-        let handle = try await kit.open(storage: makeStorage(), owner: makeOwner())
+        let handle = try await kit.open(storage: makeStorage(), owner: makeOwner(), now: now)
         for (i, entry) in corpus.entries.enumerated() {
             guard !entry.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 continue
@@ -93,8 +94,8 @@ struct MigrationAPITests {
         let kit = makeKit()
         let owner = makeOwner()
         let now = Date(timeIntervalSinceReferenceDate: 1_000_000)
-        let source = try await kit.open(storage: makeStorage(), owner: owner)
-        let target = try await kit.open(storage: makeStorage(), owner: owner)
+        let source = try await kit.open(storage: makeStorage(), owner: owner, now: now)
+        let target = try await kit.open(storage: makeStorage(), owner: owner, now: now)
 
         let handle = try await kit.runParallel(source: source, target: target, mode: .writeToTarget)
 
@@ -115,7 +116,7 @@ struct MigrationAPITests {
             hydrationLevel: .structured,
             ordering: .byEventTimeDesc
         )
-        let targetRows = try await kit.recall(target, targetRecall)
+        let targetRows = try await kit.recall(target, targetRecall, now: now)
         #expect(targetRows.count == 1,
             ".writeToTarget mode must route captures to the target estate")
 
@@ -128,8 +129,8 @@ struct MigrationAPITests {
         let kit = makeKit()
         let now = Date(timeIntervalSinceReferenceDate: 1_000_000)
         let owner = makeOwner()
-        let source = try await kit.open(storage: makeStorage(), owner: owner)
-        let target = try await kit.open(storage: makeStorage(), owner: owner)
+        let source = try await kit.open(storage: makeStorage(), owner: owner, now: now)
+        let target = try await kit.open(storage: makeStorage(), owner: owner, now: now)
 
         let handle = try await kit.runParallel(source: source, target: target, mode: .writeToTarget)
         await handle.stop()
@@ -203,7 +204,30 @@ struct MigrationAPITests {
         }
     }
 
-    // MARK: - Test 5: MigrationReport is fully Sendable (compile-time check)
+    // MARK: - Test 5: verifyMigration skips blank-content entries
+
+    /// A corpus of one migrated entry and one entry of only spaces verifies
+    /// `.identical`: the blank entry is skipped, not recalled, and adds no
+    /// divergence. Twin of Rust `verify_migration_skips_blank_content_entries`
+    /// (rust/tests/migration_parity.rs).
+    @Test
+    func verifyMigrationSkipsBlankContentEntries() async throws {
+        let kit = makeKit()
+        let now = Date(timeIntervalSinceReferenceDate: 1_000_000)
+        let corpus = ExternalCorpus(name: "verify-blank-corpus", entries: [
+            ExternalEntry(id: "verify-blank-entry-0", content: "Migrated content for the blank-entry check", tags: []),
+            ExternalEntry(id: "verify-blank-entry-1", content: "   ", tags: []),
+        ])
+        let handle = try await populateEstate(kit: kit, corpus: corpus, now: now)
+
+        let result = try await kit.verifyMigration(estate: handle, against: corpus, now: now)
+
+        if case .diverged(let divergences) = result {
+            Issue.record("Expected .identical but got .diverged: \(divergences.map { $0.entryID })")
+        }
+    }
+
+    // MARK: - Test 6: MigrationReport is fully Sendable (compile-time check)
 
     /// This test validates the compile-time `Sendable` conformance of
     /// `MigrationReport`. If the struct or any of its fields is not

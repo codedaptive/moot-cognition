@@ -61,8 +61,8 @@ fn q01_reads_admitted_serving_spans_and_hydrates_paraphrase_outside_lexical_head
 
 #[test]
 fn q04_returns_centroid_suggestions_with_authorized_representative_sources() {
-    let (fixture, mut coordinator, handle, _, _, _) = environment();
-    let build = coordinator.rebuild_container_centroids(&handle, NOW, 10_000)
+    let (fixture, coordinator, handle, _, _, _) = environment();
+    let build = coordinator.rebuild_container_centroids(&handle, NOW / 1000, 10_000)
         .expect("rebuild current container centroids");
     assert!(build.published >= 3, "eligible room and wing folds are published");
     let read = coordinator.query_container_signal(&handle, &fixture.query,

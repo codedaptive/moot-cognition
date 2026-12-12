@@ -55,6 +55,8 @@ public enum PreciseRecall {
     ///     validation (e.g. MCP tool surfaces) MUST check `CompositionGrid.names`
     ///     and reject unknown names at the boundary. The recipe does not throw on an
     ///     unrecognised name. Each grid composition is one ablation column.
+    ///   - now: the caller's instant. Every GLK recall the recipe makes runs at
+    ///     it; GLK uses it for the lanes, the fetch window and the trace stamps.
     /// - Returns: up to `limit` matches, descending by composition precision.
     public static func run(
         kit: GeniusLocusKit,
@@ -63,9 +65,10 @@ public enum PreciseRecall {
         filter: LocusKit.Filter,
         limit: Int,
         pool: Int = defaultPool,
-        composition: String? = nil
+        composition: String? = nil,
+        now: Date
     ) async throws -> [PreciseMatch] {
         try await run(reads: kit, handle: handle, query: query, filter: filter,
-                      limit: limit, pool: pool, composition: composition)
+                      limit: limit, pool: pool, composition: composition, now: now)
     }
 }

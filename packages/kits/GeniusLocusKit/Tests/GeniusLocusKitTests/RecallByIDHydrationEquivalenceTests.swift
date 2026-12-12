@@ -24,15 +24,6 @@ import GeniusLocusKitTestSupport
 @Suite("Dense-first by-id hydration equivalence", .scratchDirectory)
 struct RecallByIDHydrationEquivalenceTests {
 
-    /// A recall frame matching every newly captured active row.
-    private func recallAllActive() -> RecallFrame {
-        RecallFrame(
-            filterChain: [.unconfirmed],
-            hydrationLevel: .structured,
-            ordering: .byEventTimeDesc
-        )
-    }
-
     /// Open an estate seeded with several drawers, registering corpus + vector
     /// for each so the BM25 and vector lanes return a multi-row frontier. A
     /// distractor drawer is captured but NOT indexed into corpus/vector, so it
@@ -44,8 +35,8 @@ struct RecallByIDHydrationEquivalenceTests {
         let owner = OwnerCredentials(ownerIdentifier: "owner-densefast-eq")
         let config = EstateConfiguration(estateID: UUID(), backend: .inMemory)
         let storage = InMemoryStorage(configuration: config)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
+        let handle = try await kit.open(storage: storage, owner: owner, now: fixedReferenceTime)
 
         // Attached corpus + a separate vector store, both keyed by drawer.id.
         let corpus = try await attachedCorpus(kit, handle)
@@ -127,7 +118,7 @@ struct RecallByIDHydrationEquivalenceTests {
             queryText: "mango recall fruit",
             origin: .internal
         )
-        let result = try await kit.recall(handle, request)
+        let result = try await kit.recall(handle, request, now: fixedReferenceTime)
         #expect(!result.hits.isEmpty, "hybrid recall must return seeded frontier hits")
 
         // Canonical bodies, keyed by id, as the single-row load would return them.
@@ -178,8 +169,8 @@ struct RecallByIDHydrationEquivalenceTests {
             queryText: "mango recall fruit",
             origin: .internal
         )
-        let first = try await kit.recall(handle, request)
-        let second = try await kit.recall(handle, request)
+        let first = try await kit.recall(handle, request, now: fixedReferenceTime)
+        let second = try await kit.recall(handle, request, now: fixedReferenceTime)
 
         #expect(first.hits.map(\.id) == second.hits.map(\.id),
                 "hybrid hit id order must be stable across identical recalls")

@@ -102,7 +102,7 @@ fn public_topic_read_has_labels_and_evidence() {
 #[test]
 fn lifecycle_invalidates_room_without_contaminating_sibling() {
     let mut e=seed();build(&e,&e.room_id,NOW);let other=build(&e,&e.other_room_id,NOW);assert!(other.completed);
-    e.kit.mutate(&e.handle,&e.sources["reliability-a"].id,MutationKind::CorrectSensitivity(AdjectiveSensitivity::Restricted),None).unwrap();
+    e.kit.mutate_at(&e.handle,&e.sources["reliability-a"].id,MutationKind::CorrectSensitivity(AdjectiveSensitivity::Restricted),None,NOW).unwrap();
     let private=read(&e,None,Filter::Unconfirmed);assert!(private.items.is_empty() && private.read_receipt.availability!="available" && private.read_receipt.generation.is_none());
     assert_eq!(read(&e,Some(&e.other_room_id),Filter::Unconfirmed).read_receipt.generation,other.new_generation);
     build(&e,&e.room_id,NOW+1000);

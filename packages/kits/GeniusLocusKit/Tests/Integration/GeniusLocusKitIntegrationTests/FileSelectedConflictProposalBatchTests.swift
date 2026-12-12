@@ -16,9 +16,9 @@ struct FileSelectedConflictProposalBatchTests {
         let kit = GeniusLocusKit()
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
         let credentials = OwnerCredentials(ownerIdentifier: owner)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: credentials)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: credentials, now: Self.now)
         let handle = try await kit.open(
-            storage: storage, owner: credentials, identityKeyStore: InMemoryEstateIdentityKeyStore())
+            storage: storage, owner: credentials, identityKeyStore: InMemoryEstateIdentityKeyStore(), now: Self.now)
         return (kit, handle, try await kit.estate(for: handle))
     }
 

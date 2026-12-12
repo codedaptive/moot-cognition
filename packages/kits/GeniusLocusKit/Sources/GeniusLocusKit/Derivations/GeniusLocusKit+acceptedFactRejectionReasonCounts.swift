@@ -10,7 +10,7 @@ extension GeniusLocusKit {
     public func acceptedFactRejectionReasonCounts(_ handle: EstateHandle, sourceID: String) async throws -> [String: Int] {
         guard let result = try await acceptedFactDerivation(handle, sourceID: sourceID),
               result.workKey.semanticRecipeID == FactDerivationAdapter.typedSemanticRecipeID,
-              let storage = storages[handle],
+              registry[handle] != nil, let storage = storages[handle],
               let source = try await estate(for: handle).getDrawers(ids: [sourceID]).first else { return [:] }
         let work = result.workKey
         let preparation = try await DerivationStore(storage: storage).prepare(resultID: result.resultID,

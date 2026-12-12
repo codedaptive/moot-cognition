@@ -26,7 +26,7 @@
 // G4: the drawer is ingested with `sourceID = drawer.id` so BM25/vector hits
 //     hydrate back to the real Drawer row (RecallDirector hydration by drawer id).
 //
-// This file holds the intake logger and the shared intake constants. Each
+// This file holds the shared intake constants. Each
 // intake verb sits beside it in a file of its own: `WriteMode.swift`,
 // `GeniusLocusKit+captureWithMode.swift` (with its helpers
 // `+foldCapturedDrawerCentroids` and `+ingestDrawerIntoCorpus`),
@@ -39,16 +39,10 @@
 import CorpusKit
 import EideticLib
 import Foundation
-import MootProductIdentity
 import LocusKit
-import OSLog
 import SubstrateML
 
 public extension GeniusLocusKit {
-
-    internal static var intakeLog: Logger {
-        Logger(subsystem: MootProductIdentity.Logging.subsystem, category: "GeniusLocusKit")
-    }
 
     /// The canonical unclassified-content sentinel UDC code. A drawer that
     /// carries this code arrived at the capture seam without a real

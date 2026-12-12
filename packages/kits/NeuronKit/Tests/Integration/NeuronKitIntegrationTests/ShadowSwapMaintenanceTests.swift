@@ -63,7 +63,7 @@ private actor SSFakeReader: DreamingSubstrateReader {
 
 private actor SSFakeSink: DreamingProposalSink {
     func propose(_ frame: ProposeFrame, now: Date) async throws {}
-    func recordCycleDiary(_ entry: DiaryEntry) async throws {}
+    func recordCycleDiary(_ entry: DiaryEntry, now: Date) async throws {}
     func pruneRecallTraces(olderThan _: Date) async throws -> Int { 0 }
 }
 

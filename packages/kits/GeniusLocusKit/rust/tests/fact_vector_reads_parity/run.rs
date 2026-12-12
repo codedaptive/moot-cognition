@@ -93,7 +93,7 @@ pub(super) fn run(fixture: &Fixture) -> Vec<Observed> {
         let drawer = coord.capture(&h, frame, NOW).expect("capture");
         drawer_id_by_key.insert(spec.key.clone(), drawer.id.clone());
         if spec.span_indexed {
-            coord.estate_for(&h).unwrap().set_span_indexed(&drawer.id).expect("set_span_indexed");
+            coord.estate_for(&h).unwrap().set_span_indexed_at(&drawer.id, NOW).expect("set_span_indexed_at");
         }
         if !spec.rows.is_empty() {
             vector_store
@@ -185,8 +185,8 @@ pub(super) fn run(fixture: &Fixture) -> Vec<Observed> {
             })
             .collect(),
         "memories_for_fact" => coord
-            .memories_for_fact(&h, probe.fact_id.as_deref().expect("fact probe"), fixture.limit)
-            .expect("memories_for_fact")
+            .memories_for_fact_at(&h, probe.fact_id.as_deref().expect("fact probe"), fixture.limit, NOW)
+            .expect("memories_for_fact_at")
             .into_iter()
             .map(|m| Observed {
                 id: key(&m.drawer_id),
@@ -200,8 +200,8 @@ pub(super) fn run(fixture: &Fixture) -> Vec<Observed> {
             let drawer_key = probe.drawer.as_deref().expect("drawer probe");
             let drawer_id = drawer_id_by_key.get(drawer_key).cloned().expect("probe drawer key");
             coord
-                .facts_for_memory(&h, &drawer_id, fixture.limit)
-                .expect("facts_for_memory")
+                .facts_for_memory_at(&h, &drawer_id, fixture.limit, NOW)
+                .expect("facts_for_memory_at")
                 .into_iter()
                 .map(|m| Observed {
                     id: m.fact_id,
@@ -231,9 +231,9 @@ pub(super) fn run(fixture: &Fixture) -> Vec<Observed> {
             ids.push(fixture.facts[0].id.as_str());
             ids.push("fact-not-in-fixture");
             for limit in [fixture.limit, 1, 100] {
-                let batch = coord.memories_for_facts(&h, &ids, limit).expect("memories_for_facts");
+                let batch = coord.memories_for_facts_at(&h, &ids, limit, NOW).expect("memories_for_facts_at");
                 for id in &ids {
-                    let single = coord.memories_for_fact(&h, id, limit).expect("memories_for_fact");
+                    let single = coord.memories_for_fact_at(&h, id, limit, NOW).expect("memories_for_fact_at");
                     assert_eq!(batch.get(*id).cloned().unwrap_or_default(), single, "fact {id} limit {limit}");
                     assert_eq!(batch.contains_key(*id), !single.is_empty(), "fact {id} limit {limit}: absent iff empty");
                 }
@@ -241,8 +241,8 @@ pub(super) fn run(fixture: &Fixture) -> Vec<Observed> {
             }
             let probe_fact = probe.fact_id.as_deref().expect("fact probe");
             coord
-                .memories_for_facts(&h, &ids, fixture.limit)
-                .expect("memories_for_facts")
+                .memories_for_facts_at(&h, &ids, fixture.limit, NOW)
+                .expect("memories_for_facts_at")
                 .remove(probe_fact)
                 .unwrap_or_default()
                 .into_iter()

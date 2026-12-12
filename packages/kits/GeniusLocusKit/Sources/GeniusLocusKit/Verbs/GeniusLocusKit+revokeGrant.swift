@@ -1,7 +1,5 @@
 import Foundation
-import MootProductIdentity
 import IntellectusLib
-import OSLog
 import CryptoKit
 import CorpusKit
 import EngramLib
@@ -37,7 +35,7 @@ public extension GeniusLocusKit {
     func revokeGrant(
         _ handle: EstateHandle,
         grantID: UUID,
-        now: Date = Date()
+        now: Date
     ) async throws {
         _ = try estate(for: handle)
         let (store, vault) = try await ensureGrantSurface(for: handle)
@@ -47,7 +45,7 @@ public extension GeniusLocusKit {
         await vault.revoke(grantID: grantID)
         // Already revoked: the first revocation and its audit entry stand.
         guard try await store.revoke(id: grantID, at: now) else {
-            Self.verbLog.debug("revokeGrant \(grantID, privacy: .public) already revoked")
+            GLKLog.kit.debug("revokeGrant \(grantID, privacy: .public) already revoked")
             return
         }
         // Best-effort read, after the revocation is durable and the key is
@@ -72,6 +70,6 @@ public extension GeniusLocusKit {
             handle: handle,
             now: now
         )
-        Self.verbLog.debug("revokeGrant \(grantID, privacy: .public)")
+        GLKLog.kit.debug("revokeGrant \(grantID, privacy: .public)")
     }
 }

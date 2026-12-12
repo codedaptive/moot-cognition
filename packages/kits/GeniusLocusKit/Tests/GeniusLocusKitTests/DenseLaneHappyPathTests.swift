@@ -35,7 +35,7 @@ struct DenseLaneHappyPathTests {
             queryText: "dense float lane test content",
             origin: .internal
         )
-        let result = try await kit.recall(handle, request)
+        let result = try await kit.recall(handle, request, now: testSupportEstateInstant)
 
         // Dense lane ran and produced hits → no dark marker.
         #expect(result.denseLaneStatus == nil,

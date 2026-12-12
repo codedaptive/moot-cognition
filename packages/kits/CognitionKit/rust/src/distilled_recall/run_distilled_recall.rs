@@ -1,8 +1,10 @@
 //! The distilled-recall entry point without a learned scorer.
 
 use context_distill_lib::complete_content::ReferenceExpansionLimits;
-use genius_locus_kit::coordinator::{EstateCoordinator, VerbDispatchError};
+use genius_locus_kit::coordinator::EstateCoordinator;
 use genius_locus_kit::handle::EstateHandle;
+
+use crate::error::DistilledRecallError;
 
 use super::{run_distilled_recall_with_compression, DistilledRecallInput, DistilledRecallOutput};
 
@@ -17,6 +19,6 @@ pub fn run_distilled_recall(
     handle: &EstateHandle,
     now: i64,
     limits: ReferenceExpansionLimits,
-) -> Result<DistilledRecallOutput, VerbDispatchError> {
+) -> Result<DistilledRecallOutput, DistilledRecallError> {
     run_distilled_recall_with_compression(input,coord,handle,now,limits,None)
 }

@@ -11,6 +11,7 @@ import LocusKit
 import PersistenceKit
 import PersistenceKitInMemory
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 extension RecallRoomDisplayNameTests {
 
@@ -20,7 +21,7 @@ extension RecallRoomDisplayNameTests {
     func preciseRecallRoomIsDisplayName() async throws {
         let matches = try await PreciseRecall.run(
             reads: await estateReads([Self.anchor]), handle: makeTestHandle(), query: Self.query,
-            filter: .unconfirmed, limit: 10, pool: 30)
+            filter: .unconfirmed, limit: 10, pool: 30, now: Self.seedTime)
         let match = try #require(matches.first(where: { $0.id == Self.anchor.id }))
         #expect(match.room == "ledger")
     }
@@ -34,7 +35,7 @@ extension RecallRoomDisplayNameTests {
         await reads.scriptRecallAssociations { _ in [] }
         let matches = try await ConnectedRecall.run(
             reads: reads, handle: makeTestHandle(), query: Self.query, wing: Self.wing,
-            filter: .unconfirmed, limit: 10)
+            filter: .unconfirmed, limit: 10, now: Self.seedTime)
         let match = try #require(matches.first(where: { $0.id == Self.anchor.id }))
         #expect(match.room == "ledger")
         #expect(match.source == "anchor" || match.source == "both")
@@ -58,7 +59,7 @@ extension RecallRoomDisplayNameTests {
 
             let matches = try await ConnectedRecall.run(
                 kit: f.kit, handle: f.handle, query: Self.query, wing: Self.wing,
-                filter: .unconfirmed, limit: 10)
+                filter: .unconfirmed, limit: 10, now: Self.seedTime)
             let walkOnly = try #require(matches.first(where: { $0.id == target.id }))
             #expect(walkOnly.source == "walk")
             #expect(walkOnly.room == "archive")
@@ -90,7 +91,7 @@ extension RecallRoomDisplayNameTests {
 
         let matches = try await ConnectedRecall.run(
             reads: reads, handle: makeTestHandle(), query: Self.query, wing: Self.wing,
-            filter: .unconfirmed, limit: 10)
+            filter: .unconfirmed, limit: 10, now: Self.seedTime)
         let walkOnly = try #require(matches.first(where: { $0.id == Self.orphan.id }))
         #expect(walkOnly.source == "walk")
         #expect(walkOnly.room == "")

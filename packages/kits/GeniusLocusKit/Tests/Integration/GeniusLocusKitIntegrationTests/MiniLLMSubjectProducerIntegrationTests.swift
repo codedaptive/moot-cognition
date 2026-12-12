@@ -23,10 +23,10 @@ struct MiniLLMSubjectProducerIntegrationTests {
         let storage = InMemoryStorage(configuration: EstateConfiguration(
             estateID: UUID(), backend: .inMemory))
         let creds = OwnerCredentials(ownerIdentifier: "minillm-enable")
-        _ = try await LocusKit.Estate.create(storage: storage, owner: creds)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: creds, now: factOffNow)
         let handle = try await kit.open(
             storage: storage, owner: creds,
-            identityKeyStore: InMemoryEstateIdentityKeyStore())
+            identityKeyStore: InMemoryEstateIdentityKeyStore(), now: factOffNow)
         defer { Task { try? await kit.close(handle) } }
         await #expect(throws: GeniusLocusKitError.self) {
             try await kit.enableAppleSubjectRider(for: handle)

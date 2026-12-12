@@ -1,8 +1,4 @@
-import MootProductIdentity
-import OSLog
 import SynapseKit
-
-private let log = Logger(subsystem: MootProductIdentity.Logging.subsystem, category: "GeniusLocusKit")
 
 extension SpanEncodeDuty {
 
@@ -22,7 +18,7 @@ extension SpanEncodeDuty {
             return (live.map { ($0.item, $0.write.spans.count) }, 0)
         } catch {
             if !live.isEmpty {
-                log.warning("spanEncode: batch span write failed (\(error, privacy: .public)) — writing per drawer")
+                GLKLog.kit.warning("spanEncode: batch span write failed (\(error, privacy: .public)) — writing per drawer")
             }
         }
         var written: [(item: SpanDrawerItem, spans: Int)] = []
@@ -33,7 +29,7 @@ extension SpanEncodeDuty {
                 written.append((entry.item, entry.write.spans.count))
             } catch {
                 failed += 1
-                log.warning("spanEncode: drawer=\(entry.item.id, privacy: .public) error: \(error, privacy: .public)")
+                GLKLog.kit.warning("spanEncode: drawer=\(entry.item.id, privacy: .public) error: \(error, privacy: .public)")
             }
         }
         return (written, failed)

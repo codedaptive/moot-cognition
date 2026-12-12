@@ -24,9 +24,9 @@ fn a_peers_erase_of_an_ever_accepted_drawer_is_refused_and_counted() {
     let mut sequence = 0;
     for table in ["nodes", "drawers"] { send(&mut a, &mut b, table, &mut sequence); }
     // This device accepts the drawer, then contests it: bit 31 and the audit trail.
-    b.coordinator.mutate(&b.handle, &source_id, MutationKind::CorrectTrust(locus_kit::adjectives::Trust::Canonical), None).unwrap();
-    b.coordinator.mutate(&b.handle, &source_id, MutationKind::Accept, None).unwrap();
-    b.coordinator.mutate(&b.handle, &source_id, MutationKind::Contest, None).unwrap();
+    b.coordinator.mutate_at(&b.handle, &source_id, MutationKind::CorrectTrust(locus_kit::adjectives::Trust::Canonical), None, NOW).unwrap();
+    b.coordinator.mutate_at(&b.handle, &source_id, MutationKind::Accept, None, NOW).unwrap();
+    b.coordinator.mutate_at(&b.handle, &source_id, MutationKind::Contest, None, NOW).unwrap();
     let content = b.store.get_drawer(&source_id).unwrap().unwrap().content;
     let key = Uuid::parse_str(&source_id).unwrap();
     // Each record carries a clock ahead of B's local writes, so only LocusKit S-3 refuses it.

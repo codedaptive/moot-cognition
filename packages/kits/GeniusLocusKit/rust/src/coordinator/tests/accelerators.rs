@@ -120,10 +120,10 @@ fn cap3_entry_limit_restricts_mining_window() {
     // Full-size limit (larger than any realistic audit log for this test):
     // must agree with mine_apriori_rules.
     let full_out = coord
-        .mine_apriori_rules_with_limit(&h, thresholds.clone(), 100_000)
+        .mine_apriori_rules_with_limit(&h, thresholds, 100_000)
         .expect("full limit must not error");
     let canonical_out = coord
-        .mine_apriori_rules(&h, thresholds.clone())
+        .mine_apriori_rules(&h, thresholds)
         .expect("canonical path must not error");
     assert_eq!(
         full_out, canonical_out,

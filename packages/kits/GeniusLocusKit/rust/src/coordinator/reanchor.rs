@@ -1,28 +1,33 @@
-//! `EstateCoordinator::reanchor`: Move a drawer's room and/or lattice anchor.
+//! `EstateCoordinator::reanchor_at`: Move a drawer's room and/or lattice anchor.
 
 use super::*;
 
 impl EstateCoordinator {
     // MARK: - reanchor
 
-    /// Move a drawer's room and/or lattice anchor. At least one of `to_room`
-    /// / `to_lattice` must be present; an empty reanchor raises
-    /// `VerbError::EmptyReanchor` at the boundary before dispatch.
+    /// Move a drawer's room and/or lattice anchor at the caller's instant
+    /// `now` (epoch milliseconds). At least one of `to_room` / `to_lattice`
+    /// must be present; an empty reanchor raises `VerbError::EmptyReanchor`
+    /// at the boundary before dispatch.
     ///
     /// When this move changes room (`to_room` or `to_wing` supplied),
-    /// the incremental anomaly sweep's source room is dirtied here, before
-    /// the move, in addition to the destination room the sweep's own
-    /// audit-fold already dirties. See
+    /// the incremental anomaly sweep's source room, read before the move, is
+    /// dirtied here after it, in addition to the destination room the sweep's
+    /// own audit-fold already dirties. See
     /// `mark_anomaly_sweep_container_dirty`'s doc comment for
     /// why the fold cannot recover the source room on its own. Best-effort:
     /// a dirty-mark failure must not abort a move that already committed.
-    pub fn reanchor(
+    ///
+    /// That one instant stamps LocusKit's audit event
+    /// (`Estate::reanchor_at`), the derived-source fold and both dirty-marks.
+    pub fn reanchor_at(
         &self,
         handle: &EstateHandle,
         row_id: &str,
         to_room: Option<&str>,
         to_wing: Option<&str>,
         to_lattice: Option<LatticeAnchor>,
+        now: i64,
     ) -> Result<(), VerbDispatchError> {
         // A recall's cached fetch never outlives this write.
         self.bump_recall_generation(handle);
@@ -36,14 +41,10 @@ impl EstateCoordinator {
         let previous = estate.drawer_by_id(row_id)
             .map_err(|e| remap("reanchor", &uuid_to_str(&handle.estate_uuid), e))?;
         let moves_room = to_room.is_some() || to_wing.is_some();
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_millis() as i64)
-            .unwrap_or(0);
         // The anomaly sweep's unit is the container a drawer sits in
         // (ADR-026): the one it leaves is readable only before the move.
         let container_of = |parent: &str| -> Option<crate::brain::anomaly_flag_sweep::AnomalyContainer> {
-            let names = crate::brain::anomaly_flag_sweep::resolve_room_names(&estate, std::iter::once(parent));
+            let names = crate::brain::anomaly_flag_sweep::resolve_room_names(estate, std::iter::once(parent));
             let (wing, room) = names.get(parent)?;
             Some(crate::brain::anomaly_flag_sweep::AnomalyContainer {
                 node_id: parent.to_string(), wing: wing.clone(), room: room.clone(),
@@ -58,7 +59,7 @@ impl EstateCoordinator {
             None
         };
         estate
-            .reanchor(row_id, to_room, to_wing, to_lattice)
+            .reanchor_at(row_id, to_room, to_wing, to_lattice, now)
             .map_err(|e| remap("reanchor", &uuid_to_str(&handle.estate_uuid), e))?;
         let current = estate.drawer_by_id(row_id)
             .map_err(|e| remap("reanchor", &uuid_to_str(&handle.estate_uuid), e))?;

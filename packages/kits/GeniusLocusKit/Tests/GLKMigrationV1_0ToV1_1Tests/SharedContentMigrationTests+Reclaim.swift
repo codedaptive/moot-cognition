@@ -43,7 +43,7 @@ extension SharedContentMigrationTests {
         let freshHandle = try await freshKit.open(
             storage: freshStorage,
             owner: OwnerCredentials(ownerIdentifier: "scm-owner"),
-            identityKeyStore: InMemoryEstateIdentityKeyStore()
+            identityKeyStore: InMemoryEstateIdentityKeyStore(), now: now
         )
         let report = try await freshKit.completeSharedContentReclaim(
             handle: freshHandle, now: now)

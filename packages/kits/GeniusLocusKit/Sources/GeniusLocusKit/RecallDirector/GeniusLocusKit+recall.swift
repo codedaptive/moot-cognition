@@ -1,10 +1,8 @@
-// Over 150 lines: recall(_:_:) is one function; splitting its body would be a logic change.
+// Over 150 lines: recall(_:_:now:) is one function; splitting its body would be a logic change.
 import CorpusKit
 import CorpusKitWholeRecordDense
 import EngramLib
 import Foundation
-import MootProductIdentity
-import OSLog
 import LocusKit
 import SubstrateML
 import SynapseKit
@@ -29,21 +27,25 @@ public extension GeniusLocusKit {
     /// - Parameters:
     ///   - handle: The estate to recall from. Must be open in this kit.
     ///   - request: The fully-specified recall request.
+    ///   - now: The caller's instant (GENIUSLOCUSKIT_SPEC I-8). The idle
+    ///     cross-encoder release, the lanes, the trace rows' `recalledAt` and
+    ///     the dreaming enqueue all run at it.
     /// - Returns: A `GLKRecallResult` with hits ordered as the active lane produced them.
     /// - Throws: `GeniusLocusKitError.estateNotOpen` if `handle` is stale.
-    func recall(_ handle: EstateHandle, _ request: GLKRecallRequest) async throws -> GLKRecallResult {
+    func recall(
+        _ handle: EstateHandle, _ request: GLKRecallRequest, now: Date
+    ) async throws -> GLKRecallResult {
         // Gate quiesced/draining estates before any plan work. The requireMounted
         // check is the same gate wired to the write verbs in Verbs/ — recall
         // is included here because AriaMcpKit can call this method directly with a
         // GLKRecallRequest, bypassing the RecallFrame overload in GeniusLocusKit+recallVerb.swift.
         try requireMounted(handle, verb: "recall")
-        // The call's one wall-clock instant (the verb boundary is the
-        // sanctioned Date() site): the fetch cache's window and the trace
-        // rows read it.
-        let callNow = Date()
+        // The call's one instant is the caller's `now` (GENIUSLOCUSKIT_SPEC
+        // I-8): the fetch cache's window, the trace rows, the lanes' metric
+        // stamps and LocusKit's recall all read it.
         // Give back a cross encoder that has sat idle past the idle time
         // before this recall (the lifecycle reads no clock of its own).
-        releaseIdleCrossEncoders(now: callNow)
+        releaseIdleCrossEncoders(now: now)
         // Resolve the estate up front. A stale handle surfaces here as
         // estateNotOpen before any plan work.
         let estate = try estate(for: handle)
@@ -76,7 +78,7 @@ public extension GeniusLocusKit {
             frontierK: frontierK,
             weights: .uniform
         )
-        Self.recallLog.debug(
+        GLKLog.kit.debug(
             "RecallDirector: mode=\(request.mode.rawValue, privacy: .public) limit=\(request.limit, privacy: .public) frontierK=\(frontierK, privacy: .public)"
         )
 
@@ -130,20 +132,20 @@ public extension GeniusLocusKit {
         switch request.mode {
         case .locusOnly:
             laneResult = try await recallLocusOnly(
-                estate: estate, request: laneRequest, plan: plan, handle: handle)
+                estate: estate, request: laneRequest, plan: plan, handle: handle, now: now)
 
         case .corpusOnly:
             laneResult = try await recallCorpusOnly(
-                estate: estate, request: laneRequest, plan: plan, handle: handle)
+                estate: estate, request: laneRequest, plan: plan, handle: handle, now: now)
 
         case .hybrid:
             laneResult = try await recallHybrid(
-                estate: estate, request: laneRequest, plan: plan, handle: handle)
+                estate: estate, request: laneRequest, plan: plan, handle: handle, now: now)
 
         case .unionBest:
             laneResult = try await recallUnionBest(
                 estate: estate, request: laneRequest, plan: plan, handle: handle,
-                crossLimits: crossEncoderLimits, recallSettings: recallSettings, now: callNow)
+                crossLimits: crossEncoderLimits, recallSettings: recallSettings, now: now)
 
         case .nodeTreeNative:
             // The nodeTreeNative mode injects host-tree topology edges into the
@@ -159,7 +161,7 @@ public extension GeniusLocusKit {
             // nodeTreeNative routes to locusOnly; no corpus/vector stages are
             // attempted, so its only degradations are the locusOnly drain's.
             laneResult = try await recallLocusOnly(
-                estate: estate, request: laneRequest, plan: plan, handle: handle)
+                estate: estate, request: laneRequest, plan: plan, handle: handle, now: now)
         }
 
         // §11.18 anomalous-flag admission gate — applied BEFORE scoring writes
@@ -230,7 +232,7 @@ public extension GeniusLocusKit {
         // The dreaming enqueue also requires ≥ 2 distinct surfaced drawer ids;
         // one drawer makes no co-recall pair for the REM-ALPHA drainer.
         // `enqueueDreamingItem` catches and logs enqueue failures internally.
-        // Both writes use the call's verb-boundary instant, `callNow`.
+        // Both writes use the caller's instant, `now`.
         var finalResult = result
         // Inject the fired route key so callers can see which route, if any,
         // transformed this request. nil when no route fired (the common case).
@@ -238,10 +240,6 @@ public extension GeniusLocusKit {
             finalResult = finalResult.replacing(route: key)
         }
         if request.origin == .external, !matrixFrozenHandles.contains(handle) {
-            // One wall-clock instant for the trace rows and the dreaming
-            // enqueue alike: the call's.
-            let now = callNow
-
             // Reward-cycle trace write: covers the hits the caller receives,
             // with door/composition/laneRanks attribution. traceLimit caps the
             // write to the caller's limit when a recipe passes a coarse pool.
@@ -263,9 +261,9 @@ public extension GeniusLocusKit {
                         laneRanks: RecallTraceItem.packLaneRanks(finalResult.laneRanks[hit.id] ?? [:]))
                 }
                 do {
-                    try await estate.insertRecallTraces(Array(items))
+                    try await estate.insertRecallTraces(Array(items), now: now)
                 } catch {
-                    Self.recallLog.error(
+                    GLKLog.kit.error(
                         "RecallDirector: reward-cycle trace write failed: \(error, privacy: .public)")
                     finalResult = finalResult.replacing(
                         degradedStages: finalResult.degradedStages + ["recall.trace_write_failed"])

@@ -28,7 +28,7 @@ impl StatsSink for Metrics {
         if let StatSample::Metric { name, .. } = sample {
             if name == "neuronkit.dream.auto_reindex" {
                 // Prime after ALPHA's audit writes and before the retrain starts.
-                assert_eq!(self.1.lock().unwrap().duty_debt(&self.2, KIND).unwrap(), 1);
+                assert_eq!(self.1.lock().unwrap().duty_debt_at(&self.2, KIND, NOW).unwrap(), 1);
             }
             self.0.lock().unwrap().push(name);
         }

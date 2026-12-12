@@ -150,7 +150,8 @@ extension FactVectorLifecycleTests {
 
         try await kit.close(handle)
         let reopened = try await kit.open(
-            storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore())
+            storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore(),
+            now: Self.now)
         #expect(reopened == handle, "precondition: handles are equal across reopens")
 
         await gate.open()
@@ -160,7 +161,7 @@ extension FactVectorLifecycleTests {
         // after the row write and before the bit 14 write. Without it the
         // write through the estate resolved on entry lands in the storage
         // the reopened estate reads, and the fact reads paid there.
-        let fact = try #require(try await kit.ensureKGStore(for: reopened).getKGFact(id: "fact-row-held"))
+        let fact = try #require(try await kit.ensureKGStore(for: reopened, now: Self.now).getKGFact(id: "fact-row-held"))
         #expect(fact.isFactVectorsIndexed == false, "no bit 14 set after the close")
         #expect(try await kit.estate(for: reopened).countFactVectorDebt() == 1,
                 "the fact still owes on the reopened estate")
@@ -183,7 +184,7 @@ extension FactVectorLifecycleTests {
                 estateName: "Fact Vector Reopen Estate", kind: .glk,
                 zoomWindowLow: 1, zoomWindowHigh: 10,
                 frameworkProfile: "KnowledgeWork", syncMode: .none),
-            embeddingModels: [.deterministic])
+            embeddingModels: [.deterministic], now: Self.now)
         let store = try #require(await kit.vectorStores[handle])
         // Filed before any encoder is registered: owed.
         try await file(kit, handle, "fact-bit-held")
@@ -199,13 +200,14 @@ extension FactVectorLifecycleTests {
 
         try await kit.close(handle)
         let reopened = try await kit.open(
-            storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore())
+            storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore(),
+            now: Self.now)
         #expect(reopened == handle, "precondition: handles are equal across reopens")
         // The encoder lane the reopened estate's deletes walk.
         await kit.registerSpanEncoder(StubEncoder(), for: reopened)
         // Retired on the reopened estate through DrawerStore, which cannot
         // reach the vector store and sets bit 14: a holder for the sweep.
-        let kgStore = try await kit.ensureKGStore(for: reopened)
+        let kgStore = try await kit.ensureKGStore(for: reopened, now: Self.now)
         try await kgStore.withdrawKGFact(id: "fact-bit-held", changedBy: "test", now: Self.now)
         #expect(try #require(try await kgStore.getKGFact(id: "fact-bit-held")).isFactVectorsIndexed,
                 "precondition: the retire made the fact a holder")

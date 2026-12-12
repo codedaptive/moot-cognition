@@ -2,49 +2,34 @@
 //
 // Conformance tests for DreamingDaemon's HNSW graph maintenance duties.
 //
-// Three cadences carry HNSW duties; OMEGA does not:
+// BETA calls the HNSW maintenance seam. ALPHA's reindex and THETA's retrain
+// publish through publishShadowRegistry; CorpusKit then rebuilds the HNSW index
+// for each trainable model in its post-publish loop.
 //
-//   HM-1: ALPHA — vocabulary drift triggers a corpus shadow swap (probe.reindex).
-//          The swap publishes a coherent new-generation HNSW graph atomically
-//          inside publishShadowGeneration. The no-clear guarantee is compile-time:
-//          HNSWGraphMaintenance has no clear method (D-7).
-//          Requires two pump() calls: the first establishes the vocab baseline;
-//          the second crosses the growth trigger and fires the shadow swap.
-//
-//   HM-2: THETA (consolidation path) — rebuildFloatIndex fires once.
-//   HM-3: THETA (early-return / no-data path) — rebuildFloatIndex also fires.
-//
+//   HM-1: ALPHA — vocabulary drift triggers probe.reindex after a baseline pump.
+//   HM-2: THETA consolidation makes no seam call and reports no rebuild metric.
+//   HM-3: THETA no-data path makes no seam call and reports no rebuild metric.
 //   HM-4: BETA — compactFloatIndexTombstones fires once.
-//
 //   HM-5: nil maintenance, THETA — cycle completes without crash; no calls.
-//   HM-6: nil maintenance, BETA  — cycle completes without crash; no calls.
+//   HM-6: nil maintenance, BETA — cycle completes without crash; no calls.
+//   HM-8: BETA maintenance throws → non-fatal; cycle returns nil normally.
+//   HM-9: OMEGA does not call the HNSW maintenance seam.
 //
-//   HM-7: THETA maintenance throws → non-fatal; cycle result is still returned.
-//   HM-8: BETA  maintenance throws → non-fatal; cycle returns nil normally.
-//
-//   HM-9: OMEGA cycle with wired maintenance → compact is NOT called.
-//          OMEGA has no HNSW duty (it retires dreamed tunnels, not graph nodes).
-//
-// All substrate interaction uses in-memory seam fakes. The clock is always
-// injected; no wall-clock reads inside cycle code. ALPHA and wired THETA/BETA
-// duties report Intellectus metrics, so those tests hold the shared lock.
-// Nil-seam THETA/BETA and OMEGA tests emit nothing and remain lock-free.
+// Substrate interaction uses in-memory seam fakes. HM-2 and HM-3 hold the
+// exclusive Intellectus lock because they inspect captured metrics. Emitting
+// ALPHA and BETA tests hold the shared lock; non-emitting tests remain lock-free.
 
 import Testing
 import Foundation
+import IntellectusLib
 import GeniusLocusKit
 @testable import NeuronKit
 
 // MARK: - Fake HNSWGraphMaintenance
 
-/// Recording fake. Tracks calls to the three maintenance methods.
-///
-/// `clearFloatIndex` is absent: `HNSWGraphMaintenance` has no clear method (D-7),
-/// so the no-clear guarantee for the ALPHA cadence is compile-time.
+/// Recording fake. Tracks calls to the two maintenance methods.
+/// `HNSWGraphMaintenance` has no clear method.
 private actor FakeHNSWMaintenance: HNSWGraphMaintenance {
-
-    /// Timestamps passed to `rebuildFloatIndex(now:)`, in call order.
-    private(set) var rebuildCalls: [Date] = []
 
     /// Timestamps passed to `compactFloatIndexTombstones(now:)`, in call order.
     private(set) var compactCalls: [Date] = []
@@ -59,11 +44,6 @@ private actor FakeHNSWMaintenance: HNSWGraphMaintenance {
         self.shouldThrow = shouldThrow
     }
 
-    func rebuildFloatIndex(now: Date) async throws {
-        if shouldThrow { throw FakeMaintenanceError() }
-        rebuildCalls.append(now)
-    }
-
     func compactFloatIndexTombstones(now: Date) async throws {
         if shouldThrow { throw FakeMaintenanceError() }
         compactCalls.append(now)
@@ -74,12 +54,28 @@ private actor FakeHNSWMaintenance: HNSWGraphMaintenance {
         reclaimCalls.append(now)
     }
 
-    var rebuildCount: Int { rebuildCalls.count }
     var compactCount: Int { compactCalls.count }
     var reclaimCount: Int { reclaimCalls.count }
 }
 
 private struct FakeMaintenanceError: Error {}
+
+/// Intellectus delivers samples synchronously, so captured names use a lock.
+private final class HNSWMetricCaptureSink: StatsSink, @unchecked Sendable {
+    private let lock = NSLock()
+    private var names: [String] = []
+
+    func receive(_ sample: StatSample) {
+        guard case let .metric(name, _, _, _) = sample else { return }
+        lock.lock(); defer { lock.unlock() }
+        names.append(name)
+    }
+
+    func count(of name: String) -> Int {
+        lock.lock(); defer { lock.unlock() }
+        return names.filter { $0 == name }.count
+    }
+}
 
 // MARK: - Fake CorpusGrowthProbe
 
@@ -134,7 +130,7 @@ private actor HNSWFakeReader: DreamingSubstrateReader {
 private actor HNSWFakeSink: DreamingProposalSink {
     private(set) var proposals: [ProposeFrame] = []
     func propose(_ frame: ProposeFrame, now: Date) async throws { proposals.append(frame) }
-    func recordCycleDiary(_ entry: DiaryEntry) async throws {}
+    func recordCycleDiary(_ entry: DiaryEntry, now: Date) async throws {}
     func pruneRecallTraces(olderThan _: Date) async throws -> Int { 0 }
 }
 
@@ -207,10 +203,10 @@ struct HNSWDreamingTests {
     ///     Default trigger = max(25, floor(100 × 0.10)) = 25.
     ///     100 ≥ 25 → probe.reindex fires (shadow swap).
     ///
-    /// The no-clear guarantee is compile-time (HNSWGraphMaintenance has no clear
-    /// method, D-7). publishShadowGeneration ships the new-generation HNSW graph
-    /// atomically inside the swap.
-    @Test("HM-1: ALPHA shadow swap fires (no-clear guarantee is compile-time since D-7)")
+    /// The maintenance seam has no clear method. ALPHA's probe.reindex publishes
+    /// through publishShadowRegistry, after which CorpusKit rebuilds the HNSW
+    /// index for each trainable model.
+    @Test("HM-1: ALPHA shadow swap fires (no-clear guarantee is compile-time)")
     func hm1_alphaShadowSwapFires() async throws {
         try await withSharedIntellectusLock {
             let hnsw = FakeHNSWMaintenance()
@@ -230,43 +226,58 @@ struct HNSWDreamingTests {
             let reindexAfterSecond = await probe.reindexCount
             #expect(reindexAfterSecond == 1,
                 "probe.reindex (shadow swap) must fire exactly once after vocab drift crosses trigger")
-            // The no-clear guarantee is compile-time (D-7): the seam has no clear method.
+            // The no-clear guarantee is compile-time: the seam has no clear method.
         }
     }
 
-    // ── HM-2: THETA consolidation path → rebuild fires ─────────────────────
+    // ── HM-2: THETA consolidation path makes no HNSW seam call ──────────────
 
-    @Test("HM-2: rebuildFloatIndex fires once on the THETA consolidation path")
-    func hm2_thetaRebuildFiresConsolidationPath() async throws {
-        try await withSharedIntellectusLock {
+    @Test("HM-2: THETA consolidation path makes no HNSW seam call and reports no hnsw_rebuild metric")
+    func hm2_thetaConsolidationPathMakesNoSeamCall() async throws {
+        try await withIntellectusLock {
+            let capture = HNSWMetricCaptureSink()
+            Intellectus.install(sink: capture)
+            Intellectus.setEnabled(true)
+            defer {
+                Intellectus.setEnabled(false)
+                Intellectus.install(sink: NoOpSink.shared)
+            }
             let hnsw = FakeHNSWMaintenance()
             let daemon = makeThetaDaemon(hnsw: hnsw, traces: twoUsedTraces())
             let now = Date(timeIntervalSinceReferenceDate: 2_000_000)
 
-            _ = try await daemon.runThetaCycle(now: now)
-
-            let count = await hnsw.rebuildCount
-            #expect(count == 1, "rebuildFloatIndex must fire exactly once per THETA cycle")
+            let result = try await daemon.runThetaCycle(now: now)
+            #expect(result != nil)
+            #expect(await hnsw.compactCount == 0)
+            #expect(await hnsw.reclaimCount == 0)
+            #expect(capture.count(of: "neuronkit.dream.hnsw_rebuild") == 0)
+            #expect(capture.count(of: "neuronkit.dream.hnsw_rebuild_error") == 0)
         }
     }
 
-    // ── HM-3: THETA early-return path → rebuild also fires ─────────────────
+    // ── HM-3: THETA no-data path makes no HNSW seam call ─────────────────────
 
-    /// Even when THETA returns early (fewer than 2 used drawers → no consolidation),
-    /// fireThetaHNSWRebuild is called at BOTH exit paths of runThetaCycle.
-    @Test("HM-3: rebuildFloatIndex fires once on the THETA early-return (no-data) path")
-    func hm3_thetaRebuildFiresEarlyReturnPath() async throws {
-        try await withSharedIntellectusLock {
+    @Test("HM-3: THETA no-data path makes no HNSW seam call and reports no hnsw_rebuild metric")
+    func hm3_thetaNoDataPathMakesNoSeamCall() async throws {
+        try await withIntellectusLock {
+            let capture = HNSWMetricCaptureSink()
+            Intellectus.install(sink: capture)
+            Intellectus.setEnabled(true)
+            defer {
+                Intellectus.setEnabled(false)
+                Intellectus.install(sink: NoOpSink.shared)
+            }
             let hnsw = FakeHNSWMaintenance()
             // Empty traces → usedSet.count < 2 → early return.
             let daemon = makeThetaDaemon(hnsw: hnsw, traces: [])
             let now = Date(timeIntervalSinceReferenceDate: 3_000_000)
 
             let result = try await daemon.runThetaCycle(now: now)
-            #expect(result == nil, "no-data THETA path must return nil")
-
-            let count = await hnsw.rebuildCount
-            #expect(count == 1, "rebuildFloatIndex must fire even on the early-return path")
+            #expect(result == nil)
+            #expect(await hnsw.compactCount == 0)
+            #expect(await hnsw.reclaimCount == 0)
+            #expect(capture.count(of: "neuronkit.dream.hnsw_rebuild") == 0)
+            #expect(capture.count(of: "neuronkit.dream.hnsw_rebuild_error") == 0)
         }
     }
 
@@ -310,25 +321,6 @@ struct HNSWDreamingTests {
         // Must complete without throwing. No assertions on a nil maintenance.
     }
 
-    // ── HM-7: THETA maintenance throws → non-fatal ──────────────────────────
-
-    @Test("HM-7: THETA maintenance error is non-fatal — cycle result is returned")
-    func hm7_thetaMaintenanceFailureNonFatal() async throws {
-        try await withSharedIntellectusLock {
-            let hnsw = FakeHNSWMaintenance(shouldThrow: true)
-            let daemon = makeThetaDaemon(hnsw: hnsw, traces: twoUsedTraces())
-            let now = Date(timeIntervalSinceReferenceDate: 7_000_000)
-
-            // Must not propagate the maintenance error.
-            let result = try await daemon.runThetaCycle(now: now)
-            #expect(result != nil, "THETA must return a cycle report even when maintenance throws")
-
-            // The throwing fake records nothing.
-            let count = await hnsw.rebuildCount
-            #expect(count == 0, "throwing maintenance records no successful rebuild calls")
-        }
-    }
-
     // ── HM-8: BETA maintenance throws → non-fatal ───────────────────────────
 
     @Test("HM-8: BETA maintenance error is non-fatal — nil returned normally")
@@ -351,7 +343,7 @@ struct HNSWDreamingTests {
     // ── HM-9: OMEGA has no HNSW duty ─────────────────────────────────────────
 
     /// OMEGA retires dreamed tunnels. No HNSW graph maintenance fires.
-    /// Verify that none of the three seam methods are invoked.
+    /// Verify that neither seam method is invoked.
     @Test("HM-9: OMEGA cycle does not invoke any HNSWGraphMaintenance method")
     func hm9_omegaHasNoHNSWDuty() async throws {
         let hnsw = FakeHNSWMaintenance()
@@ -360,10 +352,8 @@ struct HNSWDreamingTests {
 
         _ = try await daemon.runOmegaCycle(now: now)
 
-        let rebuilds = await hnsw.rebuildCount
         let compacts = await hnsw.compactCount
         let reclaims = await hnsw.reclaimCount
-        #expect(rebuilds == 0, "OMEGA must not call rebuildFloatIndex")
         #expect(compacts == 0, "OMEGA must not call compactFloatIndexTombstones")
         #expect(reclaims == 0, "OMEGA must not call reclaimSupersededGenerations")
     }
@@ -389,7 +379,7 @@ struct HNSWDreamingTests {
 
             let reindexCount = await probe.reindexCount
             #expect(reindexCount == 0, "probe.reindex must NOT fire when delta is below the trigger")
-            // The no-clear guarantee is compile-time (D-7).
+            // The no-clear guarantee is compile-time.
         }
     }
 
@@ -452,8 +442,8 @@ struct HNSWDreamingTests {
 
     /// After the drift gate fires and the shadow swap completes (probe.reindex),
     /// probe.reindex must have fired exactly once. The no-clear guarantee is
-    /// compile-time (D-7): the seam has no clear method, so nothing can call one.
-    @Test("n6: ALPHA drift-gate fires shadow swap; no-clear guarantee is compile-time (D-7)")
+    /// compile-time: the seam has no clear method, so nothing can call one.
+    @Test("n6: ALPHA drift-gate fires shadow swap; no-clear guarantee is compile-time")
     func n6_alphaSwapDoesNotCallClear() async throws {
         try await withSharedIntellectusLock {
             let hnsw = FakeHNSWMaintenance()

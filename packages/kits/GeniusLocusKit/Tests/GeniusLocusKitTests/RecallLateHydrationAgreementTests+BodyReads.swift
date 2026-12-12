@@ -29,7 +29,7 @@ extension RecallLateHydrationAgreementTests {
             label: "graph-lane-link", addedBy: "graph-lane-tests",
             sourceDrawerId: a.id, targetDrawerId: b.id, kind: .references), now: Self.t0.addingTimeInterval(2))
         let result = try await kit.recall(handle, request(
-            mode: .unionBest, scoring: .matrixAware, level: .structured, limit: 20, query: "locus-hit-A"))
+            mode: .unionBest, scoring: .matrixAware, level: .structured, limit: 20, query: "locus-hit-A"), now: Self.t0.addingTimeInterval(3_600))
         let hits = labelled(result, [a.id, b.id])
         #expect(hits.map(\.0) == ["d1", "d0"])
         #expect(hits.map(\.1) == [true, true], "a .structured unionBest recall returns the selected rows' bodies")
@@ -61,7 +61,7 @@ extension RecallLateHydrationAgreementTests {
         for mode in [GLKRecallMode.corpusOnly, .hybrid] {
             for level in [HydrationLevel.structured, .bitmapOnly] {
                 let result = try await kit.recall(handle, request(
-                    mode: mode, scoring: .raw, level: level, limit: 10, query: "ledger reconciled clerk"))
+                    mode: mode, scoring: .raw, level: level, limit: 10, query: "ledger reconciled clerk"), now: Self.t0.addingTimeInterval(3_600))
                 let hits = labelled(result, ids)
                 #expect(hits.map(\.0) == ["d0", "d108", "d144", "d180", "d36", "d72", "d100", "d136", "d172", "d28"],
                         "\(mode) \(level): two BM25 ties (486, 465), each ordered by body text")
@@ -103,14 +103,14 @@ extension RecallLateHydrationAgreementTests {
         // and rows remain, so the determinate prefix above the tie group is
         // returned and `tie.nonDeterminate` recorded (SPEC 1.50.0).
         let bitmapOnly = try await kit.recall(handle, request(
-            mode: .unionBest, scoring: .matrixAware, level: .bitmapOnly, limit: 10, query: "queryword"))
+            mode: .unionBest, scoring: .matrixAware, level: .bitmapOnly, limit: 10, query: "queryword"), now: Self.t0.addingTimeInterval(3_600))
         let bitmapHits = labelled(bitmapOnly, ids)
         #expect(bitmapHits.map(\.0) == ["d0", "d1", "d2", "d3", "d4", "d5", "d6"] + (10...27).map { "d\($0)" } + ["d7", "d64"])
         #expect(bitmapHits.allSatisfy { !$0.1 }, "a .bitmapOnly recall returns no bodies")
         #expect(bitmapOnly.degradedStages.contains("tie.nonDeterminate"))
         // The same question at `.full`: the MMR reads the pool's bodies.
         let full = try await kit.recall(handle, request(
-            mode: .unionBest, scoring: .matrixAware, level: .full, limit: 10, query: "queryword"))
+            mode: .unionBest, scoring: .matrixAware, level: .full, limit: 10, query: "queryword"), now: Self.t0.addingTimeInterval(3_600))
         let fullHits = labelled(full, ids)
         #expect(fullHits.map(\.0) == ["d0", "d11", "d20", "d32", "d43", "d54", "d10", "d12", "d13", "d14", "d15", "d16",
                                       "d17", "d21", "d22", "d23", "d24", "d25", "d26", "d27", "d30", "d31", "d33", "d34",

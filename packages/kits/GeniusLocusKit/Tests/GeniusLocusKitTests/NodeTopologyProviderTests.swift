@@ -50,8 +50,8 @@ func makeTestEstate() async throws -> (GeniusLocusKit, EstateHandle) {
     let config = EstateConfiguration(estateID: UUID(), backend: .inMemory)
     // Estate is auto-provisioned by GLK.open
     let storage = InMemoryStorage(configuration: config)
-    _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-    let handle = try await kit.open(storage: storage, owner: owner)
+    _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: topologyCaptureNow)
+    let handle = try await kit.open(storage: storage, owner: owner, now: topologyCaptureNow)
     _ = try await kit.capture(
         handle,
         CaptureFrame(

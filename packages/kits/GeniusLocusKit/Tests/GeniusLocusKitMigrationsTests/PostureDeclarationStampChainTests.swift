@@ -104,7 +104,7 @@ struct PostureDeclarationStampChainTests {
             params: EstateProvisionParams(
                 estateName: "PostureDeclarationFreshProvision", kind: .glk,
                 zoomWindowLow: 1, zoomWindowHigh: 10,
-                frameworkProfile: "KnowledgeWork", syncMode: .none))
+                frameworkProfile: "KnowledgeWork", syncMode: .none), now: now)
         #expect(try await EstateFormatStore(storage: storage).readIfPresent() == format1_19)
         try await kit.close(handle)
     }

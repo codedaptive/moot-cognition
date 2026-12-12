@@ -1,6 +1,6 @@
 // DreamingDaemonTests.swift
 //
-// Conformance tests for the dreaming daemon (NEURONKIT_SPEC § 3.1).
+// Conformance tests for the dreaming daemon (NEURONKIT_SPEC § 12).
 // Covers (peer-file mirror): Dreaming/DreamingDaemon.swift,
 // Dreaming/DreamingDecision.swift, Dreaming/DreamingPolicy.swift,
 // Dreaming/DreamingTriggerMode.swift, Dreaming/RewardSource.swift —
@@ -43,7 +43,7 @@ private actor RecordingSink: DreamingProposalSink {
     private(set) var diaryEntries: [DiaryEntry] = []
 
     func propose(_ frame: ProposeFrame, now: Date) async throws { proposals.append(frame) }
-    func recordCycleDiary(_ entry: DiaryEntry) async throws { diaryEntries.append(entry) }
+    func recordCycleDiary(_ entry: DiaryEntry, now: Date) async throws { diaryEntries.append(entry) }
     func pruneRecallTraces(olderThan cutoff: Date) async throws -> Int { 0 }
 
     func proposalCount() -> Int { proposals.count }

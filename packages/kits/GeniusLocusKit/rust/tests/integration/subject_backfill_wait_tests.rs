@@ -70,8 +70,9 @@ fn seed_debt(coord: &EstateCoordinator, handle: &EstateHandle, count: usize) {
     }
 }
 
-fn lane_detail(coord: &EstateCoordinator, handle: &EstateHandle) -> String {
-    coord.drain_statuses(handle).unwrap().into_iter()
+/// The subject backfill lane's detail, read at `now`.
+fn lane_detail(coord: &EstateCoordinator, handle: &EstateHandle, now: i64) -> String {
+    coord.drain_statuses_at(handle, now).unwrap().into_iter()
         .find(|lane| lane.name == DrainStatus::SUBJECT_BACKFILL_NAME)
         .expect("subject backfill lane").detail.expect("lane detail")
 }
@@ -106,15 +107,15 @@ fn the_lane_shows_the_blocked_reason_while_waiting() {
     seed_debt(&coord, &handle, 1);
     coord.register_subject_producer(&handle, Arc::new(StubProducer::new(Answer::Unavailable))).unwrap();
     assert!(coord.subject_backfill_sweep(&handle, 10, NOW).is_err());
-    assert_eq!(lane_detail(&coord, &handle), "pipeline: stub-v1, refused: 0; blocked reason: rate limited");
+    assert_eq!(lane_detail(&coord, &handle, NOW), "pipeline: stub-v1, refused: 0; blocked reason: rate limited");
 
     let producer = Arc::new(StubProducer::new(Answer::Success));
     coord.register_subject_producer(&handle, producer.clone()).unwrap();
-    assert_eq!(lane_detail(&coord, &handle), "pipeline: stub-v1, refused: 0; blocked reason: rate limited");
+    assert_eq!(lane_detail(&coord, &handle, NOW), "pipeline: stub-v1, refused: 0; blocked reason: rate limited");
     let report = coord.subject_backfill_sweep(&handle, 10, NOW + 300_000).unwrap();
     assert_eq!(report.written, 1);
     assert_eq!(producer.calls(), 1);
-    assert_eq!(lane_detail(&coord, &handle), "pipeline: stub-v1, refused: 0");
+    assert_eq!(lane_detail(&coord, &handle, NOW + 300_000), "pipeline: stub-v1, refused: 0");
 }
 
 #[test]
@@ -130,12 +131,12 @@ fn a_sweep_past_the_wait_clears_the_blocked_reason_even_with_no_debt() {
     estate.set_subject_representation(&drawer.id, "A manually supplied subject.", "manual-v1", NOW + 1).unwrap();
     let waiting = coord.subject_backfill_sweep(&handle, 10, NOW + 299_000).unwrap();
     assert_eq!(waiting.remaining_debt, 0);
-    assert_eq!(lane_detail(&coord, &handle), "pipeline: stub-v1, refused: 0; blocked reason: rate limited");
+    assert_eq!(lane_detail(&coord, &handle, NOW + 299_000), "pipeline: stub-v1, refused: 0; blocked reason: rate limited");
 
     let report = coord.subject_backfill_sweep(&handle, 10, NOW + 300_000).unwrap();
     assert_eq!((report.written, report.refused, report.skipped_inadmissible, report.remaining_debt), (0, 0, 0, 0));
     assert_eq!(producer.calls(), 1);
-    assert_eq!(lane_detail(&coord, &handle), "pipeline: stub-v1, refused: 0");
+    assert_eq!(lane_detail(&coord, &handle, NOW + 300_000), "pipeline: stub-v1, refused: 0");
 }
 
 #[test]
@@ -172,5 +173,5 @@ fn a_wait_does_not_survive_close_and_reopen() {
     let report = coord.subject_backfill_sweep(&reopened, 10, NOW + 1).unwrap();
     assert_eq!((report.written, report.remaining_debt), (1, 0));
     assert_eq!(producer.calls(), 1);
-    assert_eq!(lane_detail(&coord, &reopened), "pipeline: stub-v1, refused: 0");
+    assert_eq!(lane_detail(&coord, &reopened, NOW + 1), "pipeline: stub-v1, refused: 0");
 }

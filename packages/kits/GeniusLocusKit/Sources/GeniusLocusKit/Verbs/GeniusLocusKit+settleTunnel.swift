@@ -23,7 +23,7 @@ public extension GeniusLocusKit {
         accept: Bool,
         changedBy: String,
         reason: String? = nil,
-        now: Date = Date()
+        now: Date
     ) async throws {
         try requireMounted(handle, verb: "settleTunnel")
         let estate = try estate(for: handle)

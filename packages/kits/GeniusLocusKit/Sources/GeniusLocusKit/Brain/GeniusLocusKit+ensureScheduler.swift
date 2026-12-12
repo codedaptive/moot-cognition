@@ -40,8 +40,14 @@ public extension GeniusLocusKit {
     ///
     /// - Throws: If the SQLite queue sibling cannot be derived, opened, or its schema
     ///   opened, or if the transient in-memory queue's schema cannot be opened.
+    ///   `estateNotOpen` for a handle not in the registry (closed, never
+    ///   opened on this kit, or mid-close), before any queue is opened; and
+    ///   when a close, or a close and reopen, lands while the queue's schema
+    ///   is being opened: that queue is closed and the scheduler not cached.
     internal func ensureScheduler(for handle: EstateHandle) async throws -> StandingSignalScheduler {
         if let existing = schedulers[handle] { return existing }
+        _ = try estate(for: handle)
+        let openGeneration = derivedRebuildGenerations[handle] // read before any await
         // The node id used by the scheduler's HLC generator is
         // derived from the estate handle's UUID so two estates on
         // one device produce distinguishable HLC streams. Stable per
@@ -59,6 +65,7 @@ public extension GeniusLocusKit {
 
         // Frozen handles use a transient queue regardless of estate durability.
         let queue: QueueKit
+        let queueStorage: any Storage
         var signalDrainLease: DrainLease? = nil
         let cfg = storages[handle]?.configuration
 
@@ -70,6 +77,7 @@ public extension GeniusLocusKit {
             // mounts the same queue.sqlite.
             let siblingCfg = try cfg!.queueSibling(filename: "queue.sqlite")
             let qs = try SQLiteStorage(configuration: siblingCfg)
+            queueStorage = qs
             try await PersistenceKitBackend.openSchema(on: qs)
             let backend = PersistenceKitBackend(storage: qs)
             queue = QueueKit(backend: backend)
@@ -99,6 +107,7 @@ public extension GeniusLocusKit {
             let qs = InMemoryStorage(configuration: EstateConfiguration(
                 estateID: storeID,
                 backend: .inMemory))
+            queueStorage = qs
             try await PersistenceKitBackend.openSchema(on: qs)
             let backend = PersistenceKitBackend(storage: qs)
             queue = QueueKit(backend: backend)
@@ -111,6 +120,14 @@ public extension GeniusLocusKit {
             dispatcher: dispatcher,
             queue: queue,
             drainLease: signalDrainLease)
+        // The schema open was an await. A close during it dropped this
+        // estate's scheduler slot; caching now would leave a scheduler (and
+        // its queue connection) for an estate that is gone, or hand the
+        // earlier open's queue to a reopened one, so the queue is closed.
+        guard isStillOpen(handle, since: openGeneration) else {
+            await queueStorage.close()
+            throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID)
+        }
         schedulers[handle] = scheduler
         return scheduler
     }

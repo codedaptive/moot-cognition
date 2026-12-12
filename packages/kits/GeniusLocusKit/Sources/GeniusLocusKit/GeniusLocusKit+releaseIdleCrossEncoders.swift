@@ -6,8 +6,6 @@ import Foundation
 import CorpusKit
 import CorpusKitProviders
 import LocusKit
-import MootProductIdentity
-import OSLog
 
 extension GeniusLocusKit {
 
@@ -22,7 +20,7 @@ extension GeniusLocusKit {
             guard case .resident(_, let directory?, let lastUsed, let inFlight) = lane,
                   inFlight == 0, now.timeIntervalSince(lastUsed) >= idle else { continue }
             pairScorers[handle] = .idle(directory: directory)
-            Self.crossEncoderLog.notice(
+            GLKLog.kit.notice(
                 "mootx01 cross encoder: estate \(handle.estateUUID.uuidString.lowercased(), privacy: .public) released after \(Int(idle), privacy: .public) s idle; the next rerank loads it again"
             )
         }

@@ -1,5 +1,5 @@
 //! The deterministic DECISION CORE of the maintenance daemon's cycle
-//! (NEURONKIT_SPEC § 3.2 + § 3.5 steps 0-4).
+//! (NEURONKIT_SPEC § 4 I-3, § 5 B-4 and B-4a; steps 0-4).
 //!
 //! The maintenance daemon owns the async seam reads, the GLK-owned
 //! `AuditChainVerifier.verify` call, the `now`-relative age subtractions,
@@ -94,7 +94,6 @@ mod tests {
         let out = decide(&full_inputs(&forbidden, &active, &tombstoned, &refs, &seen));
 
         assert_eq!(out.emitted.len(), 4, "one proposal per scan category");
-        assert_eq!(out.forbidden_combinations, 1);
         assert_eq!(out.decay_candidates, 1);
         assert_eq!(out.tombstone_candidates, 1);
         assert_eq!(out.by_reference_drifts, 1);
@@ -118,6 +117,29 @@ mod tests {
             .unwrap();
         assert_eq!(ref_d.detail_value, Some(0.5));
         assert_eq!(ref_d.key, "byref|ref-1");
+        // The forbidden id is one discipline-violation decision keyed
+        // `discipline|<id>`; a second decide over the updated keys emits
+        // nothing and counts it suppressed (B-4).
+        assert_eq!(
+            out.emitted[0],
+            Decision {
+                key: "discipline|d-forbidden".to_string(),
+                target: "d-forbidden".to_string(),
+                category: Category::DisciplineViolation,
+                detail_value: None,
+            }
+        );
+        let no_aged: Vec<AgedRow> = vec![];
+        let no_drift: Vec<DriftRow> = vec![];
+        let second = decide(&full_inputs(
+            &forbidden,
+            &no_aged,
+            &no_aged,
+            &no_drift,
+            &out.updated_proposed_keys,
+        ));
+        assert!(second.emitted.is_empty(), "already-proposed violation suppressed");
+        assert_eq!(second.suppressed_duplicates, 1);
     }
 
     // MD-2: a tampered audit chain emits exactly the audit-integrity
@@ -249,7 +271,6 @@ mod tests {
             0,
             "clean chain, no crossers, proposes nothing"
         );
-        assert_eq!(out.forbidden_combinations, 0);
     }
 
     // MD-4: a second cycle over unchanged state proposes nothing new — all
@@ -278,7 +299,6 @@ mod tests {
         );
         assert_eq!(second.suppressed_duplicates, 4);
         // Counts still report the crossers even when all were suppressed.
-        assert_eq!(second.forbidden_combinations, 1);
         assert_eq!(second.decay_candidates, 1);
         assert_eq!(second.by_reference_drifts, 1);
     }
@@ -306,38 +326,5 @@ mod tests {
             byref.by_reference_drifts, 1,
             "inclusive >= includes the exact threshold"
         );
-    }
-
-    // MD-6: one forbidden id emits exactly one discipline-violation decision
-    // keyed `discipline|<id>`; a second decide over the updated keys emits
-    // nothing and counts it suppressed (B-4).
-    #[test]
-    fn md6_forbidden_combination_proposes_once() {
-        let forbidden = vec!["d-forbidden".to_string()];
-        let no_aged: Vec<AgedRow> = vec![];
-        let no_drift: Vec<DriftRow> = vec![];
-        let seen = BTreeSet::new();
-        let first = decide(&full_inputs(&forbidden, &no_aged, &no_aged, &no_drift, &seen));
-        assert_eq!(
-            first.emitted,
-            vec![Decision {
-                key: "discipline|d-forbidden".to_string(),
-                target: "d-forbidden".to_string(),
-                category: Category::DisciplineViolation,
-                detail_value: None,
-            }]
-        );
-        assert_eq!(first.forbidden_combinations, 1);
-
-        let second = decide(&full_inputs(
-            &forbidden,
-            &no_aged,
-            &no_aged,
-            &no_drift,
-            &first.updated_proposed_keys,
-        ));
-        assert!(second.emitted.is_empty(), "already-proposed violation suppressed");
-        assert_eq!(second.suppressed_duplicates, 1);
-        assert_eq!(second.forbidden_combinations, 1);
     }
 }

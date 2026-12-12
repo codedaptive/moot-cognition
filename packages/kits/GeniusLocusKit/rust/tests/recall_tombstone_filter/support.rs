@@ -24,8 +24,11 @@ use uuid::Uuid;
 
 use super::failing_tombstones::{TombstoneFault, provision_glk_estate_with_failing_tombstones};
 
-pub(super) const NOW: i64 = 1_700_000_000;
-pub(super) const DAY: i64 = 86_400;
+/// The suite's one instant, epoch milliseconds: the Swift twin's
+/// `Date(timeIntervalSince1970: 1_750_000_000)` (RecallTombstoneFilterTests).
+pub(super) const NOW: i64 = 1_750_000_000_000;
+/// One day in milliseconds.
+pub(super) const DAY: i64 = 86_400_000;
 
 /// A provisioned `Glk` estate (LocusKit + Corpus + the shared VectorStore) and
 /// the storage CorpusKit's index state lives on.
@@ -116,8 +119,8 @@ pub(super) fn recalled(coord: &EstateCoordinator, handle: &EstateHandle, mode: G
         .collect()
 }
 
-/// Nanosecond clock for the scheduler fire in the signal test.
-pub(super) const SIGNAL_T0_NANOS: i64 = 1_700_000_000_000_000_000;
+/// The suite's instant in nanoseconds, the scheduler's clock in the signal test.
+pub(super) const SIGNAL_T0_NANOS: i64 = NOW * 1_000_000;
 pub(super) const NANOS_PER_SEC: i64 = 1_000_000_000;
 
 /// Three drawers with `minilm-v6` vectors on the estate's shared VectorStore,

@@ -121,8 +121,8 @@ struct SignalOnlyRecallTests {
         let kit = GeniusLocusKit()
         let owner = OwnerCredentials(ownerIdentifier: "p01-contract-owner")
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: now)
+        let handle = try await kit.open(storage: storage, owner: owner, now: now)
         let calls = P01Calls()
         let corpus = try await attachedCorpus(
             kit, handle,

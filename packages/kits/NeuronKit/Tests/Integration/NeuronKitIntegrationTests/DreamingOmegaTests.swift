@@ -30,7 +30,7 @@ private actor OmegaRecordingSink: DreamingProposalSink {
     private(set) var pruneCalls: [Date] = []
 
     func propose(_ frame: ProposeFrame, now: Date) async throws { /* OMEGA emits no proposals */ }
-    func recordCycleDiary(_ entry: DiaryEntry) async throws { diaryEntries.append(entry) }
+    func recordCycleDiary(_ entry: DiaryEntry, now: Date) async throws { diaryEntries.append(entry) }
     func pruneRecallTraces(olderThan cutoff: Date) async throws -> Int {
         pruneCalls.append(cutoff)
         return 0

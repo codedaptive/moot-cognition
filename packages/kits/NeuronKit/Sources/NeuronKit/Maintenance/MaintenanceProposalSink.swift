@@ -8,11 +8,11 @@ import GeniusLocusKit
 // MARK: - Write seam
 
 /// Write surface the maintenance daemon emits through (NEURONKIT_SPEC
-/// § 3.2). This is the daemon's ONLY write path. It exposes exactly three
+/// § 4 I-1). This is the daemon's ONLY write path. It exposes exactly three
 /// operations — emit a proposal, record the cycle diary entry, and update
 /// enrichment status — and
 /// deliberately has NO remediation method (no expunge, no withdraw, no
-/// general-purpose mutate). That absence is how never-remediate (§ 3.2) is
+/// general-purpose mutate). That absence is how never-remediate (NEURONKIT_SPEC § 5 B-2) is
 /// enforced structurally: the daemon cannot remediate because nothing it
 /// can reach applies a remediation. Enrichment-status housekeeping is
 /// separate from remediation, just as dreamed-tunnel retirement is from creation.
@@ -20,7 +20,7 @@ import GeniusLocusKit
 /// `EstateMaintenanceSink` is the production adapter; it implements
 /// `propose(_:now:)` by forwarding to the estate handle's `propose` verb, or
 /// its `proposeSystemState` verb for a system-state target (the legal B-1
-/// write paths), `recordCycleDiary(_:)` by forwarding
+/// write paths), `recordCycleDiary(_:now:)` by forwarding
 /// to `addDiaryEntry`, and `updateEnrichmentStatus(_:newProvenance:now:)` by
 /// forwarding to `GeniusLocusKit.updateEnrichmentStatus(in:rowID:…)`.
 public protocol MaintenanceProposalSink: Sendable {
@@ -31,15 +31,16 @@ public protocol MaintenanceProposalSink: Sendable {
     /// change itself.
     ///
     /// Throws when the estate refuses the proposal or the write fails.
-    /// `now` is the caller-supplied timestamp: it stamps a system-state
-    /// proposal's row and its id; GeniusLocusKit stamps a drawer-target proposal.
+    /// `now` is the caller-supplied timestamp: it stamps the stored proposal
+    /// row of both kinds, and a system-state proposal's id.
     func propose(_ frame: ProposeFrame, now: Date) async throws
 
-    /// Record exactly one diary entry summarising the cycle (§ 3.2).
-    func recordCycleDiary(_ entry: DiaryEntry) async throws
+    /// Record exactly one diary entry summarising the cycle (NEURONKIT_SPEC § 5 B-4a). `now` is
+    /// the caller's cycle instant, passed to the estate's diary write.
+    func recordCycleDiary(_ entry: DiaryEntry, now: Date) async throws
 
     /// Update a drawer's provenance bitmap after a QID-pending retry
-    /// (NEURONKIT_SPEC § 3.2). The caller supplies the
+    /// (NEURONKIT_SPEC § 5 B-4a). The caller supplies the
     /// new full provenance value with the enrichment-status field
     /// (bits 36-41) set to qidCompleted on a resolved retry or qidProposed
     /// after filing an unresolved retry's enrichment proposal. Routes through

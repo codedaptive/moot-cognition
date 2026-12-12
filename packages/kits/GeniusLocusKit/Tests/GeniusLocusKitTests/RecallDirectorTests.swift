@@ -88,8 +88,8 @@ struct RecallDirectorTests {
         let owner = OwnerCredentials(ownerIdentifier: "owner-recall-director-tests")
         let config = EstateConfiguration(estateID: UUID(), backend: .inMemory)
         let storage = InMemoryStorage(configuration: config)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: directorCaptureNow)
+        let handle = try await kit.open(storage: storage, owner: owner, now: directorCaptureNow)
         let frame = CaptureFrame(
             content: content,
             channel: .typed,
@@ -117,8 +117,8 @@ struct RecallDirectorTests {
         let owner = OwnerCredentials(ownerIdentifier: "owner-rd2-corpus-tests")
         let config = EstateConfiguration(estateID: UUID(), backend: .inMemory)
         let storage = InMemoryStorage(configuration: config)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: directorCaptureNow)
+        let handle = try await kit.open(storage: storage, owner: owner, now: directorCaptureNow)
         let captureFrame = CaptureFrame(
             content: content,
             channel: .typed,
@@ -155,14 +155,5 @@ struct RecallDirectorTests {
         await kit.registerVectorStore(vectorStore, for: handle)
 
         return (kit: kit, handle: handle, drawer: drawer)
-    }
-
-    /// A recall frame that matches every newly captured row in the test estate.
-    func recallAllActive() -> RecallFrame {
-        RecallFrame(
-            filterChain: [.unconfirmed],
-            hydrationLevel: .structured,
-            ordering: .byEventTimeDesc
-        )
     }
 }

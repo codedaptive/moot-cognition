@@ -53,8 +53,8 @@ struct RecallShapeMatrixSteerTests {
         let owner = OwnerCredentials(ownerIdentifier: ownerID)
         let storage = InMemoryStorage(
             configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: Self.captureNow)
+        let handle = try await kit.open(storage: storage, owner: owner, now: Self.captureNow)
 
         let f1 = CaptureFrame(content: "matrix steer alpha content", channel: .typed,
                               room: "matrix-steer-tests", latticeAnchor: .udc("000"),
@@ -120,9 +120,9 @@ struct RecallShapeMatrixSteerTests {
         let (kit, handle, _, _) = try await openTwoDrawerEstate(owner: "graph-zero-owner")
         await kit.registerGraphCache(ConstantGraphCache(score: 0.8), for: handle)
 
-        let neutral = try await kit.recall(handle, matrixReq(shape: nil))
+        let neutral = try await kit.recall(handle, matrixReq(shape: nil), now: Self.captureNow.addingTimeInterval(3_600))
         let excluded = try await kit.recall(
-            handle, matrixReq(shape: RecallShape(laneWeights: ["graph": 0.0])))
+            handle, matrixReq(shape: RecallShape(laneWeights: ["graph": 0.0])), now: Self.captureNow.addingTimeInterval(3_600))
 
         let neutralFinals = finals(neutral)
         let changed = excluded.hits.contains { hit in
@@ -141,9 +141,9 @@ struct RecallShapeMatrixSteerTests {
         let (kit, handle, _, _) = try await openTwoDrawerEstate(owner: "pref-zero-owner")
         await kit.registerPreferenceStore(ConstantPreferenceStore(score: 0.9), for: handle)
 
-        let neutral = try await kit.recall(handle, matrixReq(shape: nil))
+        let neutral = try await kit.recall(handle, matrixReq(shape: nil), now: Self.captureNow.addingTimeInterval(3_600))
         let excluded = try await kit.recall(
-            handle, matrixReq(shape: RecallShape(laneWeights: ["preference": 0.0])))
+            handle, matrixReq(shape: RecallShape(laneWeights: ["preference": 0.0])), now: Self.captureNow.addingTimeInterval(3_600))
 
         let neutralFinals = finals(neutral)
         let changed = excluded.hits.contains { hit in
@@ -168,9 +168,9 @@ struct RecallShapeMatrixSteerTests {
         await kit.registerGraphCache(ConstantGraphCache(score: 0.8), for: handle)
 
         let excluded = try await kit.recall(
-            handle, matrixReq(shape: RecallShape(laneWeights: ["graph": 0.0])))
+            handle, matrixReq(shape: RecallShape(laneWeights: ["graph": 0.0])), now: Self.captureNow.addingTimeInterval(3_600))
         let suppressed = try await kit.recall(
-            handle, matrixReq(shape: RecallShape(laneWeights: ["graph": -1.0])))
+            handle, matrixReq(shape: RecallShape(laneWeights: ["graph": -1.0])), now: Self.captureNow.addingTimeInterval(3_600))
 
         let excludedFinals = finals(excluded)
         var sawStrictlyLower = false
@@ -199,9 +199,9 @@ struct RecallShapeMatrixSteerTests {
         let seeded = try await seedMatrixTier(kit, handle, d1: d1, d2: d2)
 
         let up = try await kit.recall(
-            handle, matrixReq(shape: RecallShape(laneWeights: ["temporal": 2.0])))
+            handle, matrixReq(shape: RecallShape(laneWeights: ["temporal": 2.0])), now: Self.captureNow.addingTimeInterval(3_600))
         let down = try await kit.recall(
-            handle, matrixReq(shape: RecallShape(laneWeights: ["temporal": 0.0])))
+            handle, matrixReq(shape: RecallShape(laneWeights: ["temporal": 0.0])), now: Self.captureNow.addingTimeInterval(3_600))
 
         #expect(!up.hits.isEmpty && !down.hits.isEmpty,
             "both temporal-steered recalls must return hits")
@@ -250,8 +250,8 @@ struct RecallShapeMatrixSteerTests {
             "graph": 1.0, "preference": 1.0
         ])
 
-        let nilResult = try await kit.recall(handle, matrixReq(shape: nil))
-        let onesResult = try await kit.recall(handle, matrixReq(shape: onesShape))
+        let nilResult = try await kit.recall(handle, matrixReq(shape: nil), now: Self.captureNow.addingTimeInterval(3_600))
+        let onesResult = try await kit.recall(handle, matrixReq(shape: onesShape), now: Self.captureNow.addingTimeInterval(3_600))
 
         #expect(nilResult.hits.map(\.id) == onesResult.hits.map(\.id),
             "all-ones shape must produce the same unionBest id order as nil shape")

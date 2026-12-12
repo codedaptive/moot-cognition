@@ -1,29 +1,23 @@
 // hnsw_graph_maintenance.rs
 //
-// Seam for DreamingDaemon's HNSW graph maintenance duties: the two
-// cadence-bound operations that keep the approximate float-lane NN index
-// aligned with the current vector corpus across THETA and BETA cycles.
+// Seam for DreamingDaemon's HNSW graph maintenance duties: the two weekly
+// BETA operations (tombstone compaction, superseded-generation reclaim)
+// that keep the approximate float-lane NN index and the vector rows tidy.
 //
 // ── Design rationale ─────────────────────────────────────────────────────
 // HNSWIndex (SynapseKit) is an approximate nearest-neighbour index for the
 // float lane (Lane D). It activates at/above a configurable threshold
-// (default 5 000 vectors per modelID partition). Two dreaming cadences
-// have maintenance duties over this graph (THETA and BETA); ALPHA manages
-// the graph through the shadow-swap publish path, not through this seam:
+// (default 5 000 vectors per modelID partition). Only BETA calls this seam.
+// ALPHA and THETA graphs are rebuilt by CorpusKit, not through this seam:
 //
-//   ALPHA (30 s) — extreme vocabulary drift triggers a corpus shadow swap
-//     (via CorpusGrowthProbe.reindex). The shadow swap calls
-//     VectorStore.publishShadowGeneration, which atomically flips the
-//     serving generation and rebuilds the HNSW graph from the new serving
-//     rows inside the same operation. The graph is coherent immediately
-//     after the swap; no separate clear or lazy rebuild is needed through
-//     this seam.
+//   ALPHA (30 s) — extreme vocabulary drift triggers a reindex (via
+//     CorpusGrowthProbe.reindex), which drains the THETA retrain path
+//     below.
 //
-//   THETA (24 h) — after the daily basis retrain the embedding space has
-//     shifted. All active HNSW graphs are rebuilt from the current float
-//     records so the graph topology matches the new vector geometry. A
-//     fresh rebuild also removes tombstone accumulation from the
-//     incremental insert path.
+//   THETA (24 h) — the daily basis retrain publishes through CorpusKit's
+//     `publish_shadow_registry_into`. CorpusKit's post-publish per-model
+//     loop then calls `vector_store.rebuild_hnsw_index(model_id)` for each
+//     trainable model. THETA calls nothing on this seam.
 //
 //   BETA (7 d) — tombstones accumulate when items are updated or deleted.
 //     BETA compaction rebuilds the live-node graph, discarding tombstoned
@@ -58,11 +52,12 @@ pub use in_memory_hnsw_graph_maintenance::InMemoryHNSWGraphMaintenance;
 /// Seam for `DreamingDaemon`'s HNSW graph maintenance duties.
 ///
 /// Injected into `DreamingDaemon`'s `_with_hnsw` method variants. The daemon
-/// calls these methods at the THETA and BETA REM cadences to keep the
-/// approximate float-lane nearest-neighbour graph aligned with the current
-/// vector corpus. The ALPHA cadence maintains the graph through
-/// `VectorStore.publishShadowGeneration` (shadow swap), which does not go
-/// through this seam. Tests supply `InMemoryHNSWGraphMaintenance`.
+/// calls `compact_float_index_tombstones` and `reclaim_superseded_generations`
+/// at the BETA REM cadence. ALPHA and THETA call nothing on this seam: their
+/// retrain publishes through CorpusKit's `publish_shadow_registry_into`, and
+/// CorpusKit's post-publish per-model loop calls
+/// `vector_store.rebuild_hnsw_index(model_id)` for each trainable model.
+/// Tests supply `InMemoryHNSWGraphMaintenance`.
 ///
 /// All methods are synchronous: the Rust daemon has no async runtime.
 ///
@@ -70,21 +65,12 @@ pub use in_memory_hnsw_graph_maintenance::InMemoryHNSWGraphMaintenance;
 /// continues on failure (non-fatal, performance-degrading only) and emits
 /// an Intellectus counter for operator visibility.
 ///
-/// `rebuild_float_index` and `compact_float_index_tombstones` apply only to the
-/// float-index lane. For the whole-record float lane, the seam carries only the
-/// generation reclaim. The ALPHA clear duty is handled atomically inside
-/// `publishShadowGeneration`, so the trait has no clear method. No production
-/// caller currently uses this seam.
+/// Both duties run in every BETA cycle when a handle is wired; the daemon gates
+/// neither on a lane.
+/// The trait has no clear method: no cadence clears a graph. The production
+/// caller is `AutonomicGovernor`, which passes its host-injected
+/// `Box<dyn HNSWGraphMaintenance + Send>` handle to `run_beta_cycle_with_hnsw`.
 pub trait HNSWGraphMaintenance {
-    /// Rebuild all active HNSW graphs from current float records (THETA duty).
-    ///
-    /// Called after the daily basis retrain fires. Fetches current float32 rows
-    /// from the `vectors` table and re-inserts them into fresh HNSWIndex
-    /// instances, so graph topology matches the new embedding geometry.
-    ///
-    /// `now_epoch_secs` is the caller-injected cycle timestamp.
-    fn rebuild_float_index(&mut self, now_epoch_secs: f64) -> bool;
-
     /// Compact HNSW tombstones across all active graph partitions (BETA duty).
     ///
     /// Called weekly. Each active HNSWIndex rebuilds from its live nodes,

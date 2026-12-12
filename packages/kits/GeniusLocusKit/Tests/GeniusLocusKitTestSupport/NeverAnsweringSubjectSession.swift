@@ -1,5 +1,5 @@
 #if canImport(FoundationModels)
-@testable import GeniusLocusKit
+import GeniusLocusKit
 
 @available(macOS 26.0, iOS 26.0, *)
 public actor NeverAnsweringSubjectSession: SubjectModelSession {

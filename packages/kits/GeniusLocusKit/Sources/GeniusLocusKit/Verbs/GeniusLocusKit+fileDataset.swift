@@ -6,8 +6,13 @@ public extension GeniusLocusKit {
     /// File a backend dataset and its typed handle as one coordinated GLK
     /// operation. A failed append or handle capture drops the newly-created
     /// table, so filing is all-or-nothing.
+    ///
+    /// - Parameter now: the caller's instant (SPEC I-8), passed to LocusKit
+    ///   as the capture instant.
     @discardableResult
-    func fileDataset(_ handle: EstateHandle, _ frame: DatasetFilingFrame) async throws -> Drawer {
+    func fileDataset(
+        _ handle: EstateHandle, _ frame: DatasetFilingFrame, now: Date
+    ) async throws -> Drawer {
         try requireMounted(handle, verb: "fileDataset")
         let store: any DatasetStore
         do {
@@ -42,7 +47,8 @@ public extension GeniusLocusKit {
                 room: frame.room,
                 addedBy: frame.addedBy,
                 sensitivity: frame.sensitivity,
-                udcCode: frame.udcCode)
+                udcCode: frame.udcCode,
+                now: now)
         } catch {
             try? await store.dropDataset(id: frame.datasetID)
             throw DatasetFilingError.handleFailed(error.localizedDescription)

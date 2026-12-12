@@ -15,6 +15,7 @@ use super::support::{cap_frame, make_corpus_for_test, make_vector_store_for_test
 // ---------------------------------------------------------------------------
 // GROUP E — P1 fail-loud degradation contract (force-injection tests)
 //
+// Mirrors the Swift RecallDirectorDegradation suite (13 tests across RecallDirectorDegradationTests and its split-out siblings) for the 2
 // stages that exist in the Rust recall path. Stage IDs match the Swift
 // canonical vocabulary exactly:
 //   "vectorHamming.findNearest"  — VectorStore::find_nearest threw

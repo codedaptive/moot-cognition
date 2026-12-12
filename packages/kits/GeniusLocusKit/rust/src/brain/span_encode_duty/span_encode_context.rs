@@ -3,7 +3,7 @@
 
 /// Bit-27 read/mark seam over the estate (production: `EstateSpanContext`).
 /// Tests inject a fake; production wraps `Estate::pending_span_encode_batch`
-/// and `Estate::set_span_indexed`.
+/// and `Estate::set_span_indexed_at`.
 pub trait SpanEncodeContext: Send + Sync {
     /// Return up to `limit` drawer IDs + content tuples with bit 27 clear.
     fn pending_span_encode_batch(&self, limit: usize) -> Result<Vec<(String, String)>, String>;

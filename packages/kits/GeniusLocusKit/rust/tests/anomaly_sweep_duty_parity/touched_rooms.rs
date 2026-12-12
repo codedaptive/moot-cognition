@@ -19,7 +19,7 @@ fn anomaly_duty_scores_only_touched_rooms() {
     // Never scored: the room is owed.
     let owed_before = coord.anomaly_sweep_owed_containers(&handle, NOW).expect("owed");
     assert!(owed_before.iter().any(|c| c.wing == WING && c.room == ROOM), "{owed_before:?}");
-    assert_eq!(coord.duty_debt(&handle, DutyKind::AnomalySweep).expect("debt"), owed_before.len());
+    assert_eq!(coord.duty_debt_at(&handle, DutyKind::AnomalySweep, NOW).expect("debt"), owed_before.len());
 
     // One batch wide enough for every owed room scores them all and flags the outlier.
     let scored = coord.run_anomaly_sweep_batch(&handle, owed_before.len(), NOW).expect("batch");
@@ -35,7 +35,7 @@ fn anomaly_duty_scores_only_touched_rooms() {
     assert_eq!(flagged, vec![outlier]);
 
     // Scored and untouched: nothing owed.
-    assert_eq!(coord.duty_debt(&handle, DutyKind::AnomalySweep).expect("debt"), 0);
+    assert_eq!(coord.duty_debt_at(&handle, DutyKind::AnomalySweep, NOW).expect("debt"), 0);
 
     // A write into the room makes exactly that room owed again.
     capture(&coord, &handle, COHORT[0]);
@@ -47,7 +47,7 @@ fn anomaly_duty_scores_only_touched_rooms() {
 /// F4: a reanchor that moves a drawer to another room owes BOTH rooms a
 /// rescoring — the room it joined (visible to the audit-fold, which resolves
 /// a touched row's CURRENT parent at fold time) and the room it left (only
-/// recoverable at the `reanchor` call site, since a pure room move leaves
+/// recoverable at the `reanchor_at` call site, since a pure room move leaves
 /// `LatticeAnchor` — the only before/after state the audit event itself
 /// carries — byte-identical). Before the fix, only the destination room was
 /// ever owed; the source room's cohort silently went unscored after every
@@ -79,11 +79,11 @@ fn anomaly_duty_owes_both_rooms_after_a_cross_room_move() {
         .run_anomaly_sweep_batch(&handle, owed_before_move.len(), NOW)
         .expect("settle batch");
     assert_eq!(settled, owed_before_move.len(), "precondition: every room starts scored");
-    assert_eq!(coord.duty_debt(&handle, DutyKind::AnomalySweep).expect("debt"), 0);
+    assert_eq!(coord.duty_debt_at(&handle, DutyKind::AnomalySweep, NOW).expect("debt"), 0);
 
     // Move the outlier drawer from ROOM into DEST_ROOM.
     coord
-        .reanchor(&handle, &moved, Some(DEST_ROOM), Some(WING), None)
+        .reanchor_at(&handle, &moved, Some(DEST_ROOM), Some(WING), None, NOW)
         .expect("reanchor");
 
     let owed_after_move = coord.anomaly_sweep_owed_containers(&handle, NOW + 1).expect("owed");

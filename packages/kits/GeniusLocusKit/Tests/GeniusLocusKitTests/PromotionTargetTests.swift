@@ -24,8 +24,8 @@ struct PromotionTargetTests {
     private func openEstate(in kit: GeniusLocusKit, owner: String) async throws -> EstateHandle {
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
         let credentials = OwnerCredentials(ownerIdentifier: owner)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: credentials)
-        return try await kit.open(storage: storage, owner: credentials)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: credentials, now: Self.writeInstant)
+        return try await kit.open(storage: storage, owner: credentials, now: Self.writeInstant)
     }
 
     private func captureOne(kit: GeniusLocusKit, handle: EstateHandle, content: String) async throws -> Drawer {
@@ -62,7 +62,7 @@ struct PromotionTargetTests {
             hydrationLevel: .full,
             ordering: .byEventTimeDesc
         )
-        return try await kit.recall(handle, frame)
+        return try await kit.recall(handle, frame, now: Self.writeInstant.addingTimeInterval(1))
     }
 
     // MARK: - E-2: promotion into a non-parent estate is rejected

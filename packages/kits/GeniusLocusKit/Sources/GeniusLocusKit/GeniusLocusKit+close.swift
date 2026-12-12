@@ -4,33 +4,27 @@
 // The coordinator surface is described in GeniusLocusKit+estate.swift.
 
 import Foundation
-import MootProductIdentity
 import IntellectusLib
-import OSLog
 import LocusKit
 import PersistenceKit
 import PersistenceKitInMemory
 
 public extension GeniusLocusKit {
 
-    /// Logger reused across coordinator operations. Read through the
-    /// kit's static logger so the subsystem and category stay
-    /// fleet-standard ("com.mootx01.kit" / "GeniusLocusKit").
-    private static var log: Logger {
-        Logger(subsystem: MootProductIdentity.Logging.subsystem, category: "GeniusLocusKit")
-    }
-
     // MARK: - close
 
     /// Close an estate and remove it from the registry.
     ///
-    /// Calls `LocusKit.Estate.close()` on the live actor to allow it
-    /// to flush any pending state, then calls `storage.close()` on the
-    /// backing SQLite connection to release the file lock, and drops all
-    /// registry entries for the handle.
+    /// Drops the handle's registry entry first, before any await, so a path
+    /// that resumes during close finds the handle not open (`estate(for:)`,
+    /// `openStorage` and `isStillOpen` all answer so). Then joins the matrix
+    /// worker, calls `LocusKit.Estate.close()` on the live actor (a no-op
+    /// today), drops the other per-estate entries for the
+    /// handle, and last calls `storage.close()` on the backing SQLite
+    /// connection to release the file lock.
     ///
     /// "All" is literal and load-bearing: EVERY per-estate registry is
-    /// cleared, both when the estate flush fails and when it succeeds, and so
+    /// cleared, both when `LocusKit.Estate.close()` throws and when it succeeds, and so
     /// is the recall settings slot when it names the handle (the settings in
     /// force return to `.unset` with it), because handles
     /// are equal across reopens and anything left behind resolves on the next
@@ -48,8 +42,10 @@ public extension GeniusLocusKit {
     /// the connection. Callers must not use the `Storage` instance after
     /// passing it to `open`/`provision` and then calling `close`.
     ///
-    /// The handle becomes stale after this call; subsequent
-    /// `estate(for:)` lookups throw `.estateNotOpen`.
+    /// The handle is stale from the start of this call; `estate(for:)`
+    /// lookups throw `.estateNotOpen` from then on. The estate cannot be
+    /// opened again until this call returns or throws: `open` throws
+    /// `.duplicateEstate` while it runs (`closingHandles`).
     ///
     /// Double-close safe: a stale handle raises `.estateNotOpen`,
     /// which the caller can ignore.
@@ -60,9 +56,19 @@ public extension GeniusLocusKit {
             throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID)
         }
         // Capture the storage before clearing the map entries so we can close it
-        // after all registry cleanup. Closing AFTER cleanup ensures no concurrent
-        // actor-isolated path can read through the storage once close() is in flight.
+        // after all registry cleanup. The registry entry is dropped here, before
+        // the first await, and the storage last, so a path that resolves its
+        // storage afresh (`openStorage`, which checks the registry) cannot read
+        // through it during close, and a write resuming in one of close's awaits
+        // fails its `isStillOpen` check; one that already holds the storage can
+        // read through it, until it ends. `estate` stays in its local for the
+        // flush below.
         let storage = storages[handle]
+        registry[handle] = nil
+        // Until close returns or throws, `open` refuses this estate
+        // (`duplicateEstate`): the clearing below would wipe a new open's state.
+        closingHandles.insert(handle)
+        defer { closingHandles.remove(handle) }
         // Fence and join matrix work before either underlying estate or storage
         // can close. A reopened equal handle must never inherit its worker.
         mountStates[handle] = .draining
@@ -72,12 +78,11 @@ public extension GeniusLocusKit {
         do {
             try await estate.close()
         } catch {
-            // The registry entry must still be dropped; an Estate that
-            // refused to flush is still inaccessible going forward, and
-            // leaving it in the registry would leak a dead handle. The
-            // audit log is dropped with it — a closed handle must not
+            // Every entry is still dropped: an Estate that refused to flush
+            // is inaccessible going forward (its registry entry is already
+            // gone), and anything left behind would leak a dead handle. The
+            // audit log is dropped with the rest — a closed handle must not
             // resolve to a live log.
-            registry[handle] = nil
             diaryStores[handle] = nil
             kgStores[handle] = nil
             fingerprintStores[handle] = nil
@@ -101,8 +106,11 @@ public extension GeniusLocusKit {
             #if DEBUG
             receiverAcceptanceDecisions[handle] = nil
             #endif
+            #if MOOTX01_DEVELOPER
+            signalLogByHandle[handle] = nil
+            #endif
             // Release the standing-signal scheduler's signals drain lease
-            // BEFORE dropping the registry entry, the same ordering discipline
+            // BEFORE dropping the scheduler entry, the same ordering discipline
             // the corpusKits drop below follows. `DrainLease.release()` is
             // ownership-guarded — it removes the lease file only when this
             // process holds it — so it can never clobber another drainer's
@@ -131,6 +139,9 @@ public extension GeniusLocusKit {
             localExecutionInputProviders[handle] = nil
             preferredWorkerConfigurations[handle] = nil
             factExtractors[handle] = nil
+            factQualifiers[handle] = nil
+            factQualificationPolicies[handle] = nil
+            factQualificationLanguages[handle] = nil
         latticeScorers[handle] = nil
             spanRerankSources[handle] = nil
             pairScorers[handle] = nil
@@ -191,7 +202,6 @@ public extension GeniusLocusKit {
             await storage?.close()
             throw GeniusLocusKitError.underlyingEstateFailure(reason: "\(error)")
         }
-        registry[handle] = nil
         diaryStores[handle] = nil
         kgStores[handle] = nil
         fingerprintStores[handle] = nil
@@ -215,8 +225,11 @@ public extension GeniusLocusKit {
         #if DEBUG
         receiverAcceptanceDecisions[handle] = nil
         #endif
+        #if MOOTX01_DEVELOPER
+        signalLogByHandle[handle] = nil
+        #endif
         // Release the standing-signal scheduler's signals drain lease BEFORE
-        // dropping the registry entry, the same ordering discipline the
+        // dropping the scheduler entry, the same ordering discipline the
         // corpusKits drop below follows. `DrainLease.release()` is
         // ownership-guarded — it removes the lease file only when this process
         // holds it — so it can never clobber another drainer's record. The
@@ -247,6 +260,9 @@ public extension GeniusLocusKit {
         localExecutionInputProviders[handle] = nil
         preferredWorkerConfigurations[handle] = nil
         factExtractors[handle] = nil
+        factQualifiers[handle] = nil
+        factQualificationPolicies[handle] = nil
+        factQualificationLanguages[handle] = nil
         latticeScorers[handle] = nil
         spanRerankSources[handle] = nil
         pairScorers[handle] = nil
@@ -297,7 +313,7 @@ public extension GeniusLocusKit {
         // actor-isolated path can reach the storage.
         storages[handle] = nil
         await storage?.close()
-        Self.log.info("closed estate \(handle.estateUUID, privacy: .public)")
+        GLKLog.kit.info("closed estate \(handle.estateUUID, privacy: .public)")
 
         // Telemetry: emit mount-state transition to unmounted.
         // Emitted after all registry cleanup so the closed state is authoritative.

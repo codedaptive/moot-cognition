@@ -23,7 +23,6 @@ mod connected_recall_room;
 mod declared_read_refusal;
 mod distilled_savings_conformance;
 mod distilled_savings_text;
-mod scoped_recall;
 mod scoped_recall_room;
 mod signal_only_shaped_recall_tests;
 mod signal_shaped_recall_room;

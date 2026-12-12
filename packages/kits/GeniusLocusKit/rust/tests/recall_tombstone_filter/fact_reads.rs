@@ -35,21 +35,21 @@ fn plant_fact(
     fact.id
 }
 
-/// The drawer ids `memories_for_fact` returns for `fact`, best first.
+/// The drawer ids `memories_for_fact_at` returns for `fact`, best first.
 fn memories_of(coord: &EstateCoordinator, handle: &EstateHandle, fact: &str) -> Vec<String> {
     coord
-        .memories_for_fact(handle, fact, 10)
-        .expect("memories_for_fact")
+        .memories_for_fact_at(handle, fact, 10, NOW)
+        .expect("memories_for_fact_at")
         .into_iter()
         .map(|m| m.drawer_id)
         .collect()
 }
 
-/// The drawer ids `memories_for_facts` returns for `fact`, best first.
+/// The drawer ids `memories_for_facts_at` returns for `fact`, best first.
 fn batch_memories_of(coord: &EstateCoordinator, handle: &EstateHandle, fact: &str) -> Vec<String> {
     coord
-        .memories_for_facts(handle, &[fact], 10)
-        .expect("memories_for_facts")
+        .memories_for_facts_at(handle, &[fact], 10, NOW)
+        .expect("memories_for_facts_at")
         .remove(fact)
         .unwrap_or_default()
         .into_iter()
@@ -57,11 +57,11 @@ fn batch_memories_of(coord: &EstateCoordinator, handle: &EstateHandle, fact: &st
         .collect()
 }
 
-/// The fact ids `facts_for_memory` returns for `drawer`, best first.
+/// The fact ids `facts_for_memory_at` returns for `drawer`, best first.
 fn facts_of(coord: &EstateCoordinator, handle: &EstateHandle, drawer: &str) -> Vec<String> {
     coord
-        .facts_for_memory(handle, drawer, 10)
-        .expect("facts_for_memory")
+        .facts_for_memory_at(handle, drawer, 10, NOW)
+        .expect("facts_for_memory_at")
         .into_iter()
         .map(|m| m.fact_id)
         .collect()

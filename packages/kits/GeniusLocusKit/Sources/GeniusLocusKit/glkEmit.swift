@@ -8,7 +8,8 @@
 // `geniuslocus.estate.*` namespace live in GLKMetricName.swift, the canonical
 // source of metric names so they cannot drift across files. Actual emit call
 // sites live in the RecallDirector files (`GeniusLocusKit+recall*.swift`,
-// `GeniusLocusKit+hydrateHits.swift`, `GeniusLocusKit+unionBestSketch.swift`, RecallFetch.swift).
+// `GeniusLocusKit+hydrateHits.swift`, `GeniusLocusKit+unionBestSketch.swift`,
+// GeniusLocusKit+recallFetch.swift).
 //
 // DESIGN: OFF-PATH IS FREE
 // All emit calls use `Intellectus.report(@autoclosure)`. When monitoring is

@@ -19,7 +19,7 @@ use super::two_provider_estate;
 #[cfg(feature = "developer")]
 #[test]
 fn signal_log_writes_one_line_per_scored_candidate() {
-    let (mut coord, h, ids) = two_provider_estate();
+    let (coord, h, ids) = two_provider_estate();
     // Held for the whole test: the log goes on pass and on panic.
     let scratch = crate::scratch::ScratchDir::new("signal-log");
     let path = scratch.join("signal-log.jsonl");
@@ -67,7 +67,7 @@ fn signal_log_writes_one_line_per_scored_candidate() {
 #[cfg(feature = "developer")]
 #[test]
 fn rrf_formula_on_union_best_fuses_every_ranked_lane() {
-    let (mut coord, h, ids) = two_provider_estate();
+    let (coord, h, ids) = two_provider_estate();
     // Held for the whole test: the log goes on pass and on panic.
     let scratch = crate::scratch::ScratchDir::new("signal-log-rrf");
     let path = scratch.join("signal-log.jsonl");

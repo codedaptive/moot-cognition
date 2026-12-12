@@ -2,8 +2,6 @@ import CorpusKit
 import CorpusKitWholeRecordDense
 import EngramLib
 import Foundation
-import MootProductIdentity
-import OSLog
 import LocusKit
 import SubstrateML
 import SynapseKit
@@ -53,10 +51,4 @@ public extension GeniusLocusKit {
     /// that holds a `recall_ratings` row. Zero when no row exists, so a fresh
     /// estate scores byte-identically to one that has never run a tournament.
     static let ratingWeight: Float = 0.1
-
-    /// Logger for the Recall Director and its fetch stage. Uses the
-    /// subsystem `com.mootx01.kit` and category `GeniusLocusKit`.
-    internal static var recallLog: Logger {
-        Logger(subsystem: MootProductIdentity.Logging.subsystem, category: "GeniusLocusKit")
-    }
 }

@@ -3,8 +3,6 @@ import CorpusKit
 import CorpusKitWholeRecordDense
 import EngramLib
 import Foundation
-import MootProductIdentity
-import OSLog
 import LocusKit
 import SubstrateML
 import SynapseKit
@@ -34,17 +32,18 @@ public extension GeniusLocusKit {
         estate: LocusKit.Estate,
         request: GLKRecallRequest,
         plan: RecallPlan,
-        handle: EstateHandle
+        handle: EstateHandle,
+        now: Date
     ) async throws -> GLKRecallResult {
         // Accumulates recoverable stage failures for GLKRecallResult.degradedStages.
         var degradedStages: [String] = []
 
         // Locus lane — same drain as locusOnly.
         // B-10a: trace rows are written by the director's central writer in
-        // `recall(_:_:)` after fusion, never by the inner locus frame — the
+        // `recall(_:_:now:)` after fusion, never by the inner locus frame — the
         // traced rows are the fused hits the caller receives, with
         // door/composition/laneRanks attribution.
-        let stream = await estate.recall(request.frame)
+        let stream = await estate.recall(request.frame, now: now)
         var locusRows: [LocusKit.Drawer] = []
         for await page in stream {
             locusRows.append(contentsOf: page.rows)
@@ -91,7 +90,7 @@ public extension GeniusLocusKit {
         var hybridSketch: RecallQuerySketch? = nil
         if let corpus = corpusKits[handle], let text = request.queryText, !text.isEmpty {
             let sketch = await compileSketch(
-                from: request, corpus: corpus, handle: handle, degradedStages: &degradedStages)
+                from: request, corpus: corpus, handle: handle, now: now, degradedStages: &degradedStages)
             hybridSketch = sketch
             let bm25Hits = try await corpus.bm25TopKBySource(query: text, limit: plan.frontierK)
             bm25List = bm25Hits.map { (id: $0.sourceID, score: $0.score) }
@@ -125,7 +124,7 @@ public extension GeniusLocusKit {
                     // matches. The lane returns empty, so no unfiltered row is served, and
                     // the failure is named as the tombstone stage, not the vector stage.
                     // Deduplicated: the fingerprint lane below can name the same stage.
-                    Self.recallLog.warning(
+                    GLKLog.kit.warning(
                         "RecallDirector hybrid: corpus.tombstones read failed in the Hamming lane: \(error, privacy: .public)")
                     if !degradedStages.contains("corpus.tombstones") {
                         degradedStages.append("corpus.tombstones")
@@ -134,13 +133,13 @@ public extension GeniusLocusKit {
                 case .failure(let error):
                     // Lane A DEGRADED — query survives on locus + BM25.
                     // Lane B fingerprint may still contribute below.
-                    Self.recallLog.error(
+                    GLKLog.kit.error(
                         "RecallDirector hybrid: vectorHamming.findNearest degraded: \(error, privacy: .public)")
                     glkEmit(
                         name: GLKMetricName.vectorHammingDegraded,
                         value: 1.0,
                         tags: ["estate_id": handle.estateUUID.uuidString, "lane": "hybrid"],
-                        now: Date()
+                        now: now
                     )
                     degradedStages.append("vectorHamming.findNearest")
                     // vectorList stays []
@@ -178,7 +177,7 @@ public extension GeniusLocusKit {
                 // contributes nothing, so no unfiltered row is served, and the failure
                 // is named as the tombstone stage. Deduplicated: the Hamming lane above
                 // can name the same stage.
-                Self.recallLog.warning(
+                GLKLog.kit.warning(
                     "RecallDirector hybrid: corpus.tombstones read failed in the fingerprint lane: \(error, privacy: .public)")
                 if !degradedStages.contains("corpus.tombstones") {
                     degradedStages.append("corpus.tombstones")
@@ -186,7 +185,7 @@ public extension GeniusLocusKit {
             } catch {
                 // Lane B DEGRADED — a failure other than the tombstone read (handled
                 // above). Expected before any drawer is encoded.
-                Self.recallLog.debug(
+                GLKLog.kit.debug(
                     "RecallDirector hybrid: fingerprint lane dark (expected before any drawer is encoded): \(error, privacy: .public)")
             }
         }
@@ -238,23 +237,23 @@ public extension GeniusLocusKit {
         let fused: [(id: String, score: Float)]
         do {
             if request.scoring == .matrixAware {
-                Self.recallLog.debug(
+                GLKLog.kit.debug(
                     "RecallDirector hybrid: matrixAware requested but no matrix pass in this lane — degraded to rrf")
                 glkEmit(
                     name: GLKMetricName.hybridMatrixAwareFallback,
                     value: 1.0,
                     tags: ["estate_id": handle.estateUUID.uuidString],
-                    now: Date()
+                    now: now
                 )
                 degradedStages.append("hybrid.matrixAware")
             } else if request.scoring == .discriminative {
-                Self.recallLog.debug(
+                GLKLog.kit.debug(
                     "RecallDirector hybrid: discriminative requested but discrimination factor not computed in this lane — degraded to rrf")
                 glkEmit(
                     name: GLKMetricName.hybridDiscriminativeFallback,
                     value: 1.0,
                     tags: ["estate_id": handle.estateUUID.uuidString],
-                    now: Date()
+                    now: now
                 )
                 degradedStages.append("hybrid.discriminative")
             }
@@ -309,13 +308,13 @@ public extension GeniusLocusKit {
             // Test seam active — DEGRADE regardless of extraIDs content.
             // The seam fires even when extraIDs is empty because the test is
             // verifying the degradation path, not a real query outcome.
-            Self.recallLog.error(
+            GLKLog.kit.error(
                 "RecallDirector hybrid: hybrid.getDrawers degraded (forced): \(forcedError, privacy: .public)")
             glkEmit(
                 name: GLKMetricName.hybridGetDrawersDegraded,
                 value: 1.0,
                 tags: ["estate_id": handle.estateUUID.uuidString],
-                now: Date()
+                now: now
             )
             degradedStages.append("hybrid.getDrawers")
             extraIndex = [:]
@@ -333,13 +332,13 @@ public extension GeniusLocusKit {
                 extraLoadedIDs = filtered.loadedIDs
             } catch {
                 // Frontier load DEGRADED — BM25/vector-only candidates absent from result.
-                Self.recallLog.error(
+                GLKLog.kit.error(
                     "RecallDirector hybrid: hybrid.getDrawers degraded: \(error, privacy: .public)")
                 glkEmit(
                     name: GLKMetricName.hybridGetDrawersDegraded,
                     value: 1.0,
                     tags: ["estate_id": handle.estateUUID.uuidString],
-                    now: Date()
+                    now: now
                 )
                 degradedStages.append("hybrid.getDrawers")
                 extraIndex = [:]
@@ -391,7 +390,7 @@ public extension GeniusLocusKit {
                                   score: scoreVec, explanation: sources.map(\.rawValue).sorted()))
         }
 
-        Self.recallLog.debug(
+        GLKLog.kit.debug(
             "RecallDirector hybrid: locus=\(locusList.count, privacy: .public) bm25=\(bm25List.count, privacy: .public) vector=\(vectorList.count, privacy: .public) fused=\(hits.count, privacy: .public) degraded=\(degradedStages, privacy: .public)"
         )
 

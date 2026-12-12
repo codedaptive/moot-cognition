@@ -21,10 +21,10 @@ struct P06WingLexiconMigrationTests {
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
         let owner = OwnerCredentials(ownerIdentifier: "p06-fresh-format")
         let newDatabase = try await newEstateDatabase(storage)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: now)
         let kit = GeniusLocusKit()
         let handle = try await kit.open(storage: storage, owner: owner,
-            identityKeyStore: InMemoryEstateIdentityKeyStore())
+            identityKeyStore: InMemoryEstateIdentityKeyStore(), now: now)
         let prepared = try await GLKMigrationCatalog.createCurrentLayout(kit: kit, handle: handle, newDatabase: newDatabase, now: now)
         #expect(prepared.format == .current && !prepared.migrated)
         #expect(try await EstateFormatStore(storage: storage).readIfPresent() == .current)
@@ -36,7 +36,7 @@ struct P06WingLexiconMigrationTests {
     func upgradePreservesPriorDataAndIsIdempotent() async throws {
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
         let owner = OwnerCredentials(ownerIdentifier: "p06-upgrade-format")
-        let estate = try await LocusKit.Estate.create(storage: storage, owner: owner)
+        let estate = try await LocusKit.Estate.create(storage: storage, owner: owner, now: now)
         // The frozen 1.11 declaration excludes P06 and later schema additions.
         // Like the production capsule, the helper omits every LocusKit-owned
         // table already installed by Estate.create and uses the derivation
@@ -47,7 +47,7 @@ struct P06WingLexiconMigrationTests {
             addedBy: "p06-tests", embeddingModelID: "deterministic"), now: now)
         let fact = KGFact(id: "p06-preupgrade-fact", subject: "Dublin", predicate: "capital-of",
             object: "Ireland", sourceDrawerID: drawer.id, addedBy: "human", filedAt: now)
-        try await DrawerStore(storage: storage).addKGFact(fact)
+        try await DrawerStore(storage: storage, now: now).addKGFact(fact)
         _ = try await storage.rowStore.insert(table: "derivation_results", values: [
             "id": .text("p06-preserved-derivation"), "result_digest": .text("result-digest"),
             "work_key_digest": .text("work-key-digest"), "source_id": .text(drawer.id),
@@ -66,7 +66,7 @@ struct P06WingLexiconMigrationTests {
         try await WingLexiconMigration.run(storage: storage, now: now)
         #expect(try await EstateFormatStore(storage: storage).readIfPresent() == .v1_12)
         #expect(await tableExists("corpus_wing_lexicon_payload", storage: storage))
-        #expect(try await DrawerStore(storage: storage).getDrawer(id: drawer.id)?.content == "P06 retained source text")
+        #expect(try await DrawerStore(storage: storage, now: now).getDrawer(id: drawer.id)?.content == "P06 retained source text")
         #expect(try await storage.rowStore.count(table: "kg_facts", where:
             .eq(Column(table: "kg_facts", name: "id"), .text(fact.id))) == 1)
         #expect(try await storage.rowStore.count(table: "derivation_results", where: nil) == 1)

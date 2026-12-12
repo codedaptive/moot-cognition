@@ -8,7 +8,8 @@ import PersistenceKit
 
 public extension GeniusLocusKit {
     func preferredWorkerContext(for handle: EstateHandle, taskID: String) async throws -> PreferredWorkerContext? {
-        guard let configuration = preferredWorkerConfigurations[handle], let storage = storages[handle] else { return nil }
+        guard registry[handle] != nil, let configuration = preferredWorkerConfigurations[handle],
+              let storage = storages[handle] else { return nil }
         let override = try await preferenceTable(for: handle)
             .setting(EstateSettingKeys.deviceExecutionPrefix + configuration.localDeviceID + "." + taskID)
         let feature = try await featurePreference(taskID: taskID, for: handle)

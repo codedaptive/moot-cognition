@@ -49,11 +49,7 @@ public protocol BranchHandle: Sendable, AnyObject {
     /// - Throws: if the underlying estate write fails.
     func capture(_ frame: CaptureFrame, now: Date) async throws -> Drawer
 
-    /// Recall drawers from this branch estate.
-    ///
-    /// Drains the underlying `RecallStream` fully and returns a
-    /// materialized array — matching the shape of `GeniusLocusKit.recall`.
-    func recall(_ frame: RecallFrame) async throws -> [Drawer]
+    func recall(_ frame: RecallFrame, now: Date) async throws -> [Drawer]
 
     /// Transition this branch to `.discarded`.
     ///
@@ -62,7 +58,10 @@ public protocol BranchHandle: Sendable, AnyObject {
     /// disqualification marker, so `disqualificationReason` becomes nil.
     /// Discard is the only way out of a disqualified branch: promotion and
     /// merge refuse it.
-    func discard() async throws
+    ///
+    /// - Parameter now: The caller's instant; the released branch stamps its
+    ///   sentinel estates with it.
+    func discard(now: Date) async throws
 
     /// Mark this branch as disqualified, recording `reason` verbatim.
     ///
@@ -81,9 +80,5 @@ public protocol BranchHandle: Sendable, AnyObject {
     ///     disqualified. The error carries the original reason.
     func disqualify(reason: String) async throws
 
-    /// Compare this branch to its parent over the supplied interval.
-    ///
-    /// - Returns: a `DifferentialReport` listing drawers added,
-    ///   modified, or withdrawn in the branch since derivation.
-    func compareToParent(over interval: DateInterval) async throws -> DifferentialReport
+    func compareToParent(over interval: DateInterval, now: Date) async throws -> DifferentialReport
 }

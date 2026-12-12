@@ -40,8 +40,8 @@ struct RecallDirectorSafetyTests {
         let owner = OwnerCredentials(ownerIdentifier: "owner-tombstone-safety")
         let config = EstateConfiguration(estateID: UUID(), backend: .inMemory)
         let storage = InMemoryStorage(configuration: config)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
+        let handle = try await kit.open(storage: storage, owner: owner, now: fixedReferenceTime)
 
         let content = "apple mango tombstone safety recall exclusion test"
         let captureFrame = CaptureFrame(
@@ -74,7 +74,7 @@ struct RecallDirectorSafetyTests {
             rowID: drawer.id,
             reason: "test: verify tombstone exclusion from recall results",
             confirmation: true
-        ))
+        ), now: now)
 
         // Verify expunge worked: allDrawers() (which includes tombstoned rows)
         // must return the tombstoned drawer with state == .tombstoned.
@@ -104,7 +104,7 @@ struct RecallDirectorSafetyTests {
             queryText: "apple mango tombstone",
             origin: .internal
         )
-        let result = try await kit.recall(handle, request)
+        let result = try await kit.recall(handle, request, now: directorCaptureNow.addingTimeInterval(3_600))
 
         // FRAME-FAITHFUL DROP: the tombstoned drawer's id loaded but failed the
         // default frame filter (tombstone exclusion), so it is dropped entirely.
@@ -139,8 +139,8 @@ struct RecallDirectorSafetyTests {
         let owner = OwnerCredentials(ownerIdentifier: "owner-bitmaponly-safety")
         let config = EstateConfiguration(estateID: UUID(), backend: .inMemory)
         let storage = InMemoryStorage(configuration: config)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
+        let handle = try await kit.open(storage: storage, owner: owner, now: fixedReferenceTime)
 
         let content = "bitmapOnly hydration bypass safety test content corpus"
         let captureFrame = CaptureFrame(
@@ -165,7 +165,7 @@ struct RecallDirectorSafetyTests {
             fallback: .allowDegraded,
             origin: .internal
         )
-        let result = try await kit.recall(handle, request)
+        let result = try await kit.recall(handle, request, now: directorCaptureNow.addingTimeInterval(3_600))
 
         // At least one hit must carry a hydrated drawer to make the content
         // assertion meaningful (the seeded drawer should appear via the locus lane).
@@ -197,8 +197,8 @@ struct RecallDirectorSafetyTests {
         let owner = OwnerCredentials(ownerIdentifier: "owner-structured-safety")
         let config = EstateConfiguration(estateID: UUID(), backend: .inMemory)
         let storage = InMemoryStorage(configuration: config)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
+        let handle = try await kit.open(storage: storage, owner: owner, now: fixedReferenceTime)
 
         let content = "structured hydration preservation regression test content"
         let captureFrame = CaptureFrame(
@@ -223,7 +223,7 @@ struct RecallDirectorSafetyTests {
             fallback: .allowDegraded,
             origin: .internal
         )
-        let result = try await kit.recall(handle, request)
+        let result = try await kit.recall(handle, request, now: directorCaptureNow.addingTimeInterval(3_600))
 
         // The seeded drawer must appear in results with its content intact.
         let seededHit = result.hits.first { $0.id == drawer.id }
@@ -250,8 +250,8 @@ struct RecallDirectorSafetyTests {
         let owner = OwnerCredentials(ownerIdentifier: "owner-densefirst-equiv")
         let config = EstateConfiguration(estateID: UUID(), backend: .inMemory)
         let storage = InMemoryStorage(configuration: config)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
+        let handle = try await kit.open(storage: storage, owner: owner, now: fixedReferenceTime)
 
         // Seed a pool wider than the recall limit so a true pool/return split
         // exists (the pool is body-free; only the returned top-k is hydrated).
@@ -274,7 +274,7 @@ struct RecallDirectorSafetyTests {
                 mode: .unionBest, scoring: .raw, limit: 5,
                 fallback: .allowDegraded,
                 origin: .internal)
-            return try await kit.recall(handle, request).hits
+            return try await kit.recall(handle, request, now: directorCaptureNow.addingTimeInterval(3_600)).hits
         }
 
         let structuredHits = try await recall(.structured)

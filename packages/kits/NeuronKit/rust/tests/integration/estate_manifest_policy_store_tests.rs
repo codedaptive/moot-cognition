@@ -50,7 +50,7 @@ fn dreaming_state(cycle_count: i64) -> DreamingDaemonState {
 fn dreaming_values_round_trip_through_manifest() {
     let (coord, handle) = estate();
     let mut dstore = EstateManifestDreamingPolicyStore::new(Arc::clone(&coord), handle);
-    assert_eq!(dstore.load_policy(), None, "policy absent before first save");
+    assert_eq!(dstore.try_load_policy(), Ok(None), "policy absent before first save");
     assert_eq!(dstore.load_bandit(), None, "bandit absent before first save");
     assert_eq!(dstore.load_daemon_state(), None, "state absent before first save");
 
@@ -58,7 +58,7 @@ fn dreaming_values_round_trip_through_manifest() {
     policy.min_confidence = 0.8;
     policy.tick_interval_ms = 45_000;
     dstore.save_policy(policy);
-    assert_eq!(dstore.load_policy(), Some(policy));
+    assert_eq!(dstore.try_load_policy(), Ok(Some(policy)));
 
     let mut bandit = SolverBandit::default();
     bandit.observe(DreamingTriggerMode::Timer, 1.0);
@@ -94,7 +94,7 @@ fn maintenance_values_round_trip_through_manifest() {
     assert_eq!(mstore.load_daemon_state(), Some(state));
 }
 
-/// A present value that does not decode loads as `None`, for every key.
+/// A present value that does not decode loads as `None` (the dreaming policy as `Ok(None)`), for every key.
 #[test]
 fn undecodable_values_load_as_none() {
     let (coord, handle) = estate();
@@ -106,7 +106,7 @@ fn undecodable_values_load_as_none() {
     }
     let dstore = EstateManifestDreamingPolicyStore::new(Arc::clone(&coord), handle);
     let mstore = EstateManifestMaintenancePolicyStore::new(Arc::clone(&coord), handle);
-    assert_eq!(dstore.load_policy(), None);
+    assert_eq!(dstore.try_load_policy(), Ok(None));
     assert_eq!(dstore.load_bandit(), None);
     assert_eq!(dstore.load_daemon_state(), None);
     assert_eq!(mstore.load_policy(), None);
@@ -124,4 +124,45 @@ fn daemon_state_persists_across_store_instances() {
 
     let second = EstateManifestDreamingPolicyStore::new(Arc::clone(&coord), handle);
     assert_eq!(second.load_daemon_state(), Some(dreaming_state(1)));
+}
+
+/// Policy loads distinguish absent or malformed values from coordinator and GLK failures.
+#[test]
+fn dreaming_try_load_policy_tells_failure_from_absence() {
+    use genius_locus_kit::GeniusLocusKitError;
+    use neuron_kit::dreaming_cycle::DreamingPolicyLoadError;
+
+    let (coord, handle) = estate();
+    let mut store = EstateManifestDreamingPolicyStore::new(Arc::clone(&coord), handle);
+    assert_eq!(store.try_load_policy(), Ok(None), "absent policy");
+
+    let mut policy = DreamingPolicy::default();
+    policy.min_confidence = 0.8;
+    policy.tick_interval_ms = 45_000;
+    store.save_policy(policy);
+    assert_eq!(store.try_load_policy(), Ok(Some(policy)), "saved policy");
+
+    coord.lock().unwrap().set_meta(&handle, "neuronkit.dreaming.policy", "{not json").unwrap();
+    assert_eq!(store.try_load_policy(), Ok(None), "malformed policy");
+
+    let (coord, handle) = estate();
+    let store = EstateManifestDreamingPolicyStore::new(Arc::clone(&coord), handle);
+    coord.lock().unwrap().close(&handle).unwrap();
+    assert!(
+        matches!(store.try_load_policy(), Err(DreamingPolicyLoadError::Glk(
+            GeniusLocusKitError::EstateNotOpen { .. }
+        ))),
+        "stale handle returns a GLK error"
+    );
+
+    let (coord, handle) = estate();
+    let store = EstateManifestDreamingPolicyStore::new(Arc::clone(&coord), handle);
+    let _ = std::thread::spawn(move || {
+        let _guard = coord.lock().unwrap();
+        panic!("poison coordinator for policy load");
+    }).join();
+    assert!(
+        matches!(store.try_load_policy(), Err(DreamingPolicyLoadError::CoordinatorPoisoned)),
+        "poisoned coordinator returns its error"
+    );
 }

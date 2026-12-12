@@ -38,6 +38,7 @@ fn bound_rows_admitted_in_id_order_with_wing_and_room() {
             .iter()
             .map(|r| BoundRow {
                 key: s.fixture.key(&r.id),
+                // bound_rows returns the event time in epoch seconds.
                 offset: r.event_time - s.fixture.base_time,
                 wing: r.wing.clone(),
                 room: r.room.clone(),

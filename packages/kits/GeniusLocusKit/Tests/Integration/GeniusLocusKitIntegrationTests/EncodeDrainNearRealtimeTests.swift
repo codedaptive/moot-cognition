@@ -46,7 +46,7 @@ struct EncodeDrainNearRealtimeTests {
         // latency is not asserted, because parallel CPU scheduling changes it
         // without changing whether delivery happened.
         try await awaitBackgroundEncodeSettled(kit, handle)
-        let result = try await kit.recall(handle, hybridRequest(query: "falcon raptor velocity"))
+        let result = try await kit.recall(handle, hybridRequest(query: "falcon raptor velocity"), now: Self.writeInstant)
         #expect(result.hits.contains { $0.drawer?.id == drawer.id && $0.sources.contains(.corpusBM25) },
             "regular capture must become .corpusBM25-recallable via the background worker (no drain call)")
     }
@@ -80,15 +80,13 @@ struct EncodeDrainNearRealtimeTests {
 
         try await kit.awaitEncodeDrain(for: handle, timeout: .seconds(300))
 
-        // Topic A query returns all A drawers; topic B query returns all B
-        // drawers — order of arrival did not matter.
-        let aResult = try await kit.recall(handle, hybridRequest(query: "glacier tundra alpha"))
+        let aResult = try await kit.recall(handle, hybridRequest(query: "glacier tundra alpha"), now: Self.writeInstant)
         let aRecalled = Set(aResult.hits.compactMap { $0.drawer?.id })
         for id in aIDs {
             #expect(aRecalled.contains(id), "every interleaved topic-A drawer must be recalled")
         }
 
-        let bResult = try await kit.recall(handle, hybridRequest(query: "monsoon savanna beta"))
+        let bResult = try await kit.recall(handle, hybridRequest(query: "monsoon savanna beta"), now: Self.writeInstant)
         let bRecalled = Set(bResult.hits.compactMap { $0.drawer?.id })
         for id in bIDs {
             #expect(bRecalled.contains(id), "every interleaved topic-B drawer must be recalled")

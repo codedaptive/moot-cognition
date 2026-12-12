@@ -1,7 +1,5 @@
 
 import Foundation
-import MootProductIdentity
-import OSLog
 import PersistenceKit
 import PersistenceKitSQLite
 import PersistenceKitInMemory
@@ -41,14 +39,15 @@ public extension GeniusLocusKit {
     func sweepStaleInFlightJobs(for handle: EstateHandle, now: Date) async {
         // Derive the estate directory for probe lease files (same location as the
         // real drain leases). Only applicable to SQLite-backed estates — in-memory
-        // estates are single-process and never have stale leases.
+        // estates are single-process and never have stale leases. A handle not
+        // in the registry (closed, never opened, or mid-close) is skipped.
         //
         // `queueSibling(filename:)` returns an `EstateConfiguration` whose `.backend`
         // is `.sqlite(url:busyTimeout:)`. We extract the URL via the local
         // `BackendConfiguration.sqliteURL` helper (private to this file, at the bottom).
-        let cfg = storages[handle]?.configuration
-        guard case .sqlite = cfg?.backend,
-              let siblingCfg = try? cfg?.queueSibling(filename: "queue.sqlite"),
+        guard registry[handle] != nil, let cfg = storages[handle]?.configuration,
+              case .sqlite = cfg.backend,
+              let siblingCfg = try? cfg.queueSibling(filename: "queue.sqlite"),
               let estateDir = siblingCfg.backend.sqliteURL?.deletingLastPathComponent()
         else { return }
 
@@ -73,11 +72,11 @@ public extension GeniusLocusKit {
                     let n = try await dreamQueue.reclaimInFlight(
                         stream: StreamID(rawValue: "dreaming"))
                     if n > 0 {
-                        Self.dreamLog.info(
+                        GLKLog.kit.info(
                             "DreamingQueueAPI GC sweep: reclaimed \(n) orphaned dreaming job(s) for estate \(handle.estateUUID, privacy: .public) — prior dreamer lease stale")
                     }
                 } catch {
-                    Self.dreamLog.error(
+                    GLKLog.kit.error(
                         "DreamingQueueAPI GC sweep: dreaming reclaim failed for estate \(handle.estateUUID, privacy: .public): \(error.localizedDescription, privacy: .public)")
                 }
             }
@@ -95,11 +94,11 @@ public extension GeniusLocusKit {
                     let n = try await signalQueue.reclaimInFlight(
                         stream: StreamID(rawValue: "signals"))
                     if n > 0 {
-                        Self.dreamLog.info(
+                        GLKLog.kit.info(
                             "DreamingQueueAPI GC sweep: reclaimed \(n) orphaned signals job(s) for estate \(handle.estateUUID, privacy: .public) — signals lease stale")
                     }
                 } catch {
-                    Self.dreamLog.error(
+                    GLKLog.kit.error(
                         "DreamingQueueAPI GC sweep: signals reclaim failed for estate \(handle.estateUUID, privacy: .public): \(error.localizedDescription, privacy: .public)")
                 }
             }

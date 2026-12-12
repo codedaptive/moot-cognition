@@ -68,7 +68,7 @@ fn rebin_at_capacity_then_incremental_sweep() {
     assert_eq!(coord.chest_rebin_owed_rooms(&handle).unwrap(), vec![(WING.to_string(), ROOM.to_string())]);
     assert!(in_room(&coord.anomaly_sweep_owed_containers(&handle, NOW).unwrap()).is_empty());
     assert_eq!(coord.run_chest_rebin_batch(&handle, 1, NOW).unwrap(), 1);
-    assert_eq!(coord.duty_debt(&handle, DutyKind::ChestRebin).unwrap(), 0);
+    assert_eq!(coord.duty_debt_at(&handle, DutyKind::ChestRebin, NOW).unwrap(), 0);
     let chests = estate.chests_in(WING, ROOM).unwrap();
     assert_eq!(chests.iter().map(|c| c.count).collect::<Vec<_>>(), vec![250, 250]);
 
@@ -76,7 +76,7 @@ fn rebin_at_capacity_then_incremental_sweep() {
     let owed = coord.anomaly_sweep_owed_containers(&handle, NOW).unwrap();
     assert_eq!(in_room(&owed), chests.iter().map(|c| c.chest_node_id.to_lowercase()).collect::<BTreeSet<_>>());
     assert_eq!(coord.run_anomaly_sweep_batch(&handle, owed.len(), NOW).unwrap(), owed.len());
-    assert_eq!(coord.duty_debt(&handle, DutyKind::AnomalySweep).unwrap(), 0);
+    assert_eq!(coord.duty_debt_at(&handle, DutyKind::AnomalySweep, NOW).unwrap(), 0);
     assert!(estate.drawers_in_wing_room(WING, ROOM).unwrap().iter().all(|d| !d.is_anomalous()), "a uniform cohort has no outlier");
 
     // One outlier capture owes exactly its chest; the incremental pass flags
@@ -99,11 +99,11 @@ fn rebin_at_capacity_then_incremental_sweep() {
     // was captured into it.
     coord.capture(&handle, frame("seed for the destination room", "elsewhere"), NOW + 2_000).unwrap();
     coord.run_anomaly_sweep_batch(&handle, 8, NOW + 2_500).unwrap();
-    coord.reanchor(&handle, &outlier.id, Some("elsewhere"), None, None).unwrap();
+    coord.reanchor_at(&handle, &outlier.id, Some("elsewhere"), None, None, NOW + 2_500).unwrap();
     let moved = estate.get_drawers(&[outlier.id.as_str()]).unwrap().remove(0);
     let owed_move: BTreeSet<String> = coord.anomaly_sweep_owed_containers(&handle, NOW + 3_000).unwrap().iter().map(|c| c.node_id.to_lowercase()).collect();
     assert_eq!(owed_move, [outlier.parent_node_id.to_lowercase(), moved.parent_node_id.to_lowercase()].into_iter().collect());
     assert_eq!(coord.run_anomaly_sweep_batch(&handle, 8, NOW + 3_000).unwrap(), 2);
     assert!(!estate.get_drawers(&[outlier.id.as_str()]).unwrap()[0].is_anomalous(), "alone in its new room, the drawer is not an outlier");
-    assert_eq!(coord.duty_debt(&handle, DutyKind::AnomalySweep).unwrap(), 0);
+    assert_eq!(coord.duty_debt_at(&handle, DutyKind::AnomalySweep, NOW + 3_000).unwrap(), 0);
 }

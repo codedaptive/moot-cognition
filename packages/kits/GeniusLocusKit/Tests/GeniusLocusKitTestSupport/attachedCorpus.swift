@@ -1,6 +1,6 @@
 import CorpusKit
 import PersistenceKit
-@testable import GeniusLocusKit
+import GeniusLocusKit
 
 /// Builds an attached, whole-content corpus over the estate's drawers: the mode
 /// GeniusLocusKit's own estates use (`wireSubstores`), and the only one

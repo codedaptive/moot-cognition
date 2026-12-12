@@ -24,7 +24,7 @@ fn a_fresh_estate_sweep_converges_without_relisting_rooms() {
     let rooms = coord.duty_limits(&handle).anomaly_sweep_chests + 1;
     for room in 0..rooms {
         for content in COHORT.iter().chain(std::iter::once(&OUTLIER)) {
-            let frame = CaptureFrame::new(*content, CaptureChannel::Typed, &format!("cohort-{room}"),
+            let frame = CaptureFrame::new(*content, CaptureChannel::Typed, format!("cohort-{room}"),
                 LatticeAnchor::udc("000"), "anomaly-duty", "test-embed-v1");
             coord.estate_for(&handle).unwrap().capture(frame, NOW).expect("capture");
         }
@@ -50,7 +50,7 @@ fn a_fresh_estate_sweep_converges_without_relisting_rooms() {
     }
     assert!(batches <= owed.div_ceil(batch) + 1, "{batches} batches for {owed} owed at {batch} a batch");
     assert_eq!(coord.anomaly_sweep_room_listings(), listed, "no batch re-listed a room");
-    assert_eq!(coord.duty_debt(&handle, DutyKind::AnomalySweep).expect("debt"), 0);
+    assert_eq!(coord.duty_debt_at(&handle, DutyKind::AnomalySweep, NOW + 10_000).expect("debt"), 0);
 
     let flags = |coord: &EstateCoordinator| -> Vec<(String, bool)> {
         let mut out: Vec<(String, bool)> = coord.estate_for(&handle).unwrap().all_drawers().unwrap()

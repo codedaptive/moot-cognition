@@ -29,7 +29,7 @@ fn sweep_drains_debt_with_registered_producer_and_lane_renders() {
         .register_subject_producer(&handle, Arc::new(StubProducer))
         .expect("register must succeed");
     // Lane renders once the rider is registered, pending = debt.
-    let drains = coord.drain_statuses(&handle).expect("drain_statuses");
+    let drains = coord.drain_statuses_at(&handle, NOW).expect("drain_statuses");
     let lane = drains
         .iter()
         .find(|d| d.name == DrainStatus::SUBJECT_BACKFILL_NAME)

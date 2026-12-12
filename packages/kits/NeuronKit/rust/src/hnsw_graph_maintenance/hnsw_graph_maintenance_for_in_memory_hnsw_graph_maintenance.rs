@@ -5,14 +5,6 @@
 use super::{HNSWGraphMaintenance, InMemoryHNSWGraphMaintenance};
 
 impl HNSWGraphMaintenance for InMemoryHNSWGraphMaintenance {
-    fn rebuild_float_index(&mut self, now_epoch_secs: f64) -> bool {
-        if self.fail_all {
-            return false;
-        }
-        self.rebuild_calls.push(now_epoch_secs);
-        true
-    }
-
     fn compact_float_index_tombstones(&mut self, now_epoch_secs: f64) -> bool {
         if self.fail_all {
             return false;

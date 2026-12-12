@@ -39,7 +39,7 @@ use super::support::{build_seeded_tier, cap_frame, open_one, NOW};
 /// RRF (both are valid), but there must be no phantom matrix contribution.
 #[test]
 fn f1_union_best_matrix_aware_no_tier_has_no_matrix_signal() {
-    let (mut coord, h) = open_one();
+    let (coord, h) = open_one();
 
     coord.capture(&h, cap_frame("photosynthesis chlorophyll sunlight", "biology"), NOW).unwrap();
     coord.capture(&h, cap_frame("electron orbital molecular bonding", "chemistry"), NOW + 1).unwrap();
@@ -143,7 +143,7 @@ fn f2_union_best_matrix_aware_with_tier_order_differs_from_rrf() {
     assert!(!ma_result.hits.is_empty(), "matrixAware must return hits");
 
     // The final_score values MUST differ from pure RRF.
-    // RRF produces rank-normalised locus scores (no corpus → locus-ranked fallback).
+    // UnionBest + Rrf takes the raw fallback (the `unionBest.rrf` stage).
     // MatrixAware applies the weighted pipeline with adaptive weights and
     // agreement bonus, producing different magnitudes even when matrix signal is 0
     // (the normalization and weight redistribution alone change the values).

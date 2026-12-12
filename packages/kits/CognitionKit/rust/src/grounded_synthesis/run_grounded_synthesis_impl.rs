@@ -221,8 +221,8 @@ pub(super) fn run_grounded_synthesis_impl(
                     wing,
                     room,
                     is_currently_believed: true,
-                    // Carry provenance so make_key_insights can apply the
-                    // sensitivity gate on bits 30–35.
+                    // Carry provenance so make_key_insights can decode it
+                    // fail closed and admit only Normal and Elevated.
                     provenance: d.provenance,
                 },
             )

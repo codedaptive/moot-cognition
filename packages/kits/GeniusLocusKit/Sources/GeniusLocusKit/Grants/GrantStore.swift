@@ -1,6 +1,4 @@
 import Foundation
-import MootProductIdentity
-import OSLog
 import LocusKit
 import PersistenceKit
 
@@ -20,8 +18,6 @@ import PersistenceKit
 /// read from the wall clock inside the store, so persistence is
 /// deterministic.
 public actor GrantStore {
-
-    private static let logger = Logger(subsystem: MootProductIdentity.Logging.subsystem, category: "GeniusLocusKit")
 
     let storage: any Storage
 

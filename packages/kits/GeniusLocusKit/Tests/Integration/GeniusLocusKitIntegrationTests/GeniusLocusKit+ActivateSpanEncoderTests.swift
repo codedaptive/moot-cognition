@@ -10,10 +10,6 @@ import LocusKit
 import GeniusLocusKitTestSupport
 @testable import GeniusLocusKit
 
-private struct ActivationDirectory: ModelDirectoryResolving {
-    func encoderModelDirectory(for modelID: String) -> URL? { URL(fileURLWithPath: "/test-model") }
-}
-
 private actor ActivationBuilds {
     private(set) var count = 0
     func make(_ spec: EncoderModelSpec) -> any SpanEncoder {
@@ -113,23 +109,5 @@ private actor ActivationBuilds {
         #expect(!(encoder is DeadSpanEncoderLane))
         #expect(await kit.isSpanRerankRegistered(for: handle) == true)
         #expect(await kit.spanRerankSources[handle]?.head == 7)
-    }
-}
-
-private extension GeniusLocusKit {
-    func setEncoderEnvironmentForActivationTest() {
-        setTestEncoderEnvironment([:])
-        setModelDirectoryResolver(ActivationDirectory())
-    }
-
-    /// The active `encoder_models` row activation reads, as `spec`, without the registry.
-    func stubActiveEncoderForActivationTest(_ spec: EncoderModelSpec) {
-        let row = EncoderModelRow(
-            modelID: spec.modelID, modelVersion: spec.modelVersion, dim: spec.dim,
-            queryPrefix: spec.queryPrefix, docPrefix: spec.docPrefix,
-            pooling: spec.pooling == .cls ? .cls : .mean, tokenizerHash: spec.tokenizerHash,
-            windowWords: spec.windowWords, overlapDivisor: spec.overlapDivisor,
-            maxSpans: spec.maxSpans, maxSequence: spec.maxSequence, isActive: true)
-        testActiveEncoderModelRecord = { _ in row }
     }
 }

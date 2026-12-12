@@ -4,7 +4,7 @@
 //! loss (C-13), rank the survivors, and surface an ADVISORY winner. Spec
 //! invariant I-16: the tournament performs ZERO substrate writes and never
 //! promotes. Its only substrate touch is the read-only `benchmark_live`,
-//! which drives only `branch.recall_with(_)`.
+//! which drives only `branch.recall_with(_, now)`.
 //!
 //! The ranking, gate, and tie-break logic is a PURE core (`rank_tournament`),
 //! kept apart from the benchmark I/O. A single shared corpus yields a

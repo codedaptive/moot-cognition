@@ -4,8 +4,6 @@
 // Part of the estate catalog; the overview is in EstateCatalog.swift.
 
 import Foundation
-import MootProductIdentity
-import OSLog
 import Synchronization
 
 extension EstateCatalog {
@@ -21,7 +19,7 @@ extension EstateCatalog {
         }
         let catalog = initialCatalog()
         try catalog.save()
-        logger.info("estate catalog created at \(url.path, privacy: .public)")
+        GLKLog.kit.info("estate catalog created at \(url.path, privacy: .public)")
         return catalog
     }
 
@@ -36,6 +34,4 @@ extension EstateCatalog {
             records: [EstateRecord(name: defaultName,
                                    directory: location.appendingPathComponent(defaultName, isDirectory: true))])
     }
-
-    private static let logger = Logger(subsystem: MootProductIdentity.Logging.subsystem, category: "GeniusLocusKit")
 }

@@ -1,4 +1,4 @@
-@testable import GeniusLocusKit
+import GeniusLocusKit
 
 public extension GeniusLocusKit {
     /// Test seam: `provisionedEncoderBatch(for:)` answers through `read` instead of the manifest; `nil` clears it.

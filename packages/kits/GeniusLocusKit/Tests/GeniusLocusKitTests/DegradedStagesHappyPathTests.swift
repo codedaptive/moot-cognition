@@ -22,8 +22,7 @@ struct DegradedStagesHappyPathTests {
     @Test("unionBest happy path: degradedStages is empty")
     func unionBestHappyPath() async throws {
         let (kit, handle, _) = try await openFullyWiredEstate(ownerSuffix: "hp-ub")
-        // matrixAware is the fully-implemented unionBest pipeline (no fallback).
-        let result = try await kit.recall(handle, unionBestRequest(scoring: .matrixAware))
+        let result = try await kit.recall(handle, unionBestRequest(scoring: .matrixAware), now: testSupportEstateInstant)
         #expect(result.degradedStages.isEmpty,
             "degradedStages must be empty on healthy unionBest; got \(result.degradedStages)")
     }
@@ -31,7 +30,7 @@ struct DegradedStagesHappyPathTests {
     @Test("hybrid happy path: degradedStages is empty")
     func hybridHappyPath() async throws {
         let (kit, handle, _) = try await openFullyWiredEstate(ownerSuffix: "hp-hy")
-        let result = try await kit.recall(handle, hybridRequest())
+        let result = try await kit.recall(handle, hybridRequest(), now: testSupportEstateInstant)
         #expect(result.degradedStages.isEmpty,
             "degradedStages must be empty on healthy hybrid; got \(result.degradedStages)")
     }
@@ -39,7 +38,7 @@ struct DegradedStagesHappyPathTests {
     @Test("corpusOnly happy path: degradedStages is empty")
     func corpusOnlyHappyPath() async throws {
         let (kit, handle, _) = try await openFullyWiredEstate(ownerSuffix: "hp-co")
-        let result = try await kit.recall(handle, corpusOnlyRequest())
+        let result = try await kit.recall(handle, corpusOnlyRequest(), now: testSupportEstateInstant)
         #expect(result.degradedStages.isEmpty,
             "degradedStages must be empty on healthy corpusOnly; got \(result.degradedStages)")
     }
@@ -60,7 +59,7 @@ struct DegradedStagesHappyPathTests {
             queryText: nil,
             origin: .internal
         )
-        let result = try await kit.recall(handle, request)
+        let result = try await kit.recall(handle, request, now: testSupportEstateInstant)
         #expect(result.degradedStages.isEmpty,
             "degradedStages must be empty for locusOnly (no corpus/vector stages attempted); got \(result.degradedStages)")
     }

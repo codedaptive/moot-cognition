@@ -77,9 +77,9 @@ struct FlatLayoutMigrationTests {
         let storage = try SQLiteStorage(configuration: EstateConfiguration(
             estateID: UUID(), backend: .sqlite(url: record.databaseURL)))
         let owner = OwnerCredentials(ownerIdentifier: "flat-layout-tests")
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
         let kit = GeniusLocusKit()
-        let handle = try await kit.open(storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore())
+        let handle = try await kit.open(storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore(), now: fixedReferenceTime)
         try await kit.seedDefaultWings(for: handle, now: Date(timeIntervalSince1970: 1_700_000_000))
         try await also?(kit, handle)
         try await kit.close(handle)

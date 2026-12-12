@@ -12,6 +12,7 @@ import Foundation
 import GeniusLocusKit
 import LocusKit
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 @Suite("ShapedRecallTests")
 struct ShapedRecallTests {

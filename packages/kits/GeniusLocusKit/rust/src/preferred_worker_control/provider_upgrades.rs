@@ -51,6 +51,7 @@ impl EstateCoordinator {
         if !feature.enabled || feature.upgrade_policy.mode!=ProviderUpgradeMode::SelectedSources
             || !feature.upgrade_policy.work_keys.contains(&ticket.work_key) || !self.provider_upgrade_source_is_current(handle,&ticket.work_key)? {return Ok(None)}
         let Some(mut context)=self.preferred_worker_context(handle,&ticket.work_key.task_id)? else {return Ok(None)};
+        self.estate_for(handle).map_err(|_|"estate not open".to_string())?;
         let storage=self.storages.get(handle).cloned().ok_or("estate not open")?;
         let Some(accepted)=crate::derivations::DerivationStore::new(storage).accepted(&ticket.work_key).map_err(|e|e.to_string())? else {return Ok(None)};
         let Some(target)=provider_upgrade_target(&accepted,&context.configuration,&feature) else {return Ok(None)};

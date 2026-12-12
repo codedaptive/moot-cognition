@@ -52,7 +52,7 @@ pub fn assert_extraction_off(kit: &mut EstateCoordinator, handle: &EstateHandle,
     assert_eq!(status.disabled, 1);
     assert_eq!(status.runnable, 0);
     assert_eq!(status.worker_reason.as_deref(), Some("featureDisabled"));
-    assert_eq!(kit.duty_debt(handle, DutyKind::FactExtraction).unwrap(), 0);
+    assert_eq!(kit.duty_debt_at(handle, DutyKind::FactExtraction, NOW).unwrap(), 0);
     assert!(kit.prepare_fact_extraction_batch(handle, 16, NOW).unwrap().is_none());
     let _ = kit.enqueue_duty(handle, DutyKind::FactExtraction, NOW).unwrap();
     assert_eq!(kit.drain_duty(handle, DutyKind::FactExtraction, NOW).unwrap().units_paid, 0);

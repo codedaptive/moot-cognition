@@ -48,6 +48,7 @@ impl EstateCoordinator {
     /// 256)` already over-fetches the 4N window for limit ≤ 64.
     ///
     /// Returns the selected slot indices in presentation order.
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn union_best_mmr_select(
         scores: &[f32],
         source_masks: &[u16],

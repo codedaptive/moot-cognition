@@ -15,6 +15,8 @@ import SubstrateML
 import GeniusLocusKitTestSupport
 
 extension FingerprintLaneTests {
+    private static let now = Date(timeIntervalSince1970: 1_750_000_000)
+
     /// Build a corpusOnly recall request with matrixAware scoring.
     private func corpusOnlyRequest(queryText: String) -> GLKRecallRequest {
         GLKRecallRequest(
@@ -77,7 +79,7 @@ extension FingerprintLaneTests {
             kit: kit, handle: handle, drawerID: drawerID,
             content: "The Geneva Conference produced twelve agreements last quarter.")
 
-        let result = try await kit.recall(handle, unionBestRequest(queryText: entityQuery))
+        let result = try await kit.recall(handle, fingerprintUnionBestRequest(queryText: entityQuery), now: Self.now)
         let hit = try #require(result.hits.first { $0.id == drawerID },
                                "drawer must appear in result for entity query")
         // vectorHamming source bit is set when either Lane A or Lane B contributed.
@@ -98,13 +100,9 @@ extension FingerprintLaneTests {
         try await writeLaneBFingerprint(
             kit: kit, handle: handle, drawerID: drawerID, content: content)
 
-        // All three modes must surface the drawer. vectorHamming source bit
-        // confirms Lane B contributed (since Lane A RI-binary also fires via
-        // the corpus engram, but the presence of vectorHamming confirms the
-        // vector lane — including Lane B — is active).
-        let corpusOnlyResult = try await kit.recall(handle, corpusOnlyRequest(queryText: query))
-        let hybridResult     = try await kit.recall(handle, hybridRequest(queryText: query))
-        let unionBestResult  = try await kit.recall(handle, unionBestRequest(queryText: query))
+        let corpusOnlyResult = try await kit.recall(handle, corpusOnlyRequest(queryText: query), now: Self.now)
+        let hybridResult     = try await kit.recall(handle, hybridRequest(queryText: query), now: Self.now)
+        let unionBestResult  = try await kit.recall(handle, fingerprintUnionBestRequest(queryText: query), now: Self.now)
 
         for (modeName, result) in [("corpusOnly", corpusOnlyResult),
                                     ("hybrid",     hybridResult),
@@ -146,7 +144,7 @@ extension FingerprintLaneTests {
         // the fingerprint search finds no match.
 
         let query = "Tell me about the Berlin Conference colonial decisions"
-        let result = try await kit.recall(handle, unionBestRequest(queryText: query))
+        let result = try await kit.recall(handle, fingerprintUnionBestRequest(queryText: query), now: Self.now)
         let hitA = try #require(result.hits.first { $0.id == drawerA }, "drawer A must appear")
 
         // Budget invariant: combined Hamming + Dense contribution ≤ weights.vector.

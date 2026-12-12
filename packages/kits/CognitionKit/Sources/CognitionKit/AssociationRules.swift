@@ -57,10 +57,13 @@ public struct AssociationRules: Recipe {
         public let frame: RecallFrame
         /// Minimum-metric gates for rule emission.
         public let thresholds: MiningThresholds
+        public let now: Date
 
-        public init(frame: RecallFrame, thresholds: MiningThresholds) {
+        /// An input whose recall runs at `now`, the caller's instant.
+        public init(frame: RecallFrame, thresholds: MiningThresholds, now: Date) {
             self.frame = frame
             self.thresholds = thresholds
+            self.now = now
         }
     }
 

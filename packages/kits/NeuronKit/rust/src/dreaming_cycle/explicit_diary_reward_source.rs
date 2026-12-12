@@ -4,8 +4,8 @@
 
 use super::RewardSource;
 
-/// The explicit diary reward: `DiaryEntry.reward` (NEURONKIT_SPEC § 3.1
-/// step 1a). Reads explicit quality scores keyed by `RecallTraceItem.target`
+/// The explicit diary reward: `DiaryEntry.reward` (NEURONKIT_SPEC § 9
+/// C-15). Reads explicit quality scores keyed by `RecallTraceItem.target`
 /// and returns the explicit score when present.
 ///
 /// PRECEDENCE: explicit reward from `DiaryEntry.reward` takes priority over

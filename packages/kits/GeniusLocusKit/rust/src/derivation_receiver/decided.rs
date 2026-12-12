@@ -9,7 +9,7 @@ impl EstateCoordinator {
     pub(super) fn decided(&self, handle: &EstateHandle, decision: ReceiverAcceptanceDecision) -> DerivationDisposition {
         let disposition = decision.disposition;
         #[cfg(test)]
-        self.receiver_acceptance_decisions.borrow_mut().insert(handle.clone(), decision);
+        self.receiver_acceptance_decisions.borrow_mut().insert(*handle, decision);
         #[cfg(not(test))]
         let _ = (handle, decision);
         disposition

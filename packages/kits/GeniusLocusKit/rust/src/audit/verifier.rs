@@ -15,7 +15,7 @@
 //      by HLC, so this holds by construction for a well-formed log; the
 //      explicit check is a defensive guard that catches a future ordering bug
 //
-// Output is an `AuditChainReport` per NEURONKIT_SPEC § 3.5 / invariant C-12:
+// Output is an `AuditChainReport` per NEURONKIT_SPEC § 9 C-4 / invariant C-12:
 // on the first violation `valid == false` and `first_broken_at_millis` is the
 // offending entry's HLC physical time (milliseconds since the Unix epoch).
 //

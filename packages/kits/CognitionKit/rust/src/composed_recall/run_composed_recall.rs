@@ -21,8 +21,8 @@ use super::{
 // MARK: - Run
 
 /// Run one composed recall. See the module comment for the slots. `now`
-/// (epoch seconds) is the GLK recall clock of a search source; nothing else
-/// reads it.
+/// (epoch milliseconds) is the caller's instant: a search source's GLK recall
+/// and the `fact` column's fact-to-memory read run at it.
 ///
 /// Errors: `RecipeRunError::Recipe(RecipeError::InvalidConfiguration)` for a
 /// refused configuration (before any read, or at the threshold when a
@@ -79,8 +79,8 @@ pub fn run_composed_recall(
                 .map_err(|e| substrate("score_units_span", e))?,
             ScoreSignal::Fact => Some(
                 coord
-                    .score_units_fact(handle, &units, &config.query, aggregate)
-                    .map_err(|e| substrate("score_units_fact", e))?,
+                    .score_units_fact_at(handle, &units, &config.query, aggregate, now)
+                    .map_err(|e| substrate("score_units_fact_at", e))?,
             ),
         };
         match scored {

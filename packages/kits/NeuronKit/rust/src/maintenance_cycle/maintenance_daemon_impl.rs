@@ -224,7 +224,7 @@ impl MaintenanceDaemon {
         let reference_drift: &[maintenance_decision::DriftRow] =
             if categories.by_reference { &scan.reference_drift } else { &[] };
 
-        // ── Step 0: audit-chain integrity monitor cadence (§ 3.5) ──────────
+        // ── Step 0: audit-chain integrity monitor cadence (§ 9 C-4) ─────────
         // The audit verdict is consumed only when DUE, tracked independently of
         // the scan tick via `last_audit_check_epoch_secs` so a slow full-chain
         // verify need not run every cycle. The first run always checks (None).

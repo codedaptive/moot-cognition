@@ -6,6 +6,7 @@ import NeuronKit
 import PersistenceKit
 import PersistenceKitInMemory
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 /// Fixed capture instant keeps fixture filing times deterministic.
 private let anticipateCaptureNow = Date(timeIntervalSince1970: 1_800_000_000)
@@ -48,7 +49,9 @@ struct AnticipateTests {
 
         let predictions = try await Anticipate.run(
             reads: fake, handle: handle, frame: scope,
-            targetOutcome: UInt8(ContentKind.code.rawValue), k: 5, minObservations: 1)
+            targetOutcome: UInt8(ContentKind.code.rawValue), k: 5, minObservations: 1, now: anticipateCaptureNow)
+        #expect((await fake.calls).filter { $0.hasPrefix("recall(frame)") && $0.hasSuffix(" now: 1800000000.0") }.count == 2,
+                "every recall runs at the caller's instant")
 
         let typed = UInt8(CaptureChannel.typed.rawValue)
         let voiced = UInt8(CaptureChannel.voiced.rawValue)
@@ -67,7 +70,7 @@ struct AnticipateTests {
         let predictions = try await Anticipate.run(
             reads: fake, handle: handle, frame: scope,
             targetOutcome: UInt8(ContentKind.fingerprintOnly.rawValue),
-            k: 5, minObservations: 1)
+            k: 5, minObservations: 1, now: anticipateCaptureNow)
 
         #expect(predictions.isEmpty)
     }
@@ -90,7 +93,7 @@ struct AnticipateTests {
 
         let predictions = try await Anticipate.run(
             reads: fake, handle: handle, frame: scope,
-            targetOutcome: UInt8(ContentKind.code.rawValue), k: 5, minObservations: 1)
+            targetOutcome: UInt8(ContentKind.code.rawValue), k: 5, minObservations: 1, now: anticipateCaptureNow)
 
         let typed = UInt8(CaptureChannel.typed.rawValue)
         let voiced = UInt8(CaptureChannel.voiced.rawValue)

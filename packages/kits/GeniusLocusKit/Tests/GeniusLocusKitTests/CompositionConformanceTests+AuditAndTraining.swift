@@ -95,8 +95,8 @@ extension CompositionConformanceTests {
         let kit = GeniusLocusKit()
         let owner = OwnerCredentials(ownerIdentifier: "owner-daemon-composition")
         let storage = try await self.storage(zoomLow: 0, high: 100)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
+        let handle = try await kit.open(storage: storage, owner: owner, now: fixedReferenceTime)
         defer {
             Task { try? await kit.close(handle) }
         }

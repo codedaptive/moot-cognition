@@ -26,10 +26,11 @@ public extension GeniusLocusKit {
     /// page; the writes are per-row updates.
     ///
     /// - Parameter handle: the estate. Must be open.
+    /// - Parameter now: the caller's instant (the duty batch's `now`); it stamps every facts write.
     /// - Returns: the number of rows whose facts were written.
     /// - Throws: `GeniusLocusKitError.estateNotOpen` for a stale handle;
     ///   storage errors from the page reads or the facts writes.
-    func backfillSSCFacts(handle: EstateHandle) async throws -> Int {
+    func backfillSSCFacts(handle: EstateHandle, now: Date) async throws -> Int {
         let estate = try estate(for: handle)
         let cap = ProcessInfo.processInfo.activeProcessorCount
         var written = 0
@@ -59,7 +60,7 @@ public extension GeniusLocusKit {
             }
             for (drawer, value) in zip(owing, results) {
                 guard let facts = value ?? nil else { continue }
-                _ = try await estate.setSSCFacts(facts, for: drawer.id)
+                _ = try await estate.setSSCFacts(facts, for: drawer.id, now: now)
                 written += 1
             }
             if page.count < pageSize { break }

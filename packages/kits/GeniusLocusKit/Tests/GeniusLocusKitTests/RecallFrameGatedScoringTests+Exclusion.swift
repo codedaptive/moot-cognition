@@ -28,7 +28,7 @@ extension RecallFrameGatedScoringTests {
             handle, restrictedFrame(content: "oracle probe canary restricted content"),
             mode: .impatient, now: Self.writeInstant)
 
-        let result = try await kit.recall(handle, recallRequest(query: "oracle probe canary"))
+        let result = try await kit.recall(handle, recallRequest(query: "oracle probe canary"), now: Self.writeInstant)
 
         // The restricted drawer must be absent from all hit ids.
         #expect(!result.hits.contains { $0.id == restricted.id },
@@ -57,7 +57,7 @@ extension RecallFrameGatedScoringTests {
             mode: .impatient, now: Self.writeInstant)
 
         let result = try await kit.recall(
-            handle, recallRequest(query: "unique queried restricted needle", limit: 1))
+            handle, recallRequest(query: "unique queried restricted needle", limit: 1), now: Self.writeInstant)
 
         #expect(result.withheldBySensitivity == 1,
             "withheld counting must evaluate the query candidate, not an arbitrary storage prefix")
@@ -84,7 +84,7 @@ extension RecallFrameGatedScoringTests {
             restrictedIDs.insert(d.id)
         }
 
-        let result = try await kit.recall(handle, recallRequest(query: "oracle probe canary"))
+        let result = try await kit.recall(handle, recallRequest(query: "oracle probe canary"), now: Self.writeInstant)
 
         // No restricted hit must appear.
         let restrictedHits = result.hits.filter { restrictedIDs.contains($0.id) }

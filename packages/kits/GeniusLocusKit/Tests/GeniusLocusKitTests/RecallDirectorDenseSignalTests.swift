@@ -41,8 +41,8 @@ struct RecallDirectorDenseSignalTests {
         let owner = OwnerCredentials(ownerIdentifier: "owner-dense-signal-tests")
         let config = EstateConfiguration(estateID: UUID(), backend: .inMemory)
         let storage = InMemoryStorage(configuration: config)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
+        let handle = try await kit.open(storage: storage, owner: owner, now: fixedReferenceTime)
 
         let contents = [
             "apple mango banana fruit recall test content",
@@ -89,14 +89,6 @@ struct RecallDirectorDenseSignalTests {
         return (kit: kit, handle: handle, vectorStore: vectorStore, modelID: modelID, ids: ids)
     }
 
-    private func recallAllActive() -> RecallFrame {
-        RecallFrame(
-            filterChain: [.unconfirmed],
-            hydrationLevel: .structured,
-            ordering: .byEventTimeDesc
-        )
-    }
-
     private func request(mode: GLKRecallMode) -> GLKRecallRequest {
         GLKRecallRequest(
             frame: recallAllActive(),
@@ -121,10 +113,8 @@ struct RecallDirectorDenseSignalTests {
         try await withIntellectusLock(exclusive: false) {
             for mode in [GLKRecallMode.unionBest, .hybrid, .corpusOnly] {
                 let (kit, handle, _, _, _) = try await openEstateWithThreeDrawers()
-                // Two identical recalls must be deterministic and identical to each
-                // other (the in-suite oracle for stable ranking).
-                let a = try await kit.recall(handle, request(mode: mode))
-                let b = try await kit.recall(handle, request(mode: mode))
+                let a = try await kit.recall(handle, request(mode: mode), now: fixedReferenceTime)
+                let b = try await kit.recall(handle, request(mode: mode), now: fixedReferenceTime)
 
                 #expect(!a.hits.isEmpty, "\(mode) should return hits for the seeded estate")
                 #expect(a.hits.map(\.id) == b.hits.map(\.id),
@@ -165,7 +155,7 @@ struct RecallDirectorDenseSignalTests {
             #expect(!distanceByID.isEmpty, "direct findNearest must return vector matches")
 
             for mode in [GLKRecallMode.unionBest, .hybrid, .corpusOnly] {
-                let result = try await kit.recall(handle, request(mode: mode))
+                let result = try await kit.recall(handle, request(mode: mode), now: fixedReferenceTime)
                 var sawVectorHit = false
                 for hit in result.hits {
                     if hit.sources.contains(.vectorHamming) {
@@ -201,7 +191,7 @@ struct RecallDirectorDenseSignalTests {
         // (see IntellectusTestLock.swift).
         try await withIntellectusLock(exclusive: false) {
             let (kit, handle, _, _, _) = try await openEstateWithThreeDrawers()
-            let result = try await kit.recall(handle, request(mode: .unionBest))
+            let result = try await kit.recall(handle, request(mode: .unionBest), now: fixedReferenceTime)
             #expect(!result.hits.isEmpty, "unionBest should return hits")
             // Some hit must carry a populated raw lane score (locus/bm25/vector) —
             // proving the per-lane signal survived to the returned hit.

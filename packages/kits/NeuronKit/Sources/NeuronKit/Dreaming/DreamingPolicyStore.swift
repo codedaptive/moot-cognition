@@ -5,7 +5,7 @@
 import Foundation
 
 /// Persistence seam for the dreaming policy and bandit state
-/// ("substrate-resident in manifest", NEURONKIT_SPEC § 3.1 + § 3.4).
+/// (estate-manifest meta keys, NEURONKIT_SPEC § 10.1).
 ///
 /// The daemon never touches the manifest directly (B-1). It loads and
 /// saves the policy and bandit through this protocol. The production adapter

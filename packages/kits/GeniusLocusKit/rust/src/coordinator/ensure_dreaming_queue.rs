@@ -54,7 +54,7 @@ impl EstateCoordinator {
 
         if self.is_frozen_handle(handle) {
             let (queue, _) = Self::build_inmemory_dreaming_queue(handle);
-            self.dreaming_queues.borrow_mut().insert(handle.clone(), (queue, hlc));
+            self.dreaming_queues.borrow_mut().insert(*handle, (queue, hlc));
             return;
         }
 
@@ -80,7 +80,7 @@ impl EstateCoordinator {
                                 handle.estate_uuid, e
                             );
                             let (q, _) = Self::build_inmemory_dreaming_queue(handle);
-                            self.dreaming_queues.borrow_mut().insert(handle.clone(), (q, hlc));
+                            self.dreaming_queues.borrow_mut().insert(*handle, (q, hlc));
                             return;
                         }
                     };
@@ -93,7 +93,7 @@ impl EstateCoordinator {
                                 handle.estate_uuid, e
                             );
                             let (q, _) = Self::build_inmemory_dreaming_queue(handle);
-                            self.dreaming_queues.borrow_mut().insert(handle.clone(), (q, hlc));
+                            self.dreaming_queues.borrow_mut().insert(*handle, (q, hlc));
                             return;
                         }
                     };
@@ -104,7 +104,7 @@ impl EstateCoordinator {
                             handle.estate_uuid, e
                         );
                         let (q, _) = Self::build_inmemory_dreaming_queue(handle);
-                        self.dreaming_queues.borrow_mut().insert(handle.clone(), (q, hlc));
+                        self.dreaming_queues.borrow_mut().insert(*handle, (q, hlc));
                         return;
                     }
                     let backend = PersistenceKitBackend::new(qs);
@@ -115,11 +115,11 @@ impl EstateCoordinator {
                     // or open estate with no storage: all get a transient in-memory backend. No
                     // crash recovery needed for ephemeral estates.
                     let (q, _) = Self::build_inmemory_dreaming_queue(handle);
-                    self.dreaming_queues.borrow_mut().insert(handle.clone(), (q, hlc));
+                    self.dreaming_queues.borrow_mut().insert(*handle, (q, hlc));
                     return;
                 }
             };
-        self.dreaming_queues.borrow_mut().insert(handle.clone(), (queue, hlc));
+        self.dreaming_queues.borrow_mut().insert(*handle, (queue, hlc));
         // A duty job claimed by a process that has since died stays in flight,
         // and a pending count never sees it: reset each stream's orphans now,
         // once per mount of the durable queue.

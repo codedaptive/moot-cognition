@@ -47,8 +47,8 @@ struct RecallDirectorDiscriminativeScoringTests {
         let owner = OwnerCredentials(ownerIdentifier: "test-disc-basic-\(UUID())")
         let storage = InMemoryStorage(
             configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
+        let handle = try await kit.open(storage: storage, owner: owner, now: fixedReferenceTime)
         let frame = CaptureFrame(content: "discriminative basic test content",
                                  channel: .typed, room: "disc-test",
                                  latticeAnchor: .udc("000"),
@@ -65,7 +65,7 @@ struct RecallDirectorDiscriminativeScoringTests {
             fallback: .failClosed,
             origin: .internal
         )
-        let result = try await kit.recall(handle, request)
+        let result = try await kit.recall(handle, request, now: directorCaptureNow.addingTimeInterval(3_600))
         #expect(!result.hits.isEmpty,
                 ".discriminative scoring on unionBest must return hits when a drawer exists")
         try await kit.close(handle)
@@ -88,8 +88,8 @@ struct RecallDirectorDiscriminativeScoringTests {
         let owner = OwnerCredentials(ownerIdentifier: "test-disc-saturated-\(UUID())")
         let config = EstateConfiguration(estateID: UUID(), backend: .inMemory)
         let storage = InMemoryStorage(configuration: config)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
+        let handle = try await kit.open(storage: storage, owner: owner, now: fixedReferenceTime)
 
         // Build an attached corpus + vector store (same pattern as DenseSignalTests).
         let corpus = try await attachedCorpus(kit, handle, models: [.deterministic])
@@ -128,14 +128,14 @@ struct RecallDirectorDiscriminativeScoringTests {
             frame: baseFrame, mode: .unionBest, scoring: .rrf,
             limit: 10, fallback: .failClosed, queryText: identicalContent,
             origin: .internal)
-        let rrfResult = try await kit.recall(handle, rrfRequest)
+        let rrfResult = try await kit.recall(handle, rrfRequest, now: directorCaptureNow.addingTimeInterval(3_600))
 
         // Run .discriminative on the same estate.
         let discRequest = GLKRecallRequest(
             frame: baseFrame, mode: .unionBest, scoring: .discriminative,
             limit: 10, fallback: .failClosed, queryText: identicalContent,
             origin: .internal)
-        let discResult = try await kit.recall(handle, discRequest)
+        let discResult = try await kit.recall(handle, discRequest, now: directorCaptureNow.addingTimeInterval(3_600))
 
         #expect(!rrfResult.hits.isEmpty, "rrf must return hits")
         #expect(!discResult.hits.isEmpty, "discriminative must return hits")
@@ -180,8 +180,8 @@ struct RecallDirectorDiscriminativeScoringTests {
         let owner = OwnerCredentials(ownerIdentifier: "test-rrf-unchanged-\(UUID())")
         let storage = InMemoryStorage(
             configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
+        let handle = try await kit.open(storage: storage, owner: owner, now: fixedReferenceTime)
 
         // Two drawers, no corpus registered — locus-only lane.
         for (i, content) in ["rrf-parity-alpha content", "rrf-parity-beta content"].enumerated() {
@@ -197,10 +197,10 @@ struct RecallDirectorDiscriminativeScoringTests {
 
         let rrfResult = try await kit.recall(handle, GLKRecallRequest(
             frame: baseFrame, mode: .unionBest, scoring: .rrf,
-            limit: 10, fallback: .failClosed, origin: .internal))
+            limit: 10, fallback: .failClosed, origin: .internal), now: directorCaptureNow.addingTimeInterval(3_600))
         let discResult = try await kit.recall(handle, GLKRecallRequest(
             frame: baseFrame, mode: .unionBest, scoring: .discriminative,
-            limit: 10, fallback: .failClosed, origin: .internal))
+            limit: 10, fallback: .failClosed, origin: .internal), now: directorCaptureNow.addingTimeInterval(3_600))
 
         #expect(!rrfResult.hits.isEmpty, "rrf must return hits")
         #expect(rrfResult.hits.count == discResult.hits.count,

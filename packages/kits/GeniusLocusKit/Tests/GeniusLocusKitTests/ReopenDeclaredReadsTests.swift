@@ -72,7 +72,7 @@ func provisionAndClose(
         newDatabase: try newEstateDatabase(at: url),
         storage: try sqlite(at: url, estateID: estateID), owner: reopenOwner,
         params: EstateProvisionParams(estateName: "Reopen", kind: kind, zoomWindowLow: 1, zoomWindowHigh: 10,
-                                      frameworkProfile: "KnowledgeWork", syncMode: .none, lifetime: .ephemeral))
+                                      frameworkProfile: "KnowledgeWork", syncMode: .none, lifetime: .ephemeral), now: reopenNow)
     try await seed(kit, handle)
     try await kit.close(handle)
 }
@@ -155,7 +155,7 @@ struct ReopenFormatStampTests {
         let url = estateURL("stamp-none")
         let estateID = UUID()
         let writer = try sqlite(at: url, estateID: estateID)
-        _ = try await LocusKit.Estate.create(storage: writer, owner: reopenOwner)
+        _ = try await LocusKit.Estate.create(storage: writer, owner: reopenOwner, now: reopenNow)
         await writer.close()
 
         let storage = try reopened(url, estateID: estateID)

@@ -1,31 +1,22 @@
 // GeniusLocusKit+open.swift
 //
-// Over 150 lines: open(storage:owner:...) is one function; with its doc comment, private
-// manifest read and logger the file passes the limit. The coordinator surface is described
+// Over 150 lines: open(storage:owner:...) is one function; with its doc comment and private
+// manifest read the file passes the limit. The coordinator surface is described
 // in GeniusLocusKit+estate.swift.
 
 import Foundation
-import MootProductIdentity
 import IntellectusLib
-import OSLog
 import LocusKit
 import PersistenceKit
 import PersistenceKitInMemory
 
 public extension GeniusLocusKit {
 
-    /// Logger reused across coordinator operations. Read through the
-    /// kit's static logger so the subsystem and category stay
-    /// fleet-standard ("com.mootx01.kit" / "GeniusLocusKit").
-    private static var log: Logger {
-        Logger(subsystem: MootProductIdentity.Logging.subsystem, category: "GeniusLocusKit")
-    }
-
     // MARK: - open
 
     /// Open an estate and admit it into the kit's registry.
     ///
-    /// Composes `LocusKit.Estate.open(storage:owner:identityKeyStore:)` against
+    /// Composes `LocusKit.Estate.open(storage:owner:identityKeyStore:federate:frozen:fingerprintStorage:now:)` against
     /// the supplied `Storage`, captures the manifest snapshot the coordinator
     /// needs (UUID, zoom window, name), and issues an `EstateHandle` keyed on
     /// the estate's manifest UUID.
@@ -68,18 +59,23 @@ public extension GeniusLocusKit {
     ///     the opened estate is malformed (invalid UUID, inverted zoom
     ///     window).
     ///   - `.duplicateEstate` if an estate with this UUID is already
-    ///     in the registry.
+    ///     in the registry, or its `close` is still running.
+    ///   - `.estateNotOpen` if a close of this estate ran during open's
+    ///     noun-count telemetry read; the handle would name a closed estate.
     /// - Parameter federate: whether this open establishes the estate's Ed25519
     ///   federation identity. Only a registered estate, one this machine owns,
     ///   federates; a transient estate never touches an identity key store.
     ///   The caller decides from its `EstateRecord.kind`. Off by default:
     ///   minting is additive cost and a Keychain write.
+    /// - Parameter now: the instant the estate opens at. LocusKit stamps a first
+    ///   open's manifest with it and seeds the estate clock from it.
     func open(
         storage: any Storage,
         owner: OwnerCredentials,
         identityKeyStore: (any EstateIdentityKeyStore)? = nil,
         federate: Bool = false,
-        frozen: Bool = false
+        frozen: Bool = false,
+        now: Date
     ) async throws -> EstateHandle {
         // Every GLK path that reads the FDC bundle runs on an estate admitted
         // here, so build it first (SPEC B-1a; rationale in FDCReadiness.swift).
@@ -92,7 +88,8 @@ public extension GeniusLocusKit {
                 identityKeyStore: identityKeyStore,
                 federate: federate,
                 frozen: frozen,
-                fingerprintStorage: frozen ? InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory)) : nil
+                fingerprintStorage: frozen ? InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory)) : nil,
+                now: now
             )
         } catch {
             throw GeniusLocusKitError.underlyingEstateFailure(reason: "\(error)")
@@ -110,7 +107,14 @@ public extension GeniusLocusKit {
         }
         let manifest = try await readManifest(estate: estate)
         let handle = try EstateHandle(manifest: manifest)
-        if registry[handle] != nil {
+        // Read before the admission check: nothing awaits between admission
+        // and `registerNodeTopology`, so a close admitted in that gap cannot
+        // leave topology registered for a closed estate.
+        let nodeStore = await estate.nodeStore
+        // A close of this estate that is still running has dropped the
+        // registry entry but clears the rest after its awaits, which would
+        // wipe this open's state.
+        if registry[handle] != nil || closingHandles.contains(handle) {
             throw GeniusLocusKitError.duplicateEstate(estateUUID: handle.estateUUID)
         }
         registry[handle] = estate
@@ -118,6 +122,7 @@ public extension GeniusLocusKit {
         // issued before it (a run that outlived the last close) cannot close
         // a span of this open.
         assignDerivedRebuildGeneration(handle)
+        let generation = derivedRebuildGenerations[handle]
         // Retain the caller's storage so the grant surface can
         // back a GrantStore with the estate's own database. The grant
         // store and scope vault are built lazily on first use.
@@ -129,9 +134,9 @@ public extension GeniusLocusKit {
         // Auto-register substrate-native topology provider (node-tree integrity).
         // Shares the estate's NodeStore so .nodeTreeNative recall
         // works without a host-supplied provider.
-        let topologyAdapter = SubstrateNodeTopologyProvider(nodeStore: await estate.nodeStore)
+        let topologyAdapter = SubstrateNodeTopologyProvider(nodeStore: nodeStore)
         registerNodeTopology(topologyAdapter, for: handle)
-        Self.log.info("opened estate \(handle.estateUUID, privacy: .public)")
+        GLKLog.kit.info("opened estate \(handle.estateUUID, privacy: .public)")
 
         // Telemetry: emit mount-state transition.
         // The autoclosure is only evaluated when monitoring is enabled;
@@ -146,11 +151,17 @@ public extension GeniusLocusKit {
 
         // Telemetry: emit noun count snapshot at admission time.
         // Non-zero for re-opened existing estates; zero for freshly created ones.
-        // Drawer count is read lazily inside the autoclosure — only when monitoring
-        // is enabled — so there is zero overhead on the disabled path.
+        // The drawer count is read inside the `Intellectus.isEnabled` block — only when
+        // monitoring is enabled — so there is zero overhead on the disabled path.
         if Intellectus.isEnabled,
            let liveEstate = registry[handle] {
             let count = (try? await liveEstate.allDrawers().filter { $0.tombstonedAt == nil }.count) ?? 0
+            // A close of this estate admitted during the read above has
+            // already dropped the registry entry; open writes nothing more and hands
+            // back no handle to a closed estate (SPEC C-1).
+            guard isStillOpen(handle, since: generation) else {
+                throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID)
+            }
             Intellectus.report(.metric(
                 name: GLKMetricName.nounCount,
                 value: Double(count),
@@ -159,6 +170,8 @@ public extension GeniusLocusKit {
             ))
         }
 
+        // Without monitoring nothing awaits after admission, so the estate is
+        // still open here.
         return handle
     }
 

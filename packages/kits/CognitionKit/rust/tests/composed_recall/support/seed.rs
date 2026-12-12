@@ -30,7 +30,7 @@ use super::seeded_pair::{memory_storage, span_inputs, FixedQueryEncoder, Seeded,
 /// Build one read-only fixture with independent span-registration states.
 pub(crate) fn seed() -> SeededPair {
     let fixture = Arc::new(EstateFixture::load());
-    let now = fixture.time(0);
+    let now = fixture.time_ms(0);
     let mut coord = EstateCoordinator::new();
     let store: Arc<dyn DrawerStore> = Arc::new(InMemoryDrawerStore::new(now, None).unwrap());
     let storage = store.storage().expect("InMemoryDrawerStore exposes its storage");
@@ -76,8 +76,8 @@ pub(crate) fn seed() -> SeededPair {
         let mut stable = captured.clone();
         stable.id = spec.id.clone();
         stable.lineage_id = uuid::Uuid::parse_str(&fixture.id(spec.lineage_of.as_deref().unwrap_or(&spec.key))).unwrap();
-        stable.filed_at = fixture.time(spec.offset);
-        stable.event_time = fixture.time(spec.offset);
+        stable.filed_at = fixture.time_ms(spec.offset);
+        stable.event_time = fixture.time_ms(spec.offset);
         store.add_drawer(&stable, now).expect("add stable drawer");
         store
             .expunge_gated(
@@ -95,7 +95,7 @@ pub(crate) fn seed() -> SeededPair {
                 .expect("supersede");
         }
         if spec.span_indexed {
-            coord.estate_for(&h).unwrap().set_span_indexed(&spec.id).expect("set_span_indexed");
+            coord.estate_for(&h).unwrap().set_span_indexed_at(&spec.id, now).expect("set_span_indexed_at");
         }
         if !spec.rows.is_empty() {
             vectors
@@ -116,13 +116,13 @@ pub(crate) fn seed() -> SeededPair {
             target.room.clone(),
             spec.kind.clone(),
             "composed-fixture".to_string(),
-            fixture.time(spec.offset) * 1000,
+            fixture.time_ms(spec.offset),
         );
         t.kind = kind(&spec.kind);
         t.source_drawer_id = Some(source.id.clone());
         t.target_drawer_id = Some(target.id.clone());
         if spec.tombstoned {
-            t.tombstoned_at = Some(fixture.time(spec.offset + 1) * 1000);
+            t.tombstoned_at = Some(fixture.time_ms(spec.offset + 1));
         }
         store.add_tunnel(&t).expect("add tunnel");
     }

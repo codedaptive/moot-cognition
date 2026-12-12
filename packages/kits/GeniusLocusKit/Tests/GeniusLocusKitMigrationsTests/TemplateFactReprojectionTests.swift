@@ -65,7 +65,7 @@ struct TemplateFactReprojectionTests {
         let storage = try SQLiteStorage(configuration: EstateConfiguration(estateID: UUID(),
             backend: .sqlite(url: url, busyTimeout: 5)))
         let kit = GeniusLocusKit()
-        let handle = try await kit.open(storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore())
+        let handle = try await kit.open(storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore(), now: now)
         _ = try await GLKMigrationCatalog.prepare(kit: kit, handle: handle, now: now)
         let report = try await GLKMigrationCatalog.reprojectTemplateFacts(kit: kit, handle: handle, library: try Self.library())
         #expect(report == Self.expectedFirst)

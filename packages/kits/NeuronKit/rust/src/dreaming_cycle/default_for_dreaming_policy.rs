@@ -5,8 +5,9 @@
 use super::{DreamingPolicy, DEFAULT_BETA_PRUNE_WINDOW_SECS};
 
 impl Default for DreamingPolicy {
-    /// Spec defaults (NEURONKIT_SPEC § 3.1): 0.6 / 0.7 / 3 / 30_000 / 1, and
-    /// the 14-day BETA prune window (S-623).
+    /// Defaults 0.6 / 0.7 / 3 / 30_000 (NEURONKIT_SPEC § 12.5, § 9 C-1), 1
+    /// (C-1's `pending_count > 0` gate), and the 14-day BETA prune window
+    /// (S-623).
     fn default() -> Self {
         Self {
             min_success_rate: 0.6,

@@ -34,8 +34,8 @@ extension RecallDirectorAdaptiveLambdaTests {
         let owner = OwnerCredentials(ownerIdentifier: "test-rrf-skip-matrix-\(UUID())")
         let config = EstateConfiguration(estateID: UUID(), backend: .inMemory)
         let storage = InMemoryStorage(configuration: config)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
+        let handle = try await kit.open(storage: storage, owner: owner, now: fixedReferenceTime)
 
         // Capture two drawers so there are candidates for both branches to rank.
         let f1 = CaptureFrame(content: "rrf skip matrix alpha content", channel: .typed,
@@ -63,7 +63,7 @@ extension RecallDirectorAdaptiveLambdaTests {
             fallback: .failClosed,
             origin: .internal
         )
-        let rrfResult = try await kit.recall(handle, rrfRequest)
+        let rrfResult = try await kit.recall(handle, rrfRequest, now: directorCaptureNow.addingTimeInterval(1))
         #expect(!rrfResult.hits.isEmpty, ".rrf scoring on unionBest must return hits")
 
         // Run .matrixAware on the same estate — must also return hits.
@@ -76,7 +76,7 @@ extension RecallDirectorAdaptiveLambdaTests {
             fallback: .failClosed,
             origin: .internal
         )
-        let matrixResult = try await kit.recall(handle, matrixRequest)
+        let matrixResult = try await kit.recall(handle, matrixRequest, now: directorCaptureNow.addingTimeInterval(1))
         #expect(!matrixResult.hits.isEmpty, ".matrixAware scoring on unionBest must return hits")
 
         // Both branches must produce the same number of hits (candidate count is
@@ -105,8 +105,8 @@ extension RecallDirectorAdaptiveLambdaTests {
         let owner = OwnerCredentials(ownerIdentifier: "test-matrix-aware-\(UUID())")
         let config = EstateConfiguration(estateID: UUID(), backend: .inMemory)
         let storage = InMemoryStorage(configuration: config)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
+        let handle = try await kit.open(storage: storage, owner: owner, now: fixedReferenceTime)
 
         // Capture two drawers on different channels so operationalBitmaps differ.
         let f1 = CaptureFrame(content: "matrix aware alpha content", channel: .typed,
@@ -147,7 +147,7 @@ extension RecallDirectorAdaptiveLambdaTests {
             fallback: .failClosed,
             origin: .internal
         )
-        let result = try await kit.recall(handle, request)
+        let result = try await kit.recall(handle, request, now: directorCaptureNow.addingTimeInterval(1))
         #expect(!result.hits.isEmpty, "matrixAware scoring on unionBest must return hits")
 
         // When the matrix was seeded with distinguishable operationalBitmaps, at

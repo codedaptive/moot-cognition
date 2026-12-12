@@ -33,8 +33,8 @@ extension SubjectBackfillWaitTests {
         let kit = GeniusLocusKit()
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
         let creds = OwnerCredentials(ownerIdentifier: "backfill-wait")
-        _ = try await LocusKit.Estate.create(storage: storage, owner: creds)
-        let handle = try await kit.open(storage: storage, owner: creds, identityKeyStore: InMemoryEstateIdentityKeyStore())
+        _ = try await LocusKit.Estate.create(storage: storage, owner: creds, now: Self.now)
+        let handle = try await kit.open(storage: storage, owner: creds, identityKeyStore: InMemoryEstateIdentityKeyStore(), now: Self.now.addingTimeInterval(-1))
         return (kit, handle, try await kit.estate(for: handle), storage, creds)
     }
 

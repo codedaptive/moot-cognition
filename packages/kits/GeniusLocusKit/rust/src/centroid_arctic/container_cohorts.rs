@@ -21,7 +21,9 @@ impl EstateCoordinator {
         let selected_nodes = self.centroid_scope_nodes(handle, scope)?;
         let mut cursor: Option<String> = None;
         let mut count = 0;
-        let mut sums: HashMap<String, (Vec<f32>, usize, Vec<String>)> = HashMap::new();
+        // Per container: the int8 length its spans share (0 until a non-empty span sets it,
+        // as the Swift twin's empty `sum` does) and its member drawer ids.
+        let mut members: HashMap<String, (usize, Vec<String>)> = HashMap::new();
         // Today's Arctic tokens per container, `"<id>:<parent>:<content version>:<spans>"`,
         // the same strings the fold digests into `LaneCentroidCheckpoint::arctic`.
         let mut identities: HashMap<String, corpus_kit::SourceSetDigest> = HashMap::new();
@@ -60,17 +62,13 @@ impl EstateCoordinator {
                     if node.lifecycle != 0 { break; }
                     let key = node.id.to_string().to_lowercase();
                     if selected_nodes.as_ref().is_some_and(|ids| !ids.contains(&key)) { parent = node.parent_id; continue; }
-                    let entry = sums.entry(key.clone()).or_default();
-                    entry.2.push(row.id.clone());
+                    let entry = members.entry(key.clone()).or_default();
+                    entry.1.push(row.id.clone());
                     for span in &live {
-                        if entry.0.is_empty() { entry.0.resize(span.int8.len(), 0.0); }
-                        if entry.0.len() != span.int8.len() {
+                        if entry.0 == 0 { entry.0 = span.int8.len(); }
+                        if entry.0 != span.int8.len() {
                             return Err(SignalReadError::Underlying("incompatible span dimensions".into()));
                         }
-                        for (target, value) in entry.0.iter_mut().zip(&span.int8) {
-                            *target += *value as f32 * span.scale;
-                        }
-                        entry.1 += 1;
                     }
                     identities.entry(key).or_default().insert(&format!("{}:{}:{}:{}",
                         row.id, row.parent_node_id, current_version, live.len()));
@@ -80,10 +78,10 @@ impl EstateCoordinator {
             if page.len() < 256 { break; }
         }
         let mut result = HashMap::new();
-        for (node_id, (sum, span_count, mut source_ids)) in sums {
+        for (node_id, (_, mut source_ids)) in members {
             source_ids.sort();
             let revision = identities.remove(&node_id).unwrap_or_default().revision(ARCTIC_REVISION_LABEL);
-            result.insert(node_id, ContainerCohort { sum, span_count, source_ids, revision });
+            result.insert(node_id, ContainerCohort { source_ids, revision });
         }
         Ok(result)
     }

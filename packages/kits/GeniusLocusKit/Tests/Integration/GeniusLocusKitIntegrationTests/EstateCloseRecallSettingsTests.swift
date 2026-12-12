@@ -15,7 +15,7 @@ private func provisionedEstate(on kit: GeniusLocusKit) async throws -> EstateHan
         frameworkProfile: "KnowledgeWork", syncMode: .none, lifetime: .ephemeral)
     return try await kit.provision(
         newDatabase: try await newEstateDatabase(storage), storage: storage,
-        owner: OwnerCredentials(ownerIdentifier: "close-recall-settings-tests"), params: params)
+        owner: OwnerCredentials(ownerIdentifier: "close-recall-settings-tests"), params: params, now: testSupportEstateInstant)
 }
 
 @Suite("Estate close recall settings")

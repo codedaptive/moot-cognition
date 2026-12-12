@@ -3,6 +3,25 @@
     "default",
     "Developer"
   ],
+  "extra-test-traits": [
+    {
+      "traits": [
+        "default",
+        "Developer",
+        "CrossEncoder"
+      ],
+      "group": "unit",
+      "filter": "CrossEncoderLifecycleTests|CrossEncoderStageDirectorTests|EncoderActivationPlacementTests|EncoderActivationEstateTests|SignalOnlyRecallTests"
+    },
+    {
+      "traits": [
+        "default",
+        "AppleEncoders"
+      ],
+      "group": "unit",
+      "filter": "appleNLProvisionedAddsSlot"
+    }
+  ],
   "known-off": [
     "AppleEncoders",
     "CrossEncoder"

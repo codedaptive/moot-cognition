@@ -80,7 +80,7 @@ struct ExpungeIntegritySweepTests {
         let handle = try await kit.provision(
             newDatabase: try await newEstateDatabase(storage),
             storage: storage, owner: owner, params: params,
-            embeddingModels: [.deterministic])
+            embeddingModels: [.deterministic], now: Self.now)
         return (kit, handle)
     }
 
@@ -101,7 +101,7 @@ struct ExpungeIntegritySweepTests {
         )
         let handle = try await kit.provision(
             newDatabase: try await newEstateDatabase(storage),
-            storage: storage, owner: owner, params: params)
+            storage: storage, owner: owner, params: params, now: Self.now)
         return (kit, handle)
     }
 
@@ -214,7 +214,7 @@ struct ExpungeIntegritySweepTests {
 
         // Full expunge via GLK — seals the "tombstone" success audit.
         _ = try await kit.expunge(handle, ExpungeFrame(
-            rowID: drawer.id, reason: "full expunge for noop test", confirmation: true))
+            rowID: drawer.id, reason: "full expunge for noop test", confirmation: true), now: Self.now)
 
         // Run the sweep. Must find nothing to remediate.
         let result = try await kit.runExpungeIntegritySweep(

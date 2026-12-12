@@ -54,7 +54,7 @@ fn capture_withdraw_and_move_maintain_source_references() {
     let withdrawn = references();
     assert_eq!(withdrawn.len(), 2);
     assert!(!withdrawn.iter().any(|row| row.get("content_id") == Some(&TypedValue::Text(drawers[0].id.clone()))));
-    coordinator.reanchor(&handle, &drawers[1].id, Some("notes"), Some("Second"), None).unwrap();
+    coordinator.reanchor_at(&handle, &drawers[1].id, Some("notes"), Some("Second"), None, now + 2).unwrap();
     let moved = references();
     assert_eq!(moved.len(), 2);
     let new_model = moved.iter().find(|row| row.get("content_id") == Some(&TypedValue::Text(drawers[1].id.clone())))
@@ -148,7 +148,7 @@ fn wing_lexicon_settle_remaining_debt_drops_after_rebuild() {
         // the drawer rows, not from the index.
         assert!(corpus.index_content(&drawer.id, now).unwrap(), "captured drawer {} must index", drawer.id);
     }
-    assert_eq!(coordinator.duty_debt(&handle, DutyKind::WingLexicon).unwrap(), 1,
+    assert_eq!(coordinator.duty_debt_at(&handle, DutyKind::WingLexicon, now).unwrap(), 1,
         "one wing with four admitted drawers is owed a lexicon");
     let mut seen = Vec::new();
     let paid = coordinator.pay_duty_until_settled_with(&handle, DutyKind::WingLexicon, now, |report| {
@@ -157,7 +157,7 @@ fn wing_lexicon_settle_remaining_debt_drops_after_rebuild() {
     assert_eq!(paid, 1, "one wing is rebuilt once; got {seen:?}");
     assert_eq!(seen.len(), 1, "one paid batch settles the wing; got {seen:?}");
     assert_eq!(seen.last().map(|s| s.1), Some(0), "after the rebuild nothing is owed; got {seen:?}");
-    assert_eq!(coordinator.duty_debt(&handle, DutyKind::WingLexicon).unwrap(), 0);
+    assert_eq!(coordinator.duty_debt_at(&handle, DutyKind::WingLexicon, now).unwrap(), 0);
 }
 
 /// The derived-signal lanes read the duty queue's census
@@ -194,7 +194,7 @@ fn derived_signal_lanes_read_the_duty_census() {
         (DrainStatus::LATTICE_SCORE_NAME, DutyKind::LatticeScore),
     ];
 
-    let fresh = coordinator.drain_statuses(&handle).unwrap();
+    let fresh = coordinator.drain_statuses_at(&handle, now).unwrap();
     for (name, _) in lanes {
         let lane = fresh.iter().find(|d| d.name == name).unwrap_or_else(|| panic!("{name} lane"));
         assert_eq!(lane.pending, 0, "{name} reads 0 before any census");
@@ -204,11 +204,11 @@ fn derived_signal_lanes_read_the_duty_census() {
 
     let mut counted = std::collections::HashMap::new();
     for (name, kind) in lanes {
-        counted.insert(name, coordinator.duty_debt(&handle, kind).unwrap());
+        counted.insert(name, coordinator.duty_debt_at(&handle, kind, now).unwrap());
     }
     assert_eq!(counted[DrainStatus::WING_LEXICON_NAME], 1, "one wing with four admitted drawers is owed a lexicon");
 
-    let after = coordinator.drain_statuses(&handle).unwrap();
+    let after = coordinator.drain_statuses_at(&handle, now).unwrap();
     for (name, _) in lanes {
         let lane = after.iter().find(|d| d.name == name).unwrap_or_else(|| panic!("{name} lane"));
         assert_eq!(lane.pending, counted[name], "{name} carries the census count");

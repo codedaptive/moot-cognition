@@ -40,8 +40,8 @@ struct GRT01_GrantTests {
         let kit = GeniusLocusKit()
         let owner = OwnerCredentials(ownerIdentifier: "owner-grt01")
         let storage = makeStorage()
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner, federate: true)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
+        let handle = try await kit.open(storage: storage, owner: owner, federate: true, now: fixedReferenceTime)
         return (kit, handle, storage)
     }
 
@@ -64,7 +64,7 @@ struct GRT01_GrantTests {
     @Test
     func issueGrantMode1HoldsKeyInVault() async throws {
         let (kit, handle, _) = try await openOneEstate()
-        let result = try await kit.issueGrant(handle, options(.mediated))
+        let result = try await kit.issueGrant(handle, options(.mediated), now: fixedReferenceTime)
 
         let storeOpt = await kit.grantStore(for: handle)
         let store = try #require(storeOpt)
@@ -85,7 +85,7 @@ struct GRT01_GrantTests {
     @Test
     func issueGrantMode2ReturnsKeyNotRetained() async throws {
         let (kit, handle, _) = try await openOneEstate()
-        let result = try await kit.issueGrant(handle, options(.handedOver))
+        let result = try await kit.issueGrant(handle, options(.handedOver), now: fixedReferenceTime)
 
         // Mode 2: the scope key is derived once and handed to the
         // recipient at issue; the vault keeps no copy.
@@ -101,9 +101,9 @@ struct GRT01_GrantTests {
     @Test
     func grantSignatureVerifiesAgainstEstatePublicKey() async throws {
         let (kit, handle, storage) = try await openOneEstate()
-        let result = try await kit.issueGrant(handle, options(.mediated))
+        let result = try await kit.issueGrant(handle, options(.mediated), now: fixedReferenceTime)
 
-        let estate = try await LocusKit.Estate.open(storage: storage, owner: OwnerCredentials(ownerIdentifier: "owner-grt01"), federate: true)
+        let estate = try await LocusKit.Estate.open(storage: storage, owner: OwnerCredentials(ownerIdentifier: "owner-grt01"), federate: true, now: fixedReferenceTime)
         let manifest = try await estate.manifest
         let pubKeyData = try #require(manifest.ed25519PublicKey)
         let pubKey = try Curve25519.Signing.PublicKey(rawRepresentation: pubKeyData)
@@ -119,11 +119,11 @@ struct GRT01_GrantTests {
     @Test
     func revokeMode1RemovesKeyAndBlocksAccess() async throws {
         let (kit, handle, _) = try await openOneEstate()
-        let result = try await kit.issueGrant(handle, options(.mediated))
+        let result = try await kit.issueGrant(handle, options(.mediated), now: fixedReferenceTime)
         let vaultOpt = await kit.scopeVault(for: handle)
         let vault = try #require(vaultOpt)
 
-        try await kit.revokeGrant(handle, grantID: result.grant.id)
+        try await kit.revokeGrant(handle, grantID: result.grant.id, now: fixedReferenceTime)
 
         let holds = await vault.holdsScopeKey(for: result.grant.id)
         #expect(!holds, "mode 1 clawback removes the scope key from the vault")
@@ -144,11 +144,11 @@ struct GRT01_GrantTests {
     @Test
     func revokeMode2WritesRecordWithoutFaulting() async throws {
         let (kit, handle, _) = try await openOneEstate()
-        let result = try await kit.issueGrant(handle, options(.handedOver))
+        let result = try await kit.issueGrant(handle, options(.handedOver), now: fixedReferenceTime)
 
         // Mode 2 clawback is best-effort: it records the revocation and
         // does not fault on a (here, absent) offline recipient.
-        try await kit.revokeGrant(handle, grantID: result.grant.id)
+        try await kit.revokeGrant(handle, grantID: result.grant.id, now: fixedReferenceTime)
 
         let storeOpt = await kit.grantStore(for: handle)
         let store = try #require(storeOpt)
@@ -167,7 +167,7 @@ struct GRT01_GrantTests {
             experimentalIPClearanceConfirmed: false
         )
         do {
-            _ = try await kit.issueGrant(handle, options(mode3))
+            _ = try await kit.issueGrant(handle, options(mode3), now: fixedReferenceTime)
             Issue.record("mode 3 without clearance must throw")
         } catch let error as GrantError {
             guard case .experimentalModeNotActivated = error else {

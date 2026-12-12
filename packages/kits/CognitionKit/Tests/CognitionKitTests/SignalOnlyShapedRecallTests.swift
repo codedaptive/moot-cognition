@@ -13,6 +13,7 @@ import Testing
 import GeniusLocusKit
 import LocusKit
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 private struct P01RecipeFixture: Decodable, Sendable {
     struct Source: Decodable, Sendable { let text: String; let wing: String }
@@ -110,7 +111,7 @@ struct SignalOnlyShapedRecallTests {
             frame: RecallFrame(filterChain: [.unconfirmed], hydrationLevel: .full,
                                limit: 10, ordering: .byEventTimeDesc),
             mode: .unionBest, scoring: .matrixAware, limit: 10,
-            fallback: .allowDegraded, queryText: fixture.query, origin: .internal))
+            fallback: .allowDegraded, queryText: fixture.query, origin: .internal), now: signalOnlyNow)
         #expect(!direct.hits.isEmpty, "backward compatibility requires a nonempty control")
         for preset in ["balanced", "not-a-known-preset"] {
             let output = try await ShapedRecall().run(

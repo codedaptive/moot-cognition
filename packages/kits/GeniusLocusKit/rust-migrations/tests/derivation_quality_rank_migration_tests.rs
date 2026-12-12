@@ -60,7 +60,8 @@ fn legacy_row(storage: &dyn Storage) -> BTreeMap<String, TypedValue> {
 fn the_frozen_1_15_composite_is_the_current_one_without_the_rank() {
     let current = composite_schema();
     let frozen = pre_quality_rank_composite_schema();
-    assert_eq!(frozen.version, current.version - 1);
+    assert_eq!(frozen.version, current.version - (locus_kit::schema::SCHEMA_VERSION - 22)
+        - (DerivationStore::schema_declaration().version - 1));
     let rank = |schema: &persistence_kit::SchemaDeclaration| schema.tables.iter().find(|t| t.name == "derivation_results")
         .map(|t| t.columns.iter().any(|c| c.name == "quality_rank"));
     assert_eq!(rank(&current), Some(true));

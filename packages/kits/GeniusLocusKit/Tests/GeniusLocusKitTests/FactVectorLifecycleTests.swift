@@ -107,7 +107,7 @@ struct FactVectorLifecycleTests {
                 estateName: "Fact Vector Lifecycle Estate", kind: .glk,
                 zoomWindowLow: 1, zoomWindowHigh: 10,
                 frameworkProfile: "KnowledgeWork", syncMode: .none),
-            embeddingModels: [.deterministic])
+            embeddingModels: [.deterministic], now: Self.now)
         let store = try #require(await kit.vectorStores[handle])
         return (kit, handle, store)
     }
@@ -117,7 +117,7 @@ struct FactVectorLifecycleTests {
     }
 
     func factLane(_ kit: GeniusLocusKit, _ handle: EstateHandle) async throws -> DrainStatus {
-        try #require(try await kit.drainStatuses(handle).first { $0.name == DrainStatus.factVectorsName })
+        try #require(try await kit.drainStatuses(handle, now: Self.now).first { $0.name == DrainStatus.factVectorsName })
     }
 
     func file(_ kit: GeniusLocusKit, _ handle: EstateHandle, _ id: String,
@@ -153,7 +153,7 @@ struct FactVectorLifecycleTests {
         #expect(written.map(\.endWord) == [2, 6], "end word = word count of each half's text")
         #expect(written.allSatisfy { $0.startWord == 0 && $0.contentVersion == "" },
                 "the content-version slot carries the source drawer id (unanchored: empty)")
-        let fact = try #require(try await kit.ensureKGStore(for: handle).getKGFact(id: "fact-owed"))
+        let fact = try #require(try await kit.ensureKGStore(for: handle, now: Self.now).getKGFact(id: "fact-owed"))
         #expect(fact.isFactVectorsIndexed)
     }
 
@@ -170,7 +170,7 @@ struct FactVectorLifecycleTests {
                 estateName: "Fact Vector Reopen Estate", kind: .glk,
                 zoomWindowLow: 1, zoomWindowHigh: 10,
                 frameworkProfile: "KnowledgeWork", syncMode: .none),
-            embeddingModels: [.deterministic])
+            embeddingModels: [.deterministic], now: Self.now)
         return (kit, handle, storage)
     }
 }

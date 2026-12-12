@@ -31,7 +31,7 @@ extension EncodeDrainNearRealtimeTests {
         var last: DrainStatus?
         var stalledSince = ContinuousClock.now
         while true {
-            let statuses = try await kit.drainStatuses(handle)
+            let statuses = try await kit.drainStatuses(handle, now: Date())
             if DrainStatus.encodeSettled(statuses) { return }
             let encode = statuses.first { $0.name == DrainStatus.corpusEncodeName }
             if encode != last {
@@ -66,7 +66,7 @@ extension EncodeDrainNearRealtimeTests {
         let handle = try await kit.provision(
             newDatabase: try await newEstateDatabase(storage),
             storage: storage, owner: owner, params: params,
-            embeddingModels: [.deterministic])
+            embeddingModels: [.deterministic], now: Self.writeInstant)
         return (kit, handle)
     }
 

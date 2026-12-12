@@ -36,7 +36,7 @@ struct ProvenanceFailClosedPersistenceTests {
         let params = EstateProvisionParams(estateName: "Provenance test", kind: .glk,
             zoomWindowLow: 1, zoomWindowHigh: 10, frameworkProfile: "KnowledgeWork", syncMode: .none, lifetime: .ephemeral)
         let handle = try await kit.provision(newDatabase: try await newEstateDatabase(storage), storage: storage,
-            owner: OwnerCredentials(ownerIdentifier: "provenance-test"), params: params, embeddingModels: [.deterministic])
+            owner: OwnerCredentials(ownerIdentifier: "provenance-test"), params: params, embeddingModels: [.deterministic], now: Self.capturedAt)
         return (kit, handle, storage)
     }
 
@@ -120,7 +120,7 @@ struct ProvenanceFailClosedPersistenceTests {
         let source = try await kit.capture(handle, frame("derive source"), now: Self.capturedAt)
         try await setRaw(raw, drawer: source, storage: storage)
         let branch = try await kit.glkDeriveBranch(name: "derive", from: handle, now: Self.capturedAt)
-        let rows = try await branch.recall(RecallFrame(filterChain: [.unconfirmed], hydrationLevel: .full, ordering: .byEventTimeDesc))
+        let rows = try await branch.recall(RecallFrame(filterChain: [.unconfirmed], hydrationLevel: .full, ordering: .byEventTimeDesc), now: Self.capturedAt)
         let copy = try #require(rows.first { $0.content == "derive source" })
         #expect(BitField.extractField(copy.provenance, shift: 30, width: 6) == expected)
     }

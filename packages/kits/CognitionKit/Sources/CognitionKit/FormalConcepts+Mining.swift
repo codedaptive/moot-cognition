@@ -17,17 +17,14 @@ extension FormalConcepts {
     // itself, not only the output count.
     private static let implicationConceptCap: Int = 100
 
-    /// Gate capabilities, recall drawers, and mine bounded formal concepts through the supplied reads.
     func run(
         input: Input,
         estate: EstateHandle,
         reads: some RecipeEstateReads
     ) async throws -> Output {
-        // B-5: verify capabilities before any substrate touch.
         try verifyCapabilities(required: requiredCapabilities)
 
-        // 1. Recall drawers via the GLK recall verb (I-2).
-        let drawers = try await reads.recall(estate, input.frame)
+        let drawers = try await reads.recall(estate, input.frame, now: input.now)
         let drawerCount = drawers.count
 
         guard drawerCount > 0 else {

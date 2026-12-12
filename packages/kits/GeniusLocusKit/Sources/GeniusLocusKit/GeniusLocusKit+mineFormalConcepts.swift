@@ -37,12 +37,8 @@
 // `internal func currentAuditLog(in:)`.
 
 import Foundation
-import MootProductIdentity
-import OSLog
 import SubstrateML
 import SubstrateTypes
-
-private let log = Logger(subsystem: MootProductIdentity.Logging.subsystem, category: "GeniusLocusKit")
 
 // MARK: - Public FCA surface
 

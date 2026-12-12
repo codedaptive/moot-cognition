@@ -44,6 +44,7 @@ impl EstateCoordinator {
         } Ok(())
     }
     pub fn register_provider(&self,handle:&EstateHandle,registration:&ProviderRegistration,now:i64)->Result<(),String> {
+        self.estate_for(handle).map_err(|_|"estate not open".to_string())?;
         let storage=self.storages.get(handle).cloned().ok_or("estate not open")?;
         let policy=self.preferred_worker_configurations.get(handle).map(|config|config.policy.clone()).unwrap_or_default();
         PreferredWorkerStore::new(storage).register(registration,now,&policy)

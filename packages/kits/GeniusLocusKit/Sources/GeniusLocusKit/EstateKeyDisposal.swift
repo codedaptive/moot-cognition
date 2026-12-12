@@ -1,6 +1,4 @@
 import Foundation
-import MootProductIdentity
-import OSLog
 import LocusKit
 
 // EstateKeyDisposal.swift — Explicit disposal of an estate's identity key.
@@ -22,10 +20,6 @@ import LocusKit
 
 public extension GeniusLocusKit {
 
-    private static var disposalLog: Logger {
-        Logger(subsystem: MootProductIdentity.Logging.subsystem, category: "GeniusLocusKit.KeyDisposal")
-    }
-
     /// Delete the estate's private identity key from the supplied store.
     ///
     /// Intended for the elevated `mootx01 db delete` before it removes any
@@ -44,11 +38,11 @@ public extension GeniusLocusKit {
     ) throws {
         do {
             try store.deletePrivateKey(forEstateID: estateID)
-            Self.disposalLog.info(
+            GLKLog.keyDisposal.info(
                 "disposeEstateIdentityKey: identity key deleted for \(estateID, privacy: .public)"
             )
         } catch {
-            Self.disposalLog.error(
+            GLKLog.keyDisposal.error(
                 "disposeEstateIdentityKey: identity key deletion failed for \(estateID, privacy: .public): \(error, privacy: .public)"
             )
             throw error

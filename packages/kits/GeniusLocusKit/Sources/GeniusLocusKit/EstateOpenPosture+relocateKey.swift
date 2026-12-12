@@ -5,8 +5,6 @@
 
 import EstateEncryption
 import Foundation
-import MootProductIdentity
-import OSLog
 import PersistenceKit
 
 #if canImport(Security)
@@ -64,11 +62,9 @@ extension EstateOpenPosture {
         // leaves two items for one key, which the next relocation call sees as
         // "already at the new path" — harmless, and disposal removes both.
         for failure in disposeKey(databaseURL: oldDatabaseURL, custody: custody) {
-            logger.error("estate key relocated but the old item could not be removed: \(String(describing: failure), privacy: .public)")
+            GLKLog.kit.error("estate key relocated but the old item could not be removed: \(String(describing: failure), privacy: .public)")
         }
         return true
     }
     #endif
-
-    private static let logger = Logger(subsystem: MootProductIdentity.Logging.subsystem, category: "GeniusLocusKit")
 }

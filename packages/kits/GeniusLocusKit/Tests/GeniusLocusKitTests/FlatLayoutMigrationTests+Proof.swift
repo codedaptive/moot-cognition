@@ -18,7 +18,7 @@ extension FlatLayoutMigrationTests {
         let record = defaultRecord(in: configuration)
         try await seedCatalogEstate(at: record)
         let before = try snapshot(configuration: configuration, record: record)
-        let proof = await FlatLayoutMigration.proveSeededOnly(record: record, ownerIdentifier: "flat-layout-tests")
+        let proof = await FlatLayoutMigration.proveSeededOnly(record: record, ownerIdentifier: "flat-layout-tests", now: fixedReferenceTime)
         #expect(proof == .seededOnly)
         try expectUnchanged(before, configuration: configuration, record: record)
     }
@@ -28,7 +28,7 @@ extension FlatLayoutMigrationTests {
         let configuration = try makeConfigurationDirectory()
         let record = defaultRecord(in: configuration)
         let before = try FileManager.default.contentsOfDirectory(atPath: configuration.path).sorted()
-        let proof = await FlatLayoutMigration.proveSeededOnly(record: record, ownerIdentifier: "flat-layout-tests")
+        let proof = await FlatLayoutMigration.proveSeededOnly(record: record, ownerIdentifier: "flat-layout-tests", now: fixedReferenceTime)
         guard case .refused(.unreadable) = proof else {
             Issue.record("expected unreadable refusal, got \(proof)")
             return
@@ -44,7 +44,7 @@ extension FlatLayoutMigrationTests {
         try FileManager.default.createDirectory(at: record.directory, withIntermediateDirectories: true)
         try Data().write(to: record.databaseURL)
         let before = try FileManager.default.contentsOfDirectory(atPath: record.directory.path).sorted()
-        let proof = await FlatLayoutMigration.proveSeededOnly(record: record, ownerIdentifier: "flat-layout-tests")
+        let proof = await FlatLayoutMigration.proveSeededOnly(record: record, ownerIdentifier: "flat-layout-tests", now: fixedReferenceTime)
         if case .refused(.unreadable) = proof {} else {
             Issue.record("expected unreadable refusal, got \(proof)")
         }
@@ -71,7 +71,7 @@ extension FlatLayoutMigrationTests {
         }
         await admitted.close()
         let before = try snapshot(configuration: configuration, record: record)
-        let proof = await FlatLayoutMigration.proveSeededOnly(record: record, ownerIdentifier: "flat-layout-tests")
+        let proof = await FlatLayoutMigration.proveSeededOnly(record: record, ownerIdentifier: "flat-layout-tests", now: fixedReferenceTime)
         if case .refused(.unreadable) = proof {} else {
             Issue.record("expected unreadable refusal, got \(proof)")
         }
@@ -79,7 +79,7 @@ extension FlatLayoutMigrationTests {
 
         var relocations = 0
         let outcome = try await FlatLayoutMigration.reclaimDefaultSlot(
-            configurationDirectory: configuration, record: record, ownerIdentifier: "flat-layout-tests"
+            configurationDirectory: configuration, record: record, ownerIdentifier: "flat-layout-tests", now: fixedReferenceTime
         ) { _, _ in relocations += 1; return false }
         if case .refused(let flat, let catalog, .unreadable) = outcome {
             #expect(flat == configuration.appendingPathComponent(EstateCatalogNames.database))
@@ -101,7 +101,7 @@ extension FlatLayoutMigrationTests {
                 latticeAnchor: .udc("000"), addedBy: "the-user", embeddingModelID: "test-model-v1")], now: Self.captureNow)
         }
         let before = try snapshot(configuration: configuration, record: record)
-        let proof = await FlatLayoutMigration.proveSeededOnly(record: record, ownerIdentifier: "flat-layout-tests")
+        let proof = await FlatLayoutMigration.proveSeededOnly(record: record, ownerIdentifier: "flat-layout-tests", now: fixedReferenceTime)
         guard case .refused(.userContent) = proof else {
             Issue.record("expected user-content refusal, got \(proof)")
             return
@@ -118,7 +118,7 @@ extension FlatLayoutMigrationTests {
         try Data("rollback journal fixture".utf8).write(to: journal)
         let before = try snapshot(configuration: configuration, record: record)
         let journalBytes = try Data(contentsOf: journal)
-        let proof = await FlatLayoutMigration.proveSeededOnly(record: record, ownerIdentifier: "flat-layout-tests")
+        let proof = await FlatLayoutMigration.proveSeededOnly(record: record, ownerIdentifier: "flat-layout-tests", now: fixedReferenceTime)
         guard case .refused(.unreadable) = proof else {
             Issue.record("expected unreadable refusal, got \(proof)")
             return

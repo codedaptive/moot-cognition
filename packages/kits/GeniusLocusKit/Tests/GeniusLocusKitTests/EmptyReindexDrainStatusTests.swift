@@ -25,16 +25,16 @@ struct EmptyReindexDrainStatusTests {
         let storage = InMemoryStorage(configuration: .init(estateID: UUID(), backend: .inMemory))
         let owner = OwnerCredentials(ownerIdentifier: "reindex-empty-contract")
         let newDatabase = try await newEstateDatabase(storage)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore())
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: now)
+        let handle = try await kit.open(storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore(), now: now)
         _ = try await GLKMigrationCatalog.createCurrentLayout(kit: kit, handle: handle, newDatabase: newDatabase, now: now)
         try await kit.wireGLKSubstores(for: handle, backingStorage: storage, now: now)
         _ = try await kit.reindexMissing(handle: handle, now: now)
         let deadline = ContinuousClock.now + .seconds(5)
-        var statuses = try await kit.drainStatuses(handle)
+        var statuses = try await kit.drainStatuses(handle, now: Date())
         while ContinuousClock.now < deadline && statuses.filter({ $0.name != DrainStatus.retrainBasisName }).contains(where: { $0.pending != 0 }) {
             await Task.yield()
-            statuses = try await kit.drainStatuses(handle)
+            statuses = try await kit.drainStatuses(handle, now: Date())
         }
         let others = statuses.filter { $0.name != DrainStatus.retrainBasisName }
         #expect(!others.isEmpty && others.allSatisfy { $0.pending == 0 })

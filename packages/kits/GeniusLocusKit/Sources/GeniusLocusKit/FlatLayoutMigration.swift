@@ -112,17 +112,12 @@
 
 import Foundation
 import LocusKit
-import MootProductIdentity
-import OSLog
 import PersistenceKit
 import PersistenceKitInMemory
 import PersistenceKitSQLite
 
 /// Moves a pre-catalog flat estate into its catalog record's directory.
 public enum FlatLayoutMigration {
-
-    static let logger = Logger(
-        subsystem: MootProductIdentity.Logging.subsystem, category: "GeniusLocusKit")
 
     /// What one run did.
     public enum Outcome: Sendable, Equatable {

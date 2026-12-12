@@ -4,9 +4,7 @@
 // Part of the estate lifecycle; the design contract is in EstateLifecycle.swift.
 
 import Foundation
-import MootProductIdentity
 import IntellectusLib
-import OSLog
 import CorpusKit
 import CorpusKitProviders
 import LocusKit
@@ -37,7 +35,7 @@ public extension GeniusLocusKit {
             throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID)
         }
         mountStates[handle] = .draining
-        Self.lifecycleLog.info("draining estate \(handle.estateUUID, privacy: .public)")
+        GLKLog.kit.info("draining estate \(handle.estateUUID, privacy: .public)")
 
         // Telemetry: emit mount-state transition to draining.
         Intellectus.report(.metric(
@@ -54,7 +52,7 @@ public extension GeniusLocusKit {
 
         // Transition directly to quiesced without waiting for queue completion.
         mountStates[handle] = .quiesced
-        Self.lifecycleLog.info("drained estate \(handle.estateUUID, privacy: .public) → quiesced")
+        GLKLog.kit.info("drained estate \(handle.estateUUID, privacy: .public) → quiesced")
 
         // Unless the estate was opened frozen, best-effort flush the dense vector
         // store's resident-array sidecar to keep it current for a cold restart

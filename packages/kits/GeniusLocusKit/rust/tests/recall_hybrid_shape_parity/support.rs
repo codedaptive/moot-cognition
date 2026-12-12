@@ -39,7 +39,7 @@ pub(super) fn open_one(suffix: &str) -> (EstateCoordinator, genius_locus_kit::ha
     let mut coord = EstateCoordinator::new();
     let store: Arc<dyn DrawerStore> = Arc::new(InMemoryDrawerStore::new(NOW, None).unwrap());
     let handle = coord
-        .open(store, OwnerCredentials::new(&format!("owner-shape-{suffix}")), 0, 100)
+        .open(store, OwnerCredentials::new(format!("owner-shape-{suffix}")), 0, 100)
         .expect("open estate");
     (coord, handle)
 }

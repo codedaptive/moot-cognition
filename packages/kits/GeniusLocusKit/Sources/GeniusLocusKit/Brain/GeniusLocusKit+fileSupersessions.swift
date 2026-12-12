@@ -19,7 +19,7 @@ public extension GeniusLocusKit {
     ) async throws -> (filedTunnelIDs: [String], unresolved: [String]) {
         guard !report.replacesByFactID.isEmpty else { return ([], []) }
         let estate = try estate(for: handle)
-        let store = try await ensureKGStore(for: handle)
+        let store = try await ensureKGStore(for: handle, now: now)
         var filed: [String] = []
         var unresolved: [String] = []
         for (factID, replacedFactID) in report.replacesByFactID.sorted(by: { $0.key < $1.key }) {

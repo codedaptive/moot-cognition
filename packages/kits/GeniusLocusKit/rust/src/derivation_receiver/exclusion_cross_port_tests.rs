@@ -84,7 +84,7 @@ fn accept_receipts(f: &serde_json::Value, envelopes: &[DerivationResult], accept
     storage.open(&DerivationStore::schema_declaration()).unwrap();
     let store = DerivationStore::new(storage.clone());
     let policies = policies(f);
-    let snapshot = DerivationSourceSnapshot::new(revision(f), &text(f), true, true);
+    let snapshot = DerivationSourceSnapshot::new(revision(f), text(f), true, true);
     for receipt in &envelopes[..accept] {
         store.stage(receipt).unwrap();
         let policy = policies.policy(receipt).expect("a receipt the base policy derives");

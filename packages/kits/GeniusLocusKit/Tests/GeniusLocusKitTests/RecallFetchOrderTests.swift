@@ -137,8 +137,8 @@ struct RecallFetchOrderTests {
         let kit = GeniusLocusKit()
         let credentials = OwnerCredentials(ownerIdentifier: owner)
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: credentials)
-        let handle = try await kit.open(storage: storage, owner: credentials)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: credentials, now: Self.t0)
+        let handle = try await kit.open(storage: storage, owner: credentials, now: Self.t0)
         // The corpus needs one model; this one opts out of the float lane,
         // so the dense lane is dark and no lane but the lexical one ranks a row.
         let corpus = try await attachedCorpus(kit, handle, models: [.lsa(provider: FloatOptOutProvider())])
@@ -184,7 +184,7 @@ struct RecallFetchOrderTests {
         await kit.setRecallSettings(RecallSettings(effort: effort, candidatePick: pick))
         let cap = RecallSettings.bm25ListCap(effort: effort, frontierK: Self.frontierK)
         let (plan, f) = try await kit.planAndFetchUnionBest(
-            handle, request(chain, directive: nil), frontierK: Self.frontierK, bm25ListCap: cap)
+            handle, request(chain, directive: nil), frontierK: Self.frontierK, bm25ListCap: cap, now: Date(timeIntervalSince1970: 1_800_000_000))
         #expect(plan.frontierK == Self.frontierK && plan.fetchKey.bm25ListCap == cap)
         // The precondition that keeps the transcript id-free: no two ranked
         // rows share a lexical score, so the score pick never breaks a tie by id.
@@ -199,7 +199,7 @@ struct RecallFetchOrderTests {
 
         let log = FetchOrderScoreLog()
         await kit.registerPairScorer(FetchOrderPairScorer(log: log), for: handle)
-        let result = try await kit.recall(handle, request(chain, directive: .apply(reason: "fetch-order")))
+        let result = try await kit.recall(handle, request(chain, directive: .apply(reason: "fetch-order")), now: Date(timeIntervalSince1970: 1_800_000_000))
         let calls = await log.tags
         lines.append("scored \(calls.count) " + calls.sorted().joined(separator: " "))
         if withHits {

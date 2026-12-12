@@ -15,7 +15,7 @@ impl EstateCoordinator {
         frontier_k: usize, bm25_list_cap: usize,
     ) -> crate::recall_plan::RecallFetchPlan {
         let (manifest_formula, manifest_parameters) = provisioned_recall_formula(estate, &request.frame);
-        let has_text = request.query_text.as_deref().map_or(false, |t| !t.is_empty());
+        let has_text = request.query_text.as_deref().is_some_and(|t| !t.is_empty());
         let corpus_present = self.corpus_kits.contains_key(handle);
         let vector_present = self.vector_stores.contains_key(handle);
         let shape = request.recall_shape.as_ref();
@@ -32,7 +32,7 @@ impl EstateCoordinator {
             manifest_formula,
             manifest_parameters,
             developer_log: self.developer_log_target_for_door(handle, request.door.as_deref()).is_some(),
-            rerank_apply: request.rerank_directive.as_ref().map_or(false, |d| d.action == RerankAction::Apply),
+            rerank_apply: request.rerank_directive.as_ref().is_some_and(|d| d.action == RerankAction::Apply),
             corpus_present,
             vector_store_present: vector_present,
             has_query_text: has_text,

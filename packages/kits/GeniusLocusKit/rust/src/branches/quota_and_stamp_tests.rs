@@ -18,7 +18,7 @@ fn active_branch_quota_bounds_live_branches_and_terminal_frees_a_slot() {
     let (mut coord, h) = coord_with_parent(&["alpha"]);
     let mut ids = Vec::new();
     for i in 0..MAX_ACTIVE_BRANCHES {
-        ids.push(coord.glk_derive_branch(&format!("b{i}"), &h, NOW).unwrap());
+        ids.push(coord.glk_derive_branch(format!("b{i}"), &h, NOW).unwrap());
     }
     // One more active branch must be refused.
     match coord.glk_derive_branch("over", &h, NOW) {
@@ -129,4 +129,20 @@ fn derive_branch_snapshot_stamps_caller_instant() {
         expected_events,
         "glk_derive_branch_from_branch copies must keep the source event times"
     );
+}
+
+// Discard stamps the caller's `now` as the created-at of both sentinel
+// estates the released branch holds (Swift twin: discardStampsCallerInstant).
+#[test]
+fn discard_stamps_caller_instant() {
+    // 2027-05-11T01:46:40Z: later than both the parent's NOW and the derive instant.
+    const DISCARD_NOW: i64 = 1_810_000_000_000;
+    let (mut coord, h) = coord_with_parent(&["alpha"]);
+    let bid = coord.glk_derive_branch("discard-clock", &h, CALLER_NOW).unwrap();
+
+    coord.glk_discard_branch(bid, DISCARD_NOW).unwrap();
+
+    let branch = coord.branch_handle_for(bid).unwrap();
+    assert_eq!(branch.branch_estate.manifest().unwrap().created_at, DISCARD_NOW);
+    assert_eq!(branch.parent_estate.manifest().unwrap().created_at, DISCARD_NOW);
 }

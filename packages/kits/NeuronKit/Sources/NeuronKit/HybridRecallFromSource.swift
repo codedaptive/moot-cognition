@@ -11,7 +11,7 @@ import SubstrateML
 
 /// Hybrid recall over the estate reads in `source`. The public
 /// `hybridRecall(_:handle:on:now:tuning:cueTerms:scoredLane:)` delegates here
-/// with `HybridRecallSource.estate(glk:handle:)`; parameters and errors are
+/// with `HybridRecallSource.estate(glk:handle:now:)`; parameters and errors are
 /// as documented there.
 func hybridRecall(
     _ frame: RecallFrame,

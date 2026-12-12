@@ -3,14 +3,17 @@
 import CorpusKit
 import EideticLib
 import Foundation
-import MootProductIdentity
 import LocusKit
-import OSLog
 import SubstrateML
 
 public extension GeniusLocusKit {
     /// The drawer pass of `reindexMissing`: sweep the drawers the Corpus has
     /// not indexed, enqueue them in bounded passes, and run the retrain tail.
+    ///
+    /// The handle resolves through the registry first (SPEC B-2): a closed,
+    /// never-opened or mid-close handle throws `estateNotOpen`, even while a
+    /// Corpus is still registered for it. An open estate with no Corpus
+    /// returns 0.
     internal func reindexMissingDrawers(
         handle: EstateHandle,
         now: Date,
@@ -18,9 +21,9 @@ public extension GeniusLocusKit {
         among: Set<String>?,
         drainWaitBudget: Duration?
     ) async throws -> Int {
-        // No Corpus → no semantic lane to feed. Return immediately.
-        guard let corpus = corpusKits[handle] else { return 0 }
         let estate = try estate(for: handle)
+        // An open estate with no Corpus has no semantic lane to feed.
+        guard let corpus = corpusKits[handle] else { return 0 }
         // moot_rebuild_status span: open for the whole backfill (incl. the
         // retrain tail), closed on every exit path.
         let span = openDerivedRebuildSpan(handle)
@@ -37,7 +40,7 @@ public extension GeniusLocusKit {
         let indexedCount = sweep.indexedCount
 
         if uncappedBatch.isEmpty {
-            Self.intakeLog.info(
+            GLKLog.kit.info(
                 "reindexMissing: nothing to index for estate \(handle.estateUUID, privacy: .public) — reindex tail skipped")
             return 0
         }
@@ -91,7 +94,7 @@ public extension GeniusLocusKit {
                 offset = end
             }
             total += batch.count
-            Self.intakeLog.info(
+            GLKLog.kit.info(
                 "reindexMissing: enqueued \(batch.count, privacy: .public) drawers on the encode stream (\(smallDelta ? "no retrain tail" : "full retrain tail queued", privacy: .public)) for estate \(handle.estateUUID, privacy: .public) (\(scannedCount, privacy: .public) scanned, \(indexedCount, privacy: .public) already indexed at sweep time, \(sweep.alreadyQueued, privacy: .public) skipped: job already live)")
 
             // Wait for THIS pass to reach TRUE idle before advancing to the next
@@ -119,7 +122,7 @@ public extension GeniusLocusKit {
                     lowestOutstanding = outstanding
                     lastProgress = Date()
                 } else if Date().timeIntervalSince(lastProgress) >= self.reindexStallWindow {
-                    Self.intakeLog.warning(
+                    GLKLog.kit.warning(
                         "reindexMissing: encode queue made no progress for \(self.reindexStallWindow, privacy: .public)s with \(outstanding, privacy: .public) job(s) outstanding for estate \(handle.estateUUID, privacy: .public) — not waiting further; the jobs stay queued for the next drainer")
                     break
                 }
@@ -153,16 +156,16 @@ public extension GeniusLocusKit {
                 elapsed: { drainWaitStart.duration(to: .now) },
                 attempt: { try await corpus.awaitIngestDrain(timeout: $0) },
                 onTimeout: { error in
-                    Self.intakeLog.warning(
+                    GLKLog.kit.warning(
                         "reindexMissing: drain wait timed out (\(String(describing: error), privacy: .public)) for estate \(handle.estateUUID, privacy: .public); waiting again")
                 })
-            Self.intakeLog.info(
+            GLKLog.kit.info(
                 "reindexMissing: small delta (\(total, privacy: .public) drawers) embedded via the live basis for estate \(handle.estateUUID, privacy: .public) — full retrain skipped (moot_reindex retrains on demand)")
         } else if !retrainTail {
             // An import tail: the basis is left to whoever asks (the
             // resident's queued retrain-basis duty, `mootx01 drain`, or
             // `moot_reindex`).
-            Self.intakeLog.info(
+            GLKLog.kit.info(
                 "reindexMissing: large delta (\(total, privacy: .public) drawers) encoded for estate \(handle.estateUUID, privacy: .public) — basis retrain left to the caller")
         } else {
             // Full-corpus embedding-basis retrain, so the DENSE (semantic /
@@ -213,7 +216,7 @@ public extension GeniusLocusKit {
                     at: now
                 )
             } catch {
-                Self.intakeLog.warning("reindexComplete marker failed: \(error, privacy: .public)")
+                GLKLog.kit.warning("reindexComplete marker failed: \(error, privacy: .public)")
             }
         }
 

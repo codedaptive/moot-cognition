@@ -1,6 +1,6 @@
 // RecallReadCounts.swift — GeniusLocusKit
 //
-// Part of the FETCH stage of the union-best recall; RecallFetch.swift's
+// Part of the FETCH stage of the union-best recall; GeniusLocusKit+recallFetch.swift's
 // header gives the stage's read order.
 
 import CorpusKit
@@ -13,7 +13,7 @@ import SynapseKit
 /// The reads one union-best recall made, counted at their call sites: the
 /// read-count contract, each counter at the read it names.
 struct RecallReadCounts: Equatable, Sendable {
-    /// `estate.recall(frame)` scans.
+    /// `estate.recall(frame, now:)` scans.
     var frameScans = 0
     /// `bm25TopKBySource` reads.
     var lexicalReads = 0

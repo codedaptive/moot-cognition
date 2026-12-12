@@ -1,6 +1,6 @@
 // SpanRerankSource.swift
 //
-// Part of the span column of the unionBest recall; SpanRerank.swift's
+// Part of the span column of the unionBest recall; SpanRerankStage.swift's
 // header describes the stage and its seams.
 
 import Foundation

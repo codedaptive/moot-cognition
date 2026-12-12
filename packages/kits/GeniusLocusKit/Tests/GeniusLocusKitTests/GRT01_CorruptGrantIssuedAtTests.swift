@@ -41,8 +41,8 @@ struct GRT01_CorruptGrantIssuedAtTests {
         let owner = OwnerCredentials(ownerIdentifier: "owner-corrupt-test")
         let config = EstateConfiguration(estateID: UUID(), backend: .inMemory)
         let storage = InMemoryStorage(configuration: config)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner, federate: true)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
+        let handle = try await kit.open(storage: storage, owner: owner, federate: true, now: fixedReferenceTime)
         // Seed issue to initialise the GrantStore actor inside the kit.
         let seedOpts = GrantOptions(
             granteeEstateID: UUID(),
@@ -50,7 +50,7 @@ struct GRT01_CorruptGrantIssuedAtTests {
             custodyMode: .mediated,
             lifetime: .permanent
         )
-        _ = try await kit.issueGrant(handle, seedOpts)
+        _ = try await kit.issueGrant(handle, seedOpts, now: fixedReferenceTime)
         let storeOpt = await kit.grantStore(for: handle)
         let store = try #require(storeOpt, "GrantStore must be present after first issueGrant")
         return (kit, handle, store, storage)

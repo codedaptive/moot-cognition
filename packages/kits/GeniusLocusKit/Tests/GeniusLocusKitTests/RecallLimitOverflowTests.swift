@@ -21,8 +21,8 @@ struct RecallLimitOverflowTests {
         let kit = GeniusLocusKit()
         let owner = OwnerCredentials(ownerIdentifier: "recall-limit-owner")
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: now)
+        let handle = try await kit.open(storage: storage, owner: owner, now: now)
         return (kit, handle, storage)
     }
 
@@ -56,7 +56,7 @@ struct RecallLimitOverflowTests {
         let request = GLKRecallRequest(
             frame: RecallFrame(filterChain: [.unconfirmed], hydrationLevel: .structured, ordering: .byEventTimeDesc),
             mode: .locusOnly, scoring: .raw, limit: .max, fallback: .failClosed, origin: .internal)
-        let result = try await kit.recall(handle, request)
+        let result = try await kit.recall(handle, request, now: now)
         #expect(result.hits.count == 2)
         #expect(Set(result.hits.map(\.id)) == Set(ids))
     }
@@ -67,14 +67,14 @@ struct RecallLimitOverflowTests {
             frame: RecallFrame(filterChain: [.unconfirmed], hydrationLevel: .full, ordering: .byEventTimeDesc),
             mode: .unionBest, scoring: .matrixAware, limit: .max, fallback: .failClosed,
             queryText: "Project Falcon rollout checklist", origin: .internal)
-        let result = try await kit.recall(handle, request)
+        let result = try await kit.recall(handle, request, now: now)
         #expect(result.hits.count == 2)
         #expect(Set(result.hits.map(\.id)) == Set(ids))
     }
 
     @Test func vagueRecallAtIntMaxLimitReturnsEveryHit() async throws {
         let (kit, handle, ids) = try await fixture()
-        let result = try await kit.vagueRecall(handle, query: "Project Falcon rollout checklist", hitLimit: .max)
+        let result = try await kit.vagueRecall(handle, query: "Project Falcon rollout checklist", hitLimit: .max, now: now)
         #expect(result.vagueHits.count == 2)
         #expect(Set(result.vagueHits.map(\.id)) == Set(ids))
     }

@@ -20,15 +20,15 @@ extension ShapedRecall {
         public let filter: LocusKit.Filter
         /// How many ranked matches to return.
         public let limit: Int
-        /// Caller-supplied timestamp. Only the session_hybrid path consumes it:
-        /// it is forwarded to `NeuronKit.hybridRecall(now:)`, which stamps the
-        /// recall telemetry. The preset path (`kit.recall`), the explicit-signal
-        /// path (`kit.querySignal`) and `runAssisted` (its `querySignal` reads
-        /// and its balanced preset recall, which lands on `kit.recall`) cannot consume
-        /// it, because the Swift GLK verbs take no caller clock; `recall` reads
-        /// the clock at its own verb boundary (SPEC § 10.1 K-5). It is required
-        /// on every path so the call shape mirrors the Rust
-        /// `shaped_recall::run`, which always takes `now`.
+        /// Caller-supplied timestamp. The preset path recalls at it
+        /// (`recall(_:_:now:)`), and so does `runAssisted`'s balanced preset
+        /// recall; the session_hybrid path forwards it to
+        /// `NeuronKit.hybridRecall(now:)`, which stamps the recall telemetry.
+        /// The explicit-signal path (`kit.querySignal`) and `runAssisted`'s
+        /// `querySignal` reads cannot consume it, because the Swift GLK
+        /// `querySignal` takes no caller clock. It is required on every path so
+        /// the call shape mirrors the Rust `shaped_recall::run`, which always
+        /// takes `now`.
         public let now: Date
         /// Optional per-call candidate-pool depth override, clamped to
         /// `[RecallShape.frontierKFloor, RecallShape.frontierKCeiling]` (`[64, 256]`)

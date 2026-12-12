@@ -60,33 +60,6 @@ import SubstrateML
 /// Bounded formal concept analysis over a recalled drawer set.
 public struct FormalConcepts: Recipe {
 
-    public struct Input: Sendable {
-        /// The estate recall frame.
-        public let frame: RecallFrame
-        /// Bounding parameters for the miner.
-        public let miner: BoundedConceptMiner
-        /// Hard cap on the number of D-G implications to emit. Set to
-        /// `Int.max` for uncapped enumeration. When the cap triggers,
-        /// `output.implications.isTruncated == true`.
-        public let maxImplications: Int
-        /// Maximum premise size for D-G implications. Pseudo-intents with
-        /// `|premise| > maxPremiseSize` are silently skipped (not truncated).
-        /// Set to `Int.max` to place no size limit.
-        public let maxPremiseSize: Int
-
-        public init(
-            frame: RecallFrame,
-            miner: BoundedConceptMiner,
-            maxImplications: Int = 200,
-            maxPremiseSize: Int = 4
-        ) {
-            self.frame = frame
-            self.miner = miner
-            self.maxImplications = maxImplications
-            self.maxPremiseSize = maxPremiseSize
-        }
-    }
-
     public struct Output: Sendable {
         /// Mined concepts with drawer-ID extents, sorted by support
         /// descending (then intent size ascending, then lexicographic

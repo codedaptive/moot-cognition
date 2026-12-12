@@ -27,7 +27,10 @@ public extension GeniusLocusKit {
     /// the audit trail records no history of a drawer's prior parent — so a
     /// container whose cohesion peer set just shrank would otherwise never
     /// be rescored.
-    func reanchor(_ handle: EstateHandle, _ frame: ReanchorFrame) async throws {
+    ///
+    /// - Parameter now: the caller's instant (SPEC I-8). The move's audit
+    ///   row, its derived-source fold and both sweep markers carry it.
+    func reanchor(_ handle: EstateHandle, _ frame: ReanchorFrame, now: Date) async throws {
         try requireMounted(handle, verb: "reanchor")
         guard frame.toRoom != nil || frame.toWing != nil || frame.toLattice != nil else {
             throw VerbError.emptyReanchor(rowID: frame.rowID)
@@ -48,13 +51,14 @@ public extension GeniusLocusKit {
                 rowID: frame.rowID,
                 toRoom: frame.toRoom,
                 toWing: frame.toWing,
-                toLattice: frame.toLattice
+                toLattice: frame.toLattice,
+                now: now
             )
         } catch {
             throw remap(verb: "reanchor", estateID: handle.estateUUID.uuidString, error: error)
         }
         let current = try await estate.drawerById(rowID: frame.rowID)
-        try await foldDerivedSourceMutation(handle, previous: previous, current: current, now: Date())
+        try await foldDerivedSourceMutation(handle, previous: previous, current: current, now: now)
         guard movesRoom else { return }
         // Best-effort: a checkpoint-write failure must never fail the move
         // that already committed — the container is simply picked up on the
@@ -62,7 +66,6 @@ public extension GeniusLocusKit {
         // forever) rather than the reanchor itself throwing after the fact.
         // The unit is the container the drawer left and the one it joined
         // (ADR-026): its peers in both changed.
-        let now = Date()
         if let drawer = try? await estate.getDrawers(ids: [frame.rowID]).first,
            let newName = try? await resolveNodeNames(
                handle, parentNodeIds: [drawer.parentNodeId])[drawer.parentNodeId] {

@@ -8,7 +8,7 @@
 //!
 //! The census is incremental. Per open estate it keeps the audit cursor it
 //! last folded, the set of duty kinds whose count may have changed, and the
-//! last count per kind. `duty_debt` first folds the audit events written
+//! last count per kind. `duty_debt_at` first folds the audit events written
 //! since the cursor:
 //!
 //!   - a verb that only flips a flag marks dirty the duties that flag feeds:

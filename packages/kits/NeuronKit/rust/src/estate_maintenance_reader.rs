@@ -1,14 +1,14 @@
 // estate_maintenance_reader.rs
 //
 // Production adapter that implements `MaintenanceSubstrateReader` over a
-// GeniusLocusKit estate handle. Performs bounded paged reads at use-time
+// GeniusLocusKit estate handle. Performs its reads at use-time
 // (not snapshot-at-construction) by calling into the GeniusLocusKit
 // coordinator's public API surface.
 //
 // Scan fields are sourced as follows:
 //
-//   active drawers      → forbidden_drawer_ids (invariant I-3, accepted included;
-//                         predicate in `is_forbidden_combination.rs`)
+//   every live drawer   → forbidden_drawer_ids (invariant I-3, Cluster A, accepted
+//                         included; predicate in `is_forbidden_combination.rs`)
 //   active drawers      → aged_active (accepted drawers left out)
 //   tombstoned drawers  → aged_tombstoned
 //   learned references  → reference_drift   (real reads via coordinator)
@@ -20,7 +20,8 @@
 // `VerbDispatchError` and the daemon's cycle returns it unchanged.
 //
 // ── Bounded scan strategy ─────────────────────────────────────────────
-// The drawer corpus is read through `coordinator.all_drawers_bounded`
+// The drawer health scan (aged_active, aged_tombstoned, node_invariant_rows)
+// is read through `coordinator.all_drawers_bounded`
 // with a cap of the reader's `scan_cap` rows, which `new` sets to
 // `MAINTENANCE_SCAN_CAP`. This keeps the scan cost O(cap) instead of
 // O(estate) for large estates. The default cap is intentionally
@@ -38,9 +39,10 @@
 // The reference corpus is expected to be small (one entry per `learn` call)
 // and is not capped separately. If the corpus grows large, add a cap here.
 //
-// The QID-pending retry batch is the one exception to the bounded scan: it is
-// filtered from one full read of every drawer in the estate, so a pending
-// drawer past the first `scan_cap` rows is reached.
+// The I-3 forbidden-combination scan and the QID-pending retry batch are the
+// exceptions to the bounded scan: both are filtered from one full read of
+// every drawer in the estate, so a row past the first `scan_cap` rows is
+// reached.
 //
 // ── Reference drift (real reads) ──────────────────────────────────────
 // `reference_drift` is populated from `coordinator.recall_learned_references`.
@@ -53,7 +55,7 @@
 //   DriftSeverity::Critical → 1.0
 //
 // The fraction is the input the maintenance daemon thresholds against
-// `MaintenancePolicy.by_reference_drift_threshold` (spec default 0.25).
+// `MaintenancePolicy.by_reference_drift_threshold` (default 0.25).
 //
 // ── Audit integrity input (real verify) ──────────────────────────────
 // `audit` is populated from `coordinator.verify_audit_chain`, which replays
@@ -61,7 +63,7 @@
 // `AuditChainVerifier::verify` (read-only — it does not mutate the
 // coordinator's stored log). The report's `valid` / `first_broken_at_millis`
 // become the `AuditVerdict` the daemon's audit-integrity monitor consumes
-// (NEURONKIT_SPEC § 3.5). A clean chain yields `valid = true` and emits no
+// (NEURONKIT_SPEC § 9 C-4). A clean chain yields `valid = true` and emits no
 // audit proposal.
 //
 // ── Architecture note ────────────────────────────────────────────────
@@ -73,7 +75,7 @@
 // B-1 compliance: all estate reads route through genius_locus_kit's
 // EstateCoordinator surface — no direct locus_kit storage calls.
 //
-// Over 150 lines only because the inline test module stays in the root so test IDs hold (S-540); the code above the tests is 112 lines, not counting the 12 test-only import lines.
+// Over 150 lines only because the inline test module stays in the root so test IDs hold (S-540); the code above the tests is 116 lines, not counting the 10 test-only import lines.
 
 mod maintenance_scan_cap;
 mod estate_maintenance_reader_impl;
@@ -84,6 +86,8 @@ mod build_scan;
 mod drift_fraction_for_severity;
 mod node_invariant_rows;
 mod is_forbidden_combination;
+#[cfg(test)]
+mod forbidden_scan_tests;
 
 use genius_locus_kit::{EstateCoordinator, EstateHandle};
 
@@ -97,13 +101,11 @@ use crate::maintenance_cycle::MaintenanceSubstrateReader;
 use maintenance_scan_cap::MAINTENANCE_SCAN_CAP;
 #[cfg(test)]
 use drift_fraction_for_severity::drift_fraction_for_severity;
-#[cfg(test)]
-use is_forbidden_combination::is_forbidden_combination;
 
 /// Demand-read production adapter for `MaintenanceSubstrateReader`.
 ///
-/// Reads are performed at scan() call time through bounded coordinator
-/// calls rather than snapshotted at construction. This keeps the
+/// Reads are performed at scan() call time through coordinator calls
+/// rather than snapshotted at construction. This keeps the
 /// construction cheap and the scan consistent with the estate's state
 /// at the moment the daemon calls `scan()`.
 ///
@@ -140,7 +142,7 @@ mod tests {
     // Store-time fixtures are epoch-MILLISECONDS. `Drawer::filed_at` and
     // `Drawer::tombstoned_at` are epoch-ms, and production `expunge` callers
     // pass `now_millis`, so drawer fixtures use the same unit.
-    const FILED_AT_MS: i64 = 1_700_000_000_000;
+    pub(super) const FILED_AT_MS: i64 = 1_700_000_000_000;
     // Reader-time fixture is epoch-SECONDS. The governor passes
     // `now_epoch_secs as i64` and `EstateMaintenanceReader::new` takes seconds.
     // Exactly one day after FILED_AT_MS.
@@ -153,10 +155,10 @@ mod tests {
     // scan runs the same code at any cap, so a small one keeps each estate
     // past the cap to a few rows. 8 keeps MR-8c's corrupt row (index 5)
     // inside the cap.
-    const TEST_SCAN_CAP: usize = 8;
+    pub(super) const TEST_SCAN_CAP: usize = 8;
 
     /// A reader at NOW_SECS whose bounded health scan stops at TEST_SCAN_CAP rows.
-    fn capped_reader<'a>(coord: &'a EstateCoordinator, handle: &'a EstateHandle) -> EstateMaintenanceReader<'a> {
+    pub(super) fn capped_reader<'a>(coord: &'a EstateCoordinator, handle: &'a EstateHandle) -> EstateMaintenanceReader<'a> {
         EstateMaintenanceReader { scan_cap: TEST_SCAN_CAP, ..EstateMaintenanceReader::new(coord, handle, NOW_SECS) }
     }
 
@@ -171,13 +173,37 @@ mod tests {
 
     /// Open a fresh in-memory estate through the GLK coordinator.
     fn open_estate() -> (EstateCoordinator, EstateHandle) {
+        let (coord, handle, _store) = open_estate_with_store();
+        (coord, handle)
+    }
+
+    /// Open a fresh in-memory estate and keep its store, so a test can write
+    /// a row below the write gate with `set_adjective_bitmap_below_gate`.
+    pub(super) fn open_estate_with_store() -> (EstateCoordinator, EstateHandle, Arc<dyn LocusDrawerStore>) {
         let store: Arc<dyn LocusDrawerStore> =
             Arc::new(InMemoryDrawerStore::new(0, None).expect("store"));
         let mut coord = EstateCoordinator::new();
         let handle = coord
-            .open(store, OwnerCredentials::new("owner"), 0, 100)
+            .open(Arc::clone(&store), OwnerCredentials::new("owner"), 0, 100)
             .expect("open");
-        (coord, handle)
+        (coord, handle, store)
+    }
+
+    /// Overwrite one stored drawer's adjective bitmap below the write gate:
+    /// the only way to hold a row the I-22 capture gate refuses. It lives in
+    /// this `#[cfg(test)]` module because the NeuronKit boundary rules
+    /// (no DrawerStore, no persistence_kit) leave such a module out and do
+    /// not see a sibling test file as test code.
+    pub(super) fn set_adjective_bitmap_below_gate(store: &Arc<dyn LocusDrawerStore>, id: &str, bitmap: i64) {
+        use persistence_kit::predicate::StoragePredicate;
+        use persistence_kit::types::{Column, TypedValue};
+        let storage = store.storage().expect("in-memory store exposes its storage");
+        let values = [("adjectiveBitmap".to_string(), TypedValue::Bitmap(bitmap))].into();
+        let updated = storage
+            .row_store()
+            .update("drawers", values, &StoragePredicate::Eq(Column::new("drawers", "id"), TypedValue::Text(id.to_string())))
+            .expect("set adjective bitmap");
+        assert_eq!(updated, 1, "exactly the one drawer row is updated");
     }
 
     /// Capture one drawer in the estate and return its id.
@@ -202,7 +228,7 @@ mod tests {
     /// (the README's storage-boundary note). GLK's
     /// `EstateCoordinator::capture_batch` writes the same rows but adds
     /// per-drawer SSC work the maintenance scan does not read.
-    fn capture_scan_fixture(
+    pub(super) fn capture_scan_fixture(
         coord: &EstateCoordinator,
         handle: &EstateHandle,
         contents: impl IntoIterator<Item = String>,
@@ -632,28 +658,5 @@ mod tests {
         let audit = scan.audit.expect("audit verdict produced every cycle");
         assert!(audit.valid, "a captured drawer's chain is intact");
         assert!(audit.first_broken_at_millis.is_none());
-    }
-
-    // ── MR-13: invariant I-3 predicate (secret AND public) ───────────
-
-    /// Adjective bits 6-11 are sensitivity (raw 0 normal, 32 restricted,
-    /// 48 secret; any undeclared raw reads secret) and bits 12-17
-    /// exportability (raw 0 private, 32 public; any undeclared raw reads
-    /// private). State bits 0-5 stay 0 (active, Cluster A).
-    #[test]
-    fn mr13_is_forbidden_combination_secret_and_public_only() {
-        let rows: [(&str, i64, bool); 6] = [
-            ("secret + public", (48 << 6) | (32 << 12), true),
-            ("secret + private", 48 << 6, false),
-            ("normal + public", 32 << 12, false),
-            ("restricted + public", (32 << 6) | (32 << 12), false),
-            ("undeclared sensitivity 40 + public", (40 << 6) | (32 << 12), true),
-            ("secret + undeclared exportability 16", (48 << 6) | (16 << 12), false),
-        ];
-        for (name, adjective_bitmap, expected) in rows {
-            let mut drawer = locus_kit::drawer::Drawer::new("d", "c", "room1", "agent", FILED_AT_MS, "model-v1");
-            drawer.adjective_bitmap = adjective_bitmap;
-            assert_eq!(is_forbidden_combination(&drawer), expected, "{name}");
-        }
     }
 }

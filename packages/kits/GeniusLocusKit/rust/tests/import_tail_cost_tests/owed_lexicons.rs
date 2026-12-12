@@ -36,7 +36,7 @@ fn import_tail_defers_lexicons_past_its_limit_and_the_drain_pays_them() {
     assert_eq!(deferred.len(), 4);
     assert!(!report.completed);
     assert!(deferred.iter().all(|wing| !report.lexicon_wings.contains(wing)));
-    assert_eq!(env.coordinator.duty_debt(&env.handle, DutyKind::WingLexicon).unwrap(), 4,
+    assert_eq!(env.coordinator.duty_debt_at(&env.handle, DutyKind::WingLexicon, NOW).unwrap(), 4,
         "the census counts exactly the deferred wings");
 
     let mut batches = 0usize;
@@ -45,7 +45,7 @@ fn import_tail_defers_lexicons_past_its_limit_and_the_drain_pays_them() {
         assert!(batches <= 10, "the settle loop does not end");
     }).unwrap();
     assert_eq!(paid, 4, "the drain builds every deferred wing");
-    assert_eq!(env.coordinator.duty_debt(&env.handle, DutyKind::WingLexicon).unwrap(), 0);
+    assert_eq!(env.coordinator.duty_debt_at(&env.handle, DutyKind::WingLexicon, NOW).unwrap(), 0);
     for wing in &report.touched_wings {
         let read = env.coordinator.query_wing_lexicon(&env.handle, wing, "note", 8).unwrap();
         assert_eq!(read.read_receipt.availability, "available", "wing {wing} has a published lexicon");

@@ -7,7 +7,7 @@
 #if canImport(FoundationModels)
 
 /// A model session that answers a prompt with text.
-protocol SubjectModelSession: Sendable {
+package protocol SubjectModelSession: Sendable {
     func respond(to prompt: String) async throws -> String
 }
 #endif

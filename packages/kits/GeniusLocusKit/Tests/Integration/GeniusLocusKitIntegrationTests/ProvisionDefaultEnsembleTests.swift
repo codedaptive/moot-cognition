@@ -89,7 +89,7 @@ struct ProvisionDefaultEnsembleTests {
         // The production call shape: NO embeddingModels argument → the flipped
         // default (CorpusEnsemble.defaultEnsemble()).
         let handle = try await kit.provision(
-            newDatabase: newDatabase, storage: storage, owner: owner, params: glkParams())
+            newDatabase: newDatabase, storage: storage, owner: owner, params: glkParams(), now: now)
         // Reach the engine the provision path wired (internal; @testable).
         let corpus = try #require(await kit.corpusKits[handle],
                                   "provision(.glk) must register a Corpus engine")

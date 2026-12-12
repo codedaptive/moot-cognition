@@ -15,18 +15,11 @@
 // deterministic and testable.
 
 import Foundation
-import MootProductIdentity
 import SubstrateTypes
 import LocusKit
 import PersistenceKit
-import OSLog
 
 public extension GeniusLocusKit {
-
-    /// Logger reused across migration verb dispatch.
-    private static var migrationLog: Logger {
-        Logger(subsystem: MootProductIdentity.Logging.subsystem, category: "GeniusLocusKit")
-    }
 
     // MARK: - runParallel
 
@@ -62,7 +55,7 @@ public extension GeniusLocusKit {
         // not a runtime condition that should surface mid-capture.
         _ = try estate(for: source)
         _ = try estate(for: target)
-        Self.migrationLog.debug(
+        GLKLog.kit.debug(
             "runParallel: source=\(source.estateUUID, privacy: .public) target=\(target.estateUUID, privacy: .public) mode=\(String(describing: mode), privacy: .public)"
         )
         return ParallelRunHandle(source: source, target: target, mode: mode, kit: self)
@@ -76,7 +69,9 @@ public extension GeniusLocusKit {
     /// Issues one `recall` per corpus entry using the frames produced
     /// by `corpus.asRecallFrames()`. Returns `.identical` when every
     /// entry appears in its frame's recall results; returns `.diverged`
-    /// with a list of missing entries otherwise.
+    /// with a list of missing entries otherwise. An entry whose content
+    /// is empty or only whitespace and newlines carries nothing to match:
+    /// it is skipped, never recalled, and adds nothing to `.diverged`.
     ///
     /// The verification uses content-match recall (`.contentMatches`)
     /// filtered to `.unconfirmed` rows. This matches the state of
@@ -91,13 +86,12 @@ public extension GeniusLocusKit {
     ///   - estate: The estate to verify. Must be open in this kit.
     ///   - corpus: The reference corpus every entry of which should be
     ///     recallable from the estate.
-    ///   - now: The observation timestamp. Unused by the current
-    ///     verification logic (which is read-only) but present for
-    ///     deterministic-time consistency and to give future
-    ///     time-bounded verification a slot without a signature change.
+    ///   - now: The caller's instant (GENIUSLOCUSKIT_SPEC I-8): the
+    ///     verification recalls run at it.
     ///
-    /// - Returns: `.identical` if all entries are found; `.diverged`
-    ///   with one `MigrationDivergence` per missing entry otherwise.
+    /// - Returns: `.identical` if all non-blank entries are found;
+    ///   `.diverged` with one `MigrationDivergence` per missing entry
+    ///   otherwise.
     ///
     /// - Throws: `GeniusLocusKitError.estateNotOpen` if `estate` is
     ///   stale; any `VerbError` from recall dispatch.
@@ -112,8 +106,9 @@ public extension GeniusLocusKit {
         var divergences: [MigrationDivergence] = []
         let frames = corpus.asRecallFrames()
 
-        for (entry, frame) in zip(corpus.entries, frames) {
-            let results = try await recall(estateHandle, frame)
+        for (entry, frame) in zip(corpus.entries, frames)
+        where !entry.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            let results = try await recall(estateHandle, frame, now: now)
             // A content-match recall returns any drawer whose content
             // contains the entry's text. The migration is faithful if
             // at least one result comes back — the exact rank position
@@ -128,10 +123,10 @@ public extension GeniusLocusKit {
         }
 
         if divergences.isEmpty {
-            Self.migrationLog.info("verifyMigration: .identical — all \(corpus.entries.count) entries recalled")
+            GLKLog.kit.info("verifyMigration: .identical — all \(corpus.entries.count) entries recalled")
             return .identical
         } else {
-            Self.migrationLog.warning(
+            GLKLog.kit.warning(
                 "verifyMigration: .diverged — \(divergences.count) of \(corpus.entries.count) entries not recalled"
             )
             return .diverged(divergences)

@@ -58,7 +58,7 @@ actor GovernorFakeDreamingSink: DreamingProposalSink {
 
     func propose(_ frame: ProposeFrame, now: Date) async throws {}
 
-    func recordCycleDiary(_ entry: DiaryEntry) async throws {}
+    func recordCycleDiary(_ entry: DiaryEntry, now: Date) async throws {}
 
     func pruneRecallTraces(olderThan cutoff: Date) async throws -> Int { 0 }
 
@@ -75,6 +75,7 @@ actor GovernorFakeDreamingSink: DreamingProposalSink {
 /// maintenance daemon, so these reads are not reached by the governor tests.
 struct GovernorFakeMaintenanceReader: MaintenanceSubstrateReader {
     func activeDrawers() async throws -> [Drawer] { [] }
+    func allActiveDrawers() async throws -> [Drawer] { [] }
     func tombstonedDrawers() async throws -> [Drawer] { [] }
     func learnedReferences() async throws -> [LearnedReferenceObservation] { [] }
     func currentAuditLog() async throws -> UnifiedAuditLog { UnifiedAuditLog() }
@@ -84,7 +85,7 @@ struct GovernorFakeMaintenanceReader: MaintenanceSubstrateReader {
 /// Maintenance sink that writes nothing.
 struct GovernorFakeMaintenanceSink: MaintenanceProposalSink {
     func propose(_ frame: ProposeFrame, now: Date) async throws {}
-    func recordCycleDiary(_ entry: DiaryEntry) async throws {}
+    func recordCycleDiary(_ entry: DiaryEntry, now: Date) async throws {}
     func updateEnrichmentStatus(rowID: RowID, newProvenance: Int64, now: Date) async throws {}
 }
 

@@ -103,7 +103,7 @@ impl EstateCoordinator {
         // estate (`handle.rs` — `estate_uuid` comes from the manifest, so
         // reopening yields an EQUAL handle). Leaving the entry here would let a
         // reopened estate resolve to a producer that was never re-registered:
-        // `drain_statuses` would render the `subject_backfill` lane as live and
+        // `drain_statuses_at` would render the `subject_backfill` lane as live and
         // `subject_backfill_sweep` — which authorises on map presence alone —
         // would hand full drawer content to it. Dropping the entry returns the
         // lane to its dark default, which is what a freshly-opened estate must

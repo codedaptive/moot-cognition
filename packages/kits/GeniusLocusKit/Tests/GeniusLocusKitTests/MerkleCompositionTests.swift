@@ -32,8 +32,8 @@ struct MerkleCompositionTests {
         let owner = OwnerCredentials(ownerIdentifier: "owner-A")
         let storage = makeStorage()
 
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
+        let handle = try await kit.open(storage: storage, owner: owner, now: fixedReferenceTime)
 
         let now = Date(timeIntervalSince1970: 1_700_000_000)
         let snapshot = try await kit.createComposedSnapshot(
@@ -68,8 +68,8 @@ struct MerkleCompositionTests {
         let owner = OwnerCredentials(ownerIdentifier: "owner-B")
         let estateStorage = makeStorage()
 
-        _ = try await LocusKit.Estate.create(storage: estateStorage, owner: owner)
-        let handle = try await kit.open(storage: estateStorage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: estateStorage, owner: owner, now: fixedReferenceTime)
+        let handle = try await kit.open(storage: estateStorage, owner: owner, now: fixedReferenceTime)
 
         // Capture one drawer and index it in the estate's attached Corpus.
         let ingestNow = Date(timeIntervalSince1970: 1_700_000_000)

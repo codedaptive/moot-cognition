@@ -63,7 +63,7 @@ impl EstateCoordinator {
         now_millis: i64,
     ) -> Result<i64, String> {
         let estate = self.estate_for(handle).map_err(|e| format!("{e:?}"))?;
-        let context = crate::brain::span_encode_duty::EstateSpanContext { estate };
+        let context = crate::brain::span_encode_duty::EstateSpanContext { estate, now_millis };
         let writer = crate::brain::span_encode_duty::VectorStoreSpanWriter {
             store: Arc::clone(store),
             filed_at: now_millis,

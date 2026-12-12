@@ -15,6 +15,7 @@ import PersistenceKitSQLite
 import QueueKit
 import Synchronization
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 extension MigrationBenchmarkTests {
 
@@ -32,13 +33,13 @@ extension MigrationBenchmarkTests {
             #expect(dqBranch.status == .active)
             #expect(dqBranch.isDisqualified)
 
-            let first = try await recipe.confirmDiscard(branchIDs: [dqID], reads: ledger.reads)
+            let first = try await recipe.confirmDiscard(branchIDs: [dqID], reads: ledger.reads, now: confirmationNow)
             #expect(first == [MigrationDiscardOutcome(branchID: dqID, status: .discarded)])
             #expect(dqBranch.status == .discarded)
             #expect(dqBranch.disqualificationReason == nil)
             #expect(!dqBranch.isDisqualified)
 
-            let second = try await recipe.confirmDiscard(branchIDs: [dqID], reads: ledger.reads)
+            let second = try await recipe.confirmDiscard(branchIDs: [dqID], reads: ledger.reads, now: confirmationNow)
             #expect(second == [MigrationDiscardOutcome(branchID: dqID, status: .alreadyDiscarded)])
         }
     }
@@ -58,7 +59,8 @@ extension MigrationBenchmarkTests {
             // All-or-nothing: the disqualified id is valid, but the survivor is
             // refused, so the disqualified branch must not be discarded.
             await #expect {
-                _ = try await recipe.confirmDiscard(branchIDs: [dqID, winnerID], reads: ledger.reads)
+                _ = try await recipe.confirmDiscard(
+                    branchIDs: [dqID, winnerID], reads: ledger.reads, now: confirmationNow)
             } throws: { error in
                 guard case RecipeError.userConfirmationRequired(let action) = error else { return false }
                 return action == "discard branch \(winnerID.uuidString.lowercased()) that is not disqualified"
@@ -73,7 +75,8 @@ extension MigrationBenchmarkTests {
         let kit = GeniusLocusKit()
         let unknown = UUID()  // never derived by this kit
         await #expect {
-            _ = try await MigrationBenchmark().confirmDiscard(branchIDs: [unknown], kit: kit)
+            _ = try await MigrationBenchmark().confirmDiscard(
+                branchIDs: [unknown], kit: kit, now: confirmationNow)
         } throws: { error in
             guard case RecipeError.userConfirmationRequired(let action) = error else { return false }
             return action == "discard unknown branch \(unknown.uuidString.lowercased())"
@@ -90,7 +93,8 @@ extension MigrationBenchmarkTests {
             let out = try await recipe.run(input: mixedInput(), estate: handle, kit: kit)
             let dqID = try #require(out.comparisonReport.disqualified.first?.branchID)
 
-            let outcomes = try await recipe.confirmDiscard(branchIDs: [dqID, dqID], reads: ledger.reads)
+            let outcomes = try await recipe.confirmDiscard(
+                branchIDs: [dqID, dqID], reads: ledger.reads, now: confirmationNow)
             #expect(outcomes == [MigrationDiscardOutcome(branchID: dqID, status: .discarded)])
         }
     }
@@ -98,7 +102,8 @@ extension MigrationBenchmarkTests {
     @Test("confirmDiscard of an empty list returns no outcomes")
     func confirmDiscardEmptyListReturnsNoOutcomes() async throws {
         let kit = GeniusLocusKit()
-        let outcomes = try await MigrationBenchmark().confirmDiscard(branchIDs: [], kit: kit)
+        let outcomes = try await MigrationBenchmark().confirmDiscard(
+            branchIDs: [], kit: kit, now: confirmationNow)
         #expect(outcomes.isEmpty)
     }
 
@@ -130,9 +135,25 @@ extension MigrationBenchmarkTests {
 
             // Pass the ids in reverse; the outcomes must come back sorted.
             let outcomes = try await recipe.confirmDiscard(
-                branchIDs: Array(dqIDs.reversed()), reads: ledger.reads)
+                branchIDs: Array(dqIDs.reversed()), reads: ledger.reads, now: confirmationNow)
             #expect(outcomes.map(\.branchID) == dqIDs.sorted { $0.uuidString < $1.uuidString })
             #expect(outcomes.allSatisfy { $0.status == .discarded })
+        }
+    }
+
+    @Test("confirmDiscard passes the caller's instant to the branch's discard")
+    func confirmDiscardPassesCallerInstantToBranch() async throws {
+        try await withSharedCognitionLock {
+            let ledger = await BranchLedger.make()
+            let branch = ledger.derive("dq")
+            try await branch.disqualify(reason: "lost a concept")
+            // A fresh instant, equal to none of the shared test constants.
+            let instant = Date(timeIntervalSince1970: 1_700_000_321.125)
+
+            let outcomes = try await ledger.recipe.confirmDiscard(
+                branchIDs: [branch.branchID], reads: ledger.reads, now: instant)
+            #expect(outcomes == [MigrationDiscardOutcome(branchID: branch.branchID, status: .discarded)])
+            #expect(branch.discardedAt == instant)
         }
     }
 }

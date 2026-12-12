@@ -77,7 +77,7 @@ extension P05ArcticCentroidTests {
         for room in 0..<4 { base += try await addEncodedDrawers(env, room: "move-\(room)", count: 3, tag: "m\(room)") }
         try await env.kit.foldContainerCentroidSources(env.handle, sourceIDs: base, freshlyEncoded: true, now: env.now)
         let mover = base[0]
-        try await env.kit.reanchor(env.handle, ReanchorFrame(rowID: mover, toRoom: "move-3", toWing: "engineering"))
+        try await env.kit.reanchor(env.handle, ReanchorFrame(rowID: mover, toRoom: "move-3", toWing: "engineering"), now: env.now)
         let incremental = try await membership(env, of: base)
         #expect(incremental.values.filter { $0.contains(mover) }.count == 2, "the mover sits in its new room and the wing only")
         _ = try await env.kit.rebuildAllContainerCentroidLanes(env.handle, now: env.now)
@@ -110,7 +110,7 @@ extension P05ArcticCentroidTests {
         let recalled = try await env.kit.recall(env.handle, GLKRecallRequest(
             frame: RecallFrame(filterChain: [.unconfirmed], hydrationLevel: .structured, ordering: .byEventTimeDesc),
             mode: .hybrid, scoring: .raw, limit: 50, fallback: .failClosed,
-            queryText: "heron wading bird", origin: .internal))
+            queryText: "heron wading bird", origin: .internal), now: env.now)
         let hit = try #require(recalled.hits.first { $0.drawer?.id == drawer.id },
             "the drawer captured after lost races must recall")
         #expect(hit.sources.contains(.corpusBM25), "it recalls through the corpus lane; got \(hit.sources)")
@@ -154,7 +154,7 @@ extension P05ArcticCentroidTests {
 
         // One lost race: the retry re-reads and folds, and the contest reports success.
         await env.kit.forceCentroidCommitLossesForTests(1)
-        try await env.kit.mutate(env.handle, MutateFrame(rowID: ids[0], kind: .contest))
+        try await env.kit.mutate(env.handle, MutateFrame(rowID: ids[0], kind: .contest), now: env.now)
         #expect(try await row().state == .contested)
         _ = try await env.kit.settleContainerCentroids(env.handle, now: env.now)
         #expect(!(try await env.kit.containerCentroidsOwed(env.handle)))
@@ -162,7 +162,7 @@ extension P05ArcticCentroidTests {
         // Every attempt loses: the resolve still reports success, the state
         // changed, and the durable repair marker leaves the estate owed a rebuild.
         await env.kit.forceCentroidCommitLossesForTests(GeniusLocusKit.derivedCentroidFoldAttempts)
-        try await env.kit.mutate(env.handle, MutateFrame(rowID: ids[0], kind: .resolve))
+        try await env.kit.mutate(env.handle, MutateFrame(rowID: ids[0], kind: .resolve), now: env.now)
         #expect(try await row().state == .active)
         #expect(try await env.kit.containerCentroidsOwed(env.handle), "the drawer is owed a fold")
         // Exactly derivedCentroidFoldAttempts attempts consumed the forced losses: the next fold commits.

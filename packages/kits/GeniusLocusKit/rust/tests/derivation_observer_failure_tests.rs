@@ -60,7 +60,7 @@ fn open_gate(base:Arc<dyn Storage>,mode:Arc<AtomicU8>)->(DerivationSyncStorage,S
 fn reported(sink:&Sink,found:impl Fn(&DerivationSyncFailure)->bool)->bool {
     let deadline=Instant::now()+WAIT;
     loop {
-        if sink.lock().unwrap().iter().any(|failure|found(failure)) { return true; }
+        if sink.lock().unwrap().iter().any(&found) { return true; }
         if Instant::now()>=deadline { return false; }
         std::thread::sleep(Duration::from_millis(5));
     }

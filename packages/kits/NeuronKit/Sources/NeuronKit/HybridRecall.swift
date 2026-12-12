@@ -61,7 +61,8 @@ import SubstrateML
 /// - Parameter handle: Estate handle. The single legal substrate
 ///   entry point.
 /// - Parameter glk: The GeniusLocusKit actor that owns the estate.
-/// - Parameter now: Caller-supplied timestamp for recall telemetry.
+/// - Parameter now: Caller-supplied timestamp for recall telemetry and
+///   the instant passed to each GLK recall lane it runs.
 /// - Parameter tuning: RRF/MMR/page-size tuning. Defaults per spec.
 /// - Parameter cueTerms: Distinctive terms for the lexical rerank lane.
 /// - Parameter scoredLane: Optional scored second lane (see `ScoredLane`).
@@ -84,7 +85,7 @@ public func hybridRecall(
 ) async throws -> RecallStream {
     try await hybridRecall(
         frame,
-        source: .estate(glk: glk, handle: handle),
+        source: .estate(glk: glk, handle: handle, now: now),
         now: now,
         tuning: tuning,
         cueTerms: cueTerms,

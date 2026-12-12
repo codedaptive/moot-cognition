@@ -1,7 +1,8 @@
 use super::*;
 use super::support::{capture, default_limits, open_estate, RecordingRefusingScorer, NOW};
 use context_distill_lib::learned_evidence_compression::{CompressionStrategy, PreservationPolicy, TokenScorer};
-use genius_locus_kit::coordinator::EstateCoordinator;
+use crate::DistilledRecallError;
+use genius_locus_kit::coordinator::{EstateCoordinator, VerbDispatchError};
 use genius_locus_kit::hydration_representation::estimated_token_count;
 use genius_locus_kit::recall::{
     GLKRecallMode, GLKRecallRequest, GLKRecallScoring, RecallFallbackPolicy, RecallOrigin,
@@ -36,7 +37,22 @@ fn learned_fallback_uses_v23_and_explicit_policies() {
     let out = run_distilled_recall_with_compression(&input, &coord, &h, NOW + 1, limits, None).unwrap();
     assert_eq!(out.matches.iter().find(|m|m.id == id).unwrap().text, body);
     input.compression_strategy = CompressionStrategy::LearnedRequired;
-    assert!(run_distilled_recall_with_compression(&input, &coord, &h, NOW + 1, limits, None).is_err());
+    // context_distill_lib's no-scorer reason (compress.rs) is carried through.
+    let err = run_distilled_recall_with_compression(&input, &coord, &h, NOW + 1, limits, None).unwrap_err();
+    assert_eq!(err, DistilledRecallError::LearnedProviderUnavailable("learned provider unavailable".into()));
+    assert_eq!(err.to_string(), "DistilledRecallError.learnedProviderUnavailable: learned provider unavailable");
+}
+
+// A GLK recall failure passes through unchanged: a coordinator that never
+// opened the handle answers EstateNotOpen from recall_scored.
+#[test]
+fn glk_recall_error_passes_through_unchanged() {
+    let (_opened, h) = open_estate();
+    let expected = VerbDispatchError::EstateNotOpen { estate_uuid: h.estate_uuid };
+    let err = run_distilled_recall(&DistilledRecallInput::new("reactor"), &EstateCoordinator::new(), &h,
+        NOW + 1, default_limits()).unwrap_err();
+    assert_eq!(err, DistilledRecallError::Recall(expected.clone()));
+    assert_eq!(err.to_string(), expected.to_string());
 }
 
 // CK-DR-R1: hits hydrate the inline distilled rendering with a token count.

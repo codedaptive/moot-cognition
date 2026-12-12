@@ -1,6 +1,6 @@
 // RecallRouterTests.swift
 //
-// Two gates for the recall router (RecallRouter.swift), driven from the shared
+// Two gates for the recall router (recallRoutes.swift and applyRecallRoutes.swift), driven from the shared
 // fixture at Tests/Fixtures/recall_router_vectors.json:
 //
 //   router-on   — preference on, dialogue question: route fires, result.route
@@ -46,8 +46,8 @@ private func openEstate(owner ownerID: String) async throws
     let owner = OwnerCredentials(ownerIdentifier: ownerID)
     let storage = InMemoryStorage(
         configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-    _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-    let handle = try await kit.open(storage: storage, owner: owner)
+    _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
+    let handle = try await kit.open(storage: storage, owner: owner, now: fixedReferenceTime)
     return (kit: kit, handle: handle)
 }
 
@@ -76,7 +76,7 @@ struct RecallRouterTests {
         let (kit, handle) = try await openEstate(owner: "router-on-\(UUID())")
         defer { Task { try? await kit.close(handle) } }
 
-        let result = try await kit.recall(handle, request(queryText: vectors.dialogue))
+        let result = try await kit.recall(handle, request(queryText: vectors.dialogue), now: fixedReferenceTime)
 
         // Route 1 fired: preference key carried in the result.
         #expect(result.route == "cross_encoder_routing")
@@ -104,7 +104,7 @@ struct RecallRouterTests {
         try await kit.preferenceTable(for: handle).setSetting(
             GeniusLocusKit.crossEncoderRoutingKey, to: "off", now: Date(timeIntervalSince1970: 1_700_000_000))
 
-        let result = try await kit.recall(handle, request(queryText: vectors.dialogue))
+        let result = try await kit.recall(handle, request(queryText: vectors.dialogue), now: fixedReferenceTime)
 
         // Route suppressed by preference.
         #expect(result.route == nil)

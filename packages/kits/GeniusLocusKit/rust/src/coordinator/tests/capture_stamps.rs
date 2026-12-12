@@ -1,5 +1,4 @@
 //! Capture and proposal stamps come from the caller's `now`.
-use super::*;
 use super::support::*;
 
 // ── Capture stamps come from the caller's `now` ──

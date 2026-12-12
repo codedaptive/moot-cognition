@@ -64,7 +64,7 @@ fn citations_are_the_first_five_hydrated_hits() {
 #[test]
 fn auto_with_no_answer_text_never_reaches_confident() {
     let content = "fruit banana mango recall content test paragraph information";
-    let fixtures = vec![
+    let fixtures = [
         HitFixture {
             id: "h-0".into(),
             final_score: 0.90,

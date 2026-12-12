@@ -19,7 +19,7 @@ fn anomaly_duty_reads_a_drawer_swift_filed() {
     capture(&coord, &handle, "first drawer in the cohort room");
     let owed = coord.anomaly_sweep_owed_containers(&handle, NOW).expect("owed");
     coord.run_anomaly_sweep_batch(&handle, owed.len(), NOW).expect("batch");
-    assert_eq!(coord.duty_debt(&handle, DutyKind::AnomalySweep).expect("debt"), 0);
+    assert_eq!(coord.duty_debt_at(&handle, DutyKind::AnomalySweep, NOW).expect("debt"), 0);
 
     // A drawer filed after the scoring, held under the id Swift writes.
     let filed = capture(&coord, &handle, "second drawer in the cohort room");

@@ -158,7 +158,7 @@ extension P03FactPublicationTests {
             workKeyDigest: try oldAccepted.workKey.digest(),
             sourceRevisionDigest: try oldAccepted.workKey.sourceRevision.digest(),
             expectedContentKind: source.contentKind.rawValue)
-        let store = try await DrawerStore(storage: storage)
+        let store = try await DrawerStore(storage: storage, now: now)
         let published = try await store.publishExtractedFacts(sourceID: source.id, expectedContent: sourceText,
             recipeID: oldAccepted.providerRecipeID, facts: [], now: now.addingTimeInterval(1), derivation: context,
             acceptDerivation: { rows, guardedSource in

@@ -10,6 +10,11 @@ import GeniusLocusKit
 import LocusKit
 import NeuronKit
 @testable import CognitionKit
+import CognitionKitTestSupport
+
+/// The instant every recorded recall runs at; the replayed reads answer the
+/// same recording for any instant.
+private let rankingNow = Date(timeIntervalSince1970: 1_700_000_000)
 
 extension PreciseRecallTests {
 
@@ -27,7 +32,7 @@ extension PreciseRecallTests {
             let matches = try await PreciseRecall.run(
                 reads: await snapshot.makeReads(), handle: makeTestHandle(),
                 query: "the war indemnity was 46 million marks",
-                filter: .unconfirmed, limit: 10, pool: 30)
+                filter: .unconfirmed, limit: 10, pool: 30, now: rankingNow)
 
             #expect(!matches.isEmpty, "the coarse grab must surface candidates")
             // found@1: the distinctive-number target is rank 1.
@@ -50,7 +55,7 @@ extension PreciseRecallTests {
             let matches = try await PreciseRecall.run(
                 reads: await snapshot.makeReads(), handle: makeTestHandle(),
                 query: "Helsinki division revenue 46 million",
-                filter: .unconfirmed, limit: 1, pool: 30)
+                filter: .unconfirmed, limit: 1, pool: 30, now: rankingNow)
 
             #expect(matches.count == 1)
             #expect(matches.first?.id == target)
@@ -71,7 +76,7 @@ extension PreciseRecallTests {
                 reads: await snapshot.makeReads(), handle: makeTestHandle(),
                 query: "the war indemnity was 46 million marks",
                 filter: .unconfirmed, limit: 10, pool: 30,
-                composition: "hamming+tokenExact")
+                composition: "hamming+tokenExact", now: rankingNow)
 
             #expect(!matches.isEmpty)
             #expect(matches.first?.id == target,
@@ -92,7 +97,7 @@ extension PreciseRecallTests {
                 let matches = try await PreciseRecall.run(
                     reads: await snapshot.makeReads(), handle: makeTestHandle(),
                     query: "Helsinki division revenue 46 million",
-                    filter: .unconfirmed, limit: 10, pool: 30, composition: name)
+                    filter: .unconfirmed, limit: 10, pool: 30, composition: name, now: rankingNow)
                 #expect(matches.contains { $0.id == target },
                         "composition '\(name)' must hold the target in the bounded set")
             }
@@ -115,7 +120,7 @@ extension PreciseRecallTests {
             let matches = try await PreciseRecall.run(
                 reads: await snapshot.makeReads(), handle: makeTestHandle(),
                 query: "the war indemnity was 46 million marks",
-                filter: .unconfirmed, limit: 10, pool: 30)
+                filter: .unconfirmed, limit: 10, pool: 30, now: rankingNow)
 
             let targetMatch = matches.first { $0.id == target }
             #expect(targetMatch != nil, "the target must be returned")
@@ -140,7 +145,7 @@ extension PreciseRecallTests {
             let matches = try await PreciseRecall.run(
                 reads: await snapshot.makeReads(), handle: makeTestHandle(),
                 query: "the bridge was 350 metres long",
-                filter: .unconfirmed, limit: 5, pool: 1)
+                filter: .unconfirmed, limit: 5, pool: 1, now: rankingNow)
 
             #expect(matches.count >= 1, "clamped pool still returns ranked matches")
         }

@@ -34,9 +34,7 @@ public extension GeniusLocusKit {
     ///     Storage). The caller is responsible for propagating this as a
     ///     clear tool error, not an internal crash.
     func datasetStore(for handle: EstateHandle) throws -> any DatasetStore {
-        guard let storage = storages[handle] else {
-            throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID)
-        }
+        let storage = try openStorage(handle)
         // `storage.datasetStore` is throwing at the protocol level because the
         // default protocol-extension implementation throws `featureGated`.
         // Concrete backends (SQLiteStorage, InMemoryStorage) expose it as a

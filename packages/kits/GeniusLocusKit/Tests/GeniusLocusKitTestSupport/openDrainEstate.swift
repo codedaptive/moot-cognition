@@ -10,7 +10,7 @@ import Foundation
 import LocusKit
 import PersistenceKit
 import PersistenceKitSQLite
-@testable import GeniusLocusKit
+import GeniusLocusKit
 
 /// A SQLite GLK estate of `drawers` captured drawers in `root`, drawer `i`
 /// in room `room-<i % rooms>`, with the span encoder provisioned and a stub
@@ -25,7 +25,7 @@ public func openDrainEstate(_ root: URL, drawers: Int, rooms: Int = 10,
     let kit = GeniusLocusKit()
     let handle = try await kit.provision(newDatabase: newDatabase, storage: storage, owner: OwnerCredentials(ownerIdentifier: "drain-checkpoint"),
         params: EstateProvisionParams(estateName: "Drain checkpoint", kind: .glk, zoomWindowLow: 1, zoomWindowHigh: 10,
-            frameworkProfile: "KnowledgeWork", syncMode: .none, lifetime: .ephemeral), embeddingModels: [.deterministic])
+            frameworkProfile: "KnowledgeWork", syncMode: .none, lifetime: .ephemeral), embeddingModels: [.deterministic], now: now)
     for start in stride(from: 0, to: drawers, by: 512) {
         let frames = (start..<min(start + 512, drawers)).map { i in
             CaptureFrame(content: "drain drawer \(i) harbour ferry tide crossing lantern orchard",

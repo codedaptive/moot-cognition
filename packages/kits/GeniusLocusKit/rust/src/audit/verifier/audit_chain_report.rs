@@ -1,7 +1,7 @@
 // audit/verifier/audit_chain_report.rs — the integrity report the chain
 // verifier returns.
 
-/// Integrity report for a unified audit log. Per NEURONKIT_SPEC § 3.5.
+/// Integrity report for a unified audit log. Per NEURONKIT_SPEC § 9 C-4.
 ///
 /// Timestamp fields are `i64` epoch-milliseconds (`HLC.physical_time` units).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

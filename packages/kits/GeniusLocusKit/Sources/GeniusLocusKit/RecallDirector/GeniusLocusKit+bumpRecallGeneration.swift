@@ -1,6 +1,6 @@
 // GeniusLocusKit+bumpRecallGeneration.swift — GeniusLocusKit
 //
-// Part of the FETCH stage of the union-best recall; RecallFetch.swift's
+// Part of the FETCH stage of the union-best recall; GeniusLocusKit+recallFetch.swift's
 // header gives the stage's read order.
 
 import CorpusKit

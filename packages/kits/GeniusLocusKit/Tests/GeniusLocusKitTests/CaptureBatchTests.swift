@@ -50,8 +50,8 @@ struct CaptureBatchTests {
         let owner = OwnerCredentials(ownerIdentifier: "capture-batch-tests")
         let config = EstateConfiguration(estateID: UUID(), backend: .inMemory)
         let storage = InMemoryStorage(configuration: config)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
+        let handle = try await kit.open(storage: storage, owner: owner, now: fixedReferenceTime)
         return (kit, handle)
     }
 
@@ -116,7 +116,7 @@ struct CaptureBatchTests {
         let inserted = try await kit.captureBatch(handle, frames, now: Self.writeInstant)
         let insertedIDs = Set(inserted.map(\.id))
 
-        let recalled = try await kit.recall(handle, recallAll())
+        let recalled = try await kit.recall(handle, recallAll(), now: Self.writeInstant)
         let recalledIDs = Set(recalled.map(\.id))
         for id in insertedIDs {
             #expect(recalledIDs.contains(id),

@@ -7,8 +7,8 @@ extension ComposedRecallOperators {
     /// Order rows by `key`. The rows are a set: a repeated id is kept once,
     /// at its first occurrence.
     ///
-    /// - `.eventTime`: oldest first, or newest first when `newestFirst`;
-    ///   ties by id ascending in both directions.
+    /// - `.eventTime`: oldest first, or newest first when `newestFirst`,
+    ///   in whole epoch seconds; ties by id ascending in both directions.
     /// - `.chainPosition(kind)`: a `kind` tunnel among the rows puts its
     ///   target before its source. Chains start at heads, the rows no
     ///   in-set `kind` tunnel names as a source, taken in event-time order
@@ -26,9 +26,8 @@ extension ComposedRecallOperators {
         switch key {
         case .eventTime:
             return rows.sorted { a, b in
-                if a.eventTime != b.eventTime {
-                    return newestFirst ? a.eventTime > b.eventTime : a.eventTime < b.eventTime
-                }
+                let ta = wholeSeconds(a.eventTime), tb = wholeSeconds(b.eventTime)
+                if ta != tb { return newestFirst ? ta > tb : ta < tb }
                 return idPrecedes(a.id, b.id)
             }
         case .chainPosition(let kind):
@@ -40,7 +39,8 @@ extension ComposedRecallOperators {
     /// The chain-position order of distinct `rows` (see `order`).
     static func chainOrder(_ rows: [ComposedRow], kind: TunnelKind, tunnels: [Tunnel]) -> [ComposedRow] {
         let byTime = rows.indices.sorted { a, b in
-            if rows[a].eventTime != rows[b].eventTime { return rows[a].eventTime < rows[b].eventTime }
+            let ta = wholeSeconds(rows[a].eventTime), tb = wholeSeconds(rows[b].eventTime)
+            if ta != tb { return ta < tb }
             return idPrecedes(rows[a].id, rows[b].id)
         }
         var rank = Array(repeating: 0, count: rows.count)

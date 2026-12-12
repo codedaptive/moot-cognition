@@ -87,7 +87,7 @@ func p05Environment(storage: any Storage = InMemoryStorage(configuration: Estate
     let handle = try await kit.provision(newDatabase: try await newEstateDatabase(storage), storage: storage, owner: owner, params: EstateProvisionParams(
         estateName: "P05 Arctic and centroid fixture", kind: .glk,
         zoomWindowLow: 1, zoomWindowHigh: 10, frameworkProfile: "KnowledgeWork",
-        syncMode: .none, lifetime: .ephemeral), embeddingModels: [.deterministic])
+        syncMode: .none, lifetime: .ephemeral), embeddingModels: [.deterministic], now: now)
     let vectorStore = try #require(await kit.vectorStores[handle])
     let locus = try await kit.estate(for: handle)
     let encoder = P05FixedEncoder()

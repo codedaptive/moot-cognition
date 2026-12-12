@@ -30,13 +30,13 @@ struct DerivedSignalDrainLaneTests {
     @Test("the four derived-signal lanes render idle with a corpus and are absent on a bare estate")
     func lanesRenderWithCorpusOnly() async throws {
         let (bare, bareHandle) = try await openBareEstate()
-        let bareNames = Set(try await bare.drainStatuses(bareHandle).map(\.name))
+        let bareNames = Set(try await bare.drainStatuses(bareHandle, now: fixedReferenceTime).map(\.name))
         for name in Self.laneNames {
             #expect(!bareNames.contains(name), "\(name) must not render without a corpus")
         }
 
         let (kit, handle) = try await openEstateWithDeterministicCorpusNoIngest()
-        let drains = try await kit.drainStatuses(handle)
+        let drains = try await kit.drainStatuses(handle, now: fixedReferenceTime)
         for name in Self.laneNames {
             let lane = try #require(drains.first { $0.name == name }, "\(name) lane must render with a corpus")
             #expect(lane.pending == 0, "\(name) owes nothing on an empty estate")
@@ -45,5 +45,19 @@ struct DerivedSignalDrainLaneTests {
         }
         #expect(DrainStatus.encodeSettled(drains), "the derived-signal lanes never gate the encode barrier")
         #expect(try await kit.reclaimStaleDutyJobs(for: handle) == 0, "nothing is claimed on a fresh estate")
+    }
+
+    /// A census reading stamped at T, read by `drainStatuses(_:now:)` at
+    /// T + 12.345 s, reports its age as 12 whole seconds: the lane ages are
+    /// taken at the caller's instant, not the clock's. Twin of Rust
+    /// `drain_statuses_at_ages_the_census_at_the_passed_instant`.
+    @Test("drainStatuses ages the census at the passed instant")
+    func drainStatusesAgesTheCensusAtThePassedInstant() async throws {
+        let stamped = Date(timeIntervalSince1970: 1_709_620_000)
+        let (kit, handle) = try await openEstateWithDeterministicCorpusNoIngest()
+        _ = try await kit.dutyDebt(.wingLexicon, in: handle, now: stamped)
+        let drains = try await kit.drainStatuses(handle, now: stamped.addingTimeInterval(12.345))
+        let lexicon = try #require(drains.first { $0.name == DrainStatus.wingLexiconName })
+        #expect(lexicon.detail == "signal: ppmi wing lexicon, census 12s ago")
     }
 }

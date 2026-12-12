@@ -38,6 +38,7 @@ use super::estate_corpus_growth_probe::EstateCorpusGrowthProbe;
 use super::alpha_retrain_basis_duty::alpha_retrain_basis_duty;
 use super::recall_window_bound::recall_window_bound;
 use super::system_time_to_nanos::system_time_to_nanos;
+use super::load_dreaming_policy::load_dreaming_policy;
 use super::tick_signals_lane::tick_signals_lane;
 use super::graph_centrality_duty::graph_centrality_duty;
 use super::preference_duty::preference_duty;
@@ -195,11 +196,11 @@ impl AutonomicGovernor {
             EstateManifestDreamingPolicyStore::new(Arc::clone(&coord), handle);
         let maintenance_policy_store =
             EstateManifestMaintenancePolicyStore::new(Arc::clone(&coord), handle);
-        let dreaming_policy = dreaming_policy_store.load_policy().unwrap_or_default();
+        let dreaming_policy = load_dreaming_policy(&dreaming_policy_store);
         let maintenance_policy = maintenance_policy_store.load_policy().unwrap_or_default();
         let mut dreaming = DreamingDaemon::new(dreaming_policy.clone());
         // Restore the learned trigger-mode bandit and the daemon's idempotency/
-        // cycle memory if a prior run persisted them (NEURONKIT_SPEC § 3.4).
+        // cycle memory if a prior run persisted them.
         if let Some(bandit) = dreaming_policy_store.load_bandit() {
             dreaming.set_bandit(bandit);
         }
@@ -1217,7 +1218,7 @@ impl AutonomicGovernor {
             || self.dreaming.last_run_epoch_secs("omega") == Some(now_epoch_secs);
         if dreaming_any_ran {
             // Persist the re-selected bandit posterior + cycle state (the cycle
-            // observed reward and re-selected the trigger mode; NEURONKIT_SPEC § 3.4).
+            // observed reward and re-selected the trigger mode).
             self.dreaming_policy_store
                 .save_bandit(self.dreaming.current_bandit());
             self.dreaming_state_save_gate.save_if_changed(

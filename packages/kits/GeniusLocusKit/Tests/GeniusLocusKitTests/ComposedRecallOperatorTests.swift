@@ -1,9 +1,10 @@
 // ComposedRecallOperatorTests.swift
 //
 // The pure composed-recall operators (ComposedRecall/ComposedRecallOperators.swift)
-// against the shared fixture Tests/Conformance/composed_recall_vectors.json.
-// The Rust twin rust/tests/composed_recall_operators.rs runs the same cases
-// from the same file; every expectation is an exact ordered list.
+// against the shared fixture Tests/Conformance/composed_recall_vectors.json,
+// plus hand-built cases whose Rust twins pair by name. The Rust twin
+// rust/tests/composed_recall_operators.rs runs the same fixture cases from the
+// same file; every expectation is an exact ordered list.
 
 import Foundation
 import LocusKit
@@ -38,6 +39,19 @@ struct ComposedRecallOperatorTests {
                 #expect(unit.scores.isEmpty && unit.replacedBy == nil, "\(c.name): a new unit is unscored")
             }
         }
+    }
+
+    @Test("split: time gap counts seconds, 59 s keeps, 60 s splits")
+    func splitTimeGapCountsSeconds() {
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        let rows = [
+            ComposedRow(id: "r0", eventTime: start, wing: "w", room: "r"),
+            ComposedRow(id: "r1", eventTime: start.addingTimeInterval(59), wing: "w", room: "r"),
+            ComposedRow(id: "r2", eventTime: start.addingTimeInterval(119), wing: "w", room: "r"),
+        ]
+        // TimeGap splits only when the gap is strictly greater than the bound, in seconds.
+        let units = ComposedRecallOperators.split(rows, rule: .timeGap(seconds: 59), tunnels: [])
+        #expect(units.map { $0.members.map(\.id) } == [["r0", "r1"], ["r2"]])
     }
 
     @Test("order units: first or last time, ties by first member id")
@@ -151,6 +165,51 @@ struct ComposedRecallOperatorTests {
             let back = try JSONSerialization.jsonObject(with: encoded, options: [.fragmentsAllowed])
             #expect((back as AnyObject).isEqual(value), "\(type): \(value) re-encoded as \(String(decoding: encoded, as: UTF8.self))")
         }
+    }
+
+    @Test("whole seconds: split compares event times floored to whole epoch seconds")
+    func wholeSecondsSplit() {
+        for c in fixture.operators.whole_seconds.split {
+            let units = ComposedRecallOperators.split(c.rows.map(\.row), rule: c.rule, tunnels: [])
+            #expect(units.map { $0.members.map(\.id) } == c.expected, "\(c.name)")
+        }
+    }
+
+    @Test("whole seconds: order by event time compares whole seconds, ties by id")
+    func wholeSecondsOrder() {
+        for c in fixture.operators.whole_seconds.order {
+            let out = ComposedRecallOperators.order(
+                c.rows.map(\.row), key: .eventTime, tunnels: [], newestFirst: c.newest_first)
+            #expect(out.map(\.id) == c.expected, "\(c.name)")
+        }
+    }
+
+    @Test("whole seconds: order units compares whole seconds, ties by first member id")
+    func wholeSecondsOrderUnits() {
+        for c in fixture.operators.whole_seconds.order_units {
+            let out = ComposedRecallOperators.orderUnits(
+                c.units.map(ComposedRecallFixture.unit), by: c.by, newestFirst: c.newest_first)
+            #expect(out.map { $0.members.map(\.id) } == c.expected, "\(c.name)")
+        }
+    }
+
+    @Test("whole seconds: time window and last units compare whole seconds")
+    func wholeSecondsThreshold() throws {
+        for c in fixture.operators.whole_seconds.threshold {
+            let units = c.units.map(ComposedRecallFixture.unit)
+            let out = try ComposedRecallOperators.threshold(units, ops: c.ops, asOf: c.asOf)
+            #expect(out == c.expected.map { units[$0] }, "\(c.name)")
+        }
+    }
+
+    @Test("whole seconds: a unit's first and last times are floored member times")
+    func wholeSecondsUnitTimes() {
+        let rows = [ComposedRow(id: "a", eventTime: Date(timeIntervalSince1970: -0.5), wing: "w", room: "r"),
+                    ComposedRow(id: "b", eventTime: Date(timeIntervalSince1970: 60.5), wing: "w", room: "r")]
+        let unit = ComposedUnit(members: rows)
+        // -0.5 s floors toward minus infinity to second -1; 60.5 s to second 60.
+        #expect(unit.firstTime == Date(timeIntervalSince1970: -1))
+        #expect(unit.lastTime == Date(timeIntervalSince1970: 60))
     }
 
     @Test("the chain-walk ceiling is the recall pool ceiling")

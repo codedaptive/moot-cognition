@@ -40,7 +40,7 @@ pub(super) fn open_two_estate_coord_with_known_identity() -> (
     let local_identity = convergence_kit::LocalIdentity::from_secret(IDENTITY_SEED);
     let pub_key_bytes = local_identity.public_key_bytes();
     let b64 = base64::engine::general_purpose::STANDARD;
-    let pub_key_b64 = b64.encode(&pub_key_bytes);
+    let pub_key_b64 = b64.encode(pub_key_bytes);
 
     // Source estate: pre-seed the manifest's ed25519_public_key so the
     // estate's registered identity key matches our known keypair.

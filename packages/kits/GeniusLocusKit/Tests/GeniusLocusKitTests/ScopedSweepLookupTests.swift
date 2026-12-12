@@ -47,7 +47,7 @@ struct ScopedSweepLookupTests {
             params: EstateProvisionParams(
                 estateName: "Scoped Sweep Lookup Estate", kind: .glk,
                 zoomWindowLow: 1, zoomWindowHigh: 10, frameworkProfile: "KnowledgeWork", syncMode: .none, lifetime: .ephemeral),
-            embeddingModels: [.deterministic])
+            embeddingModels: [.deterministic], now: fixedReferenceTime)
         defer { Task { try? await kit.close(handle) } }
 
         // Six drawers keep the three-ID scope at [2..<5] strictly inside the estate,

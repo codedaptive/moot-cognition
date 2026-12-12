@@ -22,12 +22,12 @@ extension P14DerivationSyncTests {
     func open(_ storage: InMemoryStorage, estateID: String) async throws -> (GeniusLocusKit, EstateHandle) {
         let owner = OwnerCredentials(ownerIdentifier: "p14-owner")
         let newDatabase = try await newEstateDatabase(storage)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let drawers = try await DrawerStore(storage: storage)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: now)
+        let drawers = try await DrawerStore(storage: storage, now: now)
         try await drawers.setMeta(key: "estate_uuid", value: estateID)
         let kit = GeniusLocusKit()
         let handle = try await kit.open(storage: storage, owner: owner,
-            identityKeyStore: InMemoryEstateIdentityKeyStore())
+            identityKeyStore: InMemoryEstateIdentityKeyStore(), now: now)
         _ = try await GLKMigrationCatalog.createCurrentLayout(kit: kit, handle: handle, newDatabase: newDatabase, now: now)
         try await kit.permitFactExtractionForTesting(for: handle, now: now)
         return (kit, handle)

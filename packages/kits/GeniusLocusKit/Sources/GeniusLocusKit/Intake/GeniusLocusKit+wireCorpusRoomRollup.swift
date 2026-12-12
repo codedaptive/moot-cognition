@@ -1,9 +1,7 @@
 import CorpusKit
 import EideticLib
 import Foundation
-import MootProductIdentity
 import LocusKit
-import OSLog
 import SubstrateML
 
 public extension GeniusLocusKit {
@@ -47,7 +45,7 @@ public extension GeniusLocusKit {
                 try await estate.recomputeAllMerkleRoots(now: now)
                 try await estate.setMeta(key: Self.roomRollupPendingMetaKey, value: "0")
             } catch {
-                Self.intakeLog.warning("deferred room rollup recovery failed: \(error, privacy: .public)")
+                GLKLog.kit.warning("deferred room rollup recovery failed: \(error, privacy: .public)")
             }
         }
         await corpus.setOnEncoded { [weak self, weak corpus] drawerIDs, unitSessionID, encodeCompletedAt in
@@ -75,7 +73,7 @@ public extension GeniusLocusKit {
                         at: encodeCompletedAt
                     )
                 } catch {
-                    Self.intakeLog.warning("encode-completion marker failed for unit \(unitSessionID, privacy: .public): \(error, privacy: .public)")
+                    GLKLog.kit.warning("encode-completion marker failed for unit \(unitSessionID, privacy: .public): \(error, privacy: .public)")
                 }
             }
             // Structural fingerprint lane: one `distillation-features-v1`
@@ -97,13 +95,13 @@ public extension GeniusLocusKit {
                 try await self.writeStructuralFingerprints(
                     handle: handle, drawers: laneDrawers, now: encodeCompletedAt)
             } catch {
-                Self.intakeLog.warning("fingerprint lane write failed for unit \(unitSessionID, privacy: .public): \(error, privacy: .public)")
+                GLKLog.kit.warning("fingerprint lane write failed for unit \(unitSessionID, privacy: .public): \(error, privacy: .public)")
             }
             if await self.vectorStores[handle] != nil {
                 do {
                     try await self.foldContainerCentroidSources(handle, sourceIDs: drawerIDs, freshlyEncoded: true, now: encodeCompletedAt)
                 } catch {
-                    Self.intakeLog.warning("container centroid fold failed after encode: \(error, privacy: .public)")
+                    GLKLog.kit.warning("container centroid fold failed after encode: \(error, privacy: .public)")
                 }
             }
         }

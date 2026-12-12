@@ -64,7 +64,7 @@ func makeEstate(
     stampedAt stamp: EstateFormatVersion?,
     withLedgerRow: Bool = true
 ) async throws -> (kit: GeniusLocusKit, handle: EstateHandle) {
-    _ = try await LocusKit.Estate.create(storage: storage, owner: testOwner)
+    _ = try await LocusKit.Estate.create(storage: storage, owner: testOwner, now: testNow)
     let legacy = legacyCheckpointDeclaration(
         kitID: withLedgerRow ? checkpointKitID : "CompositeFixture")
     try await storage.migrate(to: legacy)
@@ -76,7 +76,7 @@ func makeEstate(
     let handle = try await kit.open(
         storage: storage,
         owner: testOwner,
-        identityKeyStore: InMemoryEstateIdentityKeyStore()
+        identityKeyStore: InMemoryEstateIdentityKeyStore(), now: testNow
     )
     return (kit, handle)
 }

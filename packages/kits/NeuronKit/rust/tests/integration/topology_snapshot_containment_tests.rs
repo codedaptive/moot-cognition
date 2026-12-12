@@ -88,7 +88,7 @@ fn topology_snapshot_room_move_recomputes() {
     let destination = f.capture("Wing", "Second", "destination", Normal);
     let before = f.tick(0);
     assert_eq!(f.writes.lock().unwrap().len(), 1);
-    f.coord.lock().unwrap().reanchor(&f.handle, &moving.id, Some("Second"), None, None).unwrap();
+    f.coord.lock().unwrap().reanchor_at(&f.handle, &moving.id, Some("Second"), None, None, (NOW * 1000) as i64).unwrap();
     let after = f.tick(2);
     assert_eq!(f.writes.lock().unwrap().len(), 2, "moving rooms must write a new snapshot");
     assert_eq!(node(&before, &moving.id)["roomId"], moving.parent_node_id);

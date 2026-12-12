@@ -81,17 +81,17 @@ struct SubjectBackfillWaitTests {
         await #expect(throws: SubjectProducerError.unavailable(reason: "rate limited")) {
             try await kit.subjectBackfillSweep(handle, now: Self.now)
         }
-        let blocked = try await kit.drainStatuses(handle).first { $0.name == DrainStatus.subjectBackfillName }
+        let blocked = try await kit.drainStatuses(handle, now: Self.now).first { $0.name == DrainStatus.subjectBackfillName }
         #expect(blocked?.detail == "pipeline: wait-v1, refused: 0; blocked reason: rate limited")
         let healthy = CountingSubjectProducer(.success("A debt row awaiting a subject."))
         try await kit.registerSubjectProducer(healthy, for: handle)
-        let stillBlocked = try await kit.drainStatuses(handle).first { $0.name == DrainStatus.subjectBackfillName }
+        let stillBlocked = try await kit.drainStatuses(handle, now: Self.now).first { $0.name == DrainStatus.subjectBackfillName }
         #expect(stillBlocked?.detail == "pipeline: wait-v1, refused: 0; blocked reason: rate limited")
         let report = try await kit.subjectBackfillSweep(handle, now: Self.now.addingTimeInterval(300))
         #expect(report.written == 1)
         #expect(report.remainingDebt == 0)
         #expect(await healthy.callCount() == 1)
-        let cleared = try await kit.drainStatuses(handle).first { $0.name == DrainStatus.subjectBackfillName }
+        let cleared = try await kit.drainStatuses(handle, now: Self.now.addingTimeInterval(300)).first { $0.name == DrainStatus.subjectBackfillName }
         #expect(cleared?.detail == "pipeline: wait-v1, refused: 0")
         try await kit.close(handle)
     }

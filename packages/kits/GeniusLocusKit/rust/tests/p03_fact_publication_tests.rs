@@ -6,7 +6,7 @@ use locus_kit::fact_derivation_binding::{FactDerivationBindingStore, FactDerivat
 use locus_kit::fact_extractor_model_store::{FactExtractorModelRow, FactExtractorModelStore};
 use locus_kit::kg_fact::KGFact;
 use genius_locus_kit::derivations::{DerivationIdentity, DerivationStore};
-use persistence_kit::{Column, RowStore, Storage, StoragePredicate};
+use persistence_kit::{Column, RowStore, StoragePredicate};
 use persistence_kit::types::TypedValue;
 
 const NOW: i64 = 1_700_000_000_000;

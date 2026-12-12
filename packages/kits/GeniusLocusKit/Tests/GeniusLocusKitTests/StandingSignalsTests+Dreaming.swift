@@ -107,7 +107,7 @@ extension StandingSignalsTests {
         let spec = DreamingSignal.spec { _ in
             for _ in 0..<3 {
                 try await kit.propose(handle, .init(
-                    target: targetID, kind: .miningPattern, justification: nil))
+                    target: targetID, kind: .miningPattern, justification: nil), now: t0)
             }
             return 3
         }
@@ -125,6 +125,40 @@ extension StandingSignalsTests {
         #expect(report.recentDiagnostics.first?.detail == "proposals emitted this cycle: 3")
         #expect(verbOutcomes(report.recentOutcomes, verb: "propose").isEmpty,
             "scheduler must not dispatch propose for dreaming (single-write invariant)")
+    }
+
+    /// The scheduler's propose routes file at the drain's instant: a tick at
+    /// t0 + 5 s drains one `.propose` and one `.mutateCandidate` emission, and
+    /// both stored proposals carry that tick's instant as `filedAt`, not the
+    /// registration instant t0 nor the wall clock.
+    @Test
+    func schedulerProposeRoutesFileAtDrainInstant() async throws {
+        let (kit, handle) = try await openOneEstate()
+        let target = try await kit.capture(handle, CaptureFrame(
+            content: "scheduler propose instant target",
+            channel: .typed,
+            room: "scheduler-propose-instant",
+            latticeAnchor: .udc("000"),
+            addedBy: "dreaming-signal-tests",
+            embeddingModelID: "test-model-v1"), now: t0)
+        let targetID = target.id
+        let spec = SignalSpec(
+            name: "propose-instant-emitter",
+            trigger: .interval(seconds: 1),
+            emit: { _ in [
+                .propose(ProposalFrame(
+                    target: targetID, kind: .miningPattern, justification: nil)),
+                .mutateCandidate(rowID: targetID, kind: .confirm),
+            ] })
+        _ = try await kit.registerStandingSignal(spec, in: handle, now: t0)
+        try await kit.signalTick(
+            in: handle, now: Date(timeIntervalSince1970: 1_700_000_005))
+
+        let proposals = try await kit.recallProposals(handle)
+        #expect(proposals.map(\.filedAt) == [
+            Date(timeIntervalSince1970: 1_700_000_005),
+            Date(timeIntervalSince1970: 1_700_000_005),
+        ])
     }
 
     /// T5 (GATE 2). With no dreaming cycle passed, the shipped registration path

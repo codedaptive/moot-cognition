@@ -5,8 +5,6 @@
 
 import Foundation
 import LocusKit
-import MootProductIdentity
-import OSLog
 import PersistenceKit
 import PersistenceKitInMemory
 import PersistenceKitSQLite
@@ -34,11 +32,14 @@ extension FlatLayoutMigration {
     /// - Parameters:
     ///   - record: the catalog candidate to inspect; only SQLite is supported.
     ///   - ownerIdentifier: the owner credential for the frozen LocusKit attach.
+    ///   - now: the instant the frozen LocusKit attach opens at; it seeds the
+    ///     estate clock.
     /// - Returns: `.seededOnly` on proof, otherwise `.refused` with the first
     ///   foreign item or the reason the candidate could not be read. Read
     ///   failures are returned as `.unreadable`, not thrown; an estate-close
     ///   failure is logged, and admitted storage is closed on every path.
-    public static func proveSeededOnly(record: EstateRecord, ownerIdentifier: String) async -> CandidateProof {
+    public static func proveSeededOnly(record: EstateRecord, ownerIdentifier: String,
+                                       now: Date) async -> CandidateProof {
         guard case .sqlite = record.backend else {
             return .refused(.unreadable("the catalog candidate is not a SQLite estate"))
         }
@@ -78,7 +79,8 @@ extension FlatLayoutMigration {
                 storage: storage, owner: OwnerCredentials(ownerIdentifier: ownerIdentifier),
                 frozen: true,
                 fingerprintStorage: InMemoryStorage(configuration: EstateConfiguration(
-                    estateID: UUID(), backend: .inMemory)))
+                    estateID: UUID(), backend: .inMemory)),
+                now: now)
         } catch {
             await storage.close()
             return .refused(.unreadable(String(describing: error)))
@@ -93,7 +95,7 @@ extension FlatLayoutMigration {
         do {
             try await estate.close()
         } catch {
-            logger.error("closing the catalog estate after the check: \(String(describing: error), privacy: .public)")
+            GLKLog.kit.error("closing the catalog estate after the check: \(String(describing: error), privacy: .public)")
         }
         await storage.close()
         return verdict.map { .refused($0) } ?? .seededOnly

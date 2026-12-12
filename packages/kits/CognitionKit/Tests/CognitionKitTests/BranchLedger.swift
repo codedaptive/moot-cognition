@@ -9,6 +9,7 @@ import LocusKit
 import NeuronKit
 import Synchronization
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 /// The kit side of the twin: the branch registry the read seam's
 /// `branchHandle(for:)` resolves through, and the recipe's derive and promote

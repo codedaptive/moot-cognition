@@ -36,7 +36,7 @@ fn await_encode_drain_returns_when_empty() {
         .expect("regular capture");
     coord.await_encode_drain(&handle).expect("await_encode_drain");
 
-    let statuses = coord.drain_statuses(&handle).expect("drain_statuses");
+    let statuses = coord.drain_statuses_at(&handle, NOW).expect("drain_statuses");
     let encode = statuses
         .iter()
         .find(|s| s.name == DrainStatus::CORPUS_ENCODE_NAME)
@@ -113,7 +113,7 @@ fn locus_only_degrades_both_modes_to_row_only() {
     }
     assert!(
         !coord
-            .drain_statuses(&handle)
+            .drain_statuses_at(&handle, NOW + 1)
             .expect("drain_statuses")
             .iter()
             .any(|s| s.name == DrainStatus::CORPUS_ENCODE_NAME),
@@ -136,7 +136,7 @@ fn a_blocked_encode_record_is_owed_on_its_own_lane() {
     use genius_locus_kit::coordinator::DrainStatus;
 
     let (mut coord, handle) = provision_glk_estate();
-    let healthy = coord.drain_statuses(&handle).expect("drain_statuses");
+    let healthy = coord.drain_statuses_at(&handle, NOW).expect("drain_statuses");
     assert!(
         !healthy
             .iter()
@@ -162,7 +162,7 @@ fn a_blocked_encode_record_is_owed_on_its_own_lane() {
         .expect("regular capture");
     coord.await_encode_drain(&handle).expect("await_encode_drain");
 
-    let statuses = coord.drain_statuses(&handle).expect("drain_statuses");
+    let statuses = coord.drain_statuses_at(&handle, NOW).expect("drain_statuses");
     let encode = statuses
         .iter()
         .find(|s| s.name == DrainStatus::CORPUS_ENCODE_NAME)

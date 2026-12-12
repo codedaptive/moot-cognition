@@ -17,7 +17,7 @@ pub struct MaintenanceDaemon {
     /// Epoch-seconds timestamp of the last audit-chain integrity check, or `None`
     /// before the first check. The audit check runs on its own cadence
     /// (`policy.audit_check_interval_ms`), tracked independently of the scan tick
-    /// so a slow full-chain verify need not run every cycle (§ 3.5).
+    /// so a slow full-chain verify need not run every cycle (NEURONKIT_SPEC § 9 C-4).
     pub(super) last_audit_check_epoch_secs: Option<f64>,
     /// Optional daily timing-derivation health duty. Fires once per 24 h
     /// (`HEALTH_DUTY_CADENCE_SECS`). `None` safely disables the duty (test

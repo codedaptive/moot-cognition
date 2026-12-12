@@ -30,7 +30,7 @@ struct DutyCensusTests {
             estateName: "Duty Census Test Estate", kind: .glk, zoomWindowLow: 1, zoomWindowHigh: 10,
             frameworkProfile: "KnowledgeWork", syncMode: .none, lifetime: .ephemeral)
         let handle = try await kit.provision(newDatabase: try await newEstateDatabase(storage), storage: storage, owner: owner, params: params,
-                                             embeddingModels: [.deterministic])
+                                             embeddingModels: [.deterministic], now: fixedReferenceTime)
         try await kit.permitFactExtractionForTesting(for: handle, now: Date(timeIntervalSince1970: 1_700_000_000))
         return (kit, handle)
     }
@@ -111,8 +111,8 @@ struct DutyCensusTests {
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
         let owner = OwnerCredentials(ownerIdentifier: "duty-census-tests")
         let newDatabase = try await newEstateDatabase(storage)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore())
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
+        let handle = try await kit.open(storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore(), now: fixedReferenceTime)
         let t0 = Date(timeIntervalSince1970: 1_800_000_000)
         _ = try await GLKMigrationCatalog.createCurrentLayout(kit: kit, handle: handle, newDatabase: newDatabase, now: t0)
         try await kit.permitFactExtractionForTesting(for: handle, now: t0)

@@ -44,13 +44,20 @@ public extension GeniusLocusKit {
     }
 
     /// `seedDefaultEncoderModel(in:)` over the estate's own storage
-    /// (`storages[handle]`). Throws `GeniusLocusKitError.estateNotOpen` for a
-    /// stale handle.
+    /// (`openStorage`), with the open checked again between the active-row
+    /// read and the seed write. Throws `GeniusLocusKitError.estateNotOpen`
+    /// for a handle not in the registry (stale or mid-close), and when the
+    /// estate closes (or closes and reopens) during a read that finds no
+    /// active row: nothing is seeded then.
     @discardableResult
     func seedDefaultEncoderModelIfAbsent(for handle: EstateHandle) async throws -> Bool {
-        guard let storage = storages[handle] else {
+        let registry = EncoderModelStore(storage: try openStorage(handle))
+        let openGeneration = derivedRebuildGenerations[handle] // read before any await
+        guard try await registry.active() == nil else { return false }
+        guard isStillOpen(handle, since: openGeneration) else {
             throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID)
         }
-        return try await Self.seedDefaultEncoderModel(in: EncoderModelStore(storage: storage))
+        try await registry.upsert(Self.defaultEncoderModelRow(isActive: true))
+        return true
     }
 }

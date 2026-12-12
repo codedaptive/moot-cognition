@@ -52,7 +52,7 @@ struct GLKDrainWorkerOwnershipTests {
                 storage: storage,
                 owner: OwnerCredentials(ownerIdentifier: "drain-ownership-tests"),
                 params: params,
-                embeddingModels: [.deterministic])
+                embeddingModels: [.deterministic], now: Self.writeInstant)
             // A capture enqueues an encode job, so the rider and the worker
             // are both live when the kit goes.
             let frame = CaptureFrame(

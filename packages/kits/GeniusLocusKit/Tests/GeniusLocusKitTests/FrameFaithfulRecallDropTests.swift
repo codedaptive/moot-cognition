@@ -57,7 +57,7 @@ struct FrameFaithfulRecallDropTests {
         let handle = try await kit.provision(
             newDatabase: try await newEstateDatabase(storage),
             storage: storage, owner: owner, params: params,
-            embeddingModels: [.deterministic])
+            embeddingModels: [.deterministic], now: fixedReferenceTime)
         return (kit, handle)
     }
 
@@ -104,20 +104,16 @@ struct FrameFaithfulRecallDropTests {
         let content = "marmalade quasar threnody withdrawn drop probe"
         let drawer = try await kit.capture(handle, captureFrame(content), mode: .impatient, now: Self.writeInstant)
 
-        // Precondition: before withdrawal, the default recall surfaces it.
-        let pre = try await kit.recall(handle, request(query: "marmalade quasar threnody"))
+        let pre = try await kit.recall(handle, request(query: "marmalade quasar threnody"), now: Self.writeInstant)
         #expect(pre.hits.contains { $0.drawer?.id == drawer.id && $0.sources.contains(.corpusBM25) },
             "active drawer must be BM25-recallable before withdrawal")
 
         // Withdraw — transitions state to .withdrawn (Cluster B, adjective bit 18).
         // The corpus chunk PERSISTS (withdraw does not expunge the corpus), so the
         // BM25 lane still returns drawer.id as a candidate.
-        try await kit.withdraw(handle, WithdrawFrame(rowID: drawer.id, reason: "obsolete"))
+        try await kit.withdraw(handle, WithdrawFrame(rowID: drawer.id, reason: "obsolete"), now: Self.writeInstant)
 
-        // Default frame implies `.currentlyBelieve`, which excludes Cluster B.
-        // The candidate loaded (so the drop is gated-on-success) but failed the
-        // frame filter → it is DROPPED ENTIRELY, not surfaced as a nil-drawer phantom.
-        let post = try await kit.recall(handle, request(query: "marmalade quasar threnody"))
+        let post = try await kit.recall(handle, request(query: "marmalade quasar threnody"), now: Self.writeInstant)
         #expect(!post.hits.contains { $0.id == drawer.id },
             "withdrawn drawer must be DROPPED from default recall (absent, not nil-phantom); got hits: \(post.hits.map(\.id))")
     }
@@ -130,19 +126,14 @@ struct FrameFaithfulRecallDropTests {
 
         let content = "marmalade quasar threnody frame override probe"
         let drawer = try await kit.capture(handle, captureFrame(content), mode: .impatient, now: Self.writeInstant)
-        try await kit.withdraw(handle, WithdrawFrame(rowID: drawer.id, reason: "obsolete"))
+        try await kit.withdraw(handle, WithdrawFrame(rowID: drawer.id, reason: "obsolete"), now: Self.writeInstant)
 
-        // Sanity: the default frame drops it (same as test A).
-        let def = try await kit.recall(handle, request(query: "marmalade quasar threnody"))
+        let def = try await kit.recall(handle, request(query: "marmalade quasar threnody"), now: Self.writeInstant)
         #expect(!def.hits.contains { $0.id == drawer.id },
             "default frame must drop the withdrawn drawer")
 
-        // Override the state axis to `.usedToBelieve` (Cluster B). The frame-aware
-        // load now ADMITS the withdrawn drawer, so it surfaces with a real drawer.
-        // This proves the drop honors the FRAME, not a hardcoded constant: a
-        // `.isClusterA`-style hardcode would drop it here too.
         let override = try await kit.recall(
-            handle, request(query: "marmalade quasar threnody", stateFilter: .usedToBelieve))
+            handle, request(query: "marmalade quasar threnody", stateFilter: .usedToBelieve), now: Self.writeInstant)
         #expect(override.hits.contains { $0.id == drawer.id },
             "a .usedToBelieve frame MUST surface the withdrawn drawer (frame honored, not hardcoded); got hits: \(override.hits.map(\.id))")
         // And the surfaced hit must carry a real (non-nil) drawer in .withdrawn state.
@@ -188,7 +179,7 @@ struct FrameFaithfulRecallDropTests {
         var missing: [Int] = []
         for i in 0..<n {
             let targetID = idByIndex[i]
-            let result = try await kit.recall(handle, request(query: uniqueToken(i)))
+            let result = try await kit.recall(handle, request(query: uniqueToken(i)), now: Self.writeInstant)
             if result.hits.contains(where: {
                 $0.drawer?.id == targetID && $0.sources.contains(.corpusBM25)
             }) {

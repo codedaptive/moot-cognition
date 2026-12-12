@@ -72,7 +72,7 @@ extension EncodeDrainNearRealtimeTests {
         var recalled = 0
         for i in 0..<n {
             let targetID = idByIndex[i]
-            let result = try await kit.recall(handle, corpusOnlyRequest(query: uniqueToken(i)))
+            let result = try await kit.recall(handle, corpusOnlyRequest(query: uniqueToken(i)), now: Self.writeInstant)
             if result.hits.contains(where: {
                 $0.drawer?.id == targetID && $0.sources.contains(.corpusBM25)
             }) {

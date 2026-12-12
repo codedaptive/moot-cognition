@@ -2,10 +2,11 @@
 
 use std::collections::HashSet;
 
+use genius_locus_kit::coordinator::VerbDispatchError;
 use genius_locus_kit::fact_vectors::FactProbe;
 use genius_locus_kit::handle::EstateHandle;
 use genius_locus_kit::recall::{
-    GLKRecallMode, GLKRecallRequest, GLKRecallScoring, RecallFallbackPolicy, RecallOrigin,
+    GLKRecallMode, GLKRecallRequest, GLKRecallScoring, RecallFallbackPolicy, RecallLane, RecallOrigin,
 };
 use genius_locus_kit::EstateCoordinator;
 use locus_kit::filter::{Filter, HydrationLevel, Ordering, RecallFrame};
@@ -25,7 +26,9 @@ use super::{ScopedMatch, SCOPED_TUNNEL_CAP};
 /// `fact_matches` how many memories each seed fact adds by span vector. Each
 /// is clamped to at least 1. Returns matches in the question search's rank
 /// order, each tagged with how it entered the scope; empty when the cue
-/// finds no hit, no fact source and no fact-matched memory.
+/// finds no hit, no fact source and no fact-matched memory. An estate with
+/// no Corpus is not an error: the cue has no hits and the fact stages and
+/// the tunnels from their sources seed the scope.
 #[allow(clippy::too_many_arguments)]
 pub fn run_scoped_recall(
     coord: &EstateCoordinator,
@@ -51,11 +54,14 @@ pub fn run_scoped_recall(
     };
 
     // 1a. CUE HITS — the corpus lanes only (BM25 and vector), raw order,
-    //     body-free: the scope needs ids, not bodies. Not unionBest: its locus
-    //     lane admits every drawer the frame allows (the newest first), which
-    //     would make the scope the estate's recent history rather than the
-    //     cue's matches. A drawer enters the scope by matching the cue's text
-    //     or by being tunnelled to one that does.
+    //     body-free: the scope needs ids, not bodies. Not unionBest, and
+    //     FailClosed: the locus lane admits every drawer the frame allows
+    //     (the newest first), so unionBest, or a CorpusOnly recall GLK
+    //     degrades to the locus lane, would seed the scope with the estate's
+    //     newest rows rather than the cue's matches. An estate with no
+    //     Corpus reads as no cue hits; the fact and tunnel stages still seed
+    //     the scope. A drawer enters the scope by matching the cue's text or
+    //     by being tunnelled to one that does.
     let mut cue_frame = RecallFrame::new(vec![base.clone()]);
     cue_frame.hydration_level = HydrationLevel::BitmapOnly;
     cue_frame.limit = Some(safe_scope_hits);
@@ -65,18 +71,20 @@ pub fn run_scoped_recall(
         GLKRecallMode::CorpusOnly,
         GLKRecallScoring::Raw,
         safe_scope_hits,
-        RecallFallbackPolicy::AllowDegraded,
+        RecallFallbackPolicy::FailClosed,
         RecallOrigin::Internal,
     )
     .with_query_text(cue)
     // The door this recipe serves: trace rows and the developer signal log carry it.
     .with_door("recall_scoped");
-    let cue_result = coord
-        .recall_scored(handle, cue_request, now)
-        .map_err(|e| SubstrateError::new("recall", format!("{e:?}")))?;
+    let cue_hits = match coord.recall_scored(handle, cue_request, now) {
+        Ok(result) => result.hits,
+        Err(VerbDispatchError::RecallLaneUnavailable { lane: RecallLane::Corpus }) => Vec::new(),
+        Err(e) => return Err(SubstrateError::new("recall", format!("{e:?}")).into()),
+    };
     let mut hit_ids: Vec<String> = Vec::new();
     let mut seen: HashSet<String> = HashSet::new();
-    for hit in &cue_result.hits {
+    for hit in &cue_hits {
         if seen.insert(hit.id.to_lowercase()) {
             hit_ids.push(hit.id.clone());
         }
@@ -120,7 +128,9 @@ pub fn run_scoped_recall(
     }
 
     // 1a''. FACT MATCH — for each seed fact in the same order, the memories
-    //       that state it: `memories_for_facts` scores every seed fact's two
+    //       that state it: `memories_for_facts_at` passes `now` to its drawer
+    //       recall, which stamps it only on trace rows (it does not decide
+    //       which drawers the read sees), and scores every seed fact's two
     //       halves against every span-indexed drawer's span rows in ONE pass
     //       over the drawers, so the scan is paid once per recall, not once
     //       per seed fact. This reaches cards that say what the fact says
@@ -128,8 +138,8 @@ pub fn run_scoped_recall(
     //       No score floor; the question search decides what ranks.
     let seed_refs: Vec<&str> = seed_fact_ids.iter().map(String::as_str).collect();
     let mut stated = coord
-        .memories_for_facts(handle, &seed_refs, safe_fact_matches)
-        .map_err(|e| SubstrateError::new("memories_for_facts", format!("{e:?}")))?;
+        .memories_for_facts_at(handle, &seed_refs, safe_fact_matches, now)
+        .map_err(|e| SubstrateError::new("memories_for_facts_at", format!("{e:?}")))?;
     let mut fact_match_ids: Vec<String> = Vec::new();
     for fact_id in &seed_fact_ids {
         for m in stated.remove(fact_id).unwrap_or_default() {

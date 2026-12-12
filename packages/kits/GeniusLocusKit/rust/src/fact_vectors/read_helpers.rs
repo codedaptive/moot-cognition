@@ -42,10 +42,12 @@ impl EstateCoordinator {
     /// The read is LocusKit's own recall at
     /// bitmap hydration with an unbounded limit, so every visible drawer is
     /// considered; a degraded read fails rather than score a partial set.
+    /// `now` (epoch milliseconds) is the caller's instant, passed to the recall.
     pub(super) fn span_indexed_readable_drawer_ids(
         &self,
         handle: &EstateHandle,
         filter: Vec<Filter>,
+        now: i64,
     ) -> Result<Vec<String>, GeniusLocusKitError> {
         let estate = self.estate_for(handle)?;
         let mut frame = RecallFrame::new(filter);
@@ -53,9 +55,9 @@ impl EstateCoordinator {
         // Unbounded: `i64::MAX` rather than `usize::MAX` so a backend that
         // renders the limit as a signed SQL literal still reads "no limit".
         frame.limit = Some(i64::MAX as usize);
-        // `now` stamps recall-trace rows only; this frame writes none
-        // (`trace_limit` is `None`), so no clock is read.
-        let (drawers, degraded) = estate.recall(frame, 0).collect_all_with_degraded();
+        // The caller's instant, read once at its verb boundary, so the recall
+        // reads no clock of its own.
+        let (drawers, degraded) = estate.recall(frame, now).collect_all_with_degraded();
         if !degraded.is_empty() {
             return Err(GeniusLocusKitError::UnderlyingEstateFailure {
                 reason: format!("fact read: drawer recall degraded ({})", degraded.join(", ")),

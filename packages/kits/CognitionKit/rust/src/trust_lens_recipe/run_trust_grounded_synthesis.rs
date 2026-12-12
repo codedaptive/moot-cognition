@@ -88,8 +88,8 @@ pub fn run_trust_grounded_synthesis(
                 wing,
                 room,
                 is_currently_believed: true,
-                // Provenance feeds the sensitivity gate in make_key_insights
-                // (bits 30–35).
+                // Provenance feeds make_key_insights, which decodes it fail
+                // closed and admits only Normal and Elevated.
                 provenance: d.provenance,
             }
         })

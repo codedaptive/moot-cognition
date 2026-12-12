@@ -122,8 +122,8 @@ fn b8_hybrid_mode_returns_glk_recall_result() {
     );
 
     let result = coord.recall_scored(&h, req, NOW + 1).expect("recall_scored hybrid");
-    // Hybrid with empty BM25/vector lanes falls back to locus-ranked path.
-    // The effective mode in the plan reflects what was requested.
+    // No corpus is registered, so Hybrid fuses its locus lane alone and
+    // keeps the requested mode in the plan (Swift recallHybrid keeps its plan).
     assert_eq!(result.plan.effective_mode, GLKRecallMode::Hybrid);
     // Hybrid mode does not produce a union_profile (only unionBest does).
     assert!(result.union_profile.is_none(), "hybrid should not populate union_profile");

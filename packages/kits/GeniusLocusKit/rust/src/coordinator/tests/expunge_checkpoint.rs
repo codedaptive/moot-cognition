@@ -7,7 +7,7 @@ use super::support::*;
 /// more chunks remain) must not survive an expunge of its source. The
 /// debt scan excludes tombstoned drawers, so expunge deletes the
 /// checkpoint row itself. Placed in this crate-internal module
-/// (not the external `fact_extraction_duty_tests.rs`) because it needs
+/// (not the integration program's `fact_extraction_duty_tests`) because it needs
 /// `pub(crate)` access to `fact_checkpoints`/`work_id`/`stream`.
 #[test]
 // slow: the first coordinator capture writes SSC facts through enrichment_stage::facts and eidetic_lib::lookup and may wait for the once-per-process FDC load started in the background at estate open (first_capture_warmup.rs).

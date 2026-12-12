@@ -77,7 +77,8 @@ pub(crate) fn shared_seed() -> MutexGuard<'static, SeededPair> {
 }
 
 /// The case's filter: currently-believed rows (plus superseded ones when
-/// asked), bounded before `event_before` when set.
+/// asked), bounded before the `event_before` offset (as an epoch-ms
+/// `EventBefore`) when set.
 pub(crate) fn filter(spec: &FilterSpec, fixture: &EstateFixture) -> Filter {
     let state = if spec.admit_superseded {
         Filter::Any(vec![Filter::CurrentlyBelieve, Filter::State(State::Superseded)])
@@ -85,7 +86,7 @@ pub(crate) fn filter(spec: &FilterSpec, fixture: &EstateFixture) -> Filter {
         Filter::CurrentlyBelieve
     };
     match spec.event_before {
-        Some(before) => Filter::All(vec![state, Filter::EventBefore(fixture.time(before))]),
+        Some(before) => Filter::All(vec![state, Filter::EventBefore(fixture.time_ms(before))]),
         None => state,
     }
 }

@@ -9,18 +9,15 @@ import LocusKit
 @testable import NeuronKit
 import Synchronization
 @testable import CognitionKit
+import CognitionKitTestSupport
 
-/// An in-memory `BranchHandle` for the migration hooks and the
-/// `branchHandle(for:)` fake. `capture` mints a drawer with the frame's
-/// content, `recall` returns every captured drawer, and `discard` and
-/// `disqualify` change the state a test reads back; `compareToParent`
-/// throws `FakeUnscripted`.
 final class FakeBranchHandle: BranchHandle {
     private struct State {
         var status: BranchStatus
         var disqualificationReason: String?
         var captured: [Drawer] = []
         var discardCount = 0
+        var discardedAt: Date?
     }
 
     let branchID: BranchID
@@ -40,6 +37,7 @@ final class FakeBranchHandle: BranchHandle {
     var isDisqualified: Bool { disqualificationReason != nil }
     var captured: [Drawer] { state.withLock { $0.captured } }
     var discardCount: Int { state.withLock { $0.discardCount } }
+    var discardedAt: Date? { state.withLock { $0.discardedAt } }
 
     func capture(_ frame: CaptureFrame, now: Date) async throws -> Drawer {
         let drawer = makeTestDrawer(content: frame.content, filedAt: now)
@@ -47,15 +45,16 @@ final class FakeBranchHandle: BranchHandle {
         return drawer
     }
 
-    func recall(_ frame: RecallFrame) async throws -> [Drawer] {
+    func recall(_ frame: RecallFrame, now: Date) async throws -> [Drawer] {
         captured
     }
 
-    func discard() async throws {
+    func discard(now: Date) async throws {
         state.withLock {
             $0.status = .discarded
             $0.disqualificationReason = nil
             $0.discardCount += 1
+            $0.discardedAt = now
         }
     }
 
@@ -63,7 +62,7 @@ final class FakeBranchHandle: BranchHandle {
         state.withLock { $0.disqualificationReason = reason }
     }
 
-    func compareToParent(over interval: DateInterval) async throws -> DifferentialReport {
+    func compareToParent(over interval: DateInterval, now: Date) async throws -> DifferentialReport {
         throw FakeUnscripted(verb: "compareToParent")
     }
 }

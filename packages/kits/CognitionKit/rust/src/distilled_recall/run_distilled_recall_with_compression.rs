@@ -5,7 +5,7 @@ use context_distill_lib::learned_evidence_compression::{
     AttributedEvidenceBlock, CompressionRequest, CompressionResult, CompressionStatus,
     CompressionStrategy, TokenScorer, compress,
 };
-use genius_locus_kit::coordinator::{EstateCoordinator, VerbDispatchError};
+use genius_locus_kit::coordinator::EstateCoordinator;
 use genius_locus_kit::handle::EstateHandle;
 use genius_locus_kit::hydration_representation::{
     estimated_token_count,
@@ -15,6 +15,7 @@ use genius_locus_kit::recall::{
 };
 use locus_kit::filter::{HydrationLevel, RecallFrame};
 
+use crate::error::DistilledRecallError;
 use crate::room_resolution::hit_span;
 
 use super::{classify_distilled_discrimination, DistilledMatch, DistilledRecallInput, DistilledRecallOutput};
@@ -24,11 +25,14 @@ use super::{classify_distilled_discrimination, DistilledMatch, DistilledRecallIn
 /// deadlines are `now + 30_000` milliseconds (saturating at the clock's upper bound).
 /// `limits` reach ContextDistiller, whose v23 converter does not consume them.
 /// Provider failure follows `input.preservation_policy`; required learning refuses
-/// an unavailable provider rather than returning a deterministic result.
+/// an `Unavailable` receipt (provider absent or failed, or the work or token budget
+/// refused) with `DistilledRecallError::LearnedProviderUnavailable`
+/// rather than returning a deterministic result. A GLK recall failure passes
+/// through unchanged as `DistilledRecallError::Recall`.
 pub fn run_distilled_recall_with_compression(
     input:&DistilledRecallInput, coord:&EstateCoordinator, handle:&EstateHandle, now:i64,
     limits:ReferenceExpansionLimits, scorer:Option<&dyn TokenScorer>,
-) -> Result<DistilledRecallOutput,VerbDispatchError> {
+) -> Result<DistilledRecallOutput,DistilledRecallError> {
     // The exact-search request shape (`moot_memory_search`): unionBest
     // mode, matrixAware fusion, full hydration. Compression happens after
     // recall, so it does not affect matching or ranking.
@@ -88,8 +92,9 @@ pub fn run_distilled_recall_with_compression(
                 &original.source_revision,&fallback_text,&original.attribution,vec![]));
         if input.compression_strategy==CompressionStrategy::LearnedRequired
             && receipt.status==CompressionStatus::Unavailable {
-            return Err(VerbDispatchError::RecallLaneUnavailable {
-                reason:receipt.reason.clone().unwrap_or_else(||"learned provider unavailable".into()) });
+            // "unavailable" is Swift's fallback text (`receipt.reason ?? "unavailable"`).
+            return Err(DistilledRecallError::LearnedProviderUnavailable(
+                receipt.reason.clone().unwrap_or_else(||"unavailable".into())));
         }
         let text=receipt.blocks.first().map(|item|item.text.clone()).unwrap_or_else(||drawer.content.clone());
         compression_results.push(receipt);

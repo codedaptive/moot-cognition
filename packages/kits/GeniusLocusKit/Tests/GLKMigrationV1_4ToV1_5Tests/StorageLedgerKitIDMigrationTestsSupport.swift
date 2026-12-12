@@ -35,7 +35,7 @@ func makeEstate(
 ) async throws -> (kit: GeniusLocusKit, handle: EstateHandle, storage: InMemoryStorage) {
     let storage = InMemoryStorage(
         configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-    _ = try await LocusKit.Estate.create(storage: storage, owner: testOwner)
+    _ = try await LocusKit.Estate.create(storage: storage, owner: testOwner, now: testNow)
     if withOldRows {
         try await seedLedger(storage, kitID: pairs.vectorStore.from, version: 6)
         try await seedLedger(storage, kitID: pairs.representationClaims.from, version: 1)
@@ -47,7 +47,7 @@ func makeEstate(
     let handle = try await kit.open(
         storage: storage,
         owner: testOwner,
-        identityKeyStore: InMemoryEstateIdentityKeyStore()
+        identityKeyStore: InMemoryEstateIdentityKeyStore(), now: testNow
     )
     return (kit, handle, storage)
 }
@@ -75,7 +75,7 @@ extension StorageLedgerKitIDMigrationTests {
         let storage = try SQLiteStorage(configuration: EstateConfiguration(
             estateID: UUID(),
             backend: .sqlite(url: dir.appendingPathComponent("estate.sqlite"), busyTimeout: 5.0)))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: testOwner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: testOwner, now: testNow)
 
         // The current vector layout, recorded under the pre-rename id.
         let current = VectorStore.schemaDeclaration
@@ -104,7 +104,7 @@ extension StorageLedgerKitIDMigrationTests {
 
         let kit = GeniusLocusKit()
         let handle = try await kit.open(
-            storage: storage, owner: testOwner, identityKeyStore: InMemoryEstateIdentityKeyStore())
+            storage: storage, owner: testOwner, identityKeyStore: InMemoryEstateIdentityKeyStore(), now: testNow)
         if prepareFirst {
             _ = try await GLKMigrationCatalog.prepare(kit: kit, handle: handle, now: testNow, offlineUpgrade: true)
         }

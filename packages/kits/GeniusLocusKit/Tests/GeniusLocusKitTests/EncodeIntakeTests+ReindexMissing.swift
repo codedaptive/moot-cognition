@@ -45,7 +45,7 @@ extension EncodeIntakeTests {
         //    (Row-only capture enqueues no job, so the Drawer ID is absent
         //    from CorpusKit's index state.)
         try await kit.awaitEncodeDrain(for: handle)
-        let beforeResult = try await kit.recall(handle, hybridRequest(query: "palladium catalyst"))
+        let beforeResult = try await kit.recall(handle, hybridRequest(query: "palladium catalyst"), now: Self.writeInstant.addingTimeInterval(3_600))
         let beforeHit = beforeResult.hits.first { $0.drawer?.id == drawer.id && $0.sources.contains(.corpusBM25) }
         #expect(beforeHit == nil,
             "legacy-captured drawer must NOT be found via BM25 before reindexMissing")
@@ -59,7 +59,7 @@ extension EncodeIntakeTests {
 
         // 4. Drain and confirm the user drawer IS now semantically searchable.
         try await kit.awaitEncodeDrain(for: handle)
-        let afterResult = try await kit.recall(handle, hybridRequest(query: "palladium catalyst oxidation"))
+        let afterResult = try await kit.recall(handle, hybridRequest(query: "palladium catalyst oxidation"), now: Self.writeInstant.addingTimeInterval(3_600))
         let afterHit = afterResult.hits.first { $0.drawer?.id == drawer.id && $0.sources.contains(.corpusBM25) }
         #expect(afterHit != nil,
             "after reindexMissing + drain, the drawer must surface via .corpusBM25")
@@ -114,7 +114,7 @@ extension EncodeIntakeTests {
 
         // After draining, all 3 un-indexed user drawers should be BM25-searchable.
         try await kit.awaitEncodeDrain(for: handle)
-        let result = try await kit.recall(handle, hybridRequest(query: "niobium tungsten carbide"))
+        let result = try await kit.recall(handle, hybridRequest(query: "niobium tungsten carbide"), now: Self.writeInstant.addingTimeInterval(3_600))
         let corpusHits = result.hits.filter { $0.sources.contains(.corpusBM25) }
         #expect(corpusHits.count >= 1,
             "at least 1 reindexed drawer must surface via BM25 after drain; got \(corpusHits.count)")

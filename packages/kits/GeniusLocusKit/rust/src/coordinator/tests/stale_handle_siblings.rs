@@ -3,11 +3,16 @@
 //! It reads `serve_transports`, which is private to the coordinator, and `dreaming_queues`,
 //! which is `pub(crate)`, so it stays a lib test until a public seam exposes those registries.
 
-use super::{support::open_one, *};
+use super::{support::{open_one, NOW}, *};
 use crate::brain::duty_queue::DutyKind;
 use crate::derivations::{SourceRevision, WorkKey};
 use crate::preferred_worker::{ProviderUpgradeState, ProviderUpgradeTicket, QualifiedWorkerProfile};
 use crate::signal_read::SignalReadError;
+use crate::derivation_receiver::DerivationReceiverPolicies;
+use crate::lattice_scoring::LatticeVerbError;
+
+#[path = "stale_handle_lattice_tests.rs"]
+mod stale_handle_lattice_tests;
 
 #[test]
 fn stale_handle_verbs_refuse_and_leave_no_registry_entries() {
@@ -106,4 +111,203 @@ fn stale_handle_transport_setter_keeps_stdio_and_stores_nothing() {
         }
     }
     assert!(failures.is_empty(), "{failures:#?}");
+}
+
+#[test]
+fn census_closed_handle_duty_batch_ran() {
+    let (mut kit, handle) = open_one();
+    kit.registry.remove(&handle);
+    kit.duty_batch_ran(&handle, DutyKind::SpanEncode);
+    assert!(kit.duty_census(&handle).is_none());
+}
+
+#[test]
+fn census_closed_handle_duty_batch_paid() {
+    let (mut kit, handle) = open_one();
+    kit.registry.remove(&handle);
+    kit.duty_batch_paid(&handle, DutyKind::SpanEncode, 1);
+    assert!(kit.duty_census(&handle).is_none());
+}
+
+#[test]
+fn census_closed_handle_retain_owed_scopes() {
+    let (mut kit, handle) = open_one();
+    kit.registry.remove(&handle);
+    kit.retain_owed_scopes(&handle, DutyKind::RoomTopics, vec!["room".into()]);
+    assert!(kit.duty_census(&handle).is_none());
+}
+
+#[test]
+fn census_closed_handle_duty_scope_paid() {
+    let (mut kit, handle) = open_one();
+    kit.registry.remove(&handle);
+    kit.duty_scope_paid(&handle, DutyKind::RoomTopics, "room");
+    assert!(kit.duty_census(&handle).is_none());
+}
+
+#[test]
+fn census_closed_handle_duty_scope_refused() {
+    let (mut kit, handle) = open_one();
+    kit.registry.remove(&handle);
+    kit.duty_scope_refused(&handle, DutyKind::RoomTopics, "room");
+    assert!(kit.duty_census(&handle).is_none());
+}
+
+#[test]
+fn census_closed_handle_duty_debt_reading() {
+    let (mut kit, handle) = open_one();
+    kit.registry.remove(&handle);
+    // the answer is not asserted: this pins only that no census is created
+    let _ = kit.duty_debt_at(&handle, DutyKind::SpanEncode, NOW);
+    assert!(kit.duty_census(&handle).is_none());
+}
+
+#[test]
+fn open_check_registry_apply_active_lattice_scores() {
+    let (mut kit, handle) = open_one();
+    assert!(kit.storages.contains_key(&handle));
+    kit.registry.remove(&handle);
+    let result = kit.apply_active_lattice_scores(&handle, &[], "actor", 1);
+    assert_eq!(result.err(), Some(LatticeVerbError::EstateNotOpen { estate_uuid: handle.estate_uuid }));
+}
+
+#[test]
+fn open_check_registry_reconcile_derived_artifacts() {
+    let (mut kit, handle) = open_one();
+    let checkpoints = kit.fact_checkpoints(&handle).unwrap();
+    let job = queuekit::JobId("cursor".into());
+    let stream = queuekit::StreamId("p14-derivation-acceptance".into());
+    checkpoints.compare_and_swap(&job, &stream, None, b"sentinel",
+        queuekit::HLC { physical_time: 1, logical_count: 0, node_id: 0 }).unwrap();
+    assert!(kit.storages.contains_key(&handle));
+    kit.registry.remove(&handle);
+    let result = kit.reconcile_derived_artifacts(&handle, 1, 1, &DerivationReceiverPolicies::default());
+    assert_eq!(checkpoints.read(&job, &stream).unwrap().as_deref(), Some(b"sentinel".as_slice()));
+    let error = result.err().unwrap();
+    assert!(error == "estate not open" || error == format!("{:?}", GeniusLocusKitError::EstateNotOpen { estate_uuid: handle.estate_uuid }), "{error}");
+}
+
+#[test]
+fn open_check_registry_rewind_derivation_acceptance() {
+    let (mut kit, handle) = open_one();
+    let checkpoints = kit.fact_checkpoints(&handle).unwrap();
+    let job = queuekit::JobId("cursor".into());
+    let stream = queuekit::StreamId("p14-derivation-acceptance".into());
+    checkpoints.compare_and_swap(&job, &stream, None, b"sentinel",
+        queuekit::HLC { physical_time: 1, logical_count: 0, node_id: 0 }).unwrap();
+    assert!(kit.storages.contains_key(&handle));
+    kit.registry.remove(&handle);
+    let result = kit.rewind_derivation_acceptance(&handle);
+    assert_eq!(checkpoints.read(&job, &stream).unwrap().as_deref(), Some(b"sentinel".as_slice()));
+    let error = result.err().unwrap();
+    assert!(error == "estate not open" || error == format!("{:?}", GeniusLocusKitError::EstateNotOpen { estate_uuid: handle.estate_uuid }), "{error}");
+}
+
+#[test]
+fn census_closed_handle_record_retrain_outcome_existing() {
+    use crate::brain::duty_census::DutyCensus;
+    let (mut kit, handle) = open_one();
+    let mut census = DutyCensus::default();
+    census.cursor = Some(substrate_types::hlc::HLC { physical_time: 1, logical_count: 0, node_id: 0 });
+    census.counts.insert(DutyKind::RetrainBasis, 17);
+    kit.duty_census.borrow_mut().insert(handle, census);
+    kit.basis_retrain_began(&handle);
+    kit.registry.remove(&handle);
+    kit.record_retrain_outcome(&handle, true);
+    let census = kit.duty_census(&handle).unwrap();
+    assert_eq!(census.counts, [(DutyKind::RetrainBasis, 17)].into());
+    assert_eq!(census.dirty, DutyKind::ALL.iter().copied().collect());
+    assert_eq!(census.cursor, Some(substrate_types::hlc::HLC { physical_time: 1, logical_count: 0, node_id: 0 }));
+    assert!(census.readings.is_empty());
+    assert!(census.owed_scopes.is_empty());
+    assert!(census.refused_scopes.is_empty());
+    assert!(!kit.retrain_entry_census_cursors.borrow().contains_key(&handle));
+    assert!(!kit.last_reindex_completed.borrow().contains_key(&handle));
+}
+
+#[test]
+fn open_check_registry_seed_default_encoder_model_if_absent() {
+    let (mut kit, handle) = open_one();
+    let models = locus_kit::encoder_model_store::EncoderModelStore::new(kit.storages.get(&handle).unwrap().clone());
+    assert!(models.active().unwrap().is_none());
+    kit.registry.remove(&handle);
+    let result = kit.seed_default_encoder_model_if_absent(&handle);
+    assert!(matches!(result, Err(VerbDispatchError::EstateNotOpen { .. })));
+    assert!(models.active().unwrap().is_none());
+}
+
+#[test]
+fn open_check_registry_register_provider() {
+    use crate::preferred_worker::{PreferredWorkerStore, ProviderRegistration, WorkerReadiness, WorkerResourceClass};
+    let (mut kit, handle) = open_one();
+    let storage = kit.storages.get(&handle).unwrap().clone();
+    storage.open(&PreferredWorkerStore::schema_declaration()).unwrap();
+    let registrations = PreferredWorkerStore::new(storage);
+    let registration = ProviderRegistration {
+        id: "00000000-0000-4000-8000-000000000001".into(), device_id: "phone".into(),
+        task_id: "fact-extraction".into(), package_id: "fixture".into(), provider_recipe_id: "recipe".into(),
+        contract_version: 1, quality_profile_id: "quality".into(), language_set: vec!["en".into()],
+        shape_ids: vec!["legacy.extract_all".into()], authorized_scope_ref: "scope".into(),
+        resource_class: WorkerResourceClass::Mobile, readiness: WorkerReadiness::LazyReady,
+        issued_at: 1, expires_at: 1001, record_revision: queuekit::HLC { physical_time: 1, logical_count: 0, node_id: 0 },
+    };
+    kit.registry.remove(&handle);
+    let result = kit.register_provider(&handle, &registration, 1);
+    assert!(registrations.registrations("fact-extraction").unwrap().is_empty());
+    assert_eq!(result.err().as_deref(), Some("estate not open"));
+}
+
+#[test]
+fn open_check_registry_activate_fact_extractor() {
+    use fact_extraction_kit::{FactExtractorKind, FactExtractorModelSpec};
+    let (mut kit, handle) = open_one();
+    let models = locus_kit::fact_extractor_model_store::FactExtractorModelStore::new(kit.storages.get(&handle).unwrap().clone());
+    assert!(models.active().unwrap().is_none());
+    let extractor = support::WindowExtractor(FactExtractorModelSpec {
+        provider_id: "fixture".into(), model_id: "fixture".into(), model_version: "1".into(),
+        schema_version: "kgfact-extraction-v1".into(), extractor_kind: FactExtractorKind::SpecializedModel,
+        maximum_input_characters: 16000, maximum_facts_per_source: 8,
+    });
+    kit.registry.remove(&handle);
+    let result = kit.activate_fact_extractor(Arc::new(extractor), "recipe", &handle);
+    assert!(models.active().unwrap().is_none());
+    assert!(!kit.fact_extractors.contains_key(&handle));
+    assert!(matches!(result, Err(GeniusLocusKitError::EstateNotOpen { .. })));
+}
+
+#[test]
+fn open_check_registry_activate_lattice_scorer() {
+    use lattice_lib::lattice_scoring::{LatticeLabel, LatticeLabelCatalog};
+    use crate::lattice_scoring::LatticeScorerActivation;
+    use crate::lattice_suggestion_adapter::LatticeScorePolicy;
+    let (mut kit, handle) = open_one();
+    let catalog = LatticeLabelCatalog::new("catalog", &"a".repeat(64), "en", 1,
+        vec![LatticeLabel::new("500", "fdc:500", "Science", vec!["000".into(), "500".into()])]);
+    let policy = LatticeScorePolicy { catalog_id: catalog.catalog_id.clone(), policy_revision: "v1".into(),
+        quality_ranks: [("quality".into(), 1)].into(), minimum_score_by_profile: [("quality".into(), 0.85)].into() };
+    kit.registry.remove(&handle);
+    let result = kit.activate_lattice_scorer(&handle, LatticeScorerActivation { scorer: Arc::new(support::WindowScorer), catalog, policy });
+    assert!(!kit.lattice_scorers.contains_key(&handle));
+    assert_eq!(result.err().as_deref(), Some("estate not open"));
+}
+
+#[test]
+fn open_check_registry_append_sensitivity_audit_entry() {
+    let (mut kit, handle) = open_one();
+    let entries_before = kit.audit_logs.get(&handle).map(|log| log.count());
+    // A closed handle: no registry entry and no retained storage. The registry
+    // check answers first (INTERFACE: EstateNotOpen for a stale handle).
+    kit.registry.remove(&handle);
+    kit.storages.remove(&handle);
+    let result = kit.append_sensitivity_audit_entry(
+        &handle,
+        crate::audit::UnifiedAuditVerb::SensitivityGrantDenied,
+        Uuid::new_v4(),
+        "restricted",
+        crate::audit::UnifiedAuditValue::Null,
+        crate::audit::UnifiedAuditValue::Null,
+        1,
+    );
+    assert_eq!(result, Err(GeniusLocusKitError::EstateNotOpen { estate_uuid: handle.estate_uuid }));
+    assert_eq!(kit.audit_logs.get(&handle).map(|log| log.count()), entries_before);
 }

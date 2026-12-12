@@ -30,7 +30,7 @@ extension StandingSignalScheduler {
             for entry in batch {
                 let (jobID, signalID, emission) = try Self.decodeJob(entry.job)
                 states[signalID] = .running
-                let outcome = await applyEmission(emission, for: signalID)
+                let outcome = await applyEmission(emission, for: signalID, now: now)
                 record(outcome: outcome, for: signalID)
                 drainOrderLog.append((signalID: signalID, classTag: emission.classTag))
                 trimRetention(&drainOrderLog)
@@ -57,15 +57,18 @@ extension StandingSignalScheduler {
         }
     }
 
+    /// `now` is the drain's instant; every routed emission (both propose
+    /// paths and associate) is stamped with it.
     private func applyEmission(
         _ emission: SignalEmission,
-        for signalID: SignalID
+        for signalID: SignalID,
+        now: Date
     ) async -> SignalRouteOutcome {
         switch emission {
         case .propose(let frame):
-            return await dispatchPropose(frame: frame)
+            return await dispatchPropose(frame: frame, now: now)
         case .associate(let frame):
-            return await dispatchAssociate(frame: frame)
+            return await dispatchAssociate(frame: frame, now: now)
         case .mutateCandidate(let rowID, let kind):
             // §11.1: routed through `propose` for confirmation. We
             // translate to a ProposalFrame with the typed .mutateCandidate
@@ -73,7 +76,7 @@ extension StandingSignalScheduler {
                 target: rowID,
                 kind: .mutateCandidate,
                 justification: "kind=\(String(describing: kind))")
-            return await dispatchPropose(frame: frame)
+            return await dispatchPropose(frame: frame, now: now)
         case .diagnostic(let report):
             recordDiagnostic(report, for: signalID)
             return .diagnosticRecorded

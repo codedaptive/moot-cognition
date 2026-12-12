@@ -4,8 +4,8 @@
 
 use super::{MaintenancePolicy, MaintenanceDaemonState};
 
-/// Persistence seam for the maintenance policy ("substrate-resident in
-/// manifest", NEURONKIT_SPEC § 3.2).
+/// Persistence seam for the maintenance policy (estate-manifest meta keys,
+/// NEURONKIT_SPEC § 10.1).
 ///
 /// The daemon never touches the manifest directly (B-1). It loads and
 /// saves the policy through this trait.

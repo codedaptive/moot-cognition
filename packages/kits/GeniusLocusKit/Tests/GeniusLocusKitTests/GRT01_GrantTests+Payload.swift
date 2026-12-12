@@ -84,13 +84,13 @@ extension GRT01_GrantTests {
     func manifestKeypairPresentAndStableAcrossReopen() async throws {
         let storage = makeStorage()
         let owner = OwnerCredentials(ownerIdentifier: "owner-grt01")
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
 
-        let first = try await LocusKit.Estate.open(storage: storage, owner: owner, federate: true)
+        let first = try await LocusKit.Estate.open(storage: storage, owner: owner, federate: true, now: fixedReferenceTime)
         let firstKey = try await first.manifest.ed25519PublicKey
         #expect(firstKey != nil, "estate open generates an Ed25519 public key")
 
-        let second = try await LocusKit.Estate.open(storage: storage, owner: owner, federate: true)
+        let second = try await LocusKit.Estate.open(storage: storage, owner: owner, federate: true, now: fixedReferenceTime)
         let secondKey = try await second.manifest.ed25519PublicKey
         #expect(firstKey == secondKey, "keypair is stable across re-open from the same storage")
     }

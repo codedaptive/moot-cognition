@@ -12,7 +12,7 @@ fn keyed_fold_reads_only_touched_containers_and_matches_the_full_fold() {
     for room in 0..12 {
         base.extend(add_encoded_drawers(&coordinator, &handle, &vectors, &format!("bulk-{room}"), 3, &format!("b{room}"), &fixture.model_version));
     }
-    coordinator.fold_container_centroid_sources(&handle, &base, NOW * 1000).unwrap();
+    coordinator.fold_container_centroid_sources(&handle, &base, NOW).unwrap();
     let (before_lanes, before_members) = (lane_checkpoints(&coordinator, &handle), member_rows(&coordinator, &handle));
     assert!(before_lanes.len() >= 13, "twelve rooms and the wing each hold a lane checkpoint");
     assert!(before_members.len() >= base.len() * 2, "each drawer is a member of its room and its wing");
@@ -21,7 +21,7 @@ fn keyed_fold_reads_only_touched_containers_and_matches_the_full_fold() {
     let mut batch = add_encoded_drawers(&coordinator, &handle, &vectors, "bulk-0", 1, "n0", &fixture.model_version);
     batch.extend(add_encoded_drawers(&coordinator, &handle, &vectors, "fresh-room", 2, "n1", &fixture.model_version));
     let rows_before_keyed = coordinator.centroid_checkpoint_rows_read();
-    coordinator.fold_freshly_encoded_container_centroid_sources(&handle, &batch, NOW * 1000).unwrap();
+    coordinator.fold_freshly_encoded_container_centroid_sources(&handle, &batch, NOW).unwrap();
     let keyed_rows = coordinator.centroid_checkpoint_rows_read() - rows_before_keyed;
     assert!(keyed_rows <= 2, "only the existing room and the wing hold a checkpoint the batch can touch; read {keyed_rows}");
     let (after_keyed_lanes, after_keyed_members) = (lane_checkpoints(&coordinator, &handle), member_rows(&coordinator, &handle));
@@ -29,7 +29,7 @@ fn keyed_fold_reads_only_touched_containers_and_matches_the_full_fold() {
     // Rewind to the pre-batch checkpoints, then fold the same batch by membership.
     rewind(&coordinator, &handle, &before_lanes, &before_members);
     let rows_before_full = coordinator.centroid_checkpoint_rows_read();
-    coordinator.fold_container_centroid_sources(&handle, &batch, NOW * 1000).unwrap();
+    coordinator.fold_container_centroid_sources(&handle, &batch, NOW).unwrap();
     let full_rows = coordinator.centroid_checkpoint_rows_read() - rows_before_full;
     assert!(full_rows <= 2, "a fresh source has no member rows, so the membership fold reads the same containers; read {full_rows}");
     let (after_full_lanes, after_full_members) = (lane_checkpoints(&coordinator, &handle), member_rows(&coordinator, &handle));
@@ -52,13 +52,13 @@ fn fold_cost_is_independent_of_container_size() {
     // members, so three versus eight drawers still detects size-dependent I/O.
     let mut seed = add_encoded_drawers(&coordinator, &handle, &vectors, "cost-small", 3, "s", &fixture.model_version);
     seed.extend(add_encoded_drawers(&coordinator, &handle, &vectors, "cost-large", 8, "l", &fixture.model_version));
-    coordinator.fold_freshly_encoded_container_centroid_sources(&handle, &seed, NOW * 1000).unwrap();
+    coordinator.fold_freshly_encoded_container_centroid_sources(&handle, &seed, NOW).unwrap();
     let cost = |room: &str, tag: &str, keyed: bool| {
         let batch = add_encoded_drawers(&coordinator, &handle, &vectors, room, 1, tag, &fixture.model_version);
         let rows = coordinator.centroid_checkpoint_rows_read();
         let (read, written) = coordinator.centroid_checkpoint_bytes();
-        if keyed { coordinator.fold_freshly_encoded_container_centroid_sources(&handle, &batch, NOW * 1000).unwrap(); }
-        else { coordinator.fold_container_centroid_sources(&handle, &batch, NOW * 1000).unwrap(); }
+        if keyed { coordinator.fold_freshly_encoded_container_centroid_sources(&handle, &batch, NOW).unwrap(); }
+        else { coordinator.fold_container_centroid_sources(&handle, &batch, NOW).unwrap(); }
         let (read_after, written_after) = coordinator.centroid_checkpoint_bytes();
         (coordinator.centroid_checkpoint_rows_read() - rows, read_after - read, written_after - written)
     };

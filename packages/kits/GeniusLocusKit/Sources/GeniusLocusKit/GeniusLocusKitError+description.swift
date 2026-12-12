@@ -39,8 +39,6 @@ extension GeniusLocusKitError {
             return "recall lane '\(lane.rawValue)' is not available in this version"
         case let .estateQuiesced(uuid):
             return "estate \(uuid) is quiesced and not accepting new work"
-        case let .destroyRequiresClose(uuid):
-            return "destroy requires the estate \(uuid) to be closed first — call close() before destroy()"
         case let .templateLibraryRefused(error):
             return "template library refused: \(error)"
         case let .factNotProvisional(factID):

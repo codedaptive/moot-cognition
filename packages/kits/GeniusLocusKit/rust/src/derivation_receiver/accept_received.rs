@@ -36,6 +36,7 @@ impl EstateCoordinator {
             return Err(GeniusLocusKitError::EstateQuiesced { estate_uuid: handle.estate_uuid }.to_string().into());
         }
         self.bump_recall_generation(handle);
+        self.estate_for(handle).map_err(|_|"estate not open".to_string())?;
         let storage = self.storages.get(handle).cloned().ok_or("estate not open")?;
         let store = DerivationStore::new(storage.clone());
         let result = match store.result(result_id) {

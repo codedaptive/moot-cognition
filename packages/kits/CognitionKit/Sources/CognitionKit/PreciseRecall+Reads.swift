@@ -4,8 +4,6 @@ import LocusKit
 import NeuronKit
 
 extension PreciseRecall {
-    /// Runs precise recall through the supplied reads; the public entry passes
-    /// the GeniusLocusKit actor. Parameters, result and errors as the public entry.
     static func run(
         reads: some RecipeEstateReads,
         handle: EstateHandle,
@@ -13,35 +11,15 @@ extension PreciseRecall {
         filter: LocusKit.Filter,
         limit: Int,
         pool: Int = defaultPool,
-        composition: String? = nil
+        composition: String? = nil,
+        now: Date
     ) async throws -> [PreciseMatch] {
-        // The pool must be at least `limit`. A smaller pool would return fewer
-        // matches than a plain coarse grab of `limit`.
         let poolSize = max(pool, limit)
 
-        // a. GLK FETCH: coarse, high-recall grab, BODY-FREE. .unionBest fuses
-        //    the BM25 and vector lanes. Scoring is .raw, not .matrixAware,
-        //    because .matrixAware prunes the pool by matrix tier. The pool must
-        //    keep the true target. The precision re-rank below does the
-        //    discrimination.
-        //
-        //    The pool is fetched at .bitmapOnly, so it is body-free. It keeps the
-        //    dense signal (integer Hamming distance, per-lane bm25/vector/coOccurrence)
-        //    and the lattice anchor (udcCode/udcFacets), but no body. Bodies are read
-        //    late, for the survivors only, by the narrow-then-hydrate reduce below.
-        //
-        //    TRACE BUDGET: `limit: poolSize` sets the coarse pool scan width, so every
-        //    candidate passes through the RecallDirector's locus drain. `traceLimit`
-        //    is the caller's final limit. The RecallDirector writes the reward-cycle
-        //    trace for `traceLimit` rows, not for the whole pool. A single precise
-        //    query therefore writes only the rows the caller receives.
         let frame = LocusKit.RecallFrame(
             filterChain: [filter],
             hydrationLevel: .bitmapOnly,
             limit: poolSize,
-            // LocusKit is a bitmap filter engine with no relevance ordering.
-            // Relevance comes from the unionBest scoring and queryText below.
-            // byEventTimeDesc gives a stable initial page order.
             ordering: .byEventTimeDesc)
         let request = GLKRecallRequest(
             frame: frame,
@@ -52,13 +30,9 @@ extension PreciseRecall {
             queryText: query,
             traceLimit: limit,
             origin: .internal,
-            // The door this recipe serves. The trace rows and the developer
-            // signal log file name carry it.
             door: "recall_precise",
-            // Sub-span scoring is an additive-cost stage this caller does not
-            // request. Every caller names the switch.
             subSpanScoring: .off)
-        let result = try await reads.recall(handle, request)
+        let result = try await reads.recall(handle, request, now: now)
 
         // b. REDUCTION COMPOSITION: each body-free pooled hit becomes a
         //    NeuronKit.ReductionCandidate with its dense signal from GLK. The

@@ -17,7 +17,7 @@ public extension GeniusLocusKit {
     /// Model ids whose int8 span rows must be deleted when a drawer leaves
     /// `handle` on erase (`scrubEncoderLanes`): the lanes
     /// `encoderLaneModelIDsStrict(for:)` names. When that read throws (the
-    /// registry read failed, or the estate's storage is not retained), the
+    /// encoder registry read failed, or the handle is not open), the
     /// registered encoder alone is the source, so erase still scrubs the
     /// live lane.
     func encoderLaneModelIDs(for handle: EstateHandle) async -> [String] {
@@ -35,14 +35,11 @@ public extension GeniusLocusKit {
     /// deleted under these lanes (`deleteFactVectors`), which may clear its
     /// bit 14 only when the registry read succeeded, so nothing here falls back.
     ///
-    /// - Throws: `GeniusLocusKitError.estateNotOpen` when the estate's
-    ///   storage is not retained (the estate closed), and the registry
-    ///   read's own error when `EncoderModelStore.all()` fails.
+    /// - Throws: `GeniusLocusKitError.estateNotOpen` when the handle is not
+    ///   in the estate registry (closed or mid-close), and the encoder
+    ///   registry read's own error when `EncoderModelStore.all()` fails.
     func encoderLaneModelIDsStrict(for handle: EstateHandle) async throws -> [String] {
-        guard let storage = storages[handle] else {
-            throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID)
-        }
-        var ids = try await EncoderModelStore(storage: storage).all().map(\.modelID)
+        var ids = try await EncoderModelStore(storage: try openStorage(handle)).all().map(\.modelID)
         if let registered = registeredSpanEncoder(for: handle)?.spec.modelID,
            !ids.contains(registered) {
             ids.append(registered)

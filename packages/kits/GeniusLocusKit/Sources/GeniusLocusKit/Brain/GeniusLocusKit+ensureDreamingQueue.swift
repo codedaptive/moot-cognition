@@ -21,8 +21,6 @@
 // of a dead process (`reclaimDutyClaims`). No drain loop. Just `queue.send(_:)`.
 
 import Foundation
-import MootProductIdentity
-import OSLog
 import PersistenceKit
 import PersistenceKitSQLite
 import PersistenceKitInMemory
@@ -102,7 +100,7 @@ internal extension GeniusLocusKit {
                 // SQLite open or schema failure: degrade to transient in-memory backend.
                 // The dreaming lane becomes non-durable for this session; the recall
                 // result is unaffected. The next open() will retry.
-                Self.dreamLog.error(
+                GLKLog.kit.error(
                     "DreamingQueueAPI: failed to open queue.sqlite for dreaming (estate \(handle.estateUUID, privacy: .public)): \(error.localizedDescription, privacy: .public) — degrading to transient backend"
                 )
                 let qs = InMemoryStorage(configuration: EstateConfiguration(

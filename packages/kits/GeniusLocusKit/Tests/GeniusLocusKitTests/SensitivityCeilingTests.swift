@@ -33,8 +33,8 @@ struct SensitivityCeilingTests {
         let owner = OwnerCredentials(ownerIdentifier: "owner-sensitivity-ceiling-tests")
         let config = EstateConfiguration(estateID: UUID(), backend: .inMemory)
         let storage = InMemoryStorage(configuration: config)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: testNow)
+        let handle = try await kit.open(storage: storage, owner: owner, now: testNow)
         return (kit, handle)
     }
 
@@ -65,7 +65,8 @@ struct SensitivityCeilingTests {
 
         await #expect(throws: (any Error).self, "a genuinely absent row must still throw") {
             _ = try await kit.expunge(
-                handle, ExpungeFrame(rowID: UUID().uuidString, reason: "absent-row-probe", confirmation: true))
+                handle, ExpungeFrame(rowID: UUID().uuidString, reason: "absent-row-probe", confirmation: true),
+                now: testNow)
         }
 
         let outcome = try await kit.expunge(

@@ -76,7 +76,7 @@ fn empty_reindex_leaves_only_retrain_basis_draining() {
     coord.reindex_corpus(&handle, 1_750_000_001_000).unwrap();
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
     let statuses = loop {
-        let statuses = coord.drain_statuses(&handle).unwrap();
+        let statuses = coord.drain_statuses_at(&handle, model_runtime_kit::now_millis()).unwrap();
         if statuses.iter().filter(|lane| lane.name != DrainStatus::RETRAIN_BASIS_NAME).all(|lane| lane.pending == 0)
             || std::time::Instant::now() >= deadline { break statuses; }
         std::thread::yield_now();

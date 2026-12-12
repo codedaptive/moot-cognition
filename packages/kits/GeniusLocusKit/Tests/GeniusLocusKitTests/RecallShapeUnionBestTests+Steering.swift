@@ -29,10 +29,10 @@ extension RecallShapeUnionBestTests {
             [singleContent, consensusContent], owner: "dense-exclude-owner")
         let consensusID = ids[1]
 
-        let full = try await kit.recall(handle, unionBestRRF(query: query))
+        let full = try await kit.recall(handle, unionBestRRF(query: query), now: testSupportEstateInstant.addingTimeInterval(3_600))
         let excludeMPNet = RecallShape(laneWeights: ["dense:\(Self.mpNetID)": 0.0])
         let excluded = try await kit.recall(
-            handle, unionBestRRF(query: query, shape: excludeMPNet))
+            handle, unionBestRRF(query: query, shape: excludeMPNet), now: testSupportEstateInstant.addingTimeInterval(3_600))
 
         // Baseline: both dense signals voted for the consensus drawer.
         let fullConsensus = full.hits.first { $0.id == consensusID }
@@ -72,13 +72,13 @@ extension RecallShapeUnionBestTests {
         let singleID = ids[0]       // surfaced by mpnet (the suppressed signal)
         let consensusID = ids[1]    // surfaced by both signals
 
-        let neutral = try await kit.recall(handle, unionBestRRF(query: query))
+        let neutral = try await kit.recall(handle, unionBestRRF(query: query), now: testSupportEstateInstant.addingTimeInterval(3_600))
         let suppress = RecallShape(laneWeights: ["dense:\(Self.mpNetID)": -1.0])
         let suppressed = try await kit.recall(
-            handle, unionBestRRF(query: query, shape: suppress))
+            handle, unionBestRRF(query: query, shape: suppress), now: testSupportEstateInstant.addingTimeInterval(3_600))
         let excludeShape = RecallShape(laneWeights: ["dense:\(Self.mpNetID)": 0.0])
         let excluded = try await kit.recall(
-            handle, unionBestRRF(query: query, shape: excludeShape))
+            handle, unionBestRRF(query: query, shape: excludeShape), now: testSupportEstateInstant.addingTimeInterval(3_600))
 
         // Demotion: the mpnet-favoured single drawer must rank no better under
         // suppression than under neutral, and never above the consensus drawer.
@@ -122,8 +122,8 @@ extension RecallShapeUnionBestTests {
             [singleContent, consensusContent], owner: "dense-loo-owner")
         let nullMPNet = RecallShape(laneWeights: ["dense:\(Self.mpNetID)": 0.0])
 
-        let a = try await kit.recall(handle, unionBestRRF(query: query, shape: nullMPNet))
-        let b = try await kit.recall(handle, unionBestRRF(query: query, shape: nullMPNet))
+        let a = try await kit.recall(handle, unionBestRRF(query: query, shape: nullMPNet), now: testSupportEstateInstant.addingTimeInterval(3_600))
+        let b = try await kit.recall(handle, unionBestRRF(query: query, shape: nullMPNet), now: testSupportEstateInstant.addingTimeInterval(3_600))
         #expect(a.hits.map(\.id) == b.hits.map(\.id),
             "leave-one-out dense fusion must produce a deterministic id order")
         for (x, y) in zip(a.hits, b.hits) {
@@ -155,9 +155,9 @@ extension RecallShapeUnionBestTests {
                 fallback: .failClosed,
                 queryText: query, origin: .internal, recallShape: shape)
         }
-        let neutral = try await kit.recall(handle, matrixReq(shape: nil))
+        let neutral = try await kit.recall(handle, matrixReq(shape: nil), now: testSupportEstateInstant.addingTimeInterval(3_600))
         let excludeBM25 = try await kit.recall(
-            handle, matrixReq(shape: RecallShape(laneWeights: ["bm25": 0.0])))
+            handle, matrixReq(shape: RecallShape(laneWeights: ["bm25": 0.0])), now: testSupportEstateInstant.addingTimeInterval(3_600))
 
         let neutralByID = Dictionary(uniqueKeysWithValues: neutral.hits.map { ($0.id, $0.score.final) })
         var sawChange = false
@@ -193,8 +193,8 @@ extension RecallShapeUnionBestTests {
                 queryText: query, origin: .internal, recallShape: shape)
         }
 
-        let nilResult = try await kit.recall(handle, matrixReq(shape: nil))
-        let onesResult = try await kit.recall(handle, matrixReq(shape: onesShape))
+        let nilResult = try await kit.recall(handle, matrixReq(shape: nil), now: testSupportEstateInstant.addingTimeInterval(3_600))
+        let onesResult = try await kit.recall(handle, matrixReq(shape: onesShape), now: testSupportEstateInstant.addingTimeInterval(3_600))
 
         #expect(nilResult.hits.map(\.id) == onesResult.hits.map(\.id),
             "all-ones shape must produce the same unionBest id order as nil shape")

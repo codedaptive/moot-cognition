@@ -57,10 +57,10 @@ struct EstateFormatRequireCurrentTests {
         let kit = GeniusLocusKit()
         let storage = try SQLiteStorage(configuration: EstateConfiguration(
             estateID: UUID(), backend: .sqlite(url: url, busyTimeout: 5.0)))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: now)
         try await EstateFormatStore(storage: storage).stamp(.v1_17, now: now)
         let handle = try await kit.open(
-            storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore())
+            storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore(), now: now)
 
         // The check refuses the 1.17 estate with the exact typed error, and the
         // refusal does not change the file or its -wal.

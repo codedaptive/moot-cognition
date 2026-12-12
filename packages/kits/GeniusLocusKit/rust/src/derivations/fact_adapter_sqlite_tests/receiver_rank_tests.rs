@@ -12,7 +12,7 @@ struct RankFixture {
 }
 
 fn rank_fixture(name: &str) -> RankFixture {
-    let root=ScratchDir::new(&format!("{name}"));
+    let root=ScratchDir::new(name);
     let (a,ah,astore,storage)=peer(&root.join("rank.sqlite"));
     // Rank arbitration needs the source identity and content, not intake enrichment.
     let source=a.estate_for(&ah).unwrap().capture(CaptureFrame::new("A friendly hello.",CaptureChannel::Typed,"rank",LatticeAnchor::udc("000"),"test","test-v1"),NOW).unwrap();

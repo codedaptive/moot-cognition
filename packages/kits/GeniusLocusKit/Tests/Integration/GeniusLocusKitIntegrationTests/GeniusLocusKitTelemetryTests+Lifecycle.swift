@@ -21,7 +21,7 @@ extension GLKTelemetrySuite {
             try await withIntellectusLock {
                 let kit = GeniusLocusKit()
                 let storage = makeStorage()
-                let handle = try await kit.open(storage: storage, owner: testOwner)
+                let handle = try await kit.open(storage: storage, owner: testOwner, now: testSupportEstateInstant)
 
                 let sink = CapturingSink()
                 Intellectus.install(sink: sink)
@@ -47,7 +47,7 @@ extension GLKTelemetrySuite {
             try await withIntellectusLock {
                 let kit = GeniusLocusKit()
                 let storage = makeStorage()
-                let handle = try await kit.open(storage: storage, owner: testOwner)
+                let handle = try await kit.open(storage: storage, owner: testOwner, now: testSupportEstateInstant)
 
                 let sink = CapturingSink()
                 Intellectus.install(sink: sink)

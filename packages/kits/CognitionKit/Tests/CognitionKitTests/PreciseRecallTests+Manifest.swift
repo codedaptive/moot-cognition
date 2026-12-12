@@ -9,6 +9,11 @@ import Foundation
 import GeniusLocusKit
 import LocusKit
 @testable import CognitionKit
+import CognitionKitTestSupport
+
+/// The instant every recorded recall runs at; the replayed reads answer the
+/// same recording for any instant.
+private let manifestNow = Date(timeIntervalSince1970: 1_700_000_000)
 
 extension PreciseRecallTests {
 
@@ -50,7 +55,7 @@ extension PreciseRecallTests {
                 reads: await defaultSnapshot.makeReads(), handle: makeTestHandle(),
                 query: "Berlin division 42 million",
                 filter: .unconfirmed, limit: 4, pool: 30,
-                composition: "text+mmr")
+                composition: "text+mmr", now: manifestNow)
 
             // (b) mmrLambda=0.01 provisioned (pure diversity). The diverse
             // outlier must be ranked HIGHER than under the default (it may
@@ -59,7 +64,7 @@ extension PreciseRecallTests {
                 reads: await diverseSnapshot.makeReads(), handle: makeTestHandle(),
                 query: "Berlin division 42 million",
                 filter: .unconfirmed, limit: 4, pool: 30,
-                composition: "text+mmr")
+                composition: "text+mmr", now: manifestNow)
 
             // At pure-diversity λ the outlier ranks higher than under default.
             let defaultOutlierRank = defaultMatches.firstIndex { $0.id == outlierID }
@@ -97,11 +102,11 @@ extension PreciseRecallTests {
             let matchesA = try await PreciseRecall.run(
                 reads: await snapshotA.makeReads(), handle: makeTestHandle(),
                 query: query, filter: .unconfirmed, limit: 10, pool: 30,
-                composition: "text+mmr")
+                composition: "text+mmr", now: manifestNow)
             let matchesB = try await PreciseRecall.run(
                 reads: await snapshotB.makeReads(), handle: makeTestHandle(),
                 query: query, filter: .unconfirmed, limit: 10, pool: 30,
-                composition: "text+mmr")
+                composition: "text+mmr", now: manifestNow)
 
             // Same number of matches (recall parity).
             #expect(matchesA.count == matchesB.count,

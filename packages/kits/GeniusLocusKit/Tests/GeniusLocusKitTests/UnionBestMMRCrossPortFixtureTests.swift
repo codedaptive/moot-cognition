@@ -53,8 +53,8 @@ struct UnionBestMMRCrossPortFixtureTests {
         let owner = OwnerCredentials(ownerIdentifier: "owner-mmr-cross-port")
         let config = EstateConfiguration(estateID: UUID(), backend: .inMemory)
         let storage = InMemoryStorage(configuration: config)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
+        let handle = try await kit.open(storage: storage, owner: owner, now: fixedReferenceTime)
 
         let corpus = try await attachedCorpus(kit, handle)
         let vsStorage = InMemoryStorage(
@@ -77,7 +77,7 @@ struct UnionBestMMRCrossPortFixtureTests {
             // Clear the facts capture wrote: BM25 reads them, the two ports derive
             // different facts, and the Rust twin shares this fixture's order, so both
             // ports index the body alone.
-            try await kit.setSSCFacts(in: handle, nil, for: drawer.id)
+            try await kit.setSSCFacts(in: handle, nil, for: drawer.id, now: now)
             try await corpus.indexContent(id: drawer.id, now: now)
             let engram = try await corpus.embed(body)
             try await vectorStore.addVector(
@@ -111,7 +111,7 @@ struct UnionBestMMRCrossPortFixtureTests {
                 queryText: fixture.query,
                 origin: .internal
             )
-            let result = try await kit.recall(handle, request)
+            let result = try await kit.recall(handle, request, now: Date(timeIntervalSinceReferenceDate: 1_000_100))
             let observed = result.hits.map { $0.drawer?.content ?? "" }
             #expect(!result.degradedStages.contains("pool.hydrateBodies.mmr"),
                     "step 9.5 hydration must succeed so step 10 runs on shingle sets")

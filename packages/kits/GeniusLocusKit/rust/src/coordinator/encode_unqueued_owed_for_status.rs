@@ -32,6 +32,8 @@ impl EstateCoordinator {
             return Ok(0);
         }
         if let Some(entry) = self.encode_owed_cache.borrow().get(handle) {
+            // A monotonic `Instant` read for the cache TTL only: it is never
+            // written or reported, so it stays a clock read under SPEC I-8.
             let young = (self.owed_clock)().saturating_duration_since(entry.computed_at)
                 < ENCODE_OWED_CACHE_TTL;
             if young && entry.indexed == indexed && entry.blocked == blocked {

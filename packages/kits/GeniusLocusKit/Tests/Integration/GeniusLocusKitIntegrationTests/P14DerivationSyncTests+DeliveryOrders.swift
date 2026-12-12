@@ -50,7 +50,8 @@ extension P14DerivationSyncTests {
             #expect(page.facts.first?.fact.evidenceQuote == f.sourceText)
             #expect(try await DerivationStore(storage: p.sb).accepted(workKey: p.result.workKey)?.resultID == p.result.resultID)
             #expect(await p.extractor.calls == producerCalls, "the receiver has no provider registration and never calls the producer")
-            #expect(try await p.transport.outboxCountB() == 0, "local acceptance is not an outbound artifact")
+            let left = try await p.transport.outboxCountB()
+            #expect(left == 0, "local acceptance is not an outbound artifact; it left \(left) outbox entries")
             try await p.a.close(p.ah); try await p.b.close(p.bh)
         }
     }

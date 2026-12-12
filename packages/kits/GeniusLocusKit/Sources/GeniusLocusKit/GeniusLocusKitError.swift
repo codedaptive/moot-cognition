@@ -32,9 +32,10 @@ public enum GeniusLocusKitError: Error, Sendable, Equatable, CustomStringConvert
     case sourceDrawerNotFound(drawerID: String)
 
     /// An attempt to open an estate whose UUID matches one already in
-    /// the registry. Per spec § 7.7, estate UUIDs are immutable, so a
+    /// the registry, or one whose `close` is still running (SPEC C-1). A
     /// duplicate open is almost certainly the same database file being
-    /// opened twice — refuse rather than risk shadowing the live entry.
+    /// opened twice: refuse rather than risk shadowing the live entry, or
+    /// letting a running close clear the new open's state.
     case duplicateEstate(estateUUID: UUID)
 
     /// The underlying LocusKit `Estate.open` call failed. The associated
@@ -94,7 +95,7 @@ public enum GeniusLocusKitError: Error, Sendable, Equatable, CustomStringConvert
 
     /// A `glkPromoteBranch` or `glkMergeDrawers` call addressed an active
     /// branch that carries a disqualification marker. The marker is set by
-    /// `BranchHandle.disqualify(reason:)` and cleared only by `discard()`, so
+    /// `BranchHandle.disqualify(reason:)` and cleared only by `discard(now:)`, so
     /// a disqualified branch can only be discarded. `reason` is the text the
     /// marker was set with, so the caller can show why.
     case branchDisqualified(branchID: BranchID, reason: String)
@@ -120,9 +121,10 @@ public enum GeniusLocusKitError: Error, Sendable, Equatable, CustomStringConvert
     /// The caller requested a recall lane that is not available in this version.
     ///
     /// Raised when a lane is requested before its required kit is registered
-    /// (e.g. `corpusOnly` with no corpus registered and `failClosed`). The
-    /// `matrix` lane requires a registered MatrixTier; absence raises this error
-    /// when the caller requests matrix-dependent scoring with `failClosed`.
+    /// (`corpusOnly` with no corpus registered and `failClosed` throws
+    /// `.recallLaneUnavailable(.corpus)`). No code path raises it for `.vector`
+    /// or `.matrix`; the `matrix` lane without a registered MatrixTier does
+    /// not throw.
     case recallLaneUnavailable(RecallLane)
 
     /// A verb was called on an estate whose mount state is `.quiesced` or
@@ -130,13 +132,6 @@ public enum GeniusLocusKitError: Error, Sendable, Equatable, CustomStringConvert
     /// is accepted. The caller should wait for the estate to finish existing
     /// work, then reopen or destroy it. The carried UUID is the estate's UUID.
     case estateQuiesced(estateUUID: UUID)
-
-    /// `destroy(storage:corpusStorage:handle:)` was called on a handle that
-    /// is still in the `.mounted` or `.draining` state. The caller must call
-    /// `close(_:)` (or `quiesce` → `drain` → `close`) before destroying the
-    /// backing stores, so that in-flight work flushes cleanly and the audit
-    /// trail is consistent. The estate can be force-destroyed after close.
-    case destroyRequiresClose(estateUUID: UUID)
 
     /// `activateFactExtractor` refused an extractor whose template library
     /// contradicts the template bits this estate has recorded (ADR-037): a

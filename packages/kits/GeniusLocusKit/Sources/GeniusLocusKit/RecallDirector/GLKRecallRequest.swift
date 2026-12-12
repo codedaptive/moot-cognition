@@ -8,9 +8,7 @@ import LocusKit
 /// `GLKRecallRequest` is the primary entry point for the Recall Director.
 /// All five behavioural parameters
 /// (`mode`, `scoring`, `limit`, `fallback`, `origin`) are required — every
-/// caller names its lane explicitly. The `recall(_ handle:, _ frame:)` shim
-/// routes through this type with `mode: .locusOnly, scoring: .raw,
-/// fallback: .failClosed, origin: .internal` stated explicitly at the call site.
+/// caller names its lane explicitly.
 public struct GLKRecallRequest: Sendable {
     /// The LocusKit filter chain, hydration level, ordering, and limit.
     public let frame: LocusKit.RecallFrame

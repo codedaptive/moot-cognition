@@ -23,16 +23,18 @@ public extension GeniusLocusKit {
     /// sentinel — and persists a `LearnedReference`. Per cookbook §10.9 /
     /// spec § 7.8.2.
     ///
+    /// - Parameter now: the caller's instant (SPEC I-8), passed to
+    ///   `Estate.learn` as the instant the reference is learned at.
     /// - Returns: the persisted `LearnedReference`.
     /// - Throws: `GeniusLocusKitError.estateNotOpen` if `handle` is stale;
     ///   `VerbError` mapped from `LocusKitError.invalidContent` when
     ///   `frame.handle` is empty (the only fail-loud path on a valid call).
     @discardableResult
-    func learn(_ handle: EstateHandle, _ frame: LearnFrame) async throws -> LocusKit.LearnedReference {
+    func learn(_ handle: EstateHandle, _ frame: LearnFrame, now: Date) async throws -> LocusKit.LearnedReference {
         try requireMounted(handle, verb: "learn")
         let estate = try estate(for: handle)
         do {
-            return try await estate.learn(frame, now: Date())
+            return try await estate.learn(frame, now: now)
         } catch {
             throw remap(verb: "learn", estateID: handle.estateUUID.uuidString, error: error)
         }

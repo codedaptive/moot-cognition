@@ -33,8 +33,8 @@ fn deferred_facts_are_paid_in_batches_like_inline_filing() {
     assert_eq!(encoder.calls.load(Ordering::SeqCst), 3, "inline filing: one encoder call per fact");
 
     encoder.calls.store(0, Ordering::SeqCst);
-    coord.begin_deferred_fact_vectors(&h);
-    coord.begin_deferred_fact_vectors(&h);
+    coord.begin_deferred_fact_vectors(&h).unwrap();
+    coord.begin_deferred_fact_vectors(&h).unwrap();
     for (i, (subject, object)) in pairs.iter().enumerate() { file(&coord, &h, &format!("deferred-{i}"), subject, object); }
     assert_eq!(encoder.calls.load(Ordering::SeqCst), 0, "no fact is encoded inside the deferral");
     assert_eq!(coord.estate_for(&h).unwrap().count_fact_vector_debt().unwrap(), 3);
@@ -80,7 +80,7 @@ fn fact_filing_rate() {
         let (mut coord, h, _store, _) = provision();
         coord.register_span_encoder(&h, Arc::new(SlowEncoder { inner: StubEncoder::new(), call: std::time::Duration::from_millis(call_ms) }));
         let started = std::time::Instant::now();
-        if deferred { coord.begin_deferred_fact_vectors(&h); }
+        if deferred { coord.begin_deferred_fact_vectors(&h).unwrap(); }
         for i in 0..count { file(&coord, &h, &format!("fact-{i}"), &format!("subject {i}"), &format!("object {i}")); }
         if deferred { coord.end_deferred_fact_vectors(&h, NOW).unwrap(); }
         let seconds = started.elapsed().as_secs_f64();

@@ -24,9 +24,9 @@ struct StatusCountsTests {
         let kit = GeniusLocusKit()
         let owner = OwnerCredentials(ownerIdentifier: "status-counts-owner")
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: Self.now)
         let cell = FaultCell(table: "drawers")
-        let handle = try await kit.open(storage: FaultingStorage(wrapping: storage, cell: cell), owner: owner)
+        let handle = try await kit.open(storage: FaultingStorage(wrapping: storage, cell: cell), owner: owner, now: Self.now)
 
         func frame(_ content: String, sensitivity: AdjectiveSensitivity = .normal, subject: String? = nil) -> CaptureFrame {
             CaptureFrame(content: content, channel: .typed, room: "status-counts", latticeAnchor: .udc("000"),

@@ -23,14 +23,18 @@ public extension GeniusLocusKit {
     /// span that merely mentions the subject can score a fact the memory
     /// does not assert. Prefer `memoriesForFact` when the fact is known.
     ///
+    /// - Parameter now: the caller's instant (GENIUSLOCUSKIT_SPEC I-8); the
+    ///   drawer recall runs at it.
     /// - Throws: `GeniusLocusKitError.estateNotOpen` if `handle` is stale;
     ///   `GeniusLocusKitError.underlyingEstateFailure` when the drawer read
     ///   degraded.
-    func factsForMemory(_ handle: EstateHandle, drawerID: String, limit: Int) async throws -> [FactVectorMatch] {
+    func factsForMemory(
+        _ handle: EstateHandle, drawerID: String, limit: Int, now: Date
+    ) async throws -> [FactVectorMatch] {
         guard limit > 0,
               let store = vectorStores[handle],
               let modelID = try await factVectorModelID(handle),
-              try await spanIndexedReadableDrawerIDs(handle, filter: [.idIn([drawerID])]).contains(drawerID),
+              try await spanIndexedReadableDrawerIDs(handle, filter: [.idIn([drawerID])], now: now).contains(drawerID),
               // The drawer's own spans are the probes, so a CorpusKit tombstone stops here,
               // before the probe read.
               try await liveContentFilter(for: handle).live([drawerID]).contains(drawerID)

@@ -6,6 +6,7 @@ import Testing
 @testable import GeniusLocusKit
 import LocusKit
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 private actor TemporalHitSequence {
     private var calls = 0
@@ -79,9 +80,11 @@ struct MatchSpanHitTests {
         await reads.scriptRecallRequest { _, request in makeRecallResult(request: request, hits: [withheld]) }
         await reads.scriptHydrate { _, _ in [:] }
         let rows = try await PreciseRecall.run(reads: reads, handle: makeTestHandle(), query: "reactor",
-                                               filter: .unconfirmed, limit: 10, pool: 30)
+                                               filter: .unconfirmed, limit: 10, pool: 30, now: Self.now)
         let row = try #require(rows.first { $0.id == Self.a.id })
         #expect(row.spanHit == nil)
+        #expect((await reads.calls).filter { $0.hasPrefix("recall(request)") && $0.hasSuffix(" now: 1700000000.0") }.count == 1,
+                "the coarse grab runs at the caller's instant")
     }
 
     @Test func signalProjectionHasNoSpan() throws {
@@ -94,7 +97,7 @@ struct MatchSpanHitTests {
 
     @Test func preciseRecallMatchesSpansByID() async throws {
         let rows = try await PreciseRecall.run(reads: reads(), handle: makeTestHandle(), query: "reactor",
-            filter: .unconfirmed, limit: 10, pool: 30)
+            filter: .unconfirmed, limit: 10, pool: 30, now: Self.now)
         #expect(try #require(rows.first { $0.id == Self.a.id }).spanHit == Self.spanA)
         #expect(try #require(rows.first { $0.id == Self.b.id }).spanHit == Self.spanB)
         #expect(try #require(rows.first { $0.id == Self.c.id }).spanHit == nil)
@@ -146,7 +149,7 @@ struct MatchSpanHitTests {
 
     @Test func temporalMatchesSpansByID() async throws {
         let out = try await TemporalRecall.run(reads: reads(), handle: makeTestHandle(), query: "reactor",
-                                               filter: .unconfirmed, limit: 10)
+                                               filter: .unconfirmed, limit: 10, now: Self.now)
         #expect(try #require(out.matches.first { $0.id == Self.a.id }).spanHit == Self.spanA)
         #expect(try #require(out.matches.first { $0.id == Self.b.id }).spanHit == Self.spanB)
         #expect(try #require(out.matches.first { $0.id == Self.c.id }).spanHit == nil)
@@ -163,9 +166,11 @@ struct MatchSpanHitTests {
             makeRecallResult(request: request, hits: await sequence.next())
         }
         let out = try await TemporalRecall.run(reads: reads, handle: makeTestHandle(), query: "reactor",
-            filter: .unconfirmed, limit: 10, from: "2023-11-14", to: "2023-11-14", grab: .dated)
+            filter: .unconfirmed, limit: 10, from: "2023-11-14", to: "2023-11-14", grab: .dated, now: Self.now)
         #expect(try #require(out.matches.first { $0.id == Self.a.id }).spanHit == Self.spanA)
         #expect(try #require(out.matches.first { $0.id == Self.b.id }).spanHit == Self.spanB)
+        #expect((await reads.calls).filter { $0.hasPrefix("recall(request)") && $0.hasSuffix(" now: 1700000000.0") }.count == 2,
+                "the pool grab and the dated grab both run at the caller's instant")
     }
 
     @Test func temporalDatedGrabFillsPoolHitWithoutSpan() async throws {
@@ -176,7 +181,7 @@ struct MatchSpanHitTests {
             makeRecallResult(request: request, hits: await sequence.next())
         }
         let out = try await TemporalRecall.run(reads: reads, handle: makeTestHandle(), query: "reactor",
-            filter: .unconfirmed, limit: 10, from: "2023-11-14", to: "2023-11-14", grab: .dated)
+            filter: .unconfirmed, limit: 10, from: "2023-11-14", to: "2023-11-14", grab: .dated, now: Self.now)
         let row = try #require(out.matches.first { $0.id == Self.a.id })
         #expect(row.spanHit == Self.spanA)
     }
@@ -193,13 +198,15 @@ struct MatchSpanHitTests {
             fakeHydrated([Self.a, Self.b, Self.c].filter { ids.contains($0.id) }, level)
         }
         let rows = try await ConnectedRecall.run(reads: reads, handle: makeTestHandle(), query: "reactor",
-                                                 wing: "ops", filter: .unconfirmed, limit: 10)
+                                                 wing: "ops", filter: .unconfirmed, limit: 10, now: Self.now)
         let anchor = try #require(rows.first { $0.id == Self.a.id })
         #expect(anchor.source == "anchor" || anchor.source == "both")
         #expect(anchor.spanHit == Self.spanA)
         let walk = try #require(rows.first { $0.id == Self.c.id })
         #expect(walk.source == "walk")
         #expect(walk.spanHit == nil)
+        #expect((await reads.calls).filter { $0.hasPrefix("recall(request)") && $0.hasSuffix(" now: 1700000000.0") }.count == 1,
+                "the anchor recall runs at the caller's instant")
     }
 
     @Test func scopedMatchesSpansByID() async throws {
@@ -209,7 +216,7 @@ struct MatchSpanHitTests {
         await reads.scriptMemoriesForFacts { _, _, _ in [:] }
         await reads.scriptActiveTunnels { _, _, _, _ in [] }
         let rows = try await ScopedRecall.run(reads: reads, handle: makeTestHandle(), cue: "reactor", query: "reactor",
-                                               filter: .unconfirmed, wing: "", limit: 10)
+                                               filter: .unconfirmed, wing: "", limit: 10, now: Self.now)
         #expect(try #require(rows.first { $0.id == Self.a.id }).spanHit == Self.spanA)
         #expect(try #require(rows.first { $0.id == Self.b.id }).spanHit == Self.spanB)
     }

@@ -6,6 +6,7 @@ import NeuronKit
 import PersistenceKit
 import PersistenceKitInMemory
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 /// ThemeWeather — topic lens (category 2, SPEC § 4.2). Recall a set,
 /// and for each room compare its historical presence (raw count) to its

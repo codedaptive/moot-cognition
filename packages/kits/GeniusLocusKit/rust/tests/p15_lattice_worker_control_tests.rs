@@ -246,14 +246,14 @@ fn invalid_accepted_artifact_is_rescored(stored_kind: &str, stored_bytes: impl F
     // Owed, not offered for review.
     kit.activate_lattice_scorer(&handle,LatticeScorerActivation {scorer:Arc::new(ScriptedScorer::new()),catalog:catalog(),policy:policy()}).unwrap();
     assert_eq!(kit.lattice_score_owed_count(&handle).unwrap(),1,"{stored_kind}");
-    assert!(kit.review_lattice_scores(&handle,&[drawer.id.clone()],&catalog(),&policy()).unwrap().is_empty());
+    assert!(kit.review_lattice_scores(&handle,std::slice::from_ref(&drawer.id),&catalog(),&policy()).unwrap().is_empty());
     // Re-scored once, and the new result replaces the pointer.
     let report=kit.run_lattice_score_batch(&handle,&scorer,&catalog(),&policy(),32,NOW).unwrap();
     assert_eq!((report.scored,scorer.calls()),(1,2),"{stored_kind}");
     let accepted=derivations.accepted(&work).unwrap().unwrap();
     assert_ne!(accepted.result_id,old.result_id);
     assert_eq!(accepted.artifact_refs[0].kind,"fdc-score.v2");
-    let suggestions=kit.review_lattice_scores(&handle,&[drawer.id.clone()],&catalog(),&policy()).unwrap();
+    let suggestions=kit.review_lattice_scores(&handle,std::slice::from_ref(&drawer.id),&catalog(),&policy()).unwrap();
     assert_eq!(suggestions.iter().map(|s|s.result_id.as_str()).collect::<Vec<_>>(),[accepted.result_id.as_str()]);
     // Settled: not owed, not scored again.
     assert_eq!(kit.lattice_score_owed_count(&handle).unwrap(),0);

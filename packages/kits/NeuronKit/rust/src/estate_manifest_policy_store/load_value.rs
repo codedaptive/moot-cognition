@@ -11,7 +11,9 @@ use super::CoordinatorAccess;
 /// Decode a JSON manifest value by key, read through GLK `meta`. A
 /// present-but-undecodable value returns `None` (fail-soft: the daemon falls
 /// back to its defaults rather than failing on a value written by a newer
-/// schema). A GLK error or an unreachable coordinator also yields `None`.
+/// schema). A GLK error or an unreachable coordinator also yields `None`;
+/// `try_load_value` is the sibling that tells a failed read from an absent
+/// value.
 pub(super) fn load_value<T: DeserializeOwned, C: CoordinatorAccess>(
     coord: &C,
     handle: &EstateHandle,

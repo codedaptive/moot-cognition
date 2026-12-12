@@ -33,7 +33,7 @@ fn sample_learn_frame(handle: &str) -> GlkLearnFrame {
 fn co10_learn_writes_genuine_reference() {
     let (coord, h) = open_one();
     let reference = coord
-        .learn(&h, sample_learn_frame("https://example.com/page"), 1_700_000_100)
+        .learn(&h, sample_learn_frame("https://example.com/page"), NOW + 100_000)
         .expect("learn should succeed");
     assert_eq!(reference.lattice_anchor.udc_code, "004");
     assert!(!reference.lattice_anchor.udc_code.is_empty());
@@ -50,7 +50,7 @@ fn co10_learn_writes_genuine_reference() {
 #[test]
 fn co10b_learn_with_empty_handle_fails_loud() {
     let (coord, h) = open_one();
-    let err = coord.learn(&h, sample_learn_frame(""), 1_700_000_000).unwrap_err();
+    let err = coord.learn(&h, sample_learn_frame(""), NOW).unwrap_err();
     assert!(
         matches!(err, VerbDispatchError::Verb(_)),
         "learn (empty handle) must fail loud with a verb error, got: {:?}",
@@ -111,7 +111,7 @@ fn co16_stubs_on_closed_handle_raise_estate_not_open() {
     coord.close(&h).expect("close");
 
     assert_eq!(
-        coord.learn(&h, sample_learn_frame("h"), 1_700_000_000).unwrap_err(),
+        coord.learn(&h, sample_learn_frame("h"), NOW).unwrap_err(),
         VerbDispatchError::EstateNotOpen {
             estate_uuid: h.estate_uuid
         }

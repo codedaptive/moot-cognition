@@ -41,12 +41,22 @@ impl EstateCoordinator {
     /// the number of live indexed sources in the corpus, needed by the
     /// caller's `is_small_reindex_delta` classification; `scanned` is the
     /// number of drawer rows the sweep read.
+    ///
+    /// A handle not in the registry (closed, never opened, or mid-close with
+    /// its Corpus still registered) returns `EstateNotOpen` before anything
+    /// else; an open estate with no Corpus registered returns `None`.
     pub fn sweep_reindex_missing(
         &mut self,
         handle: &EstateHandle,
         among: Option<&std::collections::HashSet<String>>,
         write_instant_millis: i64,
     ) -> Result<Option<(Arc<CorpusContentEngine>, Vec<(ContentIndexJob, i64)>, usize, usize)>, VerbDispatchError> {
+        // Registry first (spec B-2): `close` drops the Corpus after the
+        // registry entry, so the Corpus lookup cannot stand in for it.
+        // `estate_for` reads the registry alone, with no quiesce gate.
+        if self.estate_for(handle).is_err() {
+            return Err(VerbDispatchError::EstateNotOpen { estate_uuid: handle.estate_uuid });
+        }
         let corpus = match self.corpus_for(handle) {
             Some(c) => c,
             None => return Ok(None),

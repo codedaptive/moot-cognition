@@ -1,11 +1,7 @@
 import CorpusKit
 import Foundation
 import LocusKit
-import MootProductIdentity
-import OSLog
 import SynapseKit
-
-private let log = Logger(subsystem: MootProductIdentity.Logging.subsystem, category: "GeniusLocusKit")
 
 extension GeniusLocusKit {
 
@@ -49,7 +45,7 @@ extension GeniusLocusKit {
             if Task.isCancelled || SpanEncoderLaneFault.isLaneFatal(error) { return false }
             tally.failed += 1
             tally.lastAttemptedID = fact.id
-            log.warning("factVectors: fact=\(fact.id, privacy: .public) error: \(error, privacy: .public)")
+            GLKLog.kit.warning("factVectors: fact=\(fact.id, privacy: .public) error: \(error, privacy: .public)")
             return true
         }
         if Task.isCancelled || !stillOpen() { return false }

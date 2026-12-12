@@ -51,11 +51,13 @@ struct BranchBenchmarkTests {
             ExternalEntry(id: c.id, content: c.content, tags: []),
         ])
 
+        let recallNow = Date(timeIntervalSince1970: 1_700_000_500)
         let report = try await NeuronKit.benchmark(
-            branch: branch, against: corpus, now: Date(timeIntervalSince1970: 1_700_000_000)
+            branch: branch, against: corpus, now: recallNow
         )
         #expect(abs(report.recallOverlap - 1.0) <= 1e-6)
         #expect(report.notFoundInBranch.isEmpty)
+        #expect(branch.recalledAt == [recallNow, recallNow, recallNow])
     }
 
     // MARK: - Test 6: C-13 — a missing concept surfaces in notFoundInBranch

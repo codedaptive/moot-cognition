@@ -32,8 +32,8 @@ extension RecallRoomDisplayNameTests {
         let owner = OwnerCredentials(ownerIdentifier: "recall-room-display-name")
         let storage = InMemoryStorage(
             configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-        let estate = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        let estate = try await LocusKit.Estate.create(storage: storage, owner: owner, now: Self.seedTime)
+        let handle = try await kit.open(storage: storage, owner: owner, now: Self.seedTime)
         let corpus = try await CorpusContentEngine(
             storage: storage,
             configuration: CorpusContentConfiguration(mode: .attached, indexUnit: .wholeContent),

@@ -9,6 +9,8 @@ use genius_locus_kit::composed_recall_operators::{
 };
 use serde::Deserialize;
 
+use super::whole_seconds::WholeSeconds;
+
 #[derive(Deserialize, Clone)]
 pub(super) struct DrawerSpec {
     pub(super) key: String,
@@ -118,6 +120,7 @@ pub(super) struct Operators {
     pub(super) pick_units: Vec<Vec<String>>,
     pub(super) pick: Vec<PickCase>,
     pub(super) codec: Vec<serde_json::Map<String, serde_json::Value>>,
+    pub(super) whole_seconds: WholeSeconds,
 }
 
 #[derive(Deserialize)]

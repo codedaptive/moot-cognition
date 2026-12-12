@@ -52,8 +52,10 @@ impl EstateCoordinator {
                 }
                 return Ok((Arc::clone(scorer), false));
             }
+            #[cfg(feature = "cross-encoder")]
             Some(CrossEncoderLane::Off { reason }) => return Err(reason.clone()),
             Some(CrossEncoderLane::Idle { directory }) => (directory.clone(), 0),
+            #[cfg(feature = "cross-encoder")]
             Some(CrossEncoderLane::Retrying { directory, failures, retry_at_millis }) => {
                 if now_millis < *retry_at_millis {
                     return Err(reason::TEMPORARILY_UNAVAILABLE.to_string());

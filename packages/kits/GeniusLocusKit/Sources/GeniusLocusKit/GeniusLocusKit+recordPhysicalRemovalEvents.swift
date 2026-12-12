@@ -28,14 +28,12 @@ extension GeniusLocusKit {
         now: Date,
         actor: String = "estate-surgery"
     ) async throws -> PhysicalRemovalAuditSummary {
-        guard let storage = storages[handle] else {
-            throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID)
-        }
+        let storage = try openStorage(handle)
         // A local DrawerStore reads the drawers and appends the events:
         // Estate exposes no public `getDrawer(id:)` or `appendAuditEvent(_:)`,
         // and estate maintenance runs offline on a quiesced copy, so direct
         // store access is safe. The stamps come from the estate (SUBSTRATETYPES_SPEC I-28).
-        let drawerStore = try await DrawerStore(storage: storage)
+        let drawerStore = try await DrawerStore(storage: storage, now: now)
         await drawerStore.installFactDerivationAcceptanceSource(GLKFactDerivationAcceptanceSource(storage: storage))
         let estate = try estate(for: handle)
         let globalLog = try await auditLog(for: handle)

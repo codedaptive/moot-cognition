@@ -33,8 +33,8 @@ extension RecallDirectorAdaptiveLambdaTests {
         let owner = OwnerCredentials(ownerIdentifier: "test-rebuild-temporal-\(UUID())")
         let config = EstateConfiguration(estateID: UUID(), backend: .inMemory)
         let storage = InMemoryStorage(configuration: config)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
+        let handle = try await kit.open(storage: storage, owner: owner, now: fixedReferenceTime)
 
         // Capture two drawers on different channels so operationalBitmaps differ.
         let f1 = CaptureFrame(
@@ -104,7 +104,7 @@ extension RecallDirectorAdaptiveLambdaTests {
             limit: 2,
             fallback: .failClosed,
             origin: .internal)
-        let result = try await kit.recall(handle, request)
+        let result = try await kit.recall(handle, request, now: directorCaptureNow.addingTimeInterval(3_600))
 
         #expect(!result.hits.isEmpty,
             "matrixAware recall must return hits when two drawers are captured")

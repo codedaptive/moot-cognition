@@ -1,8 +1,6 @@
 // Over 150 lines: runExpungeIntegritySweep(_:now:) is one function; splitting its body would be a logic change.
 import Foundation
-import MootProductIdentity
 import IntellectusLib
-import OSLog
 import CryptoKit
 import CorpusKit
 import EngramLib
@@ -145,7 +143,7 @@ public extension GeniusLocusKit {
                 // deprovisioned (e.g. after a restart), any residual data in those
                 // stores is outside the sweep's reach — the estate operator must
                 // ensure consistent provisioning across restarts.
-                Self.verbLog.info(
+                GLKLog.kit.info(
                     "expunge integrity sweep: neither corpus nor vectorStore registered for estate \(handle.estateUUID.uuidString, privacy: .public) — sealing audit without cross-kit cleanup for rowID=\(rowID, privacy: .public)"
                 )
             }

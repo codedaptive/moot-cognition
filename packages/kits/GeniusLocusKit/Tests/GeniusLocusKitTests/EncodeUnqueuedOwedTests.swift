@@ -45,7 +45,7 @@ struct EncodeUnqueuedOwedTests {
     }
 
     private func corpusEncode(_ kit: GeniusLocusKit, _ handle: EstateHandle) async throws -> DrainStatus {
-        let statuses = try await kit.drainStatuses(handle)
+        let statuses = try await kit.drainStatuses(handle, now: Date())
         return try #require(statuses.first { $0.name == DrainStatus.corpusEncodeName })
     }
 
@@ -85,7 +85,7 @@ struct EncodeUnqueuedOwedTests {
             zoomWindowLow: 1, zoomWindowHigh: 10, frameworkProfile: "KnowledgeWork",
             syncMode: .none, lifetime: .ephemeral)
         let handle = try await kit.provision(
-            newDatabase: newDatabase, storage: storage, owner: owner, params: params, embeddingModels: [.deterministic])
+            newDatabase: newDatabase, storage: storage, owner: owner, params: params, embeddingModels: [.deterministic], now: Self.captureNow)
 
         // Row-only bulk capture (no encode hook), the way an import writes.
         // Four drawers: two belong to "this call", two to another.
@@ -105,7 +105,7 @@ struct EncodeUnqueuedOwedTests {
         let before = try await corpusEncode(kit, handle)
         #expect(before.pending == owedBefore, "lane pending is the unqueued count while the queue is empty")
         #expect(before.isDraining)
-        let beforeStatuses = try await kit.drainStatuses(handle)
+        let beforeStatuses = try await kit.drainStatuses(handle, now: Date())
         #expect(!DrainStatus.encodeSettled(beforeStatuses),
             "a finisher keyed on the encode lane must not settle with drawers unindexed and unqueued")
 
@@ -154,7 +154,8 @@ struct EncodeUnqueuedOwedTests {
         let storage2 = try SQLiteStorage(configuration: EstateConfiguration(
             estateID: UUID(), backend: .sqlite(url: url)))
         let handle2 = try await kit2.open(
-            storage: storage2, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore())
+            storage: storage2, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore(),
+            now: Self.captureNow)
         try await kit2.wireGLKSubstores(
             for: handle2, backingStorage: storage2, embeddingModels: [.deterministic],
             now: Self.captureNow)

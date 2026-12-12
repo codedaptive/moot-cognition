@@ -15,7 +15,7 @@ import GeniusLocusKitTestSupport
             try await kit.registerCorpus(corpus, for: handle)
         }
         await #expect(throws: GeniusLocusKitError.recallLaneUnavailable(.corpus)) {
-            _ = try await kit.recall(handle, corpusOnlyRecallRequest(query: "guard"))
+            _ = try await kit.recall(handle, corpusOnlyRecallRequest(query: "guard"), now: Self.now)
         }
     }
 
@@ -30,7 +30,7 @@ import GeniusLocusKitTestSupport
         await #expect(throws: GeniusLocusKitError.corpusModeViolation(mode: .standalone, indexUnit: .wholeContent)) {
             try await kit.registerCorpus(standalone, for: handle)
         }
-        let result = try await kit.recall(handle, corpusOnlyRecallRequest(query: "preservationtoken"))
+        let result = try await kit.recall(handle, corpusOnlyRecallRequest(query: "preservationtoken"), now: Self.now)
         #expect(result.hits.contains { $0.drawer?.id == drawer.id && $0.sources.contains(.corpusBM25) })
     }
 
@@ -41,7 +41,7 @@ import GeniusLocusKitTestSupport
         let drawer = try await captureDrawer(kit, handle, tag: "registrationtoken")
         #expect(try await corpus.indexContent(id: drawer.id, now: Self.now))
 
-        let result = try await kit.recall(handle, corpusOnlyRecallRequest(query: "registrationtoken"))
+        let result = try await kit.recall(handle, corpusOnlyRecallRequest(query: "registrationtoken"), now: Self.now)
         #expect(result.hits.contains { $0.drawer?.id == drawer.id && $0.sources.contains(.corpusBM25) })
     }
 }

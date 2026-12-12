@@ -198,7 +198,7 @@ impl EstateCoordinator {
             if drawer.content.is_empty() {
                 continue;
             }
-            if let Err(e) = estate.set_ssc_facts(&drawer.id, value.as_deref()) {
+            if let Err(e) = estate.set_ssc_facts_at(&drawer.id, value.as_deref(), now) {
                 eprintln!("[glk] ssc_facts write failed for imported drawer {}: {e:?}", drawer.id);
             }
         }

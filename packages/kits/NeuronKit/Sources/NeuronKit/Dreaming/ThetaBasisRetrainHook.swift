@@ -46,7 +46,7 @@ import OSLog
 // MARK: - Protocol
 
 /// Seam for the THETA-gate corpus basis retrain
-/// (NEURONKIT_SPEC § 3.1 theta-retrain extension).
+/// (NEURONKIT_SPEC § 12.6.1).
 ///
 /// Injected into `DreamingDaemon`. The daemon calls `retrain(now:)` when
 /// the vocabulary-drift gate warrants it on a THETA cadence (24 h). If a

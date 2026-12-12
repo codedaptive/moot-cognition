@@ -8,7 +8,7 @@ import GeniusLocusKit
 // MARK: - Scan-input observation value types
 
 /// One learned-reference observation, the input to the byReference
-/// validity scan (NEURONKIT_SPEC § 3.2 scan category 5). A learned
+/// validity scan (NEURONKIT_SPEC § 5 B-4a, by-reference drift). A learned
 /// reference (a `LearnedReference` source per architecture spec § 10
 /// row 7) points at a source drawer; over time that source's content
 /// can drift away from what the reference was learned against. The

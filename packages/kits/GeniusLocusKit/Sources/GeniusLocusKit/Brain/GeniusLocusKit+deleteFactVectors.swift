@@ -19,7 +19,7 @@ extension GeniusLocusKit {
     /// lane read and are not covered: they are not deleted, and the bit is
     /// cleared regardless. So this throws, leaving the bit
     /// set for the sweep or the next open to retry, when the lane read
-    /// throws (the registry cannot be read, or the estate's storage is gone),
+    /// throws (the registry cannot be read, or the handle is not in the estate registry),
     /// when it names no lane, or on the first failed delete.
     func deleteFactVectors(_ handle: EstateHandle, store: VectorStore, factID: String) async throws {
         let estate = try estate(for: handle)

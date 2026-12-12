@@ -10,6 +10,7 @@ import LocusKit
 import NeuronKit
 import SubstrateML
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 // MARK: - PR-05 exemplar property tests
 
@@ -38,7 +39,8 @@ extension AssociationRulesTests {
 
         let input = AssociationRules.Input(
             frame: LocusKit.RecallFrame(filterChain: [.unconfirmed]),
-            thresholds: .init(minSupport: 0.0, minConfidence: 0.0))
+            thresholds: .init(minSupport: 0.0, minConfidence: 0.0),
+            now: Date(timeIntervalSince1970: 1_700_000_000))
         let out = try await AssociationRules().run(input: input, estate: handle, reads: fake)
         #expect(!out.rules.isEmpty,
                 "8 drawers with co-occurring labels must produce at least one rule")

@@ -28,8 +28,8 @@ extension RecallShapeSignedWeightTests {
         // re-running with hamming nulled twice yields identical output (determinism),
         // and no surviving hit carries hamming as its ONLY evidence source.
         let nullHamming = RecallShape(laneWeights: ["hamming": 0.0])
-        let a = try await kit.recall(handle, hybridRequest(query: query, shape: nullHamming))
-        let b = try await kit.recall(handle, hybridRequest(query: query, shape: nullHamming))
+        let a = try await kit.recall(handle, hybridRequest(query: query, shape: nullHamming), now: testSupportEstateInstant)
+        let b = try await kit.recall(handle, hybridRequest(query: query, shape: nullHamming), now: testSupportEstateInstant)
         #expect(a.hits.map(\.id) == b.hits.map(\.id), "leave-one-out fusion must be deterministic")
         for (x, y) in zip(a.hits, b.hits) {
             #expect(x.score.final == y.score.final, "leave-one-out fused finals must be deterministic")
@@ -52,24 +52,20 @@ extension RecallShapeSignedWeightTests {
             contents, owner: "frontierk-owner")
         let query = "mango fruit recall"
 
-        // Default (limit 10): computed frontierK = min(max(40,64),256) = 64.
-        let def = try await kit.recall(handle, hybridRequest(query: query))
+        let def = try await kit.recall(handle, hybridRequest(query: query), now: testSupportEstateInstant)
         #expect(def.plan.frontierK == 64, "default frontierK for limit 10 is 64; got \(def.plan.frontierK)")
 
-        // Override 200 — within envelope, applied verbatim.
         let wide = try await kit.recall(
-            handle, hybridRequest(query: query, shape: RecallShape(frontierK: 200)))
+            handle, hybridRequest(query: query, shape: RecallShape(frontierK: 200)), now: testSupportEstateInstant)
         #expect(wide.plan.frontierK == 200, "frontierK override 200 must be applied; got \(wide.plan.frontierK)")
 
-        // Override 10_000 — clamped to the 256 ceiling.
         let clampedHigh = try await kit.recall(
-            handle, hybridRequest(query: query, shape: RecallShape(frontierK: 10_000)))
+            handle, hybridRequest(query: query, shape: RecallShape(frontierK: 10_000)), now: testSupportEstateInstant)
         #expect(clampedHigh.plan.frontierK == 256,
             "frontierK override above ceiling must clamp to 256; got \(clampedHigh.plan.frontierK)")
 
-        // Override 1 — clamped up to the 64 floor.
         let clampedLow = try await kit.recall(
-            handle, hybridRequest(query: query, shape: RecallShape(frontierK: 1)))
+            handle, hybridRequest(query: query, shape: RecallShape(frontierK: 1)), now: testSupportEstateInstant)
         #expect(clampedLow.plan.frontierK == 64,
             "frontierK override below floor must clamp to 64; got \(clampedLow.plan.frontierK)")
     }

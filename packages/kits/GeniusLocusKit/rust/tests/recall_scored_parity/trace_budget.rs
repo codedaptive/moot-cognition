@@ -38,3 +38,35 @@ fn internal_scored_recall_never_inherits_inner_trace_budget() {
             "external traces come only from the central writer for {mode:?}");
     }
 }
+
+/// Twin of the Swift readback on the external trace row's `recalledAt`: an
+/// external recall stamps its trace rows with the instant the caller passed.
+#[test]
+fn external_recall_stamps_trace_rows_with_the_passed_instant() {
+    use locus_kit::drawer_store::DrawerStore;
+    // 2024-03-05T06:26:40.250Z, the instant the Swift twin passes.
+    const RECALL_AT: i64 = 1_709_620_000_250;
+    let store = Arc::new(InMemoryDrawerStore::new(NOW, None).unwrap());
+    let mut coord = EstateCoordinator::new();
+    let handle = coord.open(store.clone(), OwnerCredentials::new("owner"), 0, 100).unwrap();
+    let drawer = coord.capture(&handle, cap_frame("orchard radio calibration", "Lab"), NOW).unwrap();
+    let corpus = make_corpus_for_test(&coord, &handle);
+    assert!(corpus.index_content(&drawer.id, NOW).expect("index"), "captured drawer must index");
+    register_attached(&mut coord, &handle, corpus);
+    let mut request = unconfirmed_request(GLKRecallMode::LocusOnly, GLKRecallScoring::MatrixAware, 10)
+        .with_query_text("orchard radio calibration");
+    request.frame.trace_limit = Some(10);
+    request.trace_limit = Some(10);
+    request.origin = RecallOrigin::External;
+    coord.recall_scored(&handle, request, RECALL_AT).unwrap();
+    let rows: Vec<_> = store
+        .recent_recall_traces("2024-03-05T06:26:40.000Z", "2024-03-05T06:26:41.000Z")
+        .unwrap()
+        .into_iter()
+        .filter(|row| row.target == drawer.id)
+        .collect();
+    assert!(!rows.is_empty(), "the external recall must trace the captured drawer");
+    for row in rows {
+        assert_eq!(row.recalled_at, "2024-03-05T06:26:40.250Z");
+    }
+}

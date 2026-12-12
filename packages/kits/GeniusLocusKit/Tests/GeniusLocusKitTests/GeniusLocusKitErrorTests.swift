@@ -52,7 +52,6 @@ struct GeniusLocusKitErrorTests {
         case "duplicateEstate": return .duplicateEstate(estateUUID: try uuid(a.estateUUID))
         case "invalidLatticeRegion": return .invalidLatticeRegion(low: try #require(a.low), high: try #require(a.high))
         case "estateQuiesced": return .estateQuiesced(estateUUID: try uuid(a.estateUUID))
-        case "destroyRequiresClose": return .destroyRequiresClose(estateUUID: try uuid(a.estateUUID))
         case "underlyingEstateFailure": return .underlyingEstateFailure(reason: try #require(a.reason))
         case "crossEstateReadRefused":
             let reason: FederatedReadRefusalReason
@@ -109,7 +108,7 @@ struct GeniusLocusKitErrorTests {
         #expect(fixture.schema == 1)
         let rows = fixture.rows.filter { $0.ports.contains("swift") }
         let names = rows.map(\.case)
-        let expected: Set<String> = ["invalidManifest", "estateNotOpen", "duplicateEstate", "invalidLatticeRegion", "estateQuiesced", "destroyRequiresClose", "underlyingEstateFailure", "crossEstateReadRefused", "templateLibraryRefused", "corpusModeViolation", "counterExhausted", "malformedDrawerID", "sourceDrawerNotFound", "schedulerSignalNotRegistered", "schedulerNotStarted", "branchNotTracked", "invalidPromotionTarget", "branchNotActive", "branchDisqualified", "emptyDisqualificationReason", "activeBranchQuotaExceeded", "recallLaneUnavailable", "factNotProvisional"]
+        let expected: Set<String> = ["invalidManifest", "estateNotOpen", "duplicateEstate", "invalidLatticeRegion", "estateQuiesced", "underlyingEstateFailure", "crossEstateReadRefused", "templateLibraryRefused", "corpusModeViolation", "counterExhausted", "malformedDrawerID", "sourceDrawerNotFound", "schedulerSignalNotRegistered", "schedulerNotStarted", "branchNotTracked", "invalidPromotionTarget", "branchNotActive", "branchDisqualified", "emptyDisqualificationReason", "activeBranchQuotaExceeded", "recallLaneUnavailable", "factNotProvisional"]
         #expect(Set(names) == expected)
         for row in rows {
             let error = try makeError(row)

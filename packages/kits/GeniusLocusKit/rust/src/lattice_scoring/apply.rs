@@ -23,7 +23,7 @@ impl EstateCoordinator {
         let estate_id = uuid::Uuid::from_bytes(handle.estate_uuid).to_string();
         let mut output = Vec::new();
         for request in requests {
-            let suggestion = self.review_lattice_scores(handle, &[request.source_id.clone()], catalog, policy)?
+            let suggestion = self.review_lattice_scores(handle, std::slice::from_ref(&request.source_id), catalog, policy)?
                 .into_iter().next();
             let Some(suggestion) = suggestion.filter(|value| value.result_id == request.result_id
                 && value.source_revision_digest == request.expected_source_revision_digest) else {

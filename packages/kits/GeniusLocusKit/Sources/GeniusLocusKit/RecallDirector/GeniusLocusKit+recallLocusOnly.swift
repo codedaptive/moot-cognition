@@ -3,8 +3,6 @@ import CorpusKit
 import CorpusKitWholeRecordDense
 import EngramLib
 import Foundation
-import MootProductIdentity
-import OSLog
 import LocusKit
 import SubstrateML
 import SynapseKit
@@ -14,14 +12,14 @@ public extension GeniusLocusKit {
 
     /// Execute a recall through the LocusKit bitmap-index lane.
     ///
-    /// Drains `estate.recall(request.frame)` page by page, drops CorpusKit-tombstoned
+    /// Drains `estate.recall(request.frame, now: now)` page by page, drops CorpusKit-tombstoned
     /// drawers from each page, stops once `request.limit` live drawers are held,
     /// and wraps each kept drawer as a `RecallHit` with `score: .locus(1.0)` and
     /// `sources: [.locusBitmap]`. The score of 1.0 signals full confidence
     /// from the bitmap evaluator; ordering is determined by `RecallFrame.ordering`,
     /// not by scoring math, because no multi-lane combiner is active.
     ///
-    /// Error propagation: `estate.recall(_:)` returns a `RecallStream` and
+    /// Error propagation: `estate.recall(_:now:)` returns a `RecallStream` and
     /// does not throw; page iteration is non-throwing. Estate-level storage
     /// errors that surface through page iteration would propagate through
     /// Swift concurrency's typed throws. Because `RecallStream` is non-throwing,
@@ -30,7 +28,8 @@ public extension GeniusLocusKit {
         estate: LocusKit.Estate,
         request: GLKRecallRequest,
         plan: RecallPlan,
-        handle: EstateHandle
+        handle: EstateHandle,
+        now: Date
     ) async throws -> GLKRecallResult {
         // The stream's page size is controlled by the estate. Each page is
         // filtered as it arrives, and the drain stops once `request.limit`
@@ -44,10 +43,10 @@ public extension GeniusLocusKit {
         // drain ends.
         //
         // B-10a: trace rows are written ONLY for external-origin requests,
-        // by the director's central writer in `recall(_:_:)` after the lane
+        // by the director's central writer in `recall(_:_:now:)` after the lane
         // returns. The inner locus frame therefore never sets traceLimit;
         // internal reads write zero trace rows.
-        let stream = await estate.recall(request.frame)
+        let stream = await estate.recall(request.frame, now: now)
         let live = liveContentFilter(for: handle)
         var rows: [LocusKit.Drawer] = []
         var tombstoneReadFailed = false
@@ -56,7 +55,7 @@ public extension GeniusLocusKit {
                 let tombstoned = try await live.removed(among: Set(page.rows.map(\.id)))
                 rows.append(contentsOf: page.rows.filter { !tombstoned.contains($0.id) })
             } catch {
-                Self.recallLog.warning(
+                GLKLog.kit.warning(
                     "RecallDirector locusOnly: tombstone read for the bitmap drain degraded: \(error, privacy: .public)")
                 tombstoneReadFailed = true
                 rows = []
@@ -99,25 +98,25 @@ public extension GeniusLocusKit {
             // with `await` here.
             let estateID = await estate.estateUUID.uuidString
             if request.scoring == .matrixAware {
-                Self.recallLog.debug(
+                GLKLog.kit.debug(
                     "RecallDirector locusOnly: matrixAware requested but no matrix pass in this lane — degraded to raw ordering")
                 glkEmit(
                     name: GLKMetricName.locusOnlyMatrixAwareFallback,
                     value: 1.0,
                     tags: ["estate_id": estateID],
-                    now: Date()
+                    now: now
                 )
                 degradedStages.append("locusOnly.matrixAware")
             } else {
                 // .discriminative: no corpus dense lane in locusOnly path —
                 // discrimination factor cannot be computed; degrade to raw.
-                Self.recallLog.debug(
+                GLKLog.kit.debug(
                     "RecallDirector locusOnly: discriminative requested but no corpus in this lane — degraded to raw ordering")
                 glkEmit(
                     name: GLKMetricName.locusOnlyDiscriminativeFallback,
                     value: 1.0,
                     tags: ["estate_id": estateID],
-                    now: Date()
+                    now: now
                 )
                 degradedStages.append("locusOnly.discriminative")
             }
@@ -146,7 +145,7 @@ public extension GeniusLocusKit {
             )
         }
 
-        Self.recallLog.debug(
+        GLKLog.kit.debug(
             "RecallDirector locusOnly: \(hits.count, privacy: .public) hits returned"
         )
 

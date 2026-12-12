@@ -18,9 +18,9 @@ struct EndOfDayTournamentTests {
         let storage = InMemoryStorage(configuration: EstateConfiguration(
             estateID: UUID(), backend: .inMemory))
         let owner = OwnerCredentials(ownerIdentifier: "tournament-test-owner")
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
         let kit = GeniusLocusKit()
-        let handle = try await kit.open(storage: storage, owner: owner)
+        let handle = try await kit.open(storage: storage, owner: owner, now: fixedReferenceTime)
         let estate = try await kit.estate(for: handle)
 
         // Fixed clock: both traces sit inside the same minute, one second apart.
@@ -31,7 +31,7 @@ struct EndOfDayTournamentTests {
         try await estate.insertRecallTraces([
             RecallTraceItem(target: winner, recalledAt: recalledAt),
             RecallTraceItem(target: loser, recalledAt: recalledAt.addingTimeInterval(1)),
-        ])
+        ], now: now)
 
         let report = try await kit.endOfDayTournament(handle, now: now)
         #expect(report.contests == 1)

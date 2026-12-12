@@ -24,6 +24,7 @@ impl EstateCoordinator {
                 reason: "fact extractor recipe_id must not be empty".into(),
             });
         }
+        self.estate_for(handle)?;
         let storage =
             self.storages
                 .get(handle)
@@ -65,9 +66,9 @@ impl EstateCoordinator {
             .is_some_and(|active| same_recipe(active, &desired))
         {
             record_template_bits(extractor.as_ref(), recipe_id, &registry)?;
-            self.fact_extractors.insert(handle.clone(), extractor);
+            self.fact_extractors.insert(*handle, extractor);
             self.fact_extractor_recipe_ids
-                .insert(handle.clone(), recipe_id.into());
+                .insert(*handle, recipe_id.into());
             return Ok(0);
         }
         let preference=self.feature_preference(handle,"fact-extraction").map_err(|reason| GeniusLocusKitError::UnderlyingEstateFailure {reason})?;
@@ -80,9 +81,9 @@ impl EstateCoordinator {
         // count is taken fresh, as after a batch.
         self.duty_batch_ran(handle, crate::brain::duty_queue::DutyKind::FactExtraction);
         record_template_bits(extractor.as_ref(), recipe_id, &registry)?;
-        self.fact_extractors.insert(handle.clone(), extractor);
+        self.fact_extractors.insert(*handle, extractor);
         self.fact_extractor_recipe_ids
-            .insert(handle.clone(), recipe_id.into());
+            .insert(*handle, recipe_id.into());
         Ok(cleared)
     }
 }

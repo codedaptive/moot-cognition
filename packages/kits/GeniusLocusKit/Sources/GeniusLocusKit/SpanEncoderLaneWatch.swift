@@ -17,8 +17,8 @@ import CorpusKit
 /// never loaded again; otherwise it goes to `base`. `computePlacement` always
 /// goes to `base`. `handle` and `openGeneration` name the open whose lane
 /// the watch was made for; the watch itself never reads them.
-struct SpanEncoderLaneWatch: SpanEncoder {
-    let base: any SpanEncoder
+package struct SpanEncoderLaneWatch: SpanEncoder {
+    package let base: any SpanEncoder
     let deadCause: @Sendable () async -> String?
     let onFatal: @Sendable (EncoderError) async -> Void
     /// The estate whose lane this watch belongs to; nil when the watch was
@@ -40,21 +40,21 @@ struct SpanEncoderLaneWatch: SpanEncoder {
         self.openGeneration = openGeneration
     }
 
-    var spec: EncoderModelSpec { base.spec }
+    package var spec: EncoderModelSpec { base.spec }
 
-    func encodeQuery(_ text: String) async throws -> [Float] {
+    package func encodeQuery(_ text: String) async throws -> [Float] {
         try await watched { try await base.encodeQuery(text) }
     }
 
-    func encodeSpans(_ spans: [String]) async throws -> [[Float]] {
+    package func encodeSpans(_ spans: [String]) async throws -> [[Float]] {
         try await watched { try await base.encodeSpans(spans) }
     }
 
-    func computePlacement() async -> ComputePlacement? {
+    package func computePlacement() async -> ComputePlacement? {
         await base.computePlacement()
     }
 
-    func reattemptEngine() async {
+    package func reattemptEngine() async {
         guard await deadCause() == nil else { return }
         await base.reattemptEngine()
     }

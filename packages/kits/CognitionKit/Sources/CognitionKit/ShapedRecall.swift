@@ -22,13 +22,13 @@
 // concerns independent.
 //
 // Determinism: a preset resolves to a pure value. The recipe never reads the
-// clock. `Input.now` is caller-supplied and reaches only the session_hybrid
-// path, where NeuronKit `hybridRecall(now:)` stamps its recall telemetry with
-// it. The preset path (`kit.recall`), the explicit-signal path
-// (`kit.querySignal`) and `runAssisted` (its `querySignal` reads and its
-// balanced preset recall, which lands on `kit.recall`) cannot consume it: the Swift GLK
-// verbs take no caller clock, and `recall` reads the clock at its own verb
-// boundary (SPEC § 10.1 K-5). No ranking step reads it.
+// clock. `Input.now` is caller-supplied. On the preset path it is the instant
+// the GLK recall runs at (`recall(_:_:now:)`); on the session_hybrid path
+// NeuronKit `hybridRecall(now:)` stamps its recall telemetry with it.
+// `runAssisted`'s balanced preset recall is the preset path, so it recalls at
+// `now` too. The explicit-signal path (`kit.querySignal`) and `runAssisted`'s
+// `querySignal` reads cannot consume it: the Swift GLK `querySignal` takes no
+// caller clock. No ranking step reads it.
 //
 // Type resolution: `Drawer` and `RecallFrame` are declared in more than one kit
 // in this dependency graph. This file imports GeniusLocusKit, which re-exports

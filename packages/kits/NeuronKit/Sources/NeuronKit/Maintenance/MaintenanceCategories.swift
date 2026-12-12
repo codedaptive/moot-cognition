@@ -13,7 +13,8 @@ import GeniusLocusKit
 /// the forbidden-combination scan (invariant I-3), the QID-pending retry and
 /// the diary entry run on every cycle regardless.
 /// An unselected category is handed an empty input to the decision core,
-/// so its seam is not read and it emits nothing.
+/// so it emits nothing. The tombstone and byReference seams are read only
+/// when selected; both active-drawer reads run on every cycle.
 public struct MaintenanceCategories: OptionSet, Sendable {
     public let rawValue: Int
     /// Creates a category set from its raw bits.

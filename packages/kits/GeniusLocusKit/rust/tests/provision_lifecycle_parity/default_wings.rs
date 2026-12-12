@@ -11,7 +11,7 @@ use super::support::{resolve_names, wing_of, room_of, NOW, make_stores, glk_para
 // ─────────────────────────────────────────────────────────────────
 // –wing organization — Default wing seeding at provision
 //
-// Parity targets for Swift EstateProvisionLifecycleTests.swift. Seven
+// Parity targets for Swift DefaultWingSeedingTests (DefaultWingSeedingTests.swift). Seven
 // default wings are seeded at provision for every estate kind.
 // ─────────────────────────────────────────────────────────────────
 
@@ -132,7 +132,7 @@ fn default_wing_name_is_agentic_memory() {
     );
     let estate = coord.estate_for(&handle).expect("estate must be open");
     let drawer = estate.capture(frame, NOW).expect("capture must succeed");
-    let names = resolve_names(&coord, &handle, &[drawer.clone()]);
+    let names = resolve_names(&coord, &handle, std::slice::from_ref(&drawer));
     let wing = wing_of(&names, &drawer);
     assert_eq!(
         wing, DEFAULT_WING_NAME,
@@ -192,7 +192,7 @@ fn all_estate_kinds_seed_default_wings() {
         let mut coord = EstateCoordinator::new();
         let params = EstateProvisionParams {
             estate_name: name.to_string(),
-            kind: kind.clone(),
+            kind: *kind,
             zoom_window_low: 0,
             zoom_window_high: 10,
             framework_profile: "TestProfile".to_string(),
@@ -209,7 +209,7 @@ fn all_estate_kinds_seed_default_wings() {
                 params,
                 vec![EmbeddingModelConfig::Deterministic],
             )
-            .expect(&format!("provision({:?}) must succeed", kind));
+            .unwrap_or_else(|_| panic!("provision({:?}) must succeed", kind));
 
         let estate = coord.estate_for(&handle).expect("estate must be open");
         let all_drawers = estate.all_drawers_bounded(None).expect("all_drawers must succeed");

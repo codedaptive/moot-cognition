@@ -87,7 +87,10 @@ public enum TemporalRecall {
     ///
     /// - Parameters mirror PreciseRecall where shared; `from`/`to` are the
     ///   explicit window override (either or both; explicit wins over parse),
-    ///   `mode` is loose (boost) or tight (filter).
+    ///   `mode` is loose (boost) or tight (filter). `now` is the caller's
+    ///   instant: every GLK recall the recipe makes runs at it; GLK uses it
+    ///   for the lanes, the fetch window and the trace stamps. The query-date
+    ///   window never reads it.
     public static func run(
         kit: GeniusLocusKit,
         handle: EstateHandle,
@@ -98,9 +101,10 @@ public enum TemporalRecall {
         mode: TemporalWindowMode = .loose,
         from: String? = nil,
         to: String? = nil,
-        grab: TemporalGrab = .pool
+        grab: TemporalGrab = .pool,
+        now: Date
     ) async throws -> TemporalRecallOutcome {
         try await run(reads: kit, handle: handle, query: query, filter: filter, limit: limit,
-                      pool: pool, mode: mode, from: from, to: to, grab: grab)
+                      pool: pool, mode: mode, from: from, to: to, grab: grab, now: now)
     }
 }

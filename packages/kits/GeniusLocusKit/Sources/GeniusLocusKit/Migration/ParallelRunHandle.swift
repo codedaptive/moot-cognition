@@ -6,9 +6,7 @@
 // prevent further writes.
 
 import Foundation
-import MootProductIdentity
 import LocusKit
-import OSLog
 
 /// Controls a dual-estate parallel capture run.
 ///
@@ -25,12 +23,6 @@ import OSLog
 /// block deallocation. The handle is not stored in the kit's registry, so the
 /// caller owns both, and the handle does not outlive the kit in normal use.
 public actor ParallelRunHandle {
-
-    /// Logger for migration routing decisions.
-    private static let logger = Logger(
-        subsystem: MootProductIdentity.Logging.subsystem,
-        category: "GeniusLocusKit"
-    )
 
     /// The source estate (the old estate being migrated away from).
     /// Kept open during the parallel run so `.readFromSource` and
@@ -126,6 +118,6 @@ public actor ParallelRunHandle {
     /// the wrong estate.
     public func stop() {
         stopped = true
-        Self.logger.debug("ParallelRunHandle stopped — source=\(self.source.estateUUID, privacy: .public) target=\(self.target.estateUUID, privacy: .public)")
+        GLKLog.kit.debug("ParallelRunHandle stopped — source=\(self.source.estateUUID, privacy: .public) target=\(self.target.estateUUID, privacy: .public)")
     }
 }

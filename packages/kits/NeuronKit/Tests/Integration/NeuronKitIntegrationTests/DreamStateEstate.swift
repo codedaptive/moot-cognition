@@ -18,8 +18,9 @@ struct DreamStateEstate {
         let kit = GeniusLocusKit()
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
         let owner = OwnerCredentials(ownerIdentifier: "dream-state-rit")
-        let locus = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore())
+        let locus = try await LocusKit.Estate.create(storage: storage, owner: owner, now: dreamStateNow)
+        let handle = try await kit.open(storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore(),
+            now: dreamStateNow)
         return Self(kit: kit, handle: handle, locus: locus)
     }
 
@@ -36,7 +37,7 @@ struct DreamStateEstate {
         try await locus.insertRecallTraces(ids.enumerated().map { index, id in
             RecallTraceItem(id: "dream-state-trace-\(index)", target: id,
                             recalledAt: dreamStateNow, operationalBitmap: RecallTraceItem.flagUsed)
-        })
+        }, now: dreamStateNow)
         let traces = try await kit.recentRecallTraces(in: handle, since: dreamStateNow, now: dreamStateNow)
         #expect(Set(traces.filter(\.used).map(\.target)) == Set(ids))
         return ids

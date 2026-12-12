@@ -50,7 +50,8 @@ private struct IDQualifier: FactQualifier {
 /// Envelope identifiers are ASCII when they are written. Every receiver refuses a non-ASCII value at an envelope
 /// identifier position, so `DerivationResult` refuses one when it is built,
 /// and the device id and package id settings are refused when they are set.
-/// Rust twins: `p15_lattice_worker_control_tests::non_ascii_*` and
+/// Rust twins: `p15_lattice_worker_control_tests::non_ascii_*` and, in the
+/// integration program (`--test integration`),
 /// `fact_extraction_duty_tests::ascii_refusals::non_ascii_extractor_package_id_is_refused_at_activation`.
 @Suite("Derivation identifiers are ASCII at write time", .serialized)
 struct DerivationWriteTimeASCIITests {
@@ -85,9 +86,9 @@ struct DerivationWriteTimeASCIITests {
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
         let owner = OwnerCredentials(ownerIdentifier: "2s21g-ascii-owner")
         let newDatabase = try await newEstateDatabase(storage)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
         let kit = GeniusLocusKit()
-        let handle = try await kit.open(storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore())
+        let handle = try await kit.open(storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore(), now: fixedReferenceTime)
         _ = try await GLKMigrationCatalog.createCurrentLayout(kit: kit, handle: handle, newDatabase: newDatabase, now: Date(timeIntervalSince1970: 1_700_000_000))
         try await kit.permitFactExtractionForTesting(for: handle, now: Date(timeIntervalSince1970: 1_700_000_000))
         return (kit, handle)
@@ -132,7 +133,7 @@ struct DerivationWriteTimeASCIITests {
     /// recipe id and its policy's profile id, and the lattice scorer's recipe
     /// and profile ids, are their envelopes' `providerRecipeID` and
     /// `qualityProfileID`. Each is refused at activation when it is not ASCII,
-    /// naming the setting. Rust twins:
+    /// naming the setting. Rust twins (the first in the integration program):
     /// `fact_extraction_duty_tests::ascii_refusals::non_ascii_recipe_and_profile_ids_are_refused_at_activation`,
     /// `p15_lattice_worker_control_tests::non_ascii_lattice_ids_are_refused_at_activation`.
     @Test("a non-ASCII recipe id or profile id is refused at each activation")

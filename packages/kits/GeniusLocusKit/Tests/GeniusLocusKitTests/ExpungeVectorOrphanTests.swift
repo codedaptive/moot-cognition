@@ -61,7 +61,7 @@ struct ExpungeVectorOrphanTests {
         let handle = try await kit.provision(
             newDatabase: try await newEstateDatabase(storage),
             storage: storage, owner: owner, params: params,
-            embeddingModels: [.deterministic])
+            embeddingModels: [.deterministic], now: fixedReferenceTime)
         return (kit, handle)
     }
 
@@ -82,7 +82,7 @@ struct ExpungeVectorOrphanTests {
         )
         let handle = try await kit.provision(
             newDatabase: try await newEstateDatabase(storage),
-            storage: storage, owner: owner, params: params)
+            storage: storage, owner: owner, params: params, now: fixedReferenceTime)
         return (kit, handle)
     }
 
@@ -131,18 +131,16 @@ struct ExpungeVectorOrphanTests {
         let content = "xenon krypton argon noble gas periodic table element"
         let drawer = try await kit.capture(handle, captureFrame(content: content), mode: .impatient, now: Self.writeInstant)
 
-        // Verify it is recalled BEFORE expunge (proves the vector is live).
-        let beforeResult = try await kit.recall(handle, hybridRequest(query: "noble gas argon"))
+        let beforeResult = try await kit.recall(handle, hybridRequest(query: "noble gas argon"), now: Self.writeInstant)
         let foundBefore = beforeResult.hits.contains { $0.drawer?.id == drawer.id }
         #expect(foundBefore, "drawer must be recalled via corpus lane before expunge")
 
         // Expunge.
         _ = try await kit.expunge(handle, ExpungeFrame(
             rowID: drawer.id, reason: "privacy delete test", confirmation: true
-        ))
+        ), now: Self.writeInstant)
 
-        // Verify it is NOT recalled AFTER expunge.
-        let afterResult = try await kit.recall(handle, hybridRequest(query: "noble gas argon"))
+        let afterResult = try await kit.recall(handle, hybridRequest(query: "noble gas argon"), now: Self.writeInstant)
         let foundAfter = afterResult.hits.contains { $0.drawer?.id == drawer.id }
         #expect(!foundAfter,
                 "expunged drawer must not appear in corpus recall; the vector lane must be purged")
@@ -172,7 +170,7 @@ struct ExpungeVectorOrphanTests {
             await kit.corpusKits[handle],
             "a .glk estate must have a registered Corpus")
 
-        let now = Date()
+        let now = Self.writeInstant
 
         // Confirm corpus RECALLS chunks for this content BEFORE expunge.
         let chunksBefore = try await corpus.recall(
@@ -184,7 +182,7 @@ struct ExpungeVectorOrphanTests {
         // Expunge via GLK (triggers cross-kit vector delete).
         _ = try await kit.expunge(handle, ExpungeFrame(
             rowID: drawer.id, reason: "corpus index verification", confirmation: true
-        ))
+        ), now: Self.writeInstant)
 
         // Confirm corpus NO LONGER recalls chunks for this drawer after expunge.
         let chunksAfter = try await corpus.recall(

@@ -29,7 +29,7 @@ extension P14DerivationSyncTests {
         // The receiver's apply stamped the drawer's clock; the producer's
         // re-grade must be later to win the row.
         try await advanceProducerClock(p)
-        try await p.a.mutate(p.ah, MutateFrame(rowID: p.source.id, kind: .correctSensitivity(.elevated)))
+        try await p.a.mutate(p.ah, MutateFrame(rowID: p.source.id, kind: .correctSensitivity(.elevated)), now: now)
         try await send(p, table: "drawers", values: try await rows(p.sa, "drawers").filter { $0["id"] == .text(p.source.id) })
         let source = try #require(try await p.b.estate(for: p.bh).getDrawers(ids: [p.source.id]).first)
         #expect(source.adjectiveSensitivity == .elevated, "the re-grade applied")
@@ -103,7 +103,7 @@ extension P14DerivationSyncTests {
     func receiverRegradeBeforeArrivalStillAccepts(storedLowercase: Bool) async throws {
         let p = try await pair()
         for table in ["nodes", "drawers"] { try await send(p, table: table) }
-        try await p.b.mutate(p.bh, MutateFrame(rowID: p.source.id, kind: .correctTrust(.derived)))
+        try await p.b.mutate(p.bh, MutateFrame(rowID: p.source.id, kind: .correctTrust(.derived)), now: now)
         for table in Self.artifactTables { try await send(p, table: table) }
         // The held trust agrees only through the source the artifact's facts name.
         if storedLowercase { try await storeSourceLowercase(p) }

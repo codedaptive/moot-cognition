@@ -20,7 +20,7 @@ private actor FakeReader: DreamingSubstrateReader {
 
 private actor FakeSink: DreamingProposalSink {
     func propose(_ frame: ProposeFrame, now: Date) async throws {}
-    func recordCycleDiary(_ entry: DiaryEntry) async throws {}
+    func recordCycleDiary(_ entry: DiaryEntry, now: Date) async throws {}
     @discardableResult
     func pruneRecallTraces(olderThan cutoff: Date) async throws -> Int { 0 }
 }

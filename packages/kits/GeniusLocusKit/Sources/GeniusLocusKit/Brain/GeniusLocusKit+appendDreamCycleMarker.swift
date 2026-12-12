@@ -2,7 +2,7 @@ import Foundation
 import LocusKit
 
 /// Dreaming daemon write surface — the estate-handle-scoped writes the
-/// dreaming daemon's sink seam performs (NEURONKIT_SPEC § 3.1 steps 6–7), and
+/// dreaming daemon's sink seam performs (NEURONKIT_SPEC § 4 I-1), and
 /// the R-284 dreamed-tunnel writes (`writeDreamedTunnels(in:_:limit:changedBy:now:)`).
 ///
 /// These methods follow the same handle-resolution pattern as
@@ -11,7 +11,7 @@ import LocusKit
 /// diary and marker methods and `writeDreamedTunnels(in:_:limit:changedBy:now:)`
 /// through GeniusLocusKit (B-1).
 ///
-/// The `addDiaryEntry(in:_:)` method builds a `DrawerStore` lazily from the
+/// The `addDiaryEntry(in:_:now:)` method builds a `DrawerStore` lazily from the
 /// estate's retained storage and caches it per handle. The Estate's own
 /// `DrawerStore` (internal to LocusKit) handles all nine-verb operations and
 /// audited dreamed-tunnel writes. The cached store is a separate facade on

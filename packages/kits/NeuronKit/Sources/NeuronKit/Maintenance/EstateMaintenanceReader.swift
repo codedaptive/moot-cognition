@@ -5,7 +5,7 @@ import GeniusLocusKit
 import LocusKit
 
 /// Production adapter that binds `MaintenanceSubstrateReader` to a live
-/// GeniusLocusKit estate (NEURONKIT_SPEC § 3.2).
+/// GeniusLocusKit estate (NEURONKIT_SPEC § 5 B-4a).
 ///
 /// `MaintenanceSubstrateReader` is the read seam the daemon uses during a
 /// cycle. This adapter satisfies it by delegating to GLK estate reads that
@@ -20,12 +20,13 @@ import LocusKit
 /// for this adapter — the same constraint that placed `EstateDreamingReader`
 /// here.
 ///
-/// ── Bounded scan strategy ────────────────────────────────────────────
-/// Active and tombstoned drawer reads delegate to
-/// `GeniusLocusKit.allDrawers(in:limit:)` with a cap of `maintenanceScanCap`
-/// (512) rows. The limit is applied at the storage tier so the I/O cost is
-/// O(cap), not O(estate). B-10a: all reads are internal (no trace_limit set,
-/// no recall-trace rows written).
+/// ── Scan strategy ────────────────────────────────────────────────────
+/// Every drawer read delegates to `GeniusLocusKit.allDrawers(in:limit:)`.
+/// `activeDrawers()` and `tombstonedDrawers()` pass `maintenanceScanCap`
+/// (512), applied at the storage tier, so their I/O is O(cap).
+/// `allActiveDrawers()` passes `nil` (the full corpus) because the I-3 scan
+/// must see every live Cluster-A drawer (NEURONKIT_SPEC § 5 B-4a). B-10a: all
+/// reads are internal (no trace_limit set, no recall-trace rows written).
 ///
 /// ── Reference drift (real reads) ─────────────────────────────────────
 /// `learnedReferences()` reads all non-tombstoned `LearnedReference`
@@ -39,20 +40,21 @@ import LocusKit
 ///   DriftSeverity.critical → 1.0
 ///
 /// The fraction is compared against `MaintenancePolicy.byReferenceDriftThreshold`
-/// (spec default 0.25) by the daemon's pure decision core. A `.none`-severity
+/// (default 0.25) by the daemon's pure decision core. A `.none`-severity
 /// reference produces drift 0.0, which is below the default threshold — correctly
 /// silent for freshly-learned references that have not yet drifted.
 public struct EstateMaintenanceReader: MaintenanceSubstrateReader {
 
-    /// Maximum number of drawers the maintenance reader fetches per scan.
-    /// Bounded to keep each cycle O(cap) rather than O(estate). 512 covers
-    /// typical small-to-medium estates fully; large estates get a representative
-    /// health sample. The storage layer applies the LIMIT before any in-process
-    /// filtering, so the I/O cost is O(cap).
+    /// Maximum number of drawers the bounded reads (`activeDrawers()`,
+    /// `tombstonedDrawers()`) fetch per scan, keeping those scans O(cap)
+    /// rather than O(estate). 512 covers typical small-to-medium estates
+    /// fully; large estates get a representative sample. The storage layer
+    /// applies the LIMIT before any in-process filtering.
     private static let maintenanceScanCap = 512
 
-    /// Every drawer in the estate, up to the given row count.
-    private let allDrawers: @Sendable (Int) async throws -> [Drawer]
+    /// Every drawer in the estate, tombstoned included, up to the given row
+    /// count; `nil` reads the full corpus.
+    private let allDrawers: @Sendable (Int?) async throws -> [Drawer]
     /// The estate's learned references.
     private let recallLearnedReferences: @Sendable () async throws -> [LearnedReference]
     /// Active `qid_pending` drawers, up to the given row count.
@@ -80,15 +82,16 @@ public struct EstateMaintenanceReader: MaintenanceSubstrateReader {
     /// mapping run with no estate.
     ///
     /// - Parameters:
-    ///   - allDrawers: every drawer, capped at the given row count; the
-    ///     drawer reads pass `maintenanceScanCap`.
+    ///   - allDrawers: every drawer, tombstoned included, capped at the given
+    ///     row count, or the full corpus for `nil`. The bounded reads pass
+    ///     `maintenanceScanCap`; `allActiveDrawers()` passes `nil`.
     ///   - recallLearnedReferences: the learned references the estate returns;
     ///     `learnedReferences()` drops any tombstoned ones.
     ///   - qidPendingDrawers: active `qid_pending` drawers, capped at the
     ///     given row count.
     ///   - currentAuditLog: the unified audit log snapshot.
     init(
-        allDrawers: @escaping @Sendable (Int) async throws -> [Drawer],
+        allDrawers: @escaping @Sendable (Int?) async throws -> [Drawer],
         recallLearnedReferences: @escaping @Sendable () async throws -> [LearnedReference],
         qidPendingDrawers: @escaping @Sendable (Int) async throws -> [Drawer],
         currentAuditLog: @escaping @Sendable () async throws -> UnifiedAuditLog
@@ -101,18 +104,29 @@ public struct EstateMaintenanceReader: MaintenanceSubstrateReader {
 
     // MARK: - MaintenanceSubstrateReader
 
-    /// Non-tombstoned drawers in Cluster A (currently believed) across the estate.
+    /// Non-tombstoned Cluster-A drawers among the first `maintenanceScanCap`
+    /// rows, for the decay scan and the Step 5.9 node-invariant check.
     ///
-    /// "Active" per the decay scan means not
-    /// tombstoned (`tombstonedAt == nil`) and in Cluster A
-    /// (`state.isClusterA`: active, pending, contested, or accepted).
-    /// Uses the bounded `GeniusLocusKit.allDrawers(in:limit:)`, which applies
-    /// the cap at the storage tier (O(cap) I/O). The cluster/tombstone filter
-    /// is applied here.
+    /// "Active" means not tombstoned (`tombstonedAt == nil`) and in Cluster A
+    /// (`state.isClusterA`: active, pending, contested, or accepted). The cap
+    /// is applied at the storage tier before this filter, so the result can
+    /// hold fewer than 512 rows.
     /// B-10a: internal read, no trace_limit set.
     public func activeDrawers() async throws -> [Drawer] {
-        try await allDrawers(Self.maintenanceScanCap)
-            .filter { $0.tombstonedAt == nil && $0.state.isClusterA }
+        try await allDrawers(Self.maintenanceScanCap).filter(Self.isActive)
+    }
+
+    /// Every non-tombstoned Cluster-A drawer in the estate, unbounded, for the
+    /// I-3 forbidden-combination scan (NEURONKIT_SPEC § 5 B-4a). Reads the full
+    /// corpus, tombstoned rows included, and filters as `activeDrawers()` does.
+    /// B-10a: internal read, no trace_limit set.
+    public func allActiveDrawers() async throws -> [Drawer] {
+        try await allDrawers(nil).filter(Self.isActive)
+    }
+
+    /// Not tombstoned and in Cluster A.
+    private static func isActive(_ drawer: Drawer) -> Bool {
+        drawer.tombstonedAt == nil && drawer.state.isClusterA
     }
 
     /// Tombstoned drawers (`tombstonedAt != nil`) across the estate.
@@ -171,7 +185,7 @@ public struct EstateMaintenanceReader: MaintenanceSubstrateReader {
     /// `auditLog(for:)` — a single bounded SQL query against
     /// `_storagekit_audit`. `AuditChainVerifier.verify`
     /// consumes the returned snapshot in the daemon's audit-integrity monitor
-    /// (§ 3.5); the snapshot's `rejectedEntryCount` feeds the same monitor's
+    /// (§ 9 C-4); the snapshot's `rejectedEntryCount` feeds the same monitor's
     /// ingress-rejection alert.
     public func currentAuditLog() async throws -> UnifiedAuditLog {
         try await readAuditLog()

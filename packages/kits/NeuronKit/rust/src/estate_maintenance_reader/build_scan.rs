@@ -14,9 +14,9 @@ use super::drift_fraction_for_severity::drift_fraction_for_severity;
 use super::node_invariant_rows::node_invariant_rows;
 use super::is_forbidden_combination::is_forbidden_combination;
 
-/// Build a `MaintenanceScan` by performing bounded reads against the estate
-/// coordinator and a deterministic `now` (epoch-seconds). `scan_cap` bounds
-/// the drawer health scan.
+/// Build a `MaintenanceScan` from reads against the estate coordinator and a
+/// deterministic `now` (epoch-seconds). `scan_cap` bounds the drawer health
+/// scan; the I-3 scan and the QID retry batch read every drawer.
 ///
 /// Returns `Err(VerbDispatchError)` when a coordinator read fails (a stale
 /// handle fails the first one); `MaintenanceSubstrateReader::scan` returns it
@@ -32,14 +32,13 @@ pub(super) fn build_scan(
     // layer (O(cap) I/O). The result is ordered by `(event_time, content,
     // id)` ascending per the store contract, making the bounded scan
     // deterministic: same estate state + same now → same rows in the same
-    // order.
+    // order. It feeds aged_active, aged_tombstoned and node_invariant_rows.
     //
     // B-10a: internal read — trace_limit is NOT set; no recall-trace rows
     // are written. The coordinator's plain `all_drawers_bounded` path
     // enforces this by design.
     let drawers = coordinator.all_drawers_bounded(handle, Some(scan_cap))?;
 
-    let mut forbidden_drawer_ids: Vec<String> = Vec::new();
     let mut aged_active: Vec<AgedRow> = Vec::new();
     let mut aged_tombstoned: Vec<AgedRow> = Vec::new();
 
@@ -58,12 +57,6 @@ pub(super) fn build_scan(
                 // Non-Cluster-A live rows (Superseded, Decayed, etc.) are not
                 // part of the active-drawer health scan.
                 continue;
-            }
-
-            // Every Cluster-A row, accepted included, is checked for
-            // invariant I-3 (secret AND public).
-            if is_forbidden_combination(drawer) {
-                forbidden_drawer_ids.push(drawer.id.clone());
             }
 
             // Accepted drawers are left out of the age-based decay scan. An
@@ -119,51 +112,53 @@ pub(super) fn build_scan(
         Some(audit_verdict_from_report(&report, rejected_entry_count))
     };
 
-    // ── QID-pending enrichment retry batch ───────────────────────────
-    // Filter every drawer in the estate for active (non-tombstoned, Cluster-A)
-    // drawers whose enrichment-status field (provenance bits 36-41) equals
-    // QidPending (value 1, cookbook §2.5). A fixed window would never reach
-    // a pending drawer past it while that many earlier rows exist.
+    // ── Full drawer read: I-3 scan and QID-pending retry batch ───────
+    // Both are taken from one full read of every drawer in the estate,
+    // never from the bounded `drawers`: a bounded read shorter than the cap
+    // does not prove it holds the whole estate, because corrupt rows are
+    // dropped after the storage LIMIT. `all_drawers` returns the same
+    // (eventTime, content, id) order and skips corrupt rows. The read is
+    // O(estate) per cycle.
     //
-    // The batch is always taken from a full read, never from the bounded
-    // `drawers`: a bounded read shorter than the cap does not prove it holds
-    // the whole estate, because corrupt rows are dropped after the storage
-    // LIMIT. `all_drawers` returns the same (eventTime, content, id) order
-    // and skips corrupt rows, so the batch is the first QID_RETRY_SCAN_CAP
-    // pending drawers in that order. The read is O(estate) per cycle. The
-    // bounded `drawers` still feeds every other scan field.
+    // Both filter to live (non-tombstoned) Cluster-A rows, accepted
+    // included: I-3 binds every live row (SPEC B-4a), and the Q-ID retry
+    // enriches a row without changing its state, so the decay scan's
+    // accepted exclusion applies to neither.
     //
-    // Capped at QID_RETRY_SCAN_CAP rows (defined in `maintenance_cycle`) — the
-    // daemon applies the same cap when iterating, but
-    // applying it here keeps the result size predictable.
+    // B-10a: internal read — no trace_limit, no recall-trace rows written.
+    let full_read: Vec<Drawer> = coordinator.all_drawers(handle)?;
+    let live_cluster_a: Vec<&Drawer> = full_read
+        .iter()
+        .filter(|drawer| {
+            drawer.tombstoned_at.is_none()
+                && DrawerState::from_raw(drawer.adjective_bitmap & 0x3F).is_cluster_a()
+        })
+        .collect();
+
+    // Invariant I-3 (secret AND public), in the full read's order.
+    let forbidden_drawer_ids: Vec<String> = live_cluster_a
+        .iter()
+        .filter(|drawer| is_forbidden_combination(drawer))
+        .map(|drawer| drawer.id.clone())
+        .collect();
+
+    // The QID retry batch: rows whose enrichment-status field (provenance
+    // bits 36-41, 6-bit field, shift 36) equals QidPending (value 1,
+    // cookbook §2.5). A fixed window would never reach a pending drawer past
+    // it while that many earlier rows exist, so the batch is the first
+    // QID_RETRY_SCAN_CAP pending drawers of the full read. The daemon applies
+    // the same cap when iterating; applying it here keeps the result size
+    // predictable.
     //
     // Each row carries its id (the stable row identifier), content (the
     // input to `infer_lattice_anchor` on retry), and current provenance
     // (the full bitmap, so the daemon can construct the new value by
     // masking and OR-ing without re-reading).
-    //
-    // B-10a: internal read — no trace_limit, no recall-trace rows written.
-    let qid_source: Vec<Drawer> = coordinator.all_drawers(handle)?;
     let qid_pending_drawers: Vec<crate::maintenance_cycle::QidPendingRow> = {
         const QID_PENDING_VALUE: i64 = 1; // EnrichmentStatus::QidPending raw value
-        qid_source
+        live_cluster_a
             .iter()
-            .filter(|drawer| {
-                // Live (non-tombstoned) Cluster-A only, accepted included: the
-                // Q-ID retry enriches a row, it does not change its state, so
-                // the decay scan's accepted exclusion does not apply here.
-                if drawer.tombstoned_at.is_some() {
-                    return false;
-                }
-                let state = DrawerState::from_raw(drawer.adjective_bitmap & 0x3F);
-                if !state.is_cluster_a() {
-                    return false;
-                }
-                // Enrichment-status field: provenance bits 36-41 (6-bit field,
-                // shift 36). Test for value 1 (QidPending).
-                let status_bits = (drawer.provenance >> 36) & 0x3F;
-                status_bits == QID_PENDING_VALUE
-            })
+            .filter(|drawer| (drawer.provenance >> 36) & 0x3F == QID_PENDING_VALUE)
             .take(crate::maintenance_cycle::QID_RETRY_SCAN_CAP)
             .map(|drawer| crate::maintenance_cycle::QidPendingRow {
                 id: drawer.id.clone(),

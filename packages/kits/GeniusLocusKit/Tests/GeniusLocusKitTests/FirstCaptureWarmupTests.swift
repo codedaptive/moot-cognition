@@ -77,11 +77,11 @@ struct FirstCaptureWarmupTests {
         let owner = OwnerCredentials(ownerIdentifier: "first-capture-warmup-tests")
         let storage = InMemoryStorage(
             configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
 
         let clock = ContinuousClock()
         let openStart = clock.now
-        let handle = try await kit.open(storage: storage, owner: owner)
+        let handle = try await kit.open(storage: storage, owner: owner, now: fixedReferenceTime)
         let openTime = seconds(clock.now - openStart)
 
         // open is the only caller of the gate in the kit. An #expect, not a

@@ -80,11 +80,11 @@ fn glk_expunge_refuses_a_drawer_that_was_ever_accepted() {
     for exit in ["contest", "supersede", "withdraw"] {
         let (coord, h) = open_one();
         let stored = coord.capture(&h, cap_frame(&format!("ever accepted {exit}")), NOW).expect("capture");
-        coord.mutate(&h, &stored.id, MutationKind::CorrectTrust(Trust::Canonical), None).expect("trust");
-        coord.mutate(&h, &stored.id, MutationKind::Accept, None).expect("accept");
+        coord.mutate_at(&h, &stored.id, MutationKind::CorrectTrust(Trust::Canonical), None, NOW).expect("trust");
+        coord.mutate_at(&h, &stored.id, MutationKind::Accept, None, NOW).expect("accept");
         match exit {
-            "contest" => coord.mutate(&h, &stored.id, MutationKind::Contest, None).expect("contest"),
-            "supersede" => coord.mutate(&h, &stored.id, MutationKind::Supersede, None).expect("supersede"),
+            "contest" => coord.mutate_at(&h, &stored.id, MutationKind::Contest, None, NOW).expect("contest"),
+            "supersede" => coord.mutate_at(&h, &stored.id, MutationKind::Supersede, None, NOW).expect("supersede"),
             _ => coord.withdraw(&h, &stored.id, Some("test"), NOW + 1).expect("withdraw"),
         }
         match coord.expunge(&h, &stored.id, "agent", true, NOW + 2,
@@ -102,7 +102,7 @@ fn glk_expunge_refuses_a_drawer_that_was_ever_accepted() {
 #[test]
 fn co4_empty_reanchor_is_refused() {
     let (coord, h) = open_one();
-    let err = coord.reanchor(&h, "row-1", None, None, None).unwrap_err();
+    let err = coord.reanchor_at(&h, "row-1", None, None, None, NOW).unwrap_err();
     assert_eq!(
         err,
         VerbDispatchError::Verb(VerbError::EmptyReanchor {
@@ -120,7 +120,7 @@ fn co5_mutate_confirm_transitions_confirmation() {
     let (coord, h) = open_one();
     let stored = coord.capture(&h, cap_frame("delta"), NOW).expect("capture");
     coord
-        .mutate(&h, &stored.id, MutationKind::Confirm, None)
+        .mutate_at(&h, &stored.id, MutationKind::Confirm, None, NOW)
         .expect("mutate confirm");
     // The row now satisfies the user-confirmed ceiling.
     let rows = coord.recall(&h, confirmed(), NOW).expect("recall");
@@ -143,4 +143,56 @@ fn co6_verb_on_closed_handle_is_estate_not_open() {
             estate_uuid: h.estate_uuid
         }
     );
+}
+
+// One instant per source verb: LocusKit's audit event carries the verb's
+// instant to the millisecond, and every wing-lexicon dirty mark the
+// derived-source fold writes carries it at the store's second resolution.
+// The instant has a non-zero millisecond part so a stamp from any other clock
+// read differs. Mutate folds the drawer's one wing; reanchor folds the wing it
+// leaves and the wing it enters; withdraw folds the drawer's one wing, the wing it stays in.
+#[test]
+fn source_verbs_fold_at_the_instant_locus_kit_stamps() {
+    use corpus_kit::corpus_provider_counts_store::CorpusProviderCountsStore;
+    use corpus_kit_providers::wing_lexicon_store::WingLexiconStore;
+    use persistence_kit::inmemory::InMemoryStorage;
+    use persistence_kit::{BackendConfiguration, EstateConfiguration, TypedValue};
+    const AT: i64 = 1_790_000_200_500;
+    type Verb = fn(&EstateCoordinator, &EstateHandle, &str);
+    let rows: [(&str, Verb, usize); 3] = [
+        ("mutate", |c, h, id| c.mutate_at(h, id, MutationKind::Confirm, None, AT).unwrap(), 1),
+        ("reanchor", |c, h, id| c.reanchor_at(h, id, Some("notes"), Some("Second"), None, AT).unwrap(), 2),
+        ("withdraw", |c, h, id| c.withdraw(h, id, Some("obsolete"), AT).unwrap(), 1),
+    ];
+    for (name, verb, wings) in rows {
+        let captured_at = 1_790_000_100_000;
+        let mut coord = EstateCoordinator::new();
+        let shared = Arc::new(InMemoryStorage::new(EstateConfiguration::new(
+            uuid::Uuid::new_v4(), BackendConfiguration::InMemory)));
+        let estate: Arc<dyn DrawerStore> =
+            Arc::new(InMemoryDrawerStore::with_storage(shared.clone(), captured_at, None).unwrap());
+        let h = coord.open(estate.clone(), OwnerCredentials::new("verb-instant-test"), 0, 100).unwrap();
+        let backing: Arc<dyn Storage> = shared;
+        let corpus = crate::test_support::attached_corpus(&coord, &h, backing.clone(),
+            vec![corpus_kit::EmbeddingModelConfig::Deterministic]);
+        backing.migrate(&WingLexiconStore::payload_schema_declaration()).unwrap();
+        coord.register_corpus(&h, corpus).unwrap();
+        // Without the transaction observer the fold itself marks the wing lexicon dirty.
+        estate.set_source_mutation_observer(None);
+        let mut frame = CaptureFrame::new("alpha beta gamma", CaptureChannel::Typed, "notes",
+            LatticeAnchor::udc("100"), "verb-instant-test", "deterministic");
+        frame.wing = Some("First".into());
+        let id = coord.estate_for(&h).unwrap().capture(frame, captured_at).unwrap().id;
+        verb(&coord, &h, &id);
+        let stamped = coord.estate_for(&h).unwrap().audit_trail(&id).unwrap().last().unwrap().hlc.physical_time;
+        assert_eq!(stamped, 1_790_000_200_500, "{name}: LocusKit's stamp");
+        let counts = CorpusProviderCountsStore::new(backing.clone());
+        let folded: Vec<i64> = backing.row_store().query("corpus_provider_counts", None, &[], None, None).unwrap()
+            .iter()
+            .filter_map(|row| match row.get("model_id") { Some(TypedValue::Text(m)) => Some(m.clone()), _ => None })
+            .filter_map(|model| counts.load(&model, "wing-lexicon-current-v1").unwrap())
+            .map(|row| row.updated_at_millis)
+            .collect();
+        assert_eq!(folded, vec![1_790_000_200_000; wings], "{name}: one dirty mark per wing, each at the verb's second");
+    }
 }

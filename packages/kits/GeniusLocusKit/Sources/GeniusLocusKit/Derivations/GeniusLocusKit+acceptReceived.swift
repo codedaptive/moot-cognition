@@ -21,7 +21,7 @@ public extension GeniusLocusKit {
         try receiverAcceptanceFault?(resultID)
         #endif
         try requireMounted(handle, verb: "acceptTransferredDerivation")
-        guard let storage = storages[handle] else { throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID) }
+        let storage = try openStorage(handle)
         let derivations = DerivationStore(storage: storage)
         let result: DerivationResult
         do {
@@ -114,7 +114,7 @@ public extension GeniusLocusKit {
             workKeyDigest: workKeyDigest, sourceRevisionDigest: try result.workKey.sourceRevision.digest(),
             expectedContentKind: contentKind, canonicalValues: canonicalValues)
         let disposition = ReceiverDispositionBox()
-        let store = try await ensureKGStore(for: handle)
+        let store = try await ensureKGStore(for: handle, now: now)
         do {
             let refreshed = try await store.refreshTransferredFacts(sourceID: sourceID, facts: received.facts,
                 // This device's time stamps the HLC of a refresh's audit event; a

@@ -23,7 +23,7 @@ fn sqlite_template_library_swap_keeps_another_workers_lease() {
     use std::sync::atomic::{AtomicUsize, Ordering};
     let root=ScratchDir::new("relibrary-lease");
     let (mut a,ah,_astore,_storage)=peer(&root.join("producer.sqlite"));
-    let id=a.capture(&ah,CaptureFrame::new(&format!("Jane is an engineer at Acme.{}"," Trailing filler content.".repeat(40)),
+    let id=a.capture(&ah,CaptureFrame::new(format!("Jane is an engineer at Acme.{}"," Trailing filler content.".repeat(40)),
         CaptureChannel::Typed,"facts",LatticeAnchor::udc("000"),"test","test-v1"),NOW).unwrap().id;
     let (first_calls,second_calls)=(std::sync::Arc::new(AtomicUsize::new(0)),std::sync::Arc::new(AtomicUsize::new(0)));
     a.activate_fact_extractor(relibrary_extractor("lib-a",first_calls.clone()),"relibrary",&ah).unwrap();

@@ -25,7 +25,7 @@ pub struct DreamingStateSaveGate {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::dreaming_cycle::{DreamingDaemon, DreamingPolicy};
+    use crate::dreaming_cycle::{DreamingDaemon, DreamingPolicy, DreamingPolicyLoadError};
 
     #[derive(Default)]
     struct RecordingStore {
@@ -35,8 +35,8 @@ mod tests {
     }
 
     impl DreamingPolicyStore for RecordingStore {
-        fn load_policy(&self) -> Option<DreamingPolicy> {
-            None
+        fn try_load_policy(&self) -> Result<Option<DreamingPolicy>, DreamingPolicyLoadError> {
+            Ok(None)
         }
         fn save_policy(&mut self, _policy: DreamingPolicy) {}
         fn load_daemon_state(&self) -> Option<DreamingDaemonState> {

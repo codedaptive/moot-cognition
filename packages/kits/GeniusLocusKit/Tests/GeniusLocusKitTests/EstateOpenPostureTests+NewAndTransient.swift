@@ -71,7 +71,7 @@ extension EstateOpenPostureTests {
 
         _ = try await drawerCount(of: EstateConfiguration(
             estateID: UUID(), backend: .sqlite(url: record.databaseURL, busyTimeout: 5.0),
-            encryptionConfig: first.encryption))
+            encryptionConfig: first.encryption), now: fixedReferenceTime)
         #expect(EstateOpenPosture.fileState(at: record.databaseURL) == .ciphertext,
             "a newly created encrypted estate must not carry the plaintext SQLite header")
 
@@ -79,7 +79,7 @@ extension EstateOpenPostureTests {
         #expect(second.posture == .existingEncrypted, "the second open must recognise the file as encrypted")
         let reopened = try await drawerCount(of: EstateConfiguration(
             estateID: UUID(), backend: .sqlite(url: record.databaseURL, busyTimeout: 5.0),
-            encryptionConfig: second.encryption))
+            encryptionConfig: second.encryption), now: fixedReferenceTime)
         #expect(reopened == 0, "the encrypted estate must reopen with the resolved key")
     }
 

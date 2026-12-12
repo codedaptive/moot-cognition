@@ -63,7 +63,7 @@ import GeniusLocusKitTestSupport
 
     @Test func deferredFactsStopAfterFatalBatch() async throws {
         let (kit, handle, estate, storage) = try await countingKit(owner: "fatal-deferred")
-        await kit.beginDeferredFactVectors(handle)
+        try await kit.beginDeferredFactVectors(handle)
         for i in 0..<3 { try await addKGFact(kit, handle, subject: "subject \(i)", now: now) }
         let encoder = ScriptedSpanEncoder(failure: .modelDead("broken"))
         await kit.registerSpanEncoder(encoder, for: handle)

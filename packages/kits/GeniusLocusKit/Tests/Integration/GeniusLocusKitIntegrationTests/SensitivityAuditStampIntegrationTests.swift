@@ -20,9 +20,9 @@ struct SensitivityAuditStampIntegrationTests {
         let source = storage()
         let durable = storage()
         let owner = OwnerCredentials(ownerIdentifier: "audit-stamp-read")
-        _ = try await LocusKit.Estate.create(storage: source, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: source, owner: owner, now: now)
         let kit = GeniusLocusKit()
-        let handle = try await kit.open(storage: source, owner: owner)
+        let handle = try await kit.open(storage: source, owner: owner, now: now)
         let drawerID = UUID()
         for _ in 0..<2 {
             try await kit.recordSensitivityReadUnderGrant(handle, tier: .secret, drawerID: drawerID.uuidString, now: now)
@@ -44,9 +44,9 @@ struct SensitivityAuditStampIntegrationTests {
     func storeWriteAndSensitivityReadShareEstateClock() async throws {
         let source = storage()
         let owner = OwnerCredentials(ownerIdentifier: "audit-stamp-store")
-        _ = try await LocusKit.Estate.create(storage: source, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: source, owner: owner, now: now)
         let kit = GeniusLocusKit()
-        let handle = try await kit.open(storage: source, owner: owner)
+        let handle = try await kit.open(storage: source, owner: owner, now: now)
         let estate = try #require(await kit.registry[handle])
         let drawer = try await estate.capture(CaptureFrame(
             content: "store write", channel: .typed, room: "audit-room",

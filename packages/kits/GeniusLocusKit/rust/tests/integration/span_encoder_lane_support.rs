@@ -143,7 +143,7 @@ pub fn capture_drawer(coord: &EstateCoordinator, handle: &EstateHandle) -> Strin
 /// The detail of the drain lane `name`.
 pub fn lane_detail(coord: &EstateCoordinator, handle: &EstateHandle, name: &str) -> Option<String> {
     coord
-        .drain_statuses(handle)
+        .drain_statuses_at(handle, NOW)
         .expect("drain_statuses")
         .into_iter()
         .find(|status| status.name == name)

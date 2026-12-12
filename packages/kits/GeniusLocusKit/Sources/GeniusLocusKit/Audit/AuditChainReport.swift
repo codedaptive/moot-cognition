@@ -2,7 +2,7 @@
 //
 // Result of a unified-audit-log integrity check.
 //
-// Shape is fixed by NEURONKIT_SPEC §3.5 and invariant C-12: the
+// Shape is fixed by NEURONKIT_SPEC § 9 C-4 and invariant C-12: the
 // audit-chain monitor — callable as the `verifyAuditChain` reasoning
 // function — returns exactly these five fields. The type lives in
 // GeniusLocusKit because `AuditChainVerifier`, which produces it,
@@ -17,7 +17,7 @@
 import Foundation
 import SubstrateTypes
 
-/// Integrity report for a unified audit log. Per NEURONKIT_SPEC §3.5.
+/// Integrity report for a unified audit log. Per NEURONKIT_SPEC § 9 C-4.
 public struct AuditChainReport: Sendable, Equatable {
 
     /// True when every entry's stored id matches its recomputed content

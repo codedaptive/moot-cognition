@@ -1,9 +1,8 @@
 // DreamingTriggerMode.swift
 //
-// The dreaming daemon's trigger-mode seam (NEURONKIT_SPEC § 3.1 +
-// § 3.4). The spec routes the dreaming trigger mode through SolverBandit
-// (§ 3.4 decision 2: "Dreaming trigger mode — timer vs event vs
-// hybrid"). See SolverBandit.swift.
+// The dreaming daemon's trigger-mode seam (NEURONKIT_SPEC § 12.7: timer
+// vs event vs hybrid). The trigger mode is routed through SolverBandit.
+// See SolverBandit.swift.
 //
 // The bandit selects the mode per estate from observed dreaming-cycle
 // reward; the daemon exposes the bandit-selected mode via

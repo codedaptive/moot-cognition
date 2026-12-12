@@ -41,7 +41,7 @@ pub(super) fn span_rerank_agreement(scored: &[&crate::span_rerank::SpanRerankHit
         .enumerate()
         .map(|(i, h)| {
             let j = pos_s[h.item_id.as_str()];
-            if i > j { i - j } else { j - i }
+            i.abs_diff(j)
         })
         .sum();
 

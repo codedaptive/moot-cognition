@@ -4,7 +4,8 @@ import GeniusLocusKit
 import LocusKit
 
 /// Checks each recall's content query against an ordered script without opening
-/// an estate. All mutable state lives inside the lock for safe task sharing.
+/// an estate, and records the instant each `recall(_:now:)` receives. All
+/// mutable state lives inside the lock for safe task sharing.
 final class FakeBranchHandle: BranchHandle {
     enum TestError: Error {
         case unexpectedCall(String)
@@ -21,6 +22,7 @@ final class FakeBranchHandle: BranchHandle {
         var recallResults: [(query: String, result: [Drawer])]
         var drawers: [Drawer]
         var captureCount = 0
+        var recalledAt: [Date] = []
     }
 
     private let state: OSAllocatedUnfairLock<State>
@@ -36,23 +38,30 @@ final class FakeBranchHandle: BranchHandle {
 
     var captureCount: Int { state.withLock { $0.captureCount } }
     var drawers: [Drawer] { state.withLock { $0.drawers } }
+    var recalledAt: [Date] { state.withLock { $0.recalledAt } }
 
-    func recall(_ frame: RecallFrame) async throws -> [Drawer] {
+    func recall(_ frame: RecallFrame, now: Date) async throws -> [Drawer] {
+        try state.withLock {
+            $0.recalledAt.append(now)
+            return try Self.nextScriptedResult(for: frame, in: &$0)
+        }
+    }
+
+    /// Pops the next scripted result when the frame's content queries match it.
+    private static func nextScriptedResult(for frame: RecallFrame, in state: inout State) throws -> [Drawer] {
         let receivedQueries = frame.filterChain.compactMap { filter -> String? in
             if case let .contentMatches(query) = filter { return query }
             return nil
         }
-        return try state.withLock {
-            guard let expected = $0.recallResults.first else {
-                throw TestError.unexpectedCall("recall: scripted results exhausted")
-            }
-            guard receivedQueries == [expected.query] else {
-                throw TestError.unexpectedCall(
-                    "recall: expected query \(String(reflecting: expected.query)), received \(String(reflecting: receivedQueries))"
-                )
-            }
-            return $0.recallResults.removeFirst().result
+        guard let expected = state.recallResults.first else {
+            throw TestError.unexpectedCall("recall: scripted results exhausted")
         }
+        guard receivedQueries == [expected.query] else {
+            throw TestError.unexpectedCall(
+                "recall: expected query \(String(reflecting: expected.query)), received \(String(reflecting: receivedQueries))"
+            )
+        }
+        return state.recallResults.removeFirst().result
     }
 
     func capture(_ frame: CaptureFrame, now: Date) async throws -> Drawer {
@@ -73,16 +82,16 @@ final class FakeBranchHandle: BranchHandle {
         }
     }
 
-    func discard() async throws {
-        throw TestError.unexpectedCall("discard")
+    func discard(now: Date) async throws {
+        throw TestError.unexpectedCall("discard(now:)")
     }
 
     func disqualify(reason: String) async throws {
         throw TestError.unexpectedCall("disqualify")
     }
 
-    func compareToParent(over interval: DateInterval) async throws -> DifferentialReport {
-        throw TestError.unexpectedCall("compareToParent")
+    func compareToParent(over interval: DateInterval, now: Date) async throws -> DifferentialReport {
+        throw TestError.unexpectedCall("compareToParent(over:now:)")
     }
 
     /// Drawer IDs and result order feed benchmark scoring; the remaining

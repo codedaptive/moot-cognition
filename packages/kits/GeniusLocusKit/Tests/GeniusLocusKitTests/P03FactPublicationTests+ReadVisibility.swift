@@ -68,7 +68,7 @@ extension P03FactPublicationTests {
             _ = try await transaction.rowStore.update(table: "drawers", values: ["tombstonedAt": .timestamp(now)],
                 where: .eq(Column(table: "drawers", name: "id"), .text(second.id)))
         }
-        let store = try await DrawerStore(storage: storage)
+        let store = try await DrawerStore(storage: storage, now: now)
         #expect(try await store.filterAcceptedFactDerivations(facts).filter {
             $0.sourceDrawerID == first.id || $0.sourceDrawerID == second.id
         }.isEmpty)
@@ -98,7 +98,7 @@ extension P03FactPublicationTests {
                 values: ["adjectiveBitmap": .bitmap(Int64(State.superseded.rawValue))],
                 where: .eq(Column(table: "drawers", name: "id"), .text(source.id)))
         }
-        let store = try await DrawerStore(storage: storage)
+        let store = try await DrawerStore(storage: storage, now: now)
         let historical = try await store.filterAcceptedFactDerivations([original])
         #expect(historical.map(\.id) == [original.id])
     }
@@ -112,15 +112,15 @@ extension P03FactPublicationTests {
         let credentials = OwnerCredentials(ownerIdentifier: "p03-frozen-legacy")
         let storage = try SQLiteStorage(configuration: EstateConfiguration(estateID: UUID(),
             backend: .sqlite(url: directory.appendingPathComponent("legacy.sqlite")), encryptionConfig: .plaintext))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: credentials)
-        let locus = try await DrawerStore(storage: storage)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: credentials, now: now)
+        let locus = try await DrawerStore(storage: storage, now: now)
         let legacy = KGFact(id: "p03-legacy-manual-fact", subject: "Paris", predicate: "capital-of",
             object: "France", sourceDrawerID: "", addedBy: "human", filedAt: now)
         try await locus.addKGFact(legacy)
 
         let kit = GeniusLocusKit()
         let handle = try await kit.open(storage: storage, owner: credentials,
-            identityKeyStore: InMemoryEstateIdentityKeyStore(), frozen: true)
+            identityKeyStore: InMemoryEstateIdentityKeyStore(), frozen: true, now: now)
         let estate = try await kit.estate(for: handle)
         #expect(try await estate.allKGFacts().contains { $0.id == legacy.id })
         #expect(try await kit.acceptedFactDerivation(handle, sourceID: "no-p03-source") == nil)
@@ -139,7 +139,7 @@ extension P03FactPublicationTests {
             owner: owner,
             params: EstateProvisionParams(estateName: "P03 Separate Source", kind: .glk,
                 zoomWindowLow: 1, zoomWindowHigh: 10, frameworkProfile: "P03", syncMode: .none, lifetime: .ephemeral),
-            embeddingModels: [.deterministic])
+            embeddingModels: [.deterministic], now: now)
         try await kit.permitFactExtractionForTesting(for: handle, now: Date(timeIntervalSince1970: 1_700_000_000))
 
         #expect(try await sourceStorage.currentSchemaVersion(for: "GeniusLocusKitDerivations")

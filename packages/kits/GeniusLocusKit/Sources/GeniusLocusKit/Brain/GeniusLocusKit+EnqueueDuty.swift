@@ -18,12 +18,15 @@ public extension GeniusLocusKit {
     /// extraction's work status and the queue's opening throw as they come.
     /// A stale handle (closed, never opened on this kit, or mid-close) throws
     /// `GeniusLocusKitError.estateNotOpen` before any of these. A close, or a
-    /// close and reopen, that lands during the census or work-status read
-    /// answers `false` when that read finds nothing owed, and otherwise throws
-    /// `estateNotOpen` at the queue open. One that lands after the census and
-    /// before the send throws `estateNotOpen`: the open is checked again before
-    /// the pending-job mark, the clock store and the send. A close during the
-    /// send itself is not undone: the call returns `true` and the kind is not
+    /// close and reopen, that lands during the census read throws
+    /// `estateNotOpen` (`dutyDebt` checks the open before it returns, even
+    /// for an estate owing nothing). One that lands during the work-status
+    /// read answers `false` when that read finds nothing owed, and otherwise
+    /// throws `estateNotOpen` at the queue open (a close) or at the open check
+    /// before the send (a close and reopen). One that lands after the census
+    /// and before the send throws `estateNotOpen`: the open is checked again
+    /// before the pending-job mark, the clock store and the send. A close
+    /// during the send itself is not undone: the call returns `true` and the kind is not
     /// marked queued for the closed estate.
     @discardableResult
     func enqueueDuty(_ kind: DutyKind, in handle: EstateHandle, now: Date) async throws -> Bool {

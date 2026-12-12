@@ -20,13 +20,13 @@ extension ConsolidationCycleTests {
 
     @Test("AC-2: default recall excludes represented constituents, admits the vague item")
     func fastRecallShrinkage() async throws {
-        let (kit, handle, clusterIDs, _, produced) = try await consolidatedEstate()
+        let (kit, handle, clusterIDs, aged, produced) = try await consolidatedEstate()
         #expect(produced == 1)
         let recalled = try await kit.recall(handle, RecallFrame(
             filterChain: [],
             hydrationLevel: .full,
             ordering: .byEventTimeDesc
-        ))
+        ), now: aged)
         let recalledIDs = Set(recalled.map(\.id))
         for id in clusterIDs {
             #expect(!recalledIDs.contains(id),
@@ -34,15 +34,11 @@ extension ConsolidationCycleTests {
         }
         let hasVague = recalled.contains(where: \.isVague)
         #expect(hasVague, "the vague item participates in Fast Recall")
-        // Shrinkage arithmetic (AC-2): default recall is exactly the .all
-        // tier minus the represented constituents — no more, no fewer.
-        // (Count difference, not absolute count: provisioned estates carry
-        // system seed drawers, which are ordinary drawers and stay.)
         let everything = try await kit.recall(handle, RecallFrame(
             filterChain: [.recallTier(.all)],
             hydrationLevel: .full,
             ordering: .byEventTimeDesc
-        ))
+        ), now: aged)
         #expect(everything.count - recalled.count == clusterIDs.count)
     }
 
@@ -80,7 +76,7 @@ extension ConsolidationCycleTests {
 
         // The active vague version carries the ENLARGED constituent set; the
         // prior version is superseded in the SAME lineage (§3.3 containment).
-        let v2 = try await kit.vagueRecall(handle, query: "Project Falcon rollout checklist")
+        let v2 = try await kit.vagueRecall(handle, query: "Project Falcon rollout checklist", now: aged2)
         #expect(v2.vagueHits.count == 1, "exactly one ACTIVE vague version")
         let enlarged = try await (try await kit.estate(for: handle))
             .vagueConstituents(of: v2.vagueHits[0].id)
@@ -93,7 +89,7 @@ extension ConsolidationCycleTests {
     func defragRecomposes() async throws {
         let (kit, handle, clusterIDs, aged, produced) = try await consolidatedEstate()
         #expect(produced == 1)
-        let hit = try await kit.vagueRecall(handle, query: "Project Falcon rollout checklist")
+        let hit = try await kit.vagueRecall(handle, query: "Project Falcon rollout checklist", now: aged)
         let vagueID = try #require(hit.vagueHits.first?.id)
 
         let report = try await kit.defragVagueItem(
@@ -113,7 +109,7 @@ extension ConsolidationCycleTests {
         let constituents = try await estate.getDrawers(ids: clusterIDs)
         let allRepresented = constituents.allSatisfy(\.representedByVague)
         #expect(allRepresented, "constituents are represented by the REBUILT vague item")
-        let rebuilt = try await kit.vagueRecall(handle, query: "Project Falcon rollout checklist")
+        let rebuilt = try await kit.vagueRecall(handle, query: "Project Falcon rollout checklist", now: aged)
         #expect(rebuilt.vagueHits.count == 1)
         #expect(rebuilt.vagueHits[0].id != vagueID, "the drifted vague item was expunged")
     }
@@ -141,7 +137,7 @@ extension ConsolidationCycleTests {
         try #require(produced == 1, "the Falcon fixture must cluster before testing rendering")
         let estate = try await kit.estate(for: handle)
         let recalled = try await kit.recall(handle, RecallFrame(
-            filterChain: [], hydrationLevel: .full, ordering: .byEventTimeDesc))
+            filterChain: [], hydrationLevel: .full, ordering: .byEventTimeDesc), now: aged)
         let original = try #require(recalled.first(where: { $0.isVague }))
         let constituentIDs = try await estate.vagueConstituents(of: original.id)
         #expect(Set(clusterIDs) == Set(constituentIDs))
@@ -168,7 +164,7 @@ extension ConsolidationCycleTests {
             now: aged.addingTimeInterval(86_400), config: config)
         #expect(report.newVagueItems == 1)
         let rebuiltRows = try await kit.recall(handle, RecallFrame(
-            filterChain: [], hydrationLevel: .full, ordering: .byEventTimeDesc))
+            filterChain: [], hydrationLevel: .full, ordering: .byEventTimeDesc), now: aged.addingTimeInterval(86_400))
         let rebuilt = try #require(rebuiltRows.first(where: { $0.isVague }))
         #expect(rebuilt.content == expectedTiny, "tiny per-handle limits must preserve the entire combined source")
 
@@ -179,7 +175,7 @@ extension ConsolidationCycleTests {
             now: aged.addingTimeInterval(2 * 86_400), config: config)
         #expect(compactReport.newVagueItems == 1)
         let compactRows = try await kit.recall(handle, RecallFrame(
-            filterChain: [], hydrationLevel: .full, ordering: .byEventTimeDesc))
+            filterChain: [], hydrationLevel: .full, ordering: .byEventTimeDesc), now: aged.addingTimeInterval(2 * 86_400))
         let compact = try #require(compactRows.first(where: { $0.isVague }))
         #expect(compact.content == expectedDefault)
     }

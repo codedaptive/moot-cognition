@@ -1,10 +1,11 @@
-// The selection operators: revisions mark the replaced unit, and pick chooses
-// units by mode and limit.
+// The selection operators: revisions mark the replaced unit, pick chooses
+// units by mode and limit, and threshold compares whole seconds.
 
 use genius_locus_kit::composed_recall_operators::{self as ops, ComposedRevisionRow, ComposedUnit};
 
 use super::fixture::state_raw;
 use super::support::load;
+use super::whole_seconds::whole_seconds_unit;
 
 #[test]
 fn revisions_mark_the_replaced_unit() {
@@ -40,6 +41,19 @@ fn pick_latest_trace_change() {
             })
             .collect();
         let out = ops::pick(&units, c.mode, c.limit);
+        let expected: Vec<ComposedUnit> = c.expected.iter().map(|&i| units[i].clone()).collect();
+        assert_eq!(out, expected, "{}", c.name);
+    }
+}
+
+// Threshold ages and `lastUnits` ranks compare whole seconds; a millisecond
+// `as_of` floors the same way the rows do.
+#[test]
+fn threshold_compares_whole_seconds() {
+    let f = load();
+    for c in &f.operators.whole_seconds.threshold {
+        let units: Vec<ComposedUnit> = c.units.iter().map(|u| whole_seconds_unit(u)).collect();
+        let out = ops::threshold(&units, &c.ops, c.as_of_ms.map(|ms| ms.div_euclid(1000))).expect(&c.name);
         let expected: Vec<ComposedUnit> = c.expected.iter().map(|&i| units[i].clone()).collect();
         assert_eq!(out, expected, "{}", c.name);
     }

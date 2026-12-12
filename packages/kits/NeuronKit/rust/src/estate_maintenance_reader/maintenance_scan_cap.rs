@@ -8,7 +8,8 @@
 // the `scan_cap` every reader built by `new` carries.
 // Bounded to keep the health scan O(cap) rather than O(estate). 512 covers
 // typical small-to-medium estates fully; large estates get a representative
-// health sample. The QID retry batch does not use this cap (see build_scan).
+// health sample. The I-3 scan and the QID retry batch do not use this cap
+// (see build_scan).
 // The storage layer applies the LIMIT before any in-process filtering, so
 // the I/O cost is O(cap), not O(estate) then truncate.
 //

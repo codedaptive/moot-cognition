@@ -15,7 +15,7 @@ public extension GeniusLocusKit {
               feature.upgradePolicy.workKeys.contains(ticket.workKey),
               try await providerUpgradeSourceIsCurrent(ticket.workKey, for: handle),
               let context = try await preferredWorkerContext(for: handle, taskID: ticket.workKey.taskID),
-              let storage = storages[handle], let accepted = try await DerivationStore(storage: storage).accepted(workKey: ticket.workKey),
+              registry[handle] != nil, let storage = storages[handle], let accepted = try await DerivationStore(storage: storage).accepted(workKey: ticket.workKey),
               let target = ProviderUpgradeSelection.target(accepted: accepted, configuration: context.configuration, feature: feature),
               target == ticket.targetProfile else { return nil }
         let checkpoints = try await factCheckpoints(handle)

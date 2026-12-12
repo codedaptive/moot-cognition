@@ -11,9 +11,9 @@ struct TypedWriteBoundaryTests {
     private func openOne() async throws -> (GeniusLocusKit, EstateHandle) {
         let storage = InMemoryStorage(configuration: .init(estateID: UUID(), backend: .inMemory))
         let owner = OwnerCredentials(ownerIdentifier: "typed-write-boundary")
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: Self.captureNow)
         let kit = GeniusLocusKit()
-        return (kit, try await kit.open(storage: storage, owner: owner))
+        return (kit, try await kit.open(storage: storage, owner: owner, now: Self.captureNow))
     }
 
     private func proposedFrame(label: String) -> TunnelCaptureFrame {
@@ -59,7 +59,10 @@ struct TypedWriteBoundaryTests {
             handle, datasetId: UUID(),
             columns: [DatasetColumnSummary(name: "name", dataType: "TEXT")],
             rowCount: 0, sourceDescription: "typed boundary test", room: "datasets",
-            addedBy: "agent", udcCode: "004")
+            addedBy: "agent", udcCode: "004", now: Date(timeIntervalSince1970: 1_800_000_000.25))
+        // The capture timestamp is the caller's instant (GENIUSLOCUSKIT_SPEC I-8);
+        // its 250 ms part is one a wall-clock stamp would not carry.
+        #expect(drawer.filedAt == Date(timeIntervalSince1970: 1_800_000_000.25))
         #expect(drawer.contentKind == .dataset)
         #expect(drawer.udcCode == "004")
         #expect(drawer.udcFacets == nil && drawer.wikidataQID == nil && drawer.wikidataQidsSecondary == nil,
@@ -69,8 +72,8 @@ struct TypedWriteBoundaryTests {
         let estate = try await kit.estate(for: handle)
         #expect(try await estate.meta(key: "aria.fdc.recalced_data_version") == "fdc-v4-test")
 
-        // Pick a future physical time so this explicit timestamp advances the
-        // estate HLC beyond capture's live-clock genesis event.
+        // A physical time later than the capture's instant, so this explicit
+        // timestamp advances the estate HLC beyond the genesis event.
         let at = Date(timeIntervalSince1970: 2_100_000_000)
         try await kit.reanchorAnchor(
             handle, rowID: drawer.id,
@@ -109,6 +112,25 @@ struct TypedWriteBoundaryTests {
         }
     }
 
+    @Test("dataset filing stamps the handle drawer with the caller's instant")
+    func fileDatasetStampsCallerInstant() async throws {
+        let (kit, handle) = try await openOne()
+        let drawer = try await kit.fileDataset(handle, DatasetFilingFrame(
+            datasetID: UUID(),
+            schema: DatasetSchema(
+                columns: [ColumnDeclaration(name: "name", type: .text)],
+                primaryKeyColumn: nil),
+            rows: [["name": .text("one row")]],
+            columns: [DatasetColumnSummary(name: "name", dataType: "TEXT")],
+            sourceDescription: "filing instant test",
+            room: "datasets",
+            addedBy: "agent",
+            udcCode: "004"), now: Date(timeIntervalSince1970: 1_800_000_000.25))
+        // LocusKit stamps the capture instant as the handle drawer's filedAt;
+        // the 250 ms part is one a wall-clock stamp would not carry.
+        #expect(drawer.filedAt == Date(timeIntervalSince1970: 1_800_000_000.25))
+    }
+
     @Test("dataset append failure drops its newly-created backend table")
     func fileDatasetRollsBackAppendFailure() async throws {
         let (kit, handle) = try await openOne()
@@ -126,7 +148,7 @@ struct TypedWriteBoundaryTests {
                 sourceDescription: "append rollback test",
                 room: "datasets",
                 addedBy: "agent",
-                udcCode: "004"))
+                udcCode: "004"), now: Self.captureNow)
         }
         await #expect(throws: StorageError.self) {
             _ = try await store.queryRows(
@@ -152,7 +174,7 @@ struct TypedWriteBoundaryTests {
                 sourceDescription: "quiesced filing test",
                 room: "datasets",
                 addedBy: "agent",
-                udcCode: "004"))
+                udcCode: "004"), now: Self.captureNow)
         }
         await #expect(throws: StorageError.self) {
             _ = try await store.queryRows(

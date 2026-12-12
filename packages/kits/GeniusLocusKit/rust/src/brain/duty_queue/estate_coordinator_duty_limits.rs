@@ -8,7 +8,7 @@ use crate::EstateHandle;
 impl EstateCoordinator {
     /// Install the limits for `handle`. Absent, `DutyLimits::default()` applies.
     pub fn configure_duty_limits(&mut self, handle: &EstateHandle, limits: DutyLimits) {
-        self.duty_limits.borrow_mut().insert(handle.clone(), limits);
+        self.duty_limits.borrow_mut().insert(*handle, limits);
     }
 
     /// The limits in force for `handle`.

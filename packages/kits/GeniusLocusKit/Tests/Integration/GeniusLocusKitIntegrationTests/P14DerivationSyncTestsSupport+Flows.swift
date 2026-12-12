@@ -110,7 +110,7 @@ extension P14DerivationSyncTests {
         #expect(row["derivation_result_id"] == .text(refreshed.resultID))
         let binding = try #require(try await rows(p.sb, "fact_derivation_bindings").first { $0["id"] == .text(before.id) })
         #expect(binding["result_id"] == .text(refreshed.resultID))
-        let store = try await p.b.ensureKGStore(for: p.bh)
+        let store = try await p.b.ensureKGStore(for: p.bh, now: now)
         let events = try await store.auditEventsForRow(RowKeyDerivation.deterministicRowKey(from: before.id))
             .filter { $0.reason?.hasPrefix("refreshed by grounded extraction generation") == true }
         #expect(events.count == 1 && events.first?.actor == "derivation-receiver")

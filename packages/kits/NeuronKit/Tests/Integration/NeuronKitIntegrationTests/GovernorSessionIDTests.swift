@@ -113,8 +113,8 @@ struct GovernorSessionIDTests {
         let owner = OwnerCredentials(ownerIdentifier: "governor-session-id-test")
         let config = EstateConfiguration(estateID: UUID(), backend: .inMemory)
         let storage = InMemoryStorage(configuration: config)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: captureNow)
+        let handle = try await kit.open(storage: storage, owner: owner, now: captureNow)
         return (kit, handle)
     }
 
@@ -140,7 +140,8 @@ struct GovernorSessionIDTests {
     /// co-surfaced drawer set (enqueue fires only on external origin).
     private func fireRecall(
         _ kit: GeniusLocusKit,
-        _ handle: EstateHandle
+        _ handle: EstateHandle,
+        now: Date
     ) async throws {
         let request = GLKRecallRequest(
             frame: RecallFrame(filterChain: [.currentlyBelieve], limit: 50),
@@ -150,7 +151,7 @@ struct GovernorSessionIDTests {
             fallback: .failClosed,
             origin: .external
         )
-        _ = try await kit.recall(handle, request)
+        _ = try await kit.recall(handle, request, now: now)
     }
 
     /// Build a governor with every cadenced duty except dreaming parked at
@@ -257,17 +258,15 @@ struct GovernorSessionIDTests {
             let (kit, handle) = try await makeEstate()
             let first = try await capture(kit, handle, content: "REM-ALPHA session-id content A")
             let second = try await capture(kit, handle, content: "REM-ALPHA session-id content B")
-            // kit.recall takes no `now`, so its traces carry the wall clock. Three
-            // co-recalls meet the default minAttempts of 3. Marking both drawers used
-            // gives each evidence target reward 1.0. The contrastive score is then about
-            // 0.88 (temperature 0.2, baseline 0.6), which clears the default minConfidence
-            // of 0.7.
+            // One fixed instant drives the recalls, the used marks and the tick, so
+            // every trace sits inside the reader's window. Three co-recalls meet the
+            // default minAttempts of 3. Marking both drawers used gives each evidence
+            // target reward 1.0. The contrastive score is then about 0.88 (temperature
+            // 0.2, baseline 0.6), which clears the default minConfidence of 0.7.
+            let now = captureNow
             for _ in 0..<3 {
-                try await fireRecall(kit, handle)
+                try await fireRecall(kit, handle, now: now)
             }
-            // One `now`, taken after the recalls, drives both the used marks and the
-            // tick, so the reader window covers every trace.
-            let now = Date()
             _ = try await kit.markRecallUsed(handle, target: first, now: now)
             _ = try await kit.markRecallUsed(handle, target: second, now: now)
 
@@ -307,7 +306,7 @@ struct GovernorSessionIDTests {
             let (kit, handle) = try await makeEstate()
             try await capture(kit, handle, content: "REM-ALPHA session-id content A")
             try await capture(kit, handle, content: "REM-ALPHA session-id content B")
-            try await fireRecall(kit, handle)
+            try await fireRecall(kit, handle, now: captureNow)
 
             let pending = await kit.dreamingQueuePendingCount(for: handle)
             #expect((pending ?? 0) >= 1, "setup: expected at least one pending dreaming item")

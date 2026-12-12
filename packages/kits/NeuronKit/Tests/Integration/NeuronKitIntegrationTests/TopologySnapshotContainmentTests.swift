@@ -100,7 +100,7 @@ struct TopologySnapshotContainmentTests {
             let log = SnapshotLog()
             try await fixture.snapshot(log)
             let fingerprint = try #require(await log.records.first?.1)
-            try await fixture.kit.reanchor(fixture.handle, ReanchorFrame(rowID: fixture.drawers[0].id, toRoom: "Beta"))
+            try await fixture.kit.reanchor(fixture.handle, ReanchorFrame(rowID: fixture.drawers[0].id, toRoom: "Beta"), now: fixture.now)
             try await fixture.snapshot(log, previous: fingerprint)
             let records = await log.records
             #expect(records.count == 2)

@@ -32,7 +32,7 @@ extension CrossEncoderStageDirectorTests {
         try await kit.provisionCrossEncoderLimits(pool: 8, head: 4, spans: 1, for: handle)
         let log = ScoreLog()
         await kit.registerPairScorer(FakePairScorer(favored: "none", log: log, failing: false), for: handle)
-        let applied = try await kit.recall(handle, request(limit: 5, directive: .apply()))
+        let applied = try await kit.recall(handle, request(limit: 5, directive: .apply()), now: Self.t0.addingTimeInterval(3_600))
         let report = try #require(applied.crossEncoder)
         #expect(report.status == .applied)
         #expect((report.pool, report.head, report.spans) == (8, 4, 1))
@@ -49,7 +49,7 @@ extension CrossEncoderStageDirectorTests {
         try await kit.provisionCrossEncoderLimits(pool: 8, head: 4, spans: 1, for: handle)
         let scorer = FallbackPlacedPairScorer()
         await kit.registerPairScorer(scorer, for: handle)
-        let applied = try await kit.recall(handle, request(limit: 5, directive: .apply()))
+        let applied = try await kit.recall(handle, request(limit: 5, directive: .apply()), now: Self.t0.addingTimeInterval(3_600))
         #expect(applied.crossEncoder?.status == .applied)
         #expect(scorer.reattempts == 1, "one re-attempt per rerank lane, not one per hit")
     }
@@ -58,20 +58,20 @@ extension CrossEncoderStageDirectorTests {
     @Test("an unknown profile, no query text, no model and a failing scorer degrade with the incoming order")
     func degrades() async throws {
         let (kit, handle) = try await openEstate(owner: "ce-degrade")
-        let plain = try await kit.recall(handle, request(directive: nil))
+        let plain = try await kit.recall(handle, request(directive: nil), now: Self.t0.addingTimeInterval(3_600))
         // An apply with a packaged profile widens the lanes to the pool, so
         // its incoming order is the pool-wide page; a degrade hands back the
         // caller's cut of THAT page. An unknown profile never widens.
         let wide = try await poolPage(kit, handle)
         let poolHead = Array(wide.hits.prefix(20).map(\.id))
 
-        let unknown = try await kit.recall(handle, request(directive: RerankDirective(action: .apply, profileID: "nope-v9")))
+        let unknown = try await kit.recall(handle, request(directive: RerankDirective(action: .apply, profileID: "nope-v9")), now: Self.t0.addingTimeInterval(3_600))
         #expect(unknown.hits.map(\.id) == plain.hits.map(\.id))
         #expect(unknown.crossEncoder?.status == .degraded)
         #expect(unknown.crossEncoder?.reason == CrossEncoderStage.Reason.profileUnknown)
         #expect(unknown.degradedStages.contains(CrossEncoderStage.degradedStage))
 
-        let noModel = try await kit.recall(handle, request(directive: .apply()))
+        let noModel = try await kit.recall(handle, request(directive: .apply()), now: Self.t0.addingTimeInterval(3_600))
         #expect(noModel.hits.map(\.id) == poolHead)
         #expect(noModel.crossEncoder?.status == .degraded)
         // Without MOOTX01_CROSS_ENCODER the activation returns `capabilityOff`;
@@ -84,13 +84,13 @@ extension CrossEncoderStageDirectorTests {
 #endif
         #expect(await kit.isPairScorerRegistered(for: handle) == false)
 
-        let noQuery = try await kit.recall(handle, request(query: nil, directive: .apply()))
+        let noQuery = try await kit.recall(handle, request(query: nil, directive: .apply()), now: Self.t0.addingTimeInterval(3_600))
         #expect(noQuery.crossEncoder?.status == .degraded)
         #expect(noQuery.crossEncoder?.reason == CrossEncoderStage.Reason.noQueryText)
 
         let log = ScoreLog()
         await kit.registerPairScorer(FakePairScorer(favored: "none", log: log, failing: true), for: handle)
-        let failed = try await kit.recall(handle, request(directive: .apply()))
+        let failed = try await kit.recall(handle, request(directive: .apply()), now: Self.t0.addingTimeInterval(3_600))
         #expect(failed.hits.map(\.id) == poolHead)
         #expect(failed.crossEncoder?.status == .degraded)
         #expect(failed.crossEncoder?.reason == CrossEncoderStage.Reason.scorerFailed)

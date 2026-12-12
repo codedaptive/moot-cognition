@@ -44,8 +44,8 @@ struct P06WingLexiconExpansionTests {
         let kit = GeniusLocusKit()
         let owner = OwnerCredentials(ownerIdentifier: "p06-lexicon-owner")
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: now)
+        let handle = try await kit.open(storage: storage, owner: owner, now: now)
         let corpus = try await attachedCorpus(kit, handle, models: [.deterministic])
         try await storage.migrate(to: WingLexiconStore.payloadSchemaDeclaration)
         // Match the Rust fixture: sparse recall is registered without an unrelated
@@ -79,14 +79,14 @@ struct P06WingLexiconExpansionTests {
             hydrationLevel: .structured, ordering: .byEventTimeDesc)
         let ordinaryRequest = GLKRecallRequest(frame: frame, mode: .corpusOnly, scoring: .raw,
             limit: 20, fallback: .failClosed, queryText: "timeout", origin: .internal)
-        let ordinary = try await kit.recall(handle, ordinaryRequest)
+        let ordinary = try await kit.recall(handle, ordinaryRequest, now: now)
         #expect(!ordinary.hits.contains { $0.id == target })
         let defaultExpansion = try await kit.recallWithWingLexicon(handle, request: ordinaryRequest,
-            wingID: wingID)
+            wingID: wingID, now: now)
         #expect(defaultExpansion.hits.map(\.id) == ordinary.hits.map(\.id))
 
         let expanded = try await kit.recallWithWingLexicon(handle, request: ordinaryRequest,
-            wingID: wingID, maxExpansionTerms: 32, maxUTF8Bytes: 128)
+            wingID: wingID, maxExpansionTerms: 32, maxUTF8Bytes: 128, now: now)
         #expect(expanded.hits.contains { $0.id == target },
             "Q05 expanded recall must retrieve the source only indexed under its stored neighbor term")
     }

@@ -74,7 +74,7 @@ fn frame(content: &str) -> CaptureFrame {
 
 fn encode_lane(coord: &EstateCoordinator, handle: &EstateHandle) -> DrainStatus {
     coord
-        .drain_statuses(handle)
+        .drain_statuses_at(handle, NOW)
         .expect("statuses")
         .into_iter()
         .find(|s| s.name == DrainStatus::CORPUS_ENCODE_NAME)
@@ -106,7 +106,7 @@ fn unqueued_drawers_are_owed_and_a_scoped_sweep_returns_only_its_own() {
     assert_eq!(lane.pending, owed_before, "pending is the unqueued count while the queue is empty");
     assert!(lane.is_draining());
     assert!(
-        !DrainStatus::encode_settled(&coord.drain_statuses(&handle).unwrap()),
+        !DrainStatus::encode_settled(&coord.drain_statuses_at(&handle, NOW).unwrap()),
         "a finisher keyed on the encode lane must not settle with drawers unindexed and unqueued"
     );
 
@@ -131,5 +131,22 @@ fn unqueued_drawers_are_owed_and_a_scoped_sweep_returns_only_its_own() {
     corpus.enqueue_change_batch(&jobs).expect("enqueue");
     coord.await_encode_drain(&handle).expect("drain");
     assert_eq!(coord.encode_unqueued_owed(&handle).expect("owed"), 0);
-    assert!(DrainStatus::encode_settled(&coord.drain_statuses(&handle).unwrap()));
+    assert!(DrainStatus::encode_settled(&coord.drain_statuses_at(&handle, NOW).unwrap()));
+}
+
+#[test]
+fn a_mid_close_handle_owes_zero() {
+    let (mut coord, handle) = provision();
+    coord
+        .capture_batch(&handle, vec![frame("Vanadium pressure vessel weld log from Lausanne.")], NOW)
+        .expect("row-only capture");
+
+    // Close drops the registry entry; putting the Corpus back leaves the
+    // mid-close state: a Corpus registered with no registry entry.
+    let corpus = coord.corpus_for(&handle).expect("corpus registered");
+    coord.close(&handle).expect("close");
+    coord.register_corpus(&handle, corpus).expect("re-register corpus");
+
+    let mid_close = coord.encode_unqueued_owed(&handle);
+    assert!(matches!(mid_close, Ok(0)), "got {mid_close:?}");
 }

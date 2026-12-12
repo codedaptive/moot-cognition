@@ -32,8 +32,7 @@ extension EncodeIntakeTests {
         // Block until the encode worker has ingested the drawer into the Corpus.
         try await kit.awaitEncodeDrain(for: handle)
 
-        // Hybrid recall on a query that matches the seeded content.
-        let result = try await kit.recall(handle, hybridRequest(query: "fruit mango recall"))
+        let result = try await kit.recall(handle, hybridRequest(query: "fruit mango recall"), now: Self.writeInstant)
 
         // The drawer is returned...
         let hit = result.hits.first { $0.drawer?.id == drawer.id }
@@ -59,8 +58,7 @@ extension EncodeIntakeTests {
         let content = "kingfisher heron osprey wading bird estuary content"
         let drawer = try await kit.capture(handle, captureFrame(content), mode: .impatient, now: Self.writeInstant)
 
-        // NO awaitEncodeDrain — impatient encodes inline before returning.
-        let result = try await kit.recall(handle, hybridRequest(query: "heron wading bird"))
+        let result = try await kit.recall(handle, hybridRequest(query: "heron wading bird"), now: Self.writeInstant)
 
         let hit = result.hits.first { $0.drawer?.id == drawer.id }
         let foundDrawer = try #require(
@@ -106,7 +104,7 @@ extension EncodeIntakeTests {
 
         try await kit.awaitEncodeDrain(for: handle)
 
-        let result = try await kit.recall(handle, hybridRequest(query: "tungsten metal"))
+        let result = try await kit.recall(handle, hybridRequest(query: "tungsten metal"), now: Self.writeInstant)
         let ids = Set(result.hits.compactMap { $0.drawer?.id })
         #expect(ids.contains(regular.id),
             "regular-written drawer must be searchable after drain")

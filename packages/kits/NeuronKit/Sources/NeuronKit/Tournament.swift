@@ -45,7 +45,7 @@ public extension NeuronKit {
     /// INVARIANT I-16 (never auto-promote): this function performs ZERO
     /// substrate writes and never calls a branch-promotion verb. Its
     /// only substrate touch is the read-only `benchmark(...)` call,
-    /// which itself drives only `BranchHandle.recall(_:)` (the C-13
+    /// which itself drives only `BranchHandle.recall(_:now:)` (the C-13
     /// read-only corollary). Promotion lives on the GeniusLocusKit verb
     /// surface (`glkPromoteBranch`), which this file neither imports nor
     /// calls; there is nothing on `BranchHandle` to promote with.
@@ -76,8 +76,8 @@ public extension NeuronKit {
         // Score each branch with the read-only benchmark. Order
         // is preserved so the deterministic tie-break in rankTournament
         // has a stable input. benchmark()'s evaluation instant is
-        // labelled `now:`; the tournament's `evaluatedAt` is forwarded
-        // there.
+        // labelled `now:` and passed to every `recall(_:now:)`; the tournament's
+        // `evaluatedAt` is forwarded there.
         var scored: [(branch: any BranchHandle, report: BenchmarkReport)] = []
         scored.reserveCapacity(branches.count)
         for branch in branches {

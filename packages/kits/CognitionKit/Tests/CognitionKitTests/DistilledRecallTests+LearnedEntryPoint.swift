@@ -12,6 +12,7 @@ import LocusKit
 import NeuronKit
 import SubstrateML
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 extension DistilledRecallTests {
 

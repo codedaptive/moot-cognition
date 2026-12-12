@@ -11,7 +11,7 @@ fn sqlite_short_quote_attribution_persists_reopens_and_transfers_without_model()
     let text=format!("assistant: {}\nTry daily stretching.","background ".repeat(150));
     let (a,ah,astore,storage)=peer(&root.join("producer.sqlite"));
     let source=a.capture(&ah,CaptureFrame::new(&text,CaptureChannel::Typed,"proof-fixture",LatticeAnchor::udc("500"),"test","test-v1"),NOW).unwrap();
-    a.mutate(&ah,&source.id,MutationKind::Confirm,None).unwrap();let source=astore.get_drawer(&source.id).unwrap().unwrap();
+    a.mutate_at(&ah,&source.id,MutationKind::Confirm,None,NOW).unwrap();let source=astore.get_drawer(&source.id).unwrap().unwrap();
     let spec=FactExtractorModelSpec{provider_id:"controlled".into(),model_id:"proof".into(),model_version:"1".into(),schema_version:"canonical-attribution-v1".into(),extractor_kind:FactExtractorKind::SpecializedModel,maximum_input_characters:4096,maximum_facts_per_source:8};
     let recipe="controlled-proof";FactExtractorModelStore::new(storage.clone()).upsert_preserving_completed(&FactExtractorModelRow::new(recipe.into(),spec.provider_id.clone(),spec.model_id.clone(),spec.model_version.clone(),spec.schema_version.clone(),"specializedModel".into(),4096,8,true),true).unwrap();
     let digest=SourceAttributionProof::digest_source(&text);let span=FactSourceSpan{start:0,end:text.chars().count(),start_utf8_byte:0,end_utf8_byte:text.len()};
@@ -27,7 +27,7 @@ fn sqlite_short_quote_attribution_persists_reopens_and_transfers_without_model()
     fact.evidence_quote="Try daily stretching.".into();fact.evidence_start=proof.evidence_span.start as i64;fact.evidence_end=proof.evidence_span.end as i64;fact.evidence_start_utf8_byte=proof.evidence_span.start_utf8_byte as i64;fact.evidence_end_utf8_byte=proof.evidence_span.end_utf8_byte as i64;
     fact.source_digest=digest;fact.extractor_provider_id=spec.provider_id.clone();fact.extractor_model_id=spec.model_id.clone();fact.extractor_model_version=spec.model_version.clone();fact.extraction_schema_version=spec.schema_version.clone();
     let estate_id=uuid::Uuid::from_bytes(ah.estate_uuid).to_string();let derivations=DerivationStore::new(storage.clone());
-    assert_eq!(FactDerivationAdapter::publish_typed(&estate_id,&source,recipe,&spec,None,&[fact],&restored,a.estate_for(&ah).unwrap(),&derivations,NOW).unwrap(),Some(1));
+    assert_eq!(FactDerivationAdapter::publish_typed_with_profile(&estate_id,&source,recipe,&spec,None,&[fact],&restored,a.estate_for(&ah).unwrap(),&derivations,NOW,None,None).unwrap(),Some(1));
     let work=FactDerivationAdapter::typed_work_key(&estate_id,&source);let result=derivations.accepted(&work).unwrap().unwrap();
     let (mut b,bh,_bstore,backing)=peer(&root.join("receiver.sqlite"));let declaration=crate::hydration::composite_schema();
     for table in ["nodes","drawers","kg_facts","derivation_results","derivation_result_parts","fact_derivation_bindings","kg_fact_canonical_values"]{
@@ -96,7 +96,7 @@ fn sqlite_received_fact_rows_refuse_an_altered_template_confidence() {
     fact.evidence_quote=quote.into();fact.evidence_start=start as i64;fact.evidence_end=end as i64;fact.evidence_start_utf8_byte=start as i64;fact.evidence_end_utf8_byte=end as i64;
     fact.source_digest=DerivationIdentity::content_digest(TEXT);fact.extractor_provider_id=spec.provider_id.clone();fact.extractor_model_id=spec.model_id.clone();fact.extractor_model_version=spec.model_version.clone();fact.extraction_schema_version=spec.schema_version.clone();
     let estate_id=uuid::Uuid::from_bytes(ah.estate_uuid).to_string();let derivations=DerivationStore::new(storage.clone());
-    assert_eq!(FactDerivationAdapter::publish_typed(&estate_id,&source,"controlled-typed",&spec,None,std::slice::from_ref(&fact),&progress,a.estate_for(&ah).unwrap(),&derivations,NOW).unwrap(),Some(1));
+    assert_eq!(FactDerivationAdapter::publish_typed_with_profile(&estate_id,&source,"controlled-typed",&spec,None,std::slice::from_ref(&fact),&progress,a.estate_for(&ah).unwrap(),&derivations,NOW,None,None).unwrap(),Some(1));
     let work=FactDerivationAdapter::typed_work_key(&estate_id,&source);
     let result=derivations.accepted(&work).unwrap().unwrap();
     let policy=DerivationAcceptancePolicy::new(&work.task_id,&work.semantic_recipe_id,&work.catalog_id,&work.target_policy_revision,BTreeMap::from([(result.quality_profile_id.clone(),1)]));

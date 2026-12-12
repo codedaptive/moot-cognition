@@ -10,6 +10,7 @@ import LocusKit
 import NeuronKit
 import SubstrateML
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 extension AssociationRulesTests {
 
@@ -29,7 +30,8 @@ extension AssociationRulesTests {
 
         let input = AssociationRules.Input(
             frame: LocusKit.RecallFrame(filterChain: [.unconfirmed], limit: 100),
-            thresholds: .init(minSupport: 0.0, minConfidence: 0.0))
+            thresholds: .init(minSupport: 0.0, minConfidence: 0.0),
+            now: Date(timeIntervalSince1970: 1_700_000_000))
         let out = try await AssociationRules().run(
             input: input, estate: handle, reads: fake)
 

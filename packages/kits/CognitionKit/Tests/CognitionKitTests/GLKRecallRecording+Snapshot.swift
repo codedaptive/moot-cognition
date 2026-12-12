@@ -7,6 +7,7 @@ import Foundation
 import LocusKit
 import NeuronKit
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 extension GLKRecallRecording.Snapshot {
     /// A fake that answers this snapshot's recorded reads and throws

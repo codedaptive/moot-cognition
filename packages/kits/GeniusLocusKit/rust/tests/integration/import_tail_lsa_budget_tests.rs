@@ -51,7 +51,7 @@ fn import_tail_reports_an_over_budget_lsa_wing_owed_and_succeeds() {
     env.coordinator.set_wing_lexicon_budget_for_tests(3);
     let frames = (0..4).map(|i| {
         let mut frame = CaptureFrame::new(
-            &format!("ledger entry term{i} filed"), CaptureChannel::Typed, "ledger",
+            format!("ledger entry term{i} filed"), CaptureChannel::Typed, "ledger",
             LatticeAnchor::udc("100"), "import-tail-lsa-budget", "deterministic",
         );
         frame.wing = Some("archive".into());

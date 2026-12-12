@@ -25,10 +25,14 @@ public extension GeniusLocusKit {
     /// stage uses for all its seed facts, so the drawer scan is paid once per
     /// recall rather than once per seed fact.
     ///
+    /// - Parameter now: the caller's instant (GENIUSLOCUSKIT_SPEC I-8); the
+    ///   drawer recall runs at it.
     /// - Throws: `GeniusLocusKitError.estateNotOpen` if `handle` is stale;
     ///   `GeniusLocusKitError.underlyingEstateFailure` when the drawer read
     ///   degraded (a partial drawer set is never scored).
-    func memoriesForFacts(_ handle: EstateHandle, factIDs: [String], limit: Int) async throws -> [String: [FactMemoryMatch]] {
+    func memoriesForFacts(
+        _ handle: EstateHandle, factIDs: [String], limit: Int, now: Date
+    ) async throws -> [String: [FactMemoryMatch]] {
         let facts = try await recallKGFacts(handle)
         let visible = Set(facts.map(\.id))
         var wanted: [String] = []
@@ -49,7 +53,7 @@ public extension GeniusLocusKit {
 
         // CorpusKit tombstones drop here, before the span read and the scoring: a
         // tombstoned drawer keeps its LocusKit visibility but gets no match.
-        let candidateDrawerIDs = try await spanIndexedReadableDrawerIDs(handle, filter: [])
+        let candidateDrawerIDs = try await spanIndexedReadableDrawerIDs(handle, filter: [], now: now)
         let drawerIDs = try await liveContentFilter(for: handle).live(candidateDrawerIDs)
         let spans = try await store.spanVectors(itemIDs: drawerIDs, modelID: modelID)
         var matches: [[FactMemoryMatch]] = Array(repeating: [], count: probeSets.count)

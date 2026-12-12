@@ -139,11 +139,11 @@ extension RecallTombstoneFilterTests {
         _ = try await kit.consolidationSweep(
             handle: handle, distillFn: GeniusLocusKit.defaultDistillFn,
             now: Date().addingTimeInterval(91 * 86_400))
-        let before = try await kit.vagueRecall(handle, query: "Project Falcon rollout checklist")
+        let before = try await kit.vagueRecall(handle, query: "Project Falcon rollout checklist", now: now)
         let vagueID = try #require(before.vagueHits.first?.id)
 
         try await tombstone(vagueID, storage: storage)
-        let after = try await kit.vagueRecall(handle, query: "Project Falcon rollout checklist")
+        let after = try await kit.vagueRecall(handle, query: "Project Falcon rollout checklist", now: now)
         #expect(!after.vagueHits.contains { $0.id == vagueID },
                 "a tombstoned vague item is not a hop-1 hit")
     }

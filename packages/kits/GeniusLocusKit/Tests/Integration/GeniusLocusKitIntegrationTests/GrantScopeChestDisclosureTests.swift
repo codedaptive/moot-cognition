@@ -17,13 +17,15 @@ struct GrantScopeChestDisclosureTests {
         #expect(try await estate.drawersIn(containerNodeId: chest.chestNodeId).map(\.id) == [original.id])
         let direct = try await captureDrawer(kit, source, tag: "direct", room: "R", wing: "W", sensitivity: .restricted)
         #expect(direct.parentNodeId.lowercased() == original.parentNodeId.lowercased())
-        try await kit.mutate(source, MutateFrame(rowID: direct.id, kind: .correctSensitivity(.normal)))
+        try await kit.mutate(source, MutateFrame(rowID: direct.id, kind: .correctSensitivity(.normal)), now: Date(timeIntervalSince1970: 1_750_000_000))
         let sameRoom = try await captureDrawer(kit, source, tag: "same-room", room: "R", wing: "W2")
         _ = try await captureDrawer(kit, source, tag: "wing-named-room", room: "W", wing: "W2")
         _ = try await kit.issueGrant(source, GrantOptions(
             granteeEstateID: requester.estateUUID, scope: scope, custodyMode: .handedOver,
-            lifetime: .permanent, contentLevel: 0))
-        let result = try await kit.federatedRecall(RecallFrame(filterChain: [.unconfirmed]), from: source, requestedBy: requester)
+            lifetime: .permanent, contentLevel: 0), now: Date(timeIntervalSince1970: 1_750_000_000))
+        let result = try await kit.federatedRecall(
+            RecallFrame(filterChain: [.unconfirmed]), from: source, requestedBy: requester,
+            now: Date(timeIntervalSince1970: 1_750_000_000))
         let actual = Set(result.drawers.map(\.id))
         try await kit.close(source)
         try await kit.close(requester)

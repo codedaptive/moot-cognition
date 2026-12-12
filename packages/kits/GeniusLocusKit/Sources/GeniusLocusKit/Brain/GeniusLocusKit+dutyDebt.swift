@@ -5,8 +5,13 @@ import SubstrateTypes
 
 extension GeniusLocusKit {
     /// Fold the audit events written since the last census into the dirty
-    /// set and advance the cursor.
+    /// set and advance the cursor. Throws `estateNotOpen` for a handle not in
+    /// the registry before it creates any census, and throws it, writing
+    /// nothing, when a close, or a close and reopen, lands during its awaits:
+    /// the census it folded belongs to that open.
     private func foldDutyCensus(in handle: EstateHandle, now: Date) async throws {
+        let openGeneration = derivedRebuildGenerations[handle] // read before any await
+        let estate = try estate(for: handle)
         var census = dutyCensusByHandle[handle] ?? DutyCensus()
         guard let start = census.cursor else {
             // First census of this open: everything is dirty already; the
@@ -18,7 +23,6 @@ extension GeniusLocusKit {
             dutyCensusByHandle[handle] = census
             return
         }
-        let estate = try estate(for: handle)
         var after = start
         var folds = 0
         var centroidSourceChanged = false
@@ -45,8 +49,14 @@ extension GeniusLocusKit {
             // trust a partial fold.
             census.dirty = Set(DutyKind.allCases)
         }
+        guard isStillOpen(handle, since: openGeneration) else {
+            throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID)
+        }
         if centroidSourceChanged, vectorStores[handle] != nil {
             try await markContainerCentroidsDirty(handle, now: now)
+            guard isStillOpen(handle, since: openGeneration) else {
+                throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID)
+            }
         }
         census.cursor = after
         dutyCensusByHandle[handle] = census
@@ -60,17 +70,35 @@ extension GeniusLocusKit {
     /// arrives later gets a real count. The facts backfill has no cheap count
     /// and is paid on demand; the retrain owes 1 while the corpus owes a
     /// basis retrain.
-    func dutyDebt(_ kind: DutyKind, in handle: EstateHandle, now: Date = Date()) async throws -> Int {
+    ///
+    /// A handle not in the registry (closed, never opened on this kit, or
+    /// mid-close) throws `estateNotOpen` before any count is taken, the
+    /// prerequisite check included. A close, or a close and reopen, that
+    /// lands during one of its awaits also throws `estateNotOpen`. Neither
+    /// writes a census: one written then would outlive the close, or be
+    /// inherited by the next open of the same estate.
+    func dutyDebt(_ kind: DutyKind, in handle: EstateHandle, now: Date) async throws -> Int {
+        _ = try estate(for: handle)
+        let openGeneration = derivedRebuildGenerations[handle] // read before any await
         guard try await dutyPrerequisiteMet(kind, in: handle) else {
+            guard isStillOpen(handle, since: openGeneration) else {
+                throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID)
+            }
             recordDutyReading(kind, count: 0, in: handle, now: now)
             return 0
         }
         try await foldDutyCensus(in: handle, now: now)
+        guard isStillOpen(handle, since: openGeneration) else {
+            throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID)
+        }
         if let census = dutyCensusByHandle[handle], !census.dirty.contains(kind), let count = census.counts[kind] {
             recordDutyReading(kind, count: count, in: handle, now: now)
             return count
         }
         let count = try await countDutyDebt(kind, in: handle, now: now)
+        guard isStillOpen(handle, since: openGeneration) else {
+            throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID)
+        }
         var census = dutyCensusByHandle[handle] ?? DutyCensus()
         census.counts[kind] = count
         census.dirty.remove(kind)
@@ -79,8 +107,10 @@ extension GeniusLocusKit {
         return count
     }
 
-    /// Keep `count` as the census's latest answer for `kind` on `handle`.
+    /// Keep `count` as the census's latest answer for `kind` on `handle`;
+    /// nothing for a handle not in the registry.
     private func recordDutyReading(_ kind: DutyKind, count: Int, in handle: EstateHandle, now: Date) {
+        guard registry[handle] != nil else { return }
         dutyCensusByHandle[handle, default: DutyCensus()].readings[kind] = DutyCensusReading(count: count, at: now)
     }
 

@@ -41,8 +41,9 @@ extension GeniusLocusKit {
     ///
     /// When `savedCount` is `nil`, the estate has never been probed — returns
     /// `true` (safe direction: first run always computes). When the estate is
-    /// not open (`storages[handle]` is nil), returns `true` (conservative:
-    /// assume data may have changed rather than serving stale cache).
+    /// not open (not in the registry, or with no registered storage), returns
+    /// `true` (conservative: assume data may have changed rather than serving
+    /// stale cache).
     ///
     /// - Complexity: O(1) — issues a single `SELECT COUNT(*) FROM _storagekit_audit`
     ///   against the audit table. No row data is returned.
@@ -58,7 +59,7 @@ extension GeniusLocusKit {
             // First run — no baseline to compare against.
             return true
         }
-        guard let storage = storages[handle] else {
+        guard registry[handle] != nil, let storage = storages[handle] else {
             // Estate not open — conservative: assume changed.
             return true
         }
@@ -79,7 +80,7 @@ extension GeniusLocusKit {
     ///
     /// - Complexity: O(1) — `SELECT COUNT(*)` on the audit table.
     public func auditEventCount(for handle: EstateHandle) async throws -> Int {
-        guard let storage = storages[handle] else { return 0 }
+        guard registry[handle] != nil, let storage = storages[handle] else { return 0 }
         return try await storage.auditLog.count()
     }
 }

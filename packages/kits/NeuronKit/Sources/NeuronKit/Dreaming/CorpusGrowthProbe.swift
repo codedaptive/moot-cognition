@@ -43,8 +43,8 @@ import OSLog
 
 // MARK: - Protocol
 
-/// Read-and-trigger seam for corpus auto-reindex (NEURONKIT_SPEC § 3.1
-/// auto-reindex extension).
+/// Read-and-trigger seam for corpus auto-reindex (NEURONKIT_SPEC § 12.6.1,
+/// the ALPHA corpus-growth probe).
 ///
 /// Injected into `DreamingDaemon`. The daemon calls `vocabAnchor()` at
 /// every cycle to measure vocabulary growth since the last retrain, then calls

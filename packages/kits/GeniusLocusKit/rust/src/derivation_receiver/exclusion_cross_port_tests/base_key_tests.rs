@@ -59,7 +59,7 @@ fn a_configured_receiver_accepts_the_swift_fact_result() {
     let storage = drawers.storage().unwrap();
     storage.open(&DerivationStore::schema_declaration()).unwrap();
     let store = DerivationStore::new(storage.clone());
-    let snapshot = DerivationSourceSnapshot::new(revision(&f), &text(&f), true, true);
+    let snapshot = DerivationSourceSnapshot::new(revision(&f), text(&f), true, true);
     for envelope in &envelopes {
         store.stage(envelope).unwrap();
         let policy = configured.policy(envelope).unwrap_or_else(|| panic!("the policy step admits {}", envelope.work_key.task_id));

@@ -59,14 +59,10 @@
 // "Swift/Rust Concordance: hydrate-on-launch".
 
 import Foundation
-import MootProductIdentity
-import OSLog
 import LocusKit
 import PersistenceKit
 import PersistenceKitReplication
 import SubstrateTypes
-
-private let log = Logger(subsystem: MootProductIdentity.Logging.subsystem, category: "GeniusLocusKit")
 
 // MARK: - Hydrate-on-open API
 
@@ -117,7 +113,8 @@ public extension GeniusLocusKit {
     ///   - `ReplicationError` if the schema gate fails or a storage operation fails.
     ///   - `GeniusLocusKitError.underlyingEstateFailure` if `Estate.open` fails.
     ///   - `GeniusLocusKitError.invalidManifest` if the manifest is malformed.
-    ///   - `GeniusLocusKitError.duplicateEstate` if this estate's UUID is already open.
+    ///   - `GeniusLocusKitError.duplicateEstate` if this estate's UUID is already open,
+    ///     or its `close` is still running.
     func open(
         inMemory: any Storage,
         owner: OwnerCredentials,
@@ -153,7 +150,7 @@ public extension GeniusLocusKit {
             from: durable,
             schema: schema
         )
-        log.info("hydrate: rows=\(cursor.rowsWritten) auditEvents=\(cursor.auditEventsWritten)")
+        GLKLog.kit.info("hydrate: rows=\(cursor.rowsWritten) auditEvents=\(cursor.auditEventsWritten)")
 
         // Step 3 — Estate open over the populated in-memory backend.
         // The manifest row is already present (copied in step 2). Estate.open
@@ -167,7 +164,8 @@ public extension GeniusLocusKit {
         let handle = try await open(
             storage: inMemory,
             owner: owner,
-            identityKeyStore: KeychainEstateIdentityKeyStore()
+            identityKeyStore: KeychainEstateIdentityKeyStore(),
+            now: now
         )
 
         // Phases 4-5 and registration — audit replay, matrix tier.
@@ -175,7 +173,7 @@ public extension GeniusLocusKit {
         // after a hot-reload (e.g. if they flush-then-hydrate on a live session).
         try await rebuildDerivedAccelerators(for: handle, now: now)
 
-        log.info("open(inMemory:owner:hydrateFrom:now:): estate \(handle.estateUUID, privacy: .public) ready")
+        GLKLog.kit.info("open(inMemory:owner:hydrateFrom:now:): estate \(handle.estateUUID, privacy: .public) ready")
         return handle
     }
 }

@@ -1,4 +1,4 @@
-use neuron_kit::dreaming_cycle::{DreamingDaemonState, DreamingPolicy};
+use neuron_kit::dreaming_cycle::{DreamingDaemonState, DreamingPolicy, DreamingPolicyLoadError};
 use neuron_kit::{
     DreamingPolicyStore, DreamingStateSaveGate,
 };
@@ -11,8 +11,8 @@ struct DroppingStore {
 }
 
 impl DreamingPolicyStore for DroppingStore {
-    fn load_policy(&self) -> Option<DreamingPolicy> {
-        None
+    fn try_load_policy(&self) -> Result<Option<DreamingPolicy>, DreamingPolicyLoadError> {
+        Ok(None)
     }
 
     fn save_policy(&mut self, _policy: DreamingPolicy) {}

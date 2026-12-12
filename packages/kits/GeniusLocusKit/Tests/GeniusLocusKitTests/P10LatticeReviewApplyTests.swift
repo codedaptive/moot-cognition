@@ -31,10 +31,10 @@ struct P10LatticeReviewApplyTests {
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
         let owner = OwnerCredentials(ownerIdentifier: "p10-filing-owner")
         let newDatabase = try await newEstateDatabase(storage)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: now)
         let kit = GeniusLocusKit()
         let handle = try await kit.open(storage: storage, owner: owner,
-            identityKeyStore: InMemoryEstateIdentityKeyStore())
+            identityKeyStore: InMemoryEstateIdentityKeyStore(), now: now)
         _ = try await GLKMigrationCatalog.createCurrentLayout(kit: kit, handle: handle, newDatabase: newDatabase, now: now)
         let catalog = LatticeLabelCatalog(catalogID: "p10-test-fdc-catalog",
             latticeDigest: String(repeating: "a", count: 64), language: "en", depth: 1,

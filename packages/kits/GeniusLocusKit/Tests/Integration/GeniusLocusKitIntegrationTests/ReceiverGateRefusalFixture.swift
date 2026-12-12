@@ -27,10 +27,10 @@ struct ReceiverGateRefusalFixture {
         let params = EstateProvisionParams(estateName: "GateRefusal", kind: .glk, zoomWindowLow: 1,
             zoomWindowHigh: 10, frameworkProfile: "KnowledgeWork", syncMode: .none, lifetime: .ephemeral)
         let provisioned = try await kit.provision(newDatabase: try await newEstateDatabase(storage), storage: storage,
-            owner: owner, params: params)
+            owner: owner, params: params, now: now)
         try await kit.close(provisioned)
-        try await DrawerStore(storage: storage).setMeta(key: "estate_uuid", value: estateID.uuidString.lowercased())
-        let handle = try await kit.open(storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore())
+        try await DrawerStore(storage: storage, now: now).setMeta(key: "estate_uuid", value: estateID.uuidString.lowercased())
+        let handle = try await kit.open(storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore(), now: now)
         try await kit.permitFactExtractionForTesting(for: handle, now: now)
         return (kit, handle)
     }

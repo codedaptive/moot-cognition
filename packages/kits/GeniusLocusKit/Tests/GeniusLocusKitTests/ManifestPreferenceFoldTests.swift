@@ -32,7 +32,7 @@ struct ManifestPreferenceFoldTests {
         ]
         do {
             let storage = try SQLiteStorage(configuration: config)
-            let estate = try await LocusKit.Estate.create(storage: storage, owner: OwnerCredentials(ownerIdentifier: "fold"))
+            let estate = try await LocusKit.Estate.create(storage: storage, owner: OwnerCredentials(ownerIdentifier: "fold"), now: fixedNow)
             for (key, value) in old { try await estate.setMeta(key: key, value: value) }
             try await estate.setMeta(key: "lane_weights", value: #"{"bm25":1.5}"#)
             try await EstatePreferenceTable(storage: storage).setSetting("maintenance", to: "on", now: fixedNow)
@@ -64,7 +64,7 @@ struct ManifestPreferenceFoldTests {
     @Test("an estate with nothing to fold writes nothing, not even the table")
     func nothingToFold() async throws {
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: OwnerCredentials(ownerIdentifier: "empty"))
+        _ = try await LocusKit.Estate.create(storage: storage, owner: OwnerCredentials(ownerIdentifier: "empty"), now: fixedNow)
         let table = EstatePreferenceTable(storage: storage)
         #expect(try await ManifestPreferenceFold.run(storage: storage, table: table, now: fixedNow)
                 == ManifestPreferenceFold.Report(found: [], copied: []))

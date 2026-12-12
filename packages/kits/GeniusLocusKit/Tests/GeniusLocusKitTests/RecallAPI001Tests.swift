@@ -34,8 +34,8 @@ struct RecallAPI001Tests {
         let owner = OwnerCredentials(ownerIdentifier: "owner-aria-param-routing-test")
         let config = EstateConfiguration(estateID: UUID(), backend: .inMemory)
         let storage = InMemoryStorage(configuration: config)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
+        let handle = try await kit.open(storage: storage, owner: owner, now: fixedReferenceTime)
 
         let frame = CaptureFrame(
             content: "aria-param-routing-test",
@@ -60,7 +60,7 @@ struct RecallAPI001Tests {
             fallback: .failClosed,
             origin: .internal
         )
-        let result = try await kit.recall(handle, request)
+        let result = try await kit.recall(handle, request, now: directorCaptureNow.addingTimeInterval(3_600))
         #expect(!result.hits.isEmpty, "locusOnly recall should return at least one hit")
 
         for hit in result.hits {
@@ -86,8 +86,8 @@ struct RecallAPI001Tests {
         let owner = OwnerCredentials(ownerIdentifier: "owner-rrf-scoring-acceptance")
         let config = EstateConfiguration(estateID: UUID(), backend: .inMemory)
         let storage = InMemoryStorage(configuration: config)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
+        let handle = try await kit.open(storage: storage, owner: owner, now: fixedReferenceTime)
 
         let frame = CaptureFrame(
             content: "rrf-scoring-acceptance-test",
@@ -112,8 +112,7 @@ struct RecallAPI001Tests {
             fallback: .failClosed,
             origin: .internal
         )
-        // Must not throw; .rrf on a single lane degrades to raw ordering.
-        let result = try await kit.recall(handle, request)
+        let result = try await kit.recall(handle, request, now: directorCaptureNow.addingTimeInterval(3_600))
         #expect(!result.hits.isEmpty, "rrf scoring on locusOnly should return hits")
         try await kit.close(handle)
     }

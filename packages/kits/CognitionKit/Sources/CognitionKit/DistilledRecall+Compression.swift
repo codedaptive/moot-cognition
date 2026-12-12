@@ -36,7 +36,7 @@ extension DistilledRecall {
             // Sub-span scoring is off. It is an additive-cost stage this recipe does not request.
             subSpanScoring: .off
         )
-        let result = try await reads.recall(estate, request)
+        let result = try await reads.recall(estate, request, now: input.now)
 
         // Compress each hit at read time. ContextDistillLib does the compression.
         // Each match carries token estimates for its distilled text and for its

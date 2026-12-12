@@ -27,7 +27,7 @@ extension TemplateFactReprojectionStateSweepTests {
     func estate(_ url: URL) async throws -> SQLiteStorage {
         let storage = try SQLiteStorage(configuration: EstateConfiguration(estateID: UUID(),
             backend: .sqlite(url: url, busyTimeout: 5)))
-        _ = try await Estate.create(storage: storage, owner: owner)
+        _ = try await Estate.create(storage: storage, owner: owner, now: now)
         try await storage.open(schema: GeniusLocusKitSchema.estateSchemaDeclaration)
         try await storage.open(schema: FactCanonicalValueStore.schemaDeclaration)
         try await storage.open(schema: DerivationStore.schemaDeclaration)

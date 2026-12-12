@@ -14,7 +14,7 @@
 /// clear for the active recipe). There is no distillation drain: the
 /// distilled rendering is computed inline at read time, so no row ever owes
 /// one.
-/// `EstateCoordinator::drain_statuses` returns a `Vec<DrainStatus>` so that
+/// `EstateCoordinator::drain_statuses_at` returns a `Vec<DrainStatus>` so that
 /// when additional drains are added later, each appends its own entry and the
 /// report surfaces all of them with no wire reshape. The list is built from
 /// the drains that actually exist — no speculative drain machinery.
@@ -39,7 +39,7 @@ pub struct DrainStatus {
 
 impl DrainStatus {
     /// Stable name of the corpus encode/ingest drain. The single source of
-    /// truth for the string — `drain_statuses` and `encode_settled` both key
+    /// truth for the string — `drain_statuses_at` and `encode_settled` both key
     /// on it.
     pub const CORPUS_ENCODE_NAME: &'static str = "corpus_encode";
 

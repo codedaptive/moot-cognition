@@ -45,7 +45,7 @@ impl EstateCoordinator {
         } else { Ok(()) };
         if let (Some(before), Some(after), Some(corpus)) = (previous, current, self.corpus_for(handle)) {
             if before.content != after.content {
-                crate::intake::write_ssc_facts(self.estate_for_verb(handle)?, after);
+                crate::intake::write_ssc_facts(self.estate_for_verb(handle)?, after, now);
                 let job = corpus_kit::ContentIndexJob {
                     kind: corpus_kit::ContentIndexJobKind::Upsert, content_id: after.id.clone(),
                     revision: 1, digest: Some(corpus_kit::content_digest(&after.content)), cursor: None,

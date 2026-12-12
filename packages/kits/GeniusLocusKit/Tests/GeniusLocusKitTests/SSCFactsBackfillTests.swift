@@ -22,8 +22,8 @@ struct SSCFactsBackfillTests {
         let owner = OwnerCredentials(ownerIdentifier: "owner-ssc-backfill-tests")
         let storage = InMemoryStorage(configuration: EstateConfiguration(
             estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: Self.captureNow)
+        let handle = try await kit.open(storage: storage, owner: owner, now: Self.captureNow)
         return (kit, handle)
     }
 
@@ -54,9 +54,9 @@ struct SSCFactsBackfillTests {
                                      "the capture path writes facts at capture")
 
         // A migrated estate: the column is NULL on a row that owes facts.
-        _ = try await estate.setSSCFacts(nil, for: owed.id)
+        _ = try await estate.setSSCFacts(nil, for: owed.id, now: Self.captureNow.addingTimeInterval(2))
 
-        let written = try await kit.backfillSSCFacts(handle: handle)
+        let written = try await kit.backfillSSCFacts(handle: handle, now: Self.captureNow.addingTimeInterval(3))
         #expect(written == 1, "exactly the NULL row is written; got \(written)")
         let owedRow = try #require(try await estate.getDrawers(ids: [owed.id]).first)
         #expect(owedRow.sscFacts == expected)
@@ -64,6 +64,6 @@ struct SSCFactsBackfillTests {
         #expect(keptRow.sscFacts == keptFacts, "a row that already carries facts is untouched")
 
         // Idempotent: a second pass finds nothing to write.
-        #expect(try await kit.backfillSSCFacts(handle: handle) == 0)
+        #expect(try await kit.backfillSSCFacts(handle: handle, now: Self.captureNow.addingTimeInterval(4)) == 0)
     }
 }

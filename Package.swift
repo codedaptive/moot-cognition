@@ -59,10 +59,10 @@ let package = Package(
         .default(enabledTraits: ["MigrationAppContainerToCatalog", "MigrationFlatLayoutToCatalog", "MigrationV1_0ToV1_1", "MigrationV1_10ToV1_11", "MigrationV1_11ToV1_12", "MigrationV1_12ToV1_13", "MigrationV1_13ToV1_14", "MigrationV1_14ToV1_15", "MigrationV1_15ToV1_16", "MigrationV1_16ToV1_17", "MigrationV1_17ToV1_18", "MigrationV1_18ToV1_19", "MigrationV1_4ToV1_5", "MigrationV1_5ToV1_6", "MigrationV1_6ToV1_7", "MigrationV1_7ToV1_8", "MigrationV1_8ToV1_9", "MigrationV1_9ToV1_10"])
     ],
     dependencies: [
-        .package(url: "https://github.com/codedaptive/moot-core.git", exact: "1.1.8"),
-        .package(url: "https://github.com/codedaptive/moot-memory.git", exact: "1.1.8", traits: [.defaults, .trait(name: "AppleEncoders", condition: .when(traits: ["AppleEncoders"]))]),
-        .package(url: "https://github.com/codedaptive/moot-semantics.git", exact: "1.1.8"),
-        .package(url: "https://github.com/codedaptive/moot-system.git", exact: "1.1.8")
+        .package(url: "https://github.com/codedaptive/moot-core.git", exact: "1.1.9"),
+        .package(url: "https://github.com/codedaptive/moot-memory.git", exact: "1.1.9", traits: [.defaults, .trait(name: "AppleEncoders", condition: .when(traits: ["AppleEncoders"]))]),
+        .package(url: "https://github.com/codedaptive/moot-semantics.git", exact: "1.1.9"),
+        .package(url: "https://github.com/codedaptive/moot-system.git", exact: "1.1.9")
     ],
     targets: [
         .target(
@@ -70,9 +70,14 @@ let package = Package(
             dependencies: ["GeniusLocusKit", "NeuronKit", .product(name: "LocusKit", package: "moot-memory"), .product(name: "SubstrateTypes", package: "moot-core"), .product(name: "IntellectusLib", package: "moot-core"), .product(name: "SubstrateML", package: "moot-core"), .product(name: "ContextDistillLib", package: "moot-core")],
             path: "packages/kits/CognitionKit/Sources/CognitionKit"
         ),
+        .target(
+            name: "CognitionKitTestSupport",
+            dependencies: ["CognitionKit", "GeniusLocusKit", .product(name: "LocusKit", package: "moot-memory"), .product(name: "SubstrateML", package: "moot-core"), .product(name: "SubstrateTypes", package: "moot-core")],
+            path: "packages/kits/CognitionKit/Tests/CognitionKitTestSupport"
+        ),
         .testTarget(
             name: "CognitionKitTests",
-            dependencies: ["CognitionKit", .product(name: "ContextDistillLib", package: "moot-core"), .product(name: "ModelRuntimeKit", package: "moot-system"), .product(name: "ModelRuntimeKitProviders", package: "moot-system"), "GeniusLocusKit", "NeuronKit", .product(name: "LocusKit", package: "moot-memory"), .product(name: "SubstrateTypes", package: "moot-core"), .product(name: "SubstrateML", package: "moot-core"), .product(name: "PersistenceKit", package: "moot-system"), .product(name: "PersistenceKitInMemory", package: "moot-system"), .product(name: "PersistenceKitSQLite", package: "moot-system"), .product(name: "QueueKit", package: "moot-system"), .product(name: "CorpusKit", package: "moot-memory"), .product(name: "SynapseKit", package: "moot-memory")],
+            dependencies: ["CognitionKit", "CognitionKitTestSupport", .product(name: "ContextDistillLib", package: "moot-core"), .product(name: "ModelRuntimeKit", package: "moot-system"), .product(name: "ModelRuntimeKitProviders", package: "moot-system"), "GeniusLocusKit", "NeuronKit", .product(name: "LocusKit", package: "moot-memory"), .product(name: "SubstrateTypes", package: "moot-core"), .product(name: "SubstrateML", package: "moot-core"), .product(name: "PersistenceKit", package: "moot-system"), .product(name: "PersistenceKitInMemory", package: "moot-system"), .product(name: "PersistenceKitSQLite", package: "moot-system"), .product(name: "QueueKit", package: "moot-system"), .product(name: "CorpusKit", package: "moot-memory"), .product(name: "SynapseKit", package: "moot-memory")],
             path: "packages/kits/CognitionKit/Tests/CognitionKitTests",
             resources: [.copy("Fixtures")]
         ),
@@ -186,7 +191,7 @@ let package = Package(
         ),
         .target(
             name: "GeniusLocusKitTestSupport",
-            dependencies: ["GeniusLocusKit", .product(name: "PersistenceKit", package: "moot-system"), .product(name: "LocusKit", package: "moot-memory"), .product(name: "PersistenceKitInMemory", package: "moot-system"), .product(name: "CorpusKit", package: "moot-memory"), .product(name: "PersistenceKitSQLite", package: "moot-system")],
+            dependencies: ["GeniusLocusKit", .product(name: "PersistenceKit", package: "moot-system"), .product(name: "LocusKit", package: "moot-memory"), .product(name: "PersistenceKitInMemory", package: "moot-system"), .product(name: "CorpusKit", package: "moot-memory"), .product(name: "PersistenceKitSQLite", package: "moot-system"), .product(name: "SynapseKit", package: "moot-memory")],
             path: "packages/kits/GeniusLocusKit/Tests/GeniusLocusKitTestSupport"
         ),
         .testTarget(

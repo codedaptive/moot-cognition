@@ -15,21 +15,19 @@
 // installed. The governor builds its dreaming daemon with the HNSW seam the
 // test passes, the same value it reports the flag against.
 // Every tick test holds the shared Intellectus lock and joins duties inside it:
-// BETA and THETA report through an installed HNSW maintenance handle. Vector 6
-// installs none and reaches no emitter; it keeps its wrapper as committed.
+// BETA reports through an installed HNSW maintenance handle. The no-maintenance
+// case reaches no emitter.
 
 import Foundation
 import Testing
 @testable import NeuronKit
 
 /// Test-local HNSW maintenance seam. Counts `reclaimSupersededGenerations`
-/// calls; the other two duties are no-ops. Actor-isolated, so it is Sendable
+/// calls; compaction is a no-op. Actor-isolated, so it is Sendable
 /// as the seam requires.
 private actor ReclaimCountingHNSWMaintenance: HNSWGraphMaintenance {
     /// Timestamps passed to `reclaimSupersededGenerations(now:)`, in call order.
     private(set) var reclaimCalls: [Date] = []
-
-    func rebuildFloatIndex(now: Date) async throws {}
 
     func compactFloatIndexTombstones(now: Date) async throws {}
 

@@ -30,9 +30,6 @@ public enum Moment {
     ///     this moment.
     ///   - comparisonWindows: Date ranges to rank against the primary signature.
     ///     Windows with no fingerprints contribute no candidate (skipped).
-    ///   - now: Current clock tick passed in for determinism (I-6). Not used
-    ///     in the computation; accepted to satisfy the read-only lens-recipe
-    ///     contract (B-6).
     public static func run(
         kit: GeniusLocusKit,
         handle: EstateHandle,
@@ -43,7 +40,6 @@ public enum Moment {
         try await run(reads: kit, handle: handle, window: window, comparisonWindows: comparisonWindows, now: now)
     }
 
-    /// Compare fingerprint signatures over the supplied windows through the supplied reads.
     static func run(
         reads: some RecipeEstateReads,
         handle: EstateHandle,
@@ -51,23 +47,17 @@ public enum Moment {
         comparisonWindows: [ClosedRange<Date>],
         now: Date
     ) async throws -> MomentOutput {
-        let primaryFPs = try await reads.glkFingerprintsCaptured(in: handle, window: window)
+        let primaryFPs = try await reads.glkFingerprintsCaptured(in: handle, window: window, now: now)
         let windowCount = primaryFPs.count
 
-        // `momentSignature` reads only `.fingerprint`, for OR-reduce and Hamming
-        // ranking. `captureHLC` is unused, so `.zero` is a placeholder: the GLK
-        // fingerprint-only surface omits HLC.
         let primaryRows: [RowLite] = primaryFPs.map {
             RowLite(fingerprint: $0, captureHLC: .zero)
         }
 
-        // OR-reduce each comparison window to a single candidate fingerprint.
-        // Windows with no fingerprints are skipped so the candidate list stays
-        // compact and indices do not corrupt the ranking.
         var comparisonCounts: [Int] = []
         var candidates: [Fingerprint256] = []
         for cw in comparisonWindows {
-            let fps = try await reads.glkFingerprintsCaptured(in: handle, window: cw)
+            let fps = try await reads.glkFingerprintsCaptured(in: handle, window: cw, now: now)
             comparisonCounts.append(fps.count)
             if !fps.isEmpty {
                 candidates.append(MomentSummary.orReduce(fps))

@@ -10,7 +10,7 @@ extension GLKResultsPackager {
     /// Package a recall result into the response shape demanded by `mode`.
     ///
     /// - Parameters:
-    ///   - result: The `GLKRecallResult` from `GeniusLocusKit.recall(_:_:)`.
+    ///   - result: The `GLKRecallResult` from `GeniusLocusKit.recall(_:_:now:)`.
     ///   - mode: The caller-requested answer mode (never/always/auto).
     ///   - composedAnswer: Pre-composed answer text from the synthesis path.
     ///     Required when `mode != .never`. Nil for mode == .never.

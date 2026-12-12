@@ -25,15 +25,15 @@ extension GLK_COW_02_DisqualifyTests {
         let kit = GeniusLocusKit()
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
         let credentials = OwnerCredentials(ownerIdentifier: "test-owner")
-        _ = try await LocusKit.Estate.create(storage: storage, owner: credentials)
-        let handle = try await kit.open(storage: storage, owner: credentials)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: credentials, now: fixedReferenceTime)
+        let handle = try await kit.open(storage: storage, owner: credentials, now: fixedReferenceTime)
 
         let branch = try await kit.glkDeriveBranch(name: "dq6-branch", from: handle, now: Self.writeInstant)
         let branchID = branch.branchID
         try await branch.disqualify(reason: lossReason)
 
         try await kit.close(handle)
-        let reopened = try await kit.open(storage: storage, owner: credentials)
+        let reopened = try await kit.open(storage: storage, owner: credentials, now: fixedReferenceTime)
 
         let found = await kit.branchHandle(for: branchID)
         let looked = try #require(found, "the branch registry must still hold the branch after parent reopen")
@@ -53,7 +53,7 @@ extension GLK_COW_02_DisqualifyTests {
             #expect(reason == lossReason)
         }
 
-        try await looked.discard()
+        try await looked.discard(now: Self.writeInstant)
         #expect(looked.status == .discarded)
         #expect(!looked.isDisqualified)
     }
@@ -101,7 +101,7 @@ extension GLK_COW_02_DisqualifyTests {
     func disqualifyRefusesTerminalBranch() async throws {
         let (kit, handle) = try await openEstate()
         let branch = try await kit.glkDeriveBranch(name: "dq8-branch", from: handle, now: Self.writeInstant)
-        try await branch.discard()
+        try await branch.discard(now: Self.writeInstant)
 
         do {
             try await branch.disqualify(reason: lossReason)

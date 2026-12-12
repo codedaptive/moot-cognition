@@ -17,7 +17,7 @@ private actor LastSeenReader: DreamingSubstrateReader {
 
 private actor LastSeenSink: DreamingProposalSink {
     func propose(_ frame: ProposeFrame, now: Date) async throws {}
-    func recordCycleDiary(_ entry: DiaryEntry) async throws {}
+    func recordCycleDiary(_ entry: DiaryEntry, now: Date) async throws {}
     func pruneRecallTraces(olderThan: Date) async throws -> Int { 0 }
 }
 

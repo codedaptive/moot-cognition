@@ -1,4 +1,4 @@
-@testable import GeniusLocusKit
+import GeniusLocusKit
 
 public extension GeniusLocusKit {
     /// Test seam: sets the mount state of a registered estate. `drain` passes through

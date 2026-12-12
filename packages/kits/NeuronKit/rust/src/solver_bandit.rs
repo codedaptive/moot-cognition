@@ -1,5 +1,5 @@
 //! SolverBandit — Thompson-Sampling Beta multi-arm bandit for the dreaming
-//! trigger mode (NEURONKIT_SPEC § 3.4).
+//! trigger mode (NEURONKIT_SPEC § 12.7).
 //!
 //! Three arms: `DreamingTriggerMode::{Timer, Event, Hybrid}` — one per
 //! trigger mode case, in `ALL_MODES` order (stable: Timer, Event, Hybrid).
@@ -51,7 +51,7 @@ pub use arm::Arm;
 use all_modes::ALL_MODES;
 
 /// Thompson-Sampling Beta multi-arm bandit for the dreaming trigger mode
-/// (NEURONKIT_SPEC § 3.4).
+/// (trigger modes: NEURONKIT_SPEC § 12.7).
 ///
 /// Three arms correspond to `DreamingTriggerMode` cases. Each arm maintains
 /// a Beta(α, β) posterior; the bandit selects an arm by drawing a sample from

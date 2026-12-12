@@ -35,7 +35,7 @@
 // inspects the capture. Emitting tests in other suites use
 // withSharedCognitionLock: they may run together, but never while a
 // telemetry test holds the lock exclusively. Both helpers use the
-// process-wide cognitionTestMutex in CognitionTestMutex.swift and suspend
+// process-wide cognitionTestMutex in cognitionTestMutexInstance.swift and suspend
 // cooperatively without blocking a thread.
 // Rust tests use crate::serial::global_lock (rust/tests/serial/mod.rs).
 //

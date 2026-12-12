@@ -44,7 +44,7 @@ extension ExpungeVectorOrphanTests {
                 "lane entry keyed by the source id must exist before expunge")
 
         _ = try await kit.expunge(handle, ExpungeFrame(
-            rowID: drawer.id, reason: "distillation lane scrub test", confirmation: true))
+            rowID: drawer.id, reason: "distillation lane scrub test", confirmation: true), now: Self.writeInstant)
 
         let after = try await vectorStore.findNearest(
             probe: probe, modelID: GeniusLocusKit.distillationLaneModelID, limit: 10)
@@ -65,7 +65,7 @@ extension ExpungeVectorOrphanTests {
             handle, captureFrame(content: "plain unfingerprinted polonium note"), mode: .impatient, now: Self.writeInstant)
 
         _ = try await kit.expunge(handle, ExpungeFrame(
-            rowID: drawer.id, reason: "no-lane-entry no-op test", confirmation: true))
+            rowID: drawer.id, reason: "no-lane-entry no-op test", confirmation: true), now: Self.writeInstant)
 
         let estate = try await kit.estate(for: handle)
         let row = try await estate.allDrawers().first { $0.id == drawer.id }
@@ -104,7 +104,7 @@ extension ExpungeVectorOrphanTests {
 
         // Expunge the head — the cascade covers the whole lineage.
         _ = try await kit.expunge(handle, ExpungeFrame(
-            rowID: v2.id, reason: "lineage lane scrub test", confirmation: true))
+            rowID: v2.id, reason: "lineage lane scrub test", confirmation: true), now: Self.writeInstant)
 
         let after = try await vectorStore.findNearest(
             probe: probe, modelID: GeniusLocusKit.distillationLaneModelID, limit: 10)

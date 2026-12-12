@@ -19,8 +19,8 @@ struct GLKNeuronUncoveredTests {
         let kit = GeniusLocusKit()
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
         let credentials = OwnerCredentials(ownerIdentifier: owner)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: credentials)
-        let handle = try await kit.open(storage: storage, owner: credentials)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: credentials, now: fixedReferenceTime)
+        let handle = try await kit.open(storage: storage, owner: credentials, now: fixedReferenceTime)
         return (kit, handle)
     }
 
@@ -32,7 +32,7 @@ struct GLKNeuronUncoveredTests {
 
     private func recallAll(_ kit: GeniusLocusKit, _ handle: EstateHandle) async throws -> [Drawer] {
         try await kit.recall(handle, RecallFrame(filterChain: [.unconfirmed], hydrationLevel: .full,
-                                                 ordering: .byEventTimeDesc))
+                                                 ordering: .byEventTimeDesc), now: Self.operationInstant)
     }
 
     /// SPEC B-11 (`branchNotActive`); Rust twin: promote_branch_refuses_terminal_branch.
@@ -134,7 +134,7 @@ struct GLKNeuronUncoveredTests {
             frame: RecallFrame(filterChain: [.unconfirmed], hydrationLevel: .structured,
                                limit: 50, ordering: .byEventTimeDesc),
             mode: .locusOnly, scoring: .raw, limit: 50, fallback: .failClosed, origin: .external)
-        let result = try await kit.recall(handle, request)
+        let result = try await kit.recall(handle, request, now: Self.operationInstant)
         #expect(Set(result.drawers.map(\.id)) == Set(captured.map(\.id)))
         let first = try await kit.drainDreamingItems(for: handle)
         #expect(first.count == 1)

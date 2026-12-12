@@ -28,7 +28,7 @@ extension RecallFetchRowSetTests {
             // excluded neighbour discovered ahead of it: the first.
             #expect(f.laneRanks[fx.ids[11]]?["graph"] == 1, "\(effort): row 11's graph rank")
             #expect(f.merged.idToIndex[fx.ids[10]] == nil, "\(effort): the excluded neighbour is a buffer row")
-            let result = try await fx.kit.recall(fx.handle, request(directive: nil))
+            let result = try await fx.kit.recall(fx.handle, request(directive: nil), now: Date(timeIntervalSince1970: 1_800_000_000))
             #expect(result.laneRanks[fx.ids[11]]?["graph"] == 1)
             #expect(result.laneRanks[fx.ids[10]]?["graph"] == nil)
         }
@@ -57,7 +57,7 @@ extension RecallFetchRowSetTests {
         // estate reads, with the id and filed time set.
         let rows = [RowSetRow(1, "kept")] + (0..<8).map { _ in RowSetRow(0, "kept") }
         let fx = try await openEstate(owner: "fetch-row-set-graph-tie", rows: rows, tunnels: [])
-        let store = try await fx.kit.ensureKGStore(for: fx.handle)
+        let store = try await fx.kit.ensureKGStore(for: fx.handle, now: Self.t0)
         let filedAt = Self.t0.addingTimeInterval(100)
         for k in (0..<8).reversed() {
             try await store.addTunnel(Tunnel(id: "tie-\(k)", sourceWing: "kept", sourceRoom: "kept",

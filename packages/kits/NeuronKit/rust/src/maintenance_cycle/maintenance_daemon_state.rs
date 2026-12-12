@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 /// counters. `proposed_keys` is a SORTED Vec so the serialized
 /// manifest value is byte-stable. `last_fire_epoch_secs` is the scan-tick
 /// baseline, and `last_audit_check_epoch_secs` is the audit-check cadence,
-/// tracked independently of the scan tick (§ 3.5).
+/// tracked independently of the scan tick (NEURONKIT_SPEC § 9 C-4).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct MaintenanceDaemonState {
     pub last_fire_epoch_secs: Option<f64>,

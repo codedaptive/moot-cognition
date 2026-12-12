@@ -15,6 +15,7 @@ import PersistenceKitSQLite
 import QueueKit
 import Synchronization
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 extension MigrationBenchmarkTests {
 

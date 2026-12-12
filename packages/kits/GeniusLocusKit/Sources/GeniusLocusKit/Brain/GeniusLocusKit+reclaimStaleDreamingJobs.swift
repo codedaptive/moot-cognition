@@ -1,7 +1,5 @@
 
 import Foundation
-import MootProductIdentity
-import OSLog
 import PersistenceKit
 import PersistenceKitSQLite
 import PersistenceKitInMemory
@@ -31,11 +29,11 @@ public extension GeniusLocusKit {
         do {
             let n = try await queue.reclaimInFlight(stream: StreamID(rawValue: "dreaming"))
             if n > 0 {
-                Self.dreamLog.info(
+                GLKLog.kit.info(
                     "DreamingQueueAPI: reclaimed \(n) orphaned dreaming job(s) for estate \(handle.estateUUID, privacy: .public) — prior dreamer died mid-cycle")
             }
         } catch {
-            Self.dreamLog.error(
+            GLKLog.kit.error(
                 "DreamingQueueAPI: reclaimInFlight failed for estate \(handle.estateUUID, privacy: .public): \(error.localizedDescription, privacy: .public)")
         }
     }

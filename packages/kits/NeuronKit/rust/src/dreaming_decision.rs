@@ -1,5 +1,5 @@
 //! The deterministic DECISION CORE of the dreaming daemon's tick
-//! (NEURONKIT_SPEC § 3.1 steps 3-6).
+//! (steps 3-6; NEURONKIT_SPEC § 12.5).
 //!
 //! The dreaming daemon owns the seam I/O (recall traces, co-occurrence
 //! observations, existing tunnels), dreamed-tunnel writes, proposals, the diary write,

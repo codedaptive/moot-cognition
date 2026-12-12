@@ -46,7 +46,7 @@ extension GLK_COW_01_BranchTests {
             hydrationLevel: .full,
             ordering: .byEventTimeDesc
         )
-        let branchRows = try await branch.recall(recallFrame)
+        let branchRows = try await branch.recall(recallFrame, now: Self.writeInstant)
         let branchRow = try #require(branchRows.first(where: { $0.content == "wing-tagged-content" }),
             "Branch should contain the parent's wing-tagged row after derivation")
 
@@ -58,7 +58,7 @@ extension GLK_COW_01_BranchTests {
             hydrationLevel: .structured,
             ordering: .byEventTimeDesc
         )
-        let wingRows = try await branch.recall(wingFilterFrame)
+        let wingRows = try await branch.recall(wingFilterFrame, now: Self.writeInstant)
         #expect(wingRows.contains(where: { $0.id == branchRow.id }),
             "Derived branch row must be in 'User Canon' wing — wing was dropped before this fix")
     }
@@ -100,7 +100,7 @@ extension GLK_COW_01_BranchTests {
             hydrationLevel: .full,
             ordering: .byEventTimeDesc
         )
-        let parentWingRows = try await kit.recall(handle, wingFilterFrame)
+        let parentWingRows = try await kit.recall(handle, wingFilterFrame, now: Self.writeInstant.addingTimeInterval(1))
         #expect(parentWingRows.contains(where: { $0.content == "branch-wing-tagged" }),
             "Promoted branch row must land in 'User Canon' wing — wing was dropped before this fix")
     }
@@ -135,7 +135,7 @@ extension GLK_COW_01_BranchTests {
             hydrationLevel: .full,
             ordering: .byEventTimeDesc
         )
-        let parentWingRows = try await kit.recall(handle, wingFilterFrame)
+        let parentWingRows = try await kit.recall(handle, wingFilterFrame, now: Self.writeInstant.addingTimeInterval(1))
         #expect(parentWingRows.contains(where: { $0.content == "merge-wing-tagged" }),
             "Merged branch row must land in 'User Canon' wing — wing was dropped before this fix")
     }
@@ -158,7 +158,7 @@ extension GLK_COW_01_BranchTests {
         // Derive: the branch copy keeps bit 30 and the feature flags.
         let branch = try await kit.glkDeriveBranch(name: "vault-derive", from: handle, now: Self.writeInstant)
         let all = RecallFrame(filterChain: [.unconfirmed], hydrationLevel: .full, ordering: .byEventTimeDesc)
-        let copy = try #require(try await branch.recall(all).first { $0.content == "parent vault note" })
+        let copy = try #require(try await branch.recall(all, now: Self.writeInstant).first { $0.content == "parent vault note" })
         #expect(copy.isVaultClass && copy.hasFeatureFlag(.hasLinks))
 
         // Merge: a vault drawer captured in the branch lands in the parent marked.
@@ -169,7 +169,7 @@ extension GLK_COW_01_BranchTests {
         _ = try await promoted.capture(vault("promoted vault note"), now: Self.writeInstant.addingTimeInterval(2))
         try await kit.glkPromoteBranch(promoted, replacing: handle, now: Self.writeInstant)
 
-        let parent = try await kit.recall(handle, all)
+        let parent = try await kit.recall(handle, all, now: Self.writeInstant.addingTimeInterval(2))
         for content in ["merged vault note", "promoted vault note"] {
             let row = try #require(parent.first { $0.content == content })
             #expect(row.isVaultClass, "\(content) keeps bit 30")
@@ -203,7 +203,7 @@ extension GLK_COW_01_BranchTests {
             hydrationLevel: .full,
             ordering: .byEventTimeDesc
         )
-        let rows = try await branch.recall(recallFrame)
+        let rows = try await branch.recall(recallFrame, now: Self.writeInstant)
         let row = try #require(rows.first(where: { $0.content == "born-public-content" }))
         #expect(row.exportability == .public_,
             "Exportability must be preserved on derive — born-public row went private before fix")

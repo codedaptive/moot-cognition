@@ -104,9 +104,9 @@ struct P02RepresentationRecallTests {
         -> (kit: GeniusLocusKit, handle: EstateHandle, storage: InMemoryStorage) {
         let owner = OwnerCredentials(ownerIdentifier: "p02-native-owner")
         let estate = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: estate, owner: owner)
-        let locusStore = try await DrawerStore(storage: estate)
-        let kit = GeniusLocusKit(); let handle = try await kit.open(storage: estate, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: estate, owner: owner, now: now)
+        let locusStore = try await DrawerStore(storage: estate, now: now)
+        let kit = GeniusLocusKit(); let handle = try await kit.open(storage: estate, owner: owner, now: now)
         for (index, source) in fixture.sources.enumerated() {
             let captured = try await kit.capture(handle, CaptureFrame(content: source.text, channel: .typed,
                 room: "p02-native", latticeAnchor: .udc("000"), addedBy: "p02-tests",

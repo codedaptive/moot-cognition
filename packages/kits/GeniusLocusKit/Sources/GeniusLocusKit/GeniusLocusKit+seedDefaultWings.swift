@@ -2,9 +2,7 @@
 // `seedDefaultWings`: idempotent default-wing seeding (contract in EstateLifecycle.swift).
 
 import Foundation
-import MootProductIdentity
 import IntellectusLib
-import OSLog
 import CorpusKit
 import CorpusKitProviders
 import LocusKit
@@ -119,7 +117,7 @@ public extension GeniusLocusKit {
                 && !hint.content.isEmpty {
                 // SSC facts BEFORE the index: the corpus adapter reads the
                 // column when it composes the BM25 document (contract §6).
-                await writeSSCFacts(handle: handle, drawer: hint)
+                await writeSSCFacts(handle: handle, drawer: hint, now: now)
                 // Index (BM25 + vector lanes) through the engine's direct
                 // path; the post-ingest settle inside indexContent keeps the
                 // young basis covering the growing corpus.
@@ -131,18 +129,18 @@ public extension GeniusLocusKit {
                 settled += 1
             }
             if settled > 0 {
-                Self.lifecycleLog.info(
+                GLKLog.kit.info(
                     "seedDefaultWings: indexed \(settled, privacy: .public) hint drawer(s) inline"
                 )
             }
         }
 
         if seededCount > 0 {
-            Self.lifecycleLog.info(
+            GLKLog.kit.info(
                 "seedDefaultWings: seeded \(seededCount, privacy: .public) wings for \(handle.estateUUID, privacy: .public) (\(LocusKit.defaultWings.count - seededCount, privacy: .public) already present)"
             )
         } else {
-            Self.lifecycleLog.debug(
+            GLKLog.kit.debug(
                 "seedDefaultWings: all \(LocusKit.defaultWings.count, privacy: .public) wings already present for \(handle.estateUUID, privacy: .public) — no-op"
             )
         }

@@ -16,9 +16,9 @@ extension SensitivityAuditStampIntegrationTests {
         let source = storage()
         let durable = storage()
         let owner = OwnerCredentials(ownerIdentifier: "audit-stamp-grant")
-        _ = try await LocusKit.Estate.create(storage: source, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: source, owner: owner, now: now)
         let kit = GeniusLocusKit()
-        let handle = try await kit.open(storage: source, owner: owner, federate: true)
+        let handle = try await kit.open(storage: source, owner: owner, federate: true, now: now)
         let estate = try #require(await kit.registry[handle])
         let prior = try await estate.drawAuditStamp(nowMillis: laterMillis)
         let result = try await kit.issueGrant(handle, GrantOptions(
@@ -49,9 +49,9 @@ extension SensitivityAuditStampIntegrationTests {
         let source = storage()
         let durable = storage()
         let owner = OwnerCredentials(ownerIdentifier: "audit-stamp-removal")
-        _ = try await LocusKit.Estate.create(storage: source, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: source, owner: owner, now: now)
         let kit = GeniusLocusKit()
-        let handle = try await kit.open(storage: source, owner: owner)
+        let handle = try await kit.open(storage: source, owner: owner, now: now.addingTimeInterval(-10))
         let estate = try #require(await kit.registry[handle])
         var drawerIDs: [String] = []
         for content in ["first removal target", "second removal target"] {

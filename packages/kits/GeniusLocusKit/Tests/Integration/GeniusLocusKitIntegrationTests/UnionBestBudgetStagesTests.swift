@@ -57,12 +57,12 @@ struct UnionBestBudgetStagesTests {
         let owner = OwnerCredentials(ownerIdentifier: "owner-budget-stages")
         let storage = InMemoryStorage(
             configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        let now = Date(timeIntervalSinceReferenceDate: 1_000_000)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: now)
+        let handle = try await kit.open(storage: storage, owner: owner, now: now)
         // The deterministic model (the Rust twin's `Deterministic`) provides
         // a hashed float lane without a real encoder.
         let corpus = try await attachedCorpus(kit, handle, models: [.deterministic])
-        let now = Date(timeIntervalSinceReferenceDate: 1_000_000)
         for i in 0..<count {
             let text = body(i)
             let frame = CaptureFrame(
@@ -98,7 +98,7 @@ struct UnionBestBudgetStagesTests {
         }
         await kit.setSubSpanWindowBudgetForTests(2)
         let result = try await withIntellectusLock(exclusive: false) {
-            try await kit.recall(handle, fullRequest(limit: count))
+            try await kit.recall(handle, fullRequest(limit: count), now: testSupportEstateInstant)
         }
         #expect(!result.hits.isEmpty, "the bounded recall still answers")
         #expect(result.degradedStages.contains("subSpan.budget"),

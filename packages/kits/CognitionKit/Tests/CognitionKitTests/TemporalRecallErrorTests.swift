@@ -3,6 +3,7 @@ import Foundation
 import GeniusLocusKit
 import LocusKit
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 // TemporalRecallErrorTests — tight mode with no resolvable window is caller
 // misuse and fails (SPEC § 4.12). Swift throws
@@ -23,7 +24,8 @@ struct TemporalRecallErrorTests {
         await #expect {
             _ = try await TemporalRecall.run(
                 reads: reads, handle: makeTestHandle(), query: "what did we settle on the budget",
-                filter: .currentlyBelieve, limit: 5, mode: .tight)
+                filter: .currentlyBelieve, limit: 5, mode: .tight,
+                now: Date(timeIntervalSince1970: 1_700_000_000))
         } throws: { error in
             guard case TemporalRecallError.tightModeRequiresWindow = error else { return false }
             return String(describing: error) == "temporal_recall: window \"tight\" requires a date — none was "

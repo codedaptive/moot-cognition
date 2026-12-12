@@ -42,6 +42,7 @@ impl EstateCoordinator {
         }
         self.bump_recall_generation(handle);
         if !(1..=256).contains(&limit) { return Err("invalid receiver limit".into()); }
+        self.estate_for(handle).map_err(|_|"estate not open".to_string())?;
         let storage = self.storages.get(handle).cloned().ok_or("estate not open")?;
         let checkpoints = self.fact_checkpoints(handle).map_err(|e|format!("{e:?}"))?;
         let stream = StreamId(DERIVATION_ACCEPTANCE_STREAM.into()); let job = JobId(DERIVATION_ACCEPTANCE_CURSOR.into());
@@ -98,7 +99,7 @@ impl EstateCoordinator {
             return Err(GeniusLocusKitError::EstateQuiesced { estate_uuid: handle.estate_uuid }.to_string());
         }
         self.bump_recall_generation(handle);
-        if !self.storages.contains_key(handle) { return Err("estate not open".into()); }
+        self.estate_for(handle).map_err(|_|"estate not open".to_string())?;
         self.fact_checkpoints(handle).map_err(|e|format!("{e:?}"))?
             .delete(&JobId(DERIVATION_ACCEPTANCE_CURSOR.into()),&StreamId(DERIVATION_ACCEPTANCE_STREAM.into()))
             .map_err(|e|format!("{e:?}"))

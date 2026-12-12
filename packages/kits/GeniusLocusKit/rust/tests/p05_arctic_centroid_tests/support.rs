@@ -21,7 +21,9 @@ use serde::Deserialize;
 use synapsekit::{SpanVectorInput, VectorStore};
 use uuid::Uuid;
 
-pub(super) const NOW: i64 = 1_800_000_000;
+/// The suite's one instant, epoch milliseconds: the Swift twin's
+/// `Date(timeIntervalSince1970: 1_800_000_000)` (P05ArcticCentroidTests).
+pub(super) const NOW: i64 = 1_800_000_000_000;
 pub(super) const MODEL_ID: &str = "arctic-test-w60";
 
 #[derive(Deserialize)]

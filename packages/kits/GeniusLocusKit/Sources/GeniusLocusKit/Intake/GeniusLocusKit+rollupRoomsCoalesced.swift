@@ -1,9 +1,7 @@
 import CorpusKit
 import EideticLib
 import Foundation
-import MootProductIdentity
 import LocusKit
-import OSLog
 import SubstrateML
 
 public extension GeniusLocusKit {
@@ -17,14 +15,17 @@ public extension GeniusLocusKit {
     /// the time they land moves, to the burst's last batch, still inside
     /// drain-completion accounting. A failed rollup stays pending for the
     /// next batch; a failed containers read is logged and adds nothing to
-    /// pending.
+    /// pending. A close, or a close and reopen, during any await here ends
+    /// the call: nothing more is written to the estate or to its pending set,
+    /// which the close dropped.
     func rollupRoomsCoalesced(_ handle: EstateHandle, estate: Estate, drawerIDs: [String],
                               corpus: CorpusContentEngine) async {
+        let openGeneration = derivedRebuildGenerations[handle] // read before any await
         let batch: [UUID: Date]
         do {
             batch = try await estate.rollupContainers(forDrawers: drawerIDs)
         } catch {
-            Self.intakeLog.warning("room rollup containers read failed: \(error, privacy: .public)")
+            GLKLog.kit.warning("room rollup containers read failed: \(error, privacy: .public)")
             return
         }
         let wasPending = pendingRoomRollups[handle] != nil
@@ -32,17 +33,30 @@ public extension GeniusLocusKit {
         pending.merge(batch) { _, latest in latest }
         // An unreadable depth rolls up now: never defer on a guess.
         if let depth = try? await corpus.ingestQueueDepth(), depth.pending > 0 {
+            guard isStillOpen(handle, since: openGeneration) else { return }
             if !wasPending { try? await estate.setMeta(key: Self.roomRollupPendingMetaKey, value: "1") }
+            guard isStillOpen(handle, since: openGeneration) else { return }
             pendingRoomRollups[handle] = pending
             return
         }
+        await rollupPendingNow(handle, estate: estate, pending: pending, wasPending: wasPending,
+                               openGeneration: openGeneration)
+    }
+
+    /// Roll up the whole pending set now. A failed rollup keeps it pending.
+    private func rollupPendingNow(_ handle: EstateHandle, estate: Estate, pending: [UUID: Date],
+                                  wasPending: Bool, openGeneration: UInt64?) async {
+        guard isStillOpen(handle, since: openGeneration) else { return }
+        let rolledUp: Bool
         do {
             try await estate.rollupContainers(pending)
-            pendingRoomRollups[handle] = nil
-            if wasPending { try? await estate.setMeta(key: Self.roomRollupPendingMetaKey, value: "0") }
+            rolledUp = true
         } catch {
-            pendingRoomRollups[handle] = pending
-            Self.intakeLog.warning("coalesced room rollup failed: \(error, privacy: .public)")
+            GLKLog.kit.warning("coalesced room rollup failed: \(error, privacy: .public)")
+            rolledUp = false
         }
+        guard isStillOpen(handle, since: openGeneration) else { return }
+        pendingRoomRollups[handle] = rolledUp ? nil : pending
+        if rolledUp && wasPending { try? await estate.setMeta(key: Self.roomRollupPendingMetaKey, value: "0") }
     }
 }

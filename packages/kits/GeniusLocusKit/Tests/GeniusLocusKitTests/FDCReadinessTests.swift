@@ -79,7 +79,7 @@ struct FDCReadinessTests {
         let handle = try await kit.provision(
             newDatabase: try await newEstateDatabase(storage),
             storage: storage, owner: OwnerCredentials(ownerIdentifier: "fdc-readiness-tests"),
-            params: params, embeddingModels: [.deterministic])
+            params: params, embeddingModels: [.deterministic], now: fixedReferenceTime)
         // The gate is process-wide and `EstateCoordinator.open` is its only
         // caller, so an earlier test's open may have loaded it. It still
         // reads loaded only if open awaits it: with the await removed nothing

@@ -36,7 +36,7 @@ extension ExpungeVectorOrphanTests {
         // Run the full expunge.
         _ = try await kit.expunge(handle, ExpungeFrame(
             rowID: drawer.id, reason: "audit ordering test", confirmation: true
-        ))
+        ), now: Self.writeInstant)
 
         // Substrate audit trail must contain exactly the genesis capture
         // event and ONE "tombstone" event — no "expungeOrphan" event,
@@ -52,12 +52,10 @@ extension ExpungeVectorOrphanTests {
         #expect(orphanEvents.isEmpty,
                 "no 'expungeOrphan' event must exist after a successful expunge; got \(orphanEvents.count)")
 
-        // Corpus must have no vectors for this drawer (proves the cross-kit
-        // step ran before the success audit seal — §B-2a ordering verified).
         let corpus = try #require(
             await kit.corpusKits[handle],
             "a .glk estate must have a registered Corpus")
-        let now = Date()
+        let now = Self.writeInstant
         let chunksAfter = try await corpus.recall(
             "noble gas argon", limit: 10, now: now)
         let vectorSurvived = chunksAfter.contains { $0.id == drawer.id }
@@ -95,7 +93,7 @@ extension ExpungeVectorOrphanTests {
             syncMode: .none,
             lifetime: .ephemeral
         )
-        let handle = try await kit.provision(newDatabase: try await newEstateDatabase(storage), storage: storage, owner: owner, params: params)
+        let handle = try await kit.provision(newDatabase: try await newEstateDatabase(storage), storage: storage, owner: owner, params: params, now: fixedReferenceTime)
         defer { Task { try? await kit.close(handle) } }
 
         // Capture a drawer so the rowID is valid.
@@ -114,7 +112,7 @@ extension ExpungeVectorOrphanTests {
                 rowID: drawer.id,
                 reason: "orphan audit probe",
                 confirmation: true
-            ))
+            ), now: Self.writeInstant)
         }
         guard case .crossKitVectorDeleteFailed? = thrown else {
             Issue.record("expected VerbError.crossKitVectorDeleteFailed, got \(String(describing: thrown))")
@@ -167,7 +165,7 @@ extension ExpungeVectorOrphanTests {
         await #expect(throws: VerbError.self) {
             _ = try await kit.expunge(handle, ExpungeFrame(
                 rowID: drawer.id, reason: "validation test", confirmation: false
-            ))
+            ), now: Self.writeInstant)
         }
 
         // Audit trail must be unchanged — validation fires before any mutation.
@@ -185,11 +183,10 @@ extension ExpungeVectorOrphanTests {
         #expect(rowAfter?.content == content,
                 "row content must be unchanged when expunge is rejected by validation")
 
-        // Corpus must still have the vector (vector untouched when validation fails).
         let corpus = try #require(
             await kit.corpusKits[handle],
             "a .glk estate must have a registered Corpus")
-        let now = Date()
+        let now = Self.writeInstant
         let chunksAfter = try await corpus.recall(
             "actinide radioactive", limit: 10, now: now)
         let vectorPresent = chunksAfter.contains { $0.id == drawer.id }

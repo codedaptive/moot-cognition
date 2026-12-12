@@ -26,7 +26,7 @@ struct EncodeCompletedInstantTests {
                 estateName: "Encode instant test estate", kind: .glk,
                 zoomWindowLow: 1, zoomWindowHigh: 10, frameworkProfile: "KnowledgeWork",
                 syncMode: .none, lifetime: .ephemeral),
-            embeddingModels: [.deterministic])
+            embeddingModels: [.deterministic], now: seedNow)
         let estate = try await kit.estate(for: handle)
         let corpus = try #require(await kit.corpusKits[handle])
         let vectors = try #require(await kit.vectorStores[handle])

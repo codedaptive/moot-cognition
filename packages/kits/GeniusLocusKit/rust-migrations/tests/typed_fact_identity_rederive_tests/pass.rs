@@ -89,7 +89,7 @@ fn old_identity_typed_results_are_marked_not_current_and_a_second_run_is_a_no_op
     // lowercase id and sets bit 28 again: the uppercase retired result is
     // then current, not marked a second time.
     accept_typed(&f, &peer, "Margaret flies to the moon.", &current);
-    assert_eq!(f.store.set_facts_extracted(&peer).unwrap(), 1);
+    assert_eq!(f.store.set_facts_extracted_at(&peer, NOW).unwrap(), 1);
     let after = bits(&f);
     let written = snapshot(&f);
 

@@ -6,7 +6,7 @@ import PersistenceKit
 
 extension GeniusLocusKit {
     func scopedLSAWings(_ handle: EstateHandle) async throws -> [(id: String, name: String)] {
-        guard let storage = storages[handle] else { return [] }
+        guard registry[handle] != nil, let storage = storages[handle] else { return [] }
         let rows = try await storage.rowStore.query(
             table: "nodes",
             where: .and([

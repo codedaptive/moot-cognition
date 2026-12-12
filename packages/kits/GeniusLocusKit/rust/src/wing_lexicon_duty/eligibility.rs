@@ -58,8 +58,8 @@ impl EstateCoordinator {
             if let Some(record) = records.get(&drawer.id) {
                 output.push(WingLexiconDocument { id: record.id.clone(), revision: record.revision,
                     digest: record.digest.clone(), text: record.effective_dense_text().to_string(),
-                    raw_state: (drawer.adjective_bitmap & 0x3f) as i64,
-                    raw_sensitivity: ((drawer.adjective_bitmap >> 6) & 0x3f) as i64 });
+                    raw_state: drawer.adjective_bitmap & 0x3f,
+                    raw_sensitivity: (drawer.adjective_bitmap >> 6) & 0x3f });
             }
         }
         Ok(output)

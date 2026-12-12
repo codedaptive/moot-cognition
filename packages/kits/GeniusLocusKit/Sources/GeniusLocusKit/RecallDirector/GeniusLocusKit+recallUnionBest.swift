@@ -3,8 +3,6 @@ import CorpusKit
 import CorpusKitWholeRecordDense
 import EngramLib
 import Foundation
-import MootProductIdentity
-import OSLog
 import LocusKit
 import SubstrateML
 import SynapseKit
@@ -82,7 +80,7 @@ public extension GeniusLocusKit {
                 storable = cacheable
             }
             (fetchPlan, f) = try await planAndFetchUnionBest(
-                handle, request, frontierK: plan.frontierK, bm25ListCap: bm25ListCap)
+                handle, request, frontierK: plan.frontierK, bm25ListCap: bm25ListCap, now: now)
         }
 
         var degradedStages: [String] = fetchPlan.degradedStages + f.degradedStages
@@ -381,7 +379,7 @@ public extension GeniusLocusKit {
                 in: buffer, hasMatrix: matrixTiers[handle] != nil,
                 hasQueryText: sketch.queryText?.isEmpty == false))
         if !budget.excluded.isEmpty {
-            Self.recallLog.debug(
+            GLKLog.kit.debug(
                 "RecallDirector unionBest: excluded scoring columns \(budget.excluded.map(\.rawValue).sorted(), privacy: .public)")
         }
 
@@ -390,7 +388,7 @@ public extension GeniusLocusKit {
         // (`unionBest.rrf`). A directive of `apply` whose stage scored lets
         // the cross column decide (`crossRerank`).
         if request.scoring == .rrf {
-            Self.recallLog.debug(
+            GLKLog.kit.debug(
                 "RecallDirector unionBest: rrf requested but no distinct RRF fusion in this lane — degraded to raw (buffer.final)")
             glkEmit(name: GLKMetricName.unionBestRRFFallback, value: 1.0,
                     tags: ["estate_id": handle.estateUUID.uuidString], now: now)
@@ -425,7 +423,7 @@ public extension GeniusLocusKit {
             let forcedMMRError = _testForceMMRHydrationError
             _testForceMMRHydrationError = nil
             if let forcedError = forcedMMRError {
-                Self.recallLog.error(
+                GLKLog.kit.error(
                     "RecallDirector unionBest: pool.hydrateBodies.mmr degraded: \(forcedError, privacy: .public)")
                 glkEmit(name: GLKMetricName.poolHydrateBodiesMMRDegraded, value: 1.0,
                         tags: ["estate_id": handle.estateUUID.uuidString], now: now)
@@ -580,7 +578,7 @@ public extension GeniusLocusKit {
                 try await fetchBodies(selectedIDs, estate: estate, into: &f)
                 for id in selectedIDs { if let body = f.bodyByID[id] { returnedContentByID[id] = body } }
             } catch {
-                Self.recallLog.error(
+                GLKLog.kit.error(
                     "RecallDirector unionBest: pool.hydrateBodies.return degraded: \(error, privacy: .public)")
                 glkEmit(name: GLKMetricName.poolHydrateBodiesReturnDegraded, value: 1.0,
                         tags: ["estate_id": handle.estateUUID.uuidString], now: now)
@@ -640,7 +638,7 @@ public extension GeniusLocusKit {
                                   explanation: explanationLines, spanHit: spanHit))
         }
 
-        Self.recallLog.debug(
+        GLKLog.kit.debug(
             "RecallDirector unionBest: locus=\(locusSlice.count, privacy: .public) bm25=\(f.bm25Hits.count, privacy: .public) spanHits=\(spanHitsByID.count, privacy: .public) vector=\(f.vectorHits.count, privacy: .public) selected=\(hits.count, privacy: .public) denseLane=\(f.denseLaneExplainerTag ?? "active", privacy: .public) degraded=\(degradedStages, privacy: .public)")
 
         // Keep the record for a later call of the same key: never one a read

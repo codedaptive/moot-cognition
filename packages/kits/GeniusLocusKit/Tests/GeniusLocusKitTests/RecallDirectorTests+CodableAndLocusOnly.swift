@@ -55,19 +55,12 @@ extension RecallDirectorTests {
 
     // MARK: - 3. Legacy shim returns same result as explicit locusOnly request
 
-    /// Calling `recall(_ handle:, _ frame:)` (legacy shim) and
-    /// `recall(_ handle:, GLKRecallRequest(mode:.locusOnly, scoring:.raw, limit:50, fallback:.failClosed, origin:.internal))` must
-    /// return identical drawer arrays for the same frame.
-    ///
-    /// This pins the shim's contract: it is a thin adapter, not an
-    /// alternate implementation.
     @Test
     func legacyRecallShimReturnsSameResultAsLocusOnly() async throws {
         let (kit, handle, _) = try await openEstateWithOneDrawer()
         let frame = recallAllActive()
 
-        // Legacy shim path.
-        let shimResult = try await kit.recall(handle, frame)
+        let shimResult = try await kit.recall(handle, frame, now: directorCaptureNow)
 
         // Explicit locusOnly path.
         let request = GLKRecallRequest(
@@ -78,7 +71,7 @@ extension RecallDirectorTests {
             fallback: .failClosed,
             origin: .internal
         )
-        let directorResult = try await kit.recall(handle, request)
+        let directorResult = try await kit.recall(handle, request, now: directorCaptureNow)
 
         // Both surfaces must return the same drawer IDs in the same order.
         #expect(shimResult.map(\.id) == directorResult.drawers.map(\.id),
@@ -101,7 +94,7 @@ extension RecallDirectorTests {
             fallback: .failClosed,
             origin: .internal
         )
-        let result = try await kit.recall(handle, request)
+        let result = try await kit.recall(handle, request, now: directorCaptureNow)
 
         // Expect at least one hit (we captured one drawer above).
         #expect(!result.hits.isEmpty, "locusOnly recall should return the captured drawer")
@@ -137,7 +130,7 @@ extension RecallDirectorTests {
             origin: .internal
         )
         do {
-            _ = try await kit.recall(handle, request)
+            _ = try await kit.recall(handle, request, now: directorCaptureNow)
             Issue.record("expected recallLaneUnavailable to be thrown (no corpus registered)")
         } catch let error as GeniusLocusKitError {
             #expect(error == .recallLaneUnavailable(.corpus),

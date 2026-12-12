@@ -70,13 +70,12 @@ public actor DreamingDaemon {
 
     /// Optional HNSW graph maintenance seam for the cadence duties.
     ///
-    /// When non-nil the daemon calls `HNSWGraphMaintenance` methods at the
-    /// appropriate cadences:
-    ///   • ALPHA shadow swap fires → the swap publishes a coherent new-generation
-    ///     graph atomically inside VectorStore.publishShadowGeneration; no
-    ///     separate HNSW maintenance call is needed after the swap completes.
-    ///   • THETA basis retrain fires → `rebuildFloatIndex(now:)` (graph rebuilt
-    ///     from re-embedded vectors so topology matches new geometry).
+    /// When non-nil the daemon calls `HNSWGraphMaintenance` methods at BETA only:
+    ///   • ALPHA growth-gate reindex → no seam call. The retrain publishes through
+    ///     CorpusKit's `publishShadowRegistry(modelIDs:into:)`, and CorpusKit's
+    ///     post-publish loop calls `rebuildHNSWIndex(for:)` for each trainable model.
+    ///   • THETA basis retrain → no seam call, for the same reason: the retrain's
+    ///     publish is followed by CorpusKit's per-model graph rebuild.
     ///   • BETA compaction fires → `compactFloatIndexTombstones(now:)` (tombstones
     ///     swept) and `reclaimSupersededGenerations(now:)` (superseded vector rows
     ///     deleted from the estate, clearing 'pending-reclaim' registry state).
@@ -105,7 +104,7 @@ public actor DreamingDaemon {
     private var triggerMode: DreamingTriggerMode
 
     /// Thompson-Sampling Beta bandit that selects the trigger mode per
-    /// estate from observed dreaming-cycle reward (NEURONKIT_SPEC § 3.4).
+    /// estate from observed dreaming-cycle reward (trigger modes: NEURONKIT_SPEC § 12.7).
     /// Mutable because each cycle updates the selected arm's posterior
     /// and re-selects. Persisted by the daemon after each cycle via
     /// `policyStore.saveBandit(bandit)`; restored on restart via
@@ -198,10 +197,11 @@ public actor DreamingDaemon {
     ///     Defaults to nil (duty disabled). Production callers pass an
     ///     `EstateThetaBasisRetrainHook` to activate the daily retrain lane.
     ///   - hnswMaintenance: optional HNSW graph maintenance seam. When non-nil,
-    ///     the daemon calls `rebuildFloatIndex` on THETA after basis retrain,
-    ///     `compactFloatIndexTombstones` and `reclaimSupersededGenerations` on BETA.
-    ///     The ALPHA shadow swap publishes a coherent new-generation graph atomically
-    ///     inside publishShadowGeneration; no separate clear duty fires after the swap.
+    ///     the daemon calls `compactFloatIndexTombstones` and
+    ///     `reclaimSupersededGenerations` on BETA. THETA and ALPHA call nothing on
+    ///     the seam: their retrain publishes through CorpusKit's
+    ///     `publishShadowRegistry(modelIDs:into:)`, and CorpusKit's post-publish
+    ///     loop calls `rebuildHNSWIndex(for:)` for each trainable model.
     ///     Defaults to nil (all HNSW duties disabled). Production callers pass an
     ///     `EstateHNSWGraphMaintenance` to activate the approximate NN maintenance lane.
     public init(
@@ -233,18 +233,19 @@ public actor DreamingDaemon {
         self.hnswMaintenance = hnswMaintenance
     }
 
-    // MARK: - Policy registration (§ 3.1 registration API)
+    // MARK: - Policy registration
 
     /// Register the dreaming discovery parameters and persist them to the
-    /// manifest seam. Spec defaults match NEURONKIT_SPEC § 3.1.
+    /// manifest seam. Defaults match `DreamingPolicy`'s.
     ///
     /// - Parameters:
     ///   - minSuccessRate: reward threshold above which a row is a success. Default 0.6.
     ///   - minConfidence: minimum contrastive confidence to propose. Default 0.7.
     ///   - minAttempts: minimum co-recall count to be eligible. Default 3.
     ///   - tickIntervalMs: timer cadence in milliseconds. Default 30_000.
-    ///   - eventObservationThreshold: observation count at which an event-mode
-    ///     cycle fires. Default 1 (any non-empty observation set triggers).
+    ///   - eventObservationThreshold: pending dreaming-queue job count at which
+    ///     an event-mode cycle fires. Default 1, C-1's `pending_count > 0` gate
+    ///     (any non-zero pending count triggers).
     ///   - betaPruneWindowSeconds: seconds an unconfident pair may go without a
     ///     co-recall before REM-BETA drops it. Default 1_209_600 (14 days).
     public func registerDreamingPolicy(
@@ -475,7 +476,7 @@ public actor DreamingDaemon {
     }
 
     /// Run one cycle on demand, regardless of the timer or event threshold
-    /// (§ 3.1). The caller supplies both the cycle timestamp and the session id;
+    /// (NEURONKIT_SPEC § 12.6). The caller supplies both the cycle timestamp and the session id;
     /// the id is passed unchanged to the start and end audit markers.
     ///
     /// On-demand fires update `lastTickAt` (the timer baseline) so the next
@@ -545,7 +546,7 @@ public actor DreamingDaemon {
         }
     }
 
-    // MARK: - The seven-step tick (§ 3.1)
+    // MARK: - The seven-step tick (NEURONKIT_SPEC § 12)
 
     private func runCycle(now: Date, sessionID: String) async throws -> DreamingCycleReport {
         // Emit cycle-start event. The ts is the caller-supplied `now` converted
@@ -569,7 +570,7 @@ public actor DreamingDaemon {
         // ── Step 1: reward retrieval via the RewardSource seam ──────────
         // The reward source is caller-supplied (default RecallTraceRewardSource,
         // implicit). Callers that have explicit diary rewards can wire
-        // ExplicitDiaryRewardSource instead (NEURONKIT_SPEC § 3.1 step 1a).
+        // ExplicitDiaryRewardSource instead (NEURONKIT_SPEC § 9 C-15).
         // Both sources implement the same `RewardSource` protocol so this
         // loop is source-agnostic.
         let windowSeconds = Double(policy.tickIntervalMs) / 1000.0
@@ -661,7 +662,7 @@ public actor DreamingDaemon {
             filedAt: now,
             embeddingModelID: ""
         )
-        try await sink.recordCycleDiary(entry)
+        try await sink.recordCycleDiary(entry, now: now)
 
         // Emit cycle-complete event. `drawers_touched` is the number of
         // co-recall observations considered (the dreaming-queue windows the daemon
@@ -759,15 +760,14 @@ public actor DreamingDaemon {
                                 ts: now.timeIntervalSince1970
                             ))
                         }
-                        // ALPHA HNSW note: no separate HNSW clear fires here.
-                        // probe.reindex() drains the retrain-basis duty, whose
-                        // `reindexCorpus` shadow-swaps the corpus internally —
-                        // VectorStore.publishShadowGeneration rebuilds the HNSW
-                        // graph from the new serving rows inside the same atomic
-                        // operation. The graph is coherent immediately after the
-                        // swap; clearing it would destroy the newly-published
-                        // graph and reopen the serving gap the swap was designed
-                        // to close.
+                        // ALPHA HNSW note: the daemon makes no HNSW seam call
+                        // here. probe.reindex() drains the retrain-basis duty,
+                        // whose `reindexCorpus` publishes the new basis through
+                        // CorpusKit's `publishShadowRegistry(modelIDs:into:)`;
+                        // CorpusKit's post-publish loop then calls
+                        // `rebuildHNSWIndex(for:)` for each trainable model.
+                        // Clearing the graph here would destroy that freshly
+                        // rebuilt graph.
                     }
                 }
             } catch {
@@ -784,7 +784,7 @@ public actor DreamingDaemon {
             }
         }
 
-        // ── Bandit reward observation and re-selection (NEURONKIT_SPEC § 3.4) ─
+        // ── Bandit reward observation and re-selection ───────────────────────
         // Reward is the mean recall-trace reward this cycle: high when callers
         // acted on the substrate state the trigger mode surfaced (used → 1.0),
         // low when the substrate returned rows no one acted on (unused → 0.0).
@@ -1002,50 +1002,6 @@ public actor DreamingDaemon {
         }
     }
 
-    // MARK: - THETA-gate HNSW rebuild helper
-
-    /// Fire the THETA HNSW graph rebuild, reporting any error as the
-    /// `neuronkit.dream.hnsw_rebuild_error` metric.
-    ///
-    /// Called at both exit paths of `runThetaCycle` (the early-return no-data
-    /// path and the main consolidation path) so the graph rebuild fires
-    /// exactly once per THETA gate invocation — same pattern as `fireTheta`.
-    /// Called AFTER `fireTheta` so the rebuild reads freshly re-embedded vectors
-    /// from the `vectors` table.
-    ///
-    /// Failures are non-fatal: a stale HNSW graph degrades nearest-query
-    /// performance (falls back to exact FloatBruteForceIndex scan) but does
-    /// not break correctness.
-    ///
-    /// - Parameters:
-    ///   - maintenance: the wired maintenance seam, or nil if duty is disabled.
-    ///   - now: deterministic timestamp forwarded to `rebuildFloatIndex(now:)`.
-    private func fireThetaHNSWRebuild(
-        maintenance: (any HNSWGraphMaintenance)?,
-        now: Date
-    ) async {
-        guard let m = maintenance else { return }
-        do {
-            try await m.rebuildFloatIndex(now: now)
-            Intellectus.report(.metric(
-                name: "neuronkit.dream.hnsw_rebuild",
-                value: 1.0,
-                tags: ["status": "ok", "cycle": "\(cycleCount)"],
-                ts: now.timeIntervalSince1970
-            ))
-        } catch {
-            // Report the error so operators can investigate, but the cycle
-            // continues — a stale graph degrades nearest performance; it does
-            // not break correctness (exact scan remains the fallback).
-            Intellectus.report(.metric(
-                name: "neuronkit.dream.hnsw_rebuild_error",
-                value: 1.0,
-                tags: ["cycle": "\(cycleCount)", "error": "\(error)"],
-                ts: now.timeIntervalSince1970
-            ))
-        }
-    }
-
     // MARK: - REM-THETA cycle
 
     /// Daily bounded consolidation sweep (NEURONKIT_SPEC § 12.6 THETA row).
@@ -1124,10 +1080,6 @@ public actor DreamingDaemon {
             // the no-data early-return path. A stale basis degrades dense recall
             // regardless of whether THETA had anything to consolidate today.
             await fireTheta(retrainHook: thetaRetrainHook, now: now)
-            // HNSW rebuild fires after the retrain so the graph is built from
-            // the freshly re-embedded vectors. Same non-fatal pattern as the
-            // retrain itself.
-            await fireThetaHNSWRebuild(maintenance: hnswMaintenance, now: now)
             // Second persist: capture the updated lastReindexVocab baseline that
             // fireTheta may have advanced above. The first save (before fireTheta)
             // locks in lastThetaRunAt; this save locks in the retrain baseline so
@@ -1241,7 +1193,7 @@ public actor DreamingDaemon {
             filedAt: now,
             embeddingModelID: ""
         )
-        try await sink.recordCycleDiary(entry)
+        try await sink.recordCycleDiary(entry, now: now)
 
         // Advance the THETA last-run timestamp and persist daemon state.
         lastThetaRunAt = now
@@ -1251,9 +1203,6 @@ public actor DreamingDaemon {
         // so a retrain failure cannot interfere with the consolidation result
         // or the cycle's persistence step. Failure is reported as a metric, not thrown.
         await fireTheta(retrainHook: thetaRetrainHook, now: now)
-        // HNSW rebuild fires after the retrain so the graph is built from the
-        // freshly re-embedded vectors. Non-fatal; see fireThetaHNSWRebuild.
-        await fireThetaHNSWRebuild(maintenance: hnswMaintenance, now: now)
         // Second persist: capture the updated lastReindexVocab baseline that
         // fireTheta may have advanced above. The first save (before fireTheta)
         // locks in lastThetaRunAt and the consolidation result; this save locks
@@ -1353,9 +1302,9 @@ public actor DreamingDaemon {
         // no telemetry; wired HNSW duties below report compaction and
         // reclamation success or failure through Intellectus.
 
-        // BETA duties on the maintenance seam. Duty 1 (whole-record float lane
-        // only): compact tombstones accumulated in the float-index graph since
-        // the last BETA or THETA cycle. Items updated or deleted between runs
+        // BETA duties on the maintenance seam. Duty 1: compact tombstones
+        // accumulated in the float-index graph since the last BETA or THETA
+        // cycle. Items updated or deleted between runs
         // leave tombstone slots that waste memory and slightly degrade graph
         // quality (dead edges still occupy neighbour lists). Failure is non-fatal.
         if let m = hnswMaintenance {
@@ -1527,7 +1476,7 @@ public actor DreamingDaemon {
             filedAt: now,
             embeddingModelID: ""
         )
-        try await sink.recordCycleDiary(entry)
+        try await sink.recordCycleDiary(entry, now: now)
 
         // ── Step 6: advance last-run timestamp and persist ────────────────────
         lastOmegaRunAt = now

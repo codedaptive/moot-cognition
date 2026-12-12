@@ -102,7 +102,7 @@ extension ConflictTunnelLifecycleTests {
         let (kit, handle, estate, finding) = try await selectablePair(owner: "selected-withdrawn")
         let proposal = try #require(try await kit.selectedConflictProposal(
             for: finding, replayIdentity: Self.replayIdentity, in: handle))
-        try await kit.withdraw(handle, WithdrawFrame(rowID: proposal.targetDrawerID))
+        try await kit.withdraw(handle, WithdrawFrame(rowID: proposal.targetDrawerID), now: Self.now)
 
         let outcome = try await kit.fileSelectedConflictProposalBatch([proposal], in: handle, now: Self.fileInstant)
         #expect(outcome == .stale(index: 0, sourceDrawerID: proposal.sourceDrawerID,

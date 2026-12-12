@@ -58,7 +58,7 @@ struct DeltaReindexTests {
         let handle = try await kit.provision(
             newDatabase: try await newEstateDatabase(storage),
             storage: storage, owner: owner, params: params,
-            embeddingModels: [.deterministic])
+            embeddingModels: [.deterministic], now: Self.captureNow)
         return (kit, handle)
     }
 
@@ -151,8 +151,6 @@ struct DeltaReindexTests {
         #expect(after.imported == 0,
                 "the legacy import stream must stay empty on a cutover estate")
 
-        // The delta content is semantically searchable — the encode drain
-        // embedded it through the live basis (no full retrain needed).
         let recall = try await kit.recall(
             handle,
             GLKRecallRequest(
@@ -167,7 +165,7 @@ struct DeltaReindexTests {
                 fallback: .failClosed,
                 queryText: "zanzibar quixotic",
                 origin: .internal
-            ))
+            ), now: Self.captureNow.addingTimeInterval(1))
         // Assert by drawer ID: .structured hydration deliberately returns
         // drawers WITHOUT content (content readers must request .full — the
         // two-lane hydration contract), so a content-substring assert is

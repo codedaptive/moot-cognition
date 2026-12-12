@@ -46,7 +46,7 @@ impl EstateCoordinator {
             let mut cursors = self.retired_fact_sweep_cursors.borrow_mut();
             match sweep.last_id {
                 Some(last) if sweep.read >= limit => {
-                    cursors.insert(handle.clone(), last);
+                    cursors.insert(*handle, last);
                 }
                 _ => {
                     cursors.remove(handle);
@@ -74,7 +74,7 @@ impl EstateCoordinator {
             let mut cursors = self.fact_vector_cursors.borrow_mut();
             match pending.last() {
                 Some(last) if pending.len() >= limit => {
-                    cursors.insert(handle.clone(), last.id.clone());
+                    cursors.insert(*handle, last.id.clone());
                 }
                 _ => {
                     cursors.remove(handle);

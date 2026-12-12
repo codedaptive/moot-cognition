@@ -41,7 +41,7 @@ impl EstateCoordinator {
                 .map_err(|e| Self::duty_failure(kind, format!("pending count: {e:?}")))?
         };
         if pending > 0 {
-            self.duty_queued.borrow_mut().entry(handle.clone()).or_default().insert(kind);
+            self.duty_queued.borrow_mut().entry(*handle).or_default().insert(kind);
             return Ok(false);
         }
         let payload = serde_json::json!({
@@ -66,7 +66,7 @@ impl EstateCoordinator {
         };
         queue.send(&job).map_err(|e| Self::duty_failure(kind, format!("send: {e:?}")))?;
         drop(map);
-        self.duty_queued.borrow_mut().entry(handle.clone()).or_default().insert(kind);
+        self.duty_queued.borrow_mut().entry(*handle).or_default().insert(kind);
         Ok(true)
     }
 
@@ -79,10 +79,9 @@ impl EstateCoordinator {
     /// on every tick.
     pub fn enqueue_owed_duties(&self, handle: &EstateHandle, now_millis: i64) -> Result<(), GeniusLocusKitError> {
         for kind in DutyKind::RESIDENT {
-            if kind == DutyKind::RetrainBasis {
-                if self.last_reindex_completed.borrow().get(handle) == Some(&false)
-                    || self.duty_debt_at(handle, kind, now_millis)? == 0 { continue; }
-            }
+            if kind == DutyKind::RetrainBasis
+                && (self.last_reindex_completed.borrow().get(handle) == Some(&false)
+                    || self.duty_debt_at(handle, kind, now_millis)? == 0) { continue; }
             self.enqueue_duty(handle, kind, now_millis)?;
         }
         Ok(())

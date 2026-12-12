@@ -16,7 +16,7 @@ fn every_shared_case_units_revisions_bodies_cuts_score_columns_trace() {
             filter: filter(&c.filter, &s.fixture),
             as_of: c.as_of.map(|offset| s.fixture.time(offset)),
         };
-        let result = run_composed_recall(&s.coord, &s.handle, &request, s.fixture.time(0)).expect(&c.name);
+        let result = run_composed_recall(&s.coord, &s.handle, &request, s.fixture.time_ms(0)).expect(&c.name);
         let units: Vec<Vec<String>> =
             result.units.iter().map(|u| u.unit.members.iter().map(|m| s.fixture.key(&m.id)).collect()).collect();
         assert_eq!(units, c.expected.units, "{}: units", c.name);
@@ -62,7 +62,7 @@ fn refused_configurations_name_the_parameter_and_the_reason() {
             filter: Filter::CurrentlyBelieve,
             as_of: r.as_of.map(|offset| s.fixture.time(offset)),
         };
-        let error = run_composed_recall(&s.coord, &s.handle, &request, s.fixture.time(0)).expect_err(&r.name);
+        let error = run_composed_recall(&s.coord, &s.handle, &request, s.fixture.time_ms(0)).expect_err(&r.name);
         assert_eq!(
             error,
             RecipeRunError::Recipe(RecipeError::InvalidConfiguration { parameter: r.parameter.clone(), reason: r.reason.clone() }),
@@ -75,7 +75,7 @@ fn refused_configurations_name_the_parameter_and_the_reason() {
     let unregistered = seeded.get(false);
     let r = &shared.absent_refusal;
     let request = ComposedRecallRequest { config: r.config.clone(), filter: Filter::CurrentlyBelieve, as_of: None };
-    let error = run_composed_recall(&unregistered.coord, &unregistered.handle, &request, unregistered.fixture.time(0))
+    let error = run_composed_recall(&unregistered.coord, &unregistered.handle, &request, unregistered.fixture.time_ms(0))
         .expect_err(&r.name);
     assert_eq!(
         error,

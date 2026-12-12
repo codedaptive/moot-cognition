@@ -28,11 +28,6 @@ fn restricted_fact_on_normal_drawer_raises_ceiling() {
         "d1",
         AdjectiveSensitivity::Restricted,
     );
-    // Guard the bitmap encoding this fixture depends on.
-    assert_eq!(
-        restricted.adjective_sensitivity(),
-        AdjectiveSensitivity::Restricted
-    );
 
     let report = run_sweep(
         &[restricted, fact("f2", "Sarah Chen C0", "Beta Corp", "d2")],
@@ -70,7 +65,6 @@ fn secret_fact_on_normal_drawer_suppresses_the_finding() {
         "d1",
         AdjectiveSensitivity::Secret,
     );
-    assert_eq!(secret.adjective_sensitivity(), AdjectiveSensitivity::Secret);
 
     let report = run_sweep(
         &[secret, fact("f2", "Sarah Chen C0", "Beta Corp", "d2")],
@@ -141,10 +135,6 @@ fn unrelated_normal_facts_sharing_a_drawer_are_not_over_redacted() {
         "Vireo Systems",
         "d1",
         AdjectiveSensitivity::Restricted,
-    );
-    assert_eq!(
-        poisoner.adjective_sensitivity(),
-        AdjectiveSensitivity::Restricted
     );
 
     let report = run_sweep(

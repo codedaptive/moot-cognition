@@ -10,11 +10,14 @@ extension GeniusLocusKit {
     /// vocabulary) is reported, stays owed, and is not attempted again until
     /// the duty is counted fresh, so it neither counts toward `limit` nor
     /// stops the rooms after it; a room found settled since the count leaves
-    /// the list unbuilt. Returns the report of every build attempted.
+    /// the list unbuilt. Returns the report of every build attempted. A
+    /// close, or a close and reopen, during the batch's awaits throws
+    /// `estateNotOpen` before the next census write.
     public func runRoomTopicsBatch(_ handle: EstateHandle, limit: Int = 1,
-                                   now: Date = Date()) async throws -> [String: RoomTopicBuildReport] {
+                                   now: Date) async throws -> [String: RoomTopicBuildReport] {
         try requireMounted(handle, verb: "runRoomTopicsBatch")
         guard let corpus = corpusKits[handle] else { return [:] }
+        let openGeneration = derivedRebuildGenerations[handle] // read before any await
         let resources = await corpus.scopedLSAResources()
         let store = RoomTopicStore(storage: resources.storage, vectorStore: resources.vectorStore)
         let options = RoomTopicBuildOptions()
@@ -25,11 +28,17 @@ extension GeniusLocusKit {
             let eligible = try await roomTopicEligible(handle, roomID: room, maxDocuments: options.maxDocuments)
             let cohort = try await roomTopicDocuments(handle, eligible)
             guard cohort.count >= 3, try await store.needsRebuild(roomID: room, currentDocuments: cohort) else {
+                guard isStillOpen(handle, since: openGeneration) else {
+                    throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID)
+                }
                 dutyScopePaid(.roomTopics, scope: room, in: handle)
                 continue
             }
             let report = try await buildRoomTopics(handle, roomID: room, cohort: cohort,
                                                    membership: roomTopicMembership(eligible), now: now, options: options)
+            guard isStillOpen(handle, since: openGeneration) else {
+                throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID)
+            }
             if report.completed {
                 dutyScopePaid(.roomTopics, scope: room, in: handle)
                 built += 1

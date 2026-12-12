@@ -1,5 +1,5 @@
 //! `EstateCoordinator::set_meta`: write one per-estate metadata value. Twin of
-//! Swift `GeniusLocusKit.setMeta(in:key:value:)` (Verbs/HandleWrites.swift).
+//! Swift `GeniusLocusKit.setMeta(in:key:value:)` (Verbs/GeniusLocusKit+setMeta.swift).
 
 use std::collections::HashMap;
 

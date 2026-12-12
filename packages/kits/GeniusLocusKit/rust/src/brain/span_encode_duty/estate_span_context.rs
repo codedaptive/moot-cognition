@@ -10,6 +10,9 @@ use super::SpanEncodeContext;
 
 pub struct EstateSpanContext<'a> {
     pub estate: &'a Estate,
+    /// The instant (epoch milliseconds) every bit-27 mark in the batch is
+    /// stamped with.
+    pub now_millis: i64,
 }
 
 impl SpanEncodeContext for EstateSpanContext<'_> {
@@ -28,7 +31,7 @@ impl SpanEncodeContext for EstateSpanContext<'_> {
         if !indexed {
             return Ok(());
         }
-        self.estate.set_span_indexed(drawer_id).map(|_| ()).map_err(|e| e.to_string())
+        self.estate.set_span_indexed_at(drawer_id, self.now_millis).map(|_| ()).map_err(|e| e.to_string())
     }
 
     fn live_span_encode_content(&self, drawer_id: &str) -> Result<Option<String>, String> {

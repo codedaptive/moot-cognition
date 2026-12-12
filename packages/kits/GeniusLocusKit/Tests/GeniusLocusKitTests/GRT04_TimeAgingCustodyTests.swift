@@ -34,8 +34,8 @@ struct GRT04_TimeAgingCustodyTests {
         let storage = InMemoryStorage(configuration: EstateConfiguration(
             estateID: UUID(), backend: .inMemory
         ))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner, federate: true)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: t0)
+        let handle = try await kit.open(storage: storage, owner: owner, federate: true, now: t0)
         return (handle, storage)
     }
 

@@ -82,7 +82,7 @@ fn fold_commits_are_fixed_per_batch() {
     let (fixture, coordinator, handle, vectors, _, _) = environment_on(storage);
     for room in 0..6 {
         let seed = add_encoded_drawers(&coordinator, &handle, &vectors, &format!("commit-{room}"), 3, &format!("c{room}"), &fixture.model_version);
-        coordinator.fold_freshly_encoded_container_centroid_sources(&handle, &seed, NOW * 1000).unwrap();
+        coordinator.fold_freshly_encoded_container_centroid_sources(&handle, &seed, NOW).unwrap();
     }
     // One new drawer in one room, then one in each of six rooms: every touched room and the wing
     // republish and retire their old vector.
@@ -93,7 +93,7 @@ fn fold_commits_are_fixed_per_batch() {
             batch.extend(add_encoded_drawers(&coordinator, &handle, &vectors, &format!("commit-{room}"), 1, &format!("n{rooms}-{room}"), &fixture.model_version));
         }
         let before = counter.count();
-        coordinator.fold_freshly_encoded_container_centroid_sources(&handle, &batch, NOW * 1000).unwrap();
+        coordinator.fold_freshly_encoded_container_centroid_sources(&handle, &batch, NOW).unwrap();
         commits.push(counter.count() - before);
     }
     println!("COMMITS per fold (vector store), 1 room / 6 rooms: {commits:?}");
@@ -113,8 +113,8 @@ fn span_batch_commits_are_fixed() {
     let (_, coordinator, handle, vectors, _, _) = environment_on(storage);
     for room in 0..3 {
         for i in 0..5 {
-            let mut frame = CaptureFrame::new(&format!("span commit drawer {i} of room {room} with enough words to be a source"),
-                CaptureChannel::Typed, &format!("span-{room}"), LatticeAnchor::udc("000"), "p05-tests", "p05-fixed");
+            let mut frame = CaptureFrame::new(format!("span commit drawer {i} of room {room} with enough words to be a source"),
+                CaptureChannel::Typed, format!("span-{room}"), LatticeAnchor::udc("000"), "p05-tests", "p05-fixed");
             frame.wing = Some("engineering".into());
             coordinator.estate_for(&handle).unwrap().capture(frame, NOW).unwrap();
         }
@@ -122,7 +122,7 @@ fn span_batch_commits_are_fixed() {
     let owed = coordinator.estate_for(&handle).unwrap().count_span_index_debt().unwrap();
     let before = counter.count();
     let encoder = FixedEncoder::new();
-    let paid = coordinator.run_span_encode_batch_with(&handle, Some(&encoder), &vectors, 64, NOW * 1000).unwrap() as usize;
+    let paid = coordinator.run_span_encode_batch_with(&handle, Some(&encoder), &vectors, 64, NOW).unwrap() as usize;
     let commits = counter.count() - before;
     println!("COMMITS per span batch (vector store): {commits} for {paid} drawers");
     assert!(paid == owed && paid >= 15);

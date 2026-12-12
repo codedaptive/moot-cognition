@@ -39,7 +39,7 @@ fn signal_graph_exclusion_redistributes_at_or_above_lane_zero() {
     let mut changed = false;
     let mut strictly_above = false;
     for hit in &excluded.hits {
-        if neutral_finals.get(&hit.id).map_or(false, |b| *b != hit.score.final_score) {
+        if neutral_finals.get(&hit.id).is_some_and(|b| *b != hit.score.final_score) {
             changed = true;
         }
         if let Some(dropped) = lane_zero_finals.get(&hit.id) {

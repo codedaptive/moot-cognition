@@ -19,8 +19,8 @@ extension DreamedTunnelSinkSuite {
         let owner = OwnerCredentials(ownerIdentifier: "owner-dream-sink")
         let storage = supplied ?? InMemoryStorage(
             configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: Self.now)
+        let handle = try await kit.open(storage: storage, owner: owner, now: Self.now)
         return (kit, handle, try await kit.estate(for: handle))
     }
 

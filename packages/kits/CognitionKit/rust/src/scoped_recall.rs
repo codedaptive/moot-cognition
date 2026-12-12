@@ -28,7 +28,7 @@
 //!
 //! Layer discipline (COGNITIONKIT_SPEC § 7, B-1/B-2): the recipe sequences
 //! two GLK recall verbs, the GLK fact reads (`facts_nearest`,
-//! `facts_matching_text`, `memories_for_facts`) and the tunnel read; it owns
+//! `facts_matching_text`, `memories_for_facts_at`) and the tunnel read; it owns
 //! no math and no substrate state. Read-only (B-6, I-6).
 
 mod run_scoped_recall;

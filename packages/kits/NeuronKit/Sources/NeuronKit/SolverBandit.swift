@@ -1,7 +1,7 @@
 // SolverBandit.swift
 //
 // Thompson-Sampling Beta multi-arm bandit for the dreaming trigger mode
-// (NEURONKIT_SPEC § 3.4).
+// (trigger modes: NEURONKIT_SPEC § 12.7).
 //
 // Three arms: .timer, .event, .hybrid — one per DreamingTriggerMode case.
 // Each arm has a Beta(α, β) posterior seeded at (1, 1) (uniform prior).
@@ -30,7 +30,7 @@ import SubstrateML
 // MARK: - Public API
 
 /// Thompson-Sampling Beta multi-arm bandit for the dreaming trigger mode
-/// (NEURONKIT_SPEC § 3.4).
+/// (trigger modes: NEURONKIT_SPEC § 12.7).
 ///
 /// Three arms correspond to `DreamingTriggerMode` cases. Each arm maintains
 /// a Beta(α, β) posterior; the bandit selects an arm by drawing a sample from

@@ -80,36 +80,36 @@ pub(super) fn fixtures() -> Vec<GoldenFixture> {
         out.push(g);
     }
     {
-        let (c, h, _, q, _) = fresh_ids(|| recall_hybrid_shape_parity::four_drawer_estate());
+        let (c, h, _, q, _) = fresh_ids(recall_hybrid_shape_parity::four_drawer_estate);
         out.push(GoldenFixture::new("hybrid_shape/four_drawer", c, h, &q, 4));
-        let (c, h, _, q) = fresh_ids(|| recall_hybrid_raw_merge_parity::text_estate());
+        let (c, h, _, q) = fresh_ids(recall_hybrid_raw_merge_parity::text_estate);
         out.push(GoldenFixture::new("hybrid_raw_merge/text", c, h, &q, 5));
-        let (c, h, q) = fresh_ids(|| recall_union_best_raw_reporting_parity::text_estate());
+        let (c, h, q) = fresh_ids(recall_union_best_raw_reporting_parity::text_estate);
         out.push(GoldenFixture::new("union_best_raw_reporting/text", c, h, &q, 5));
-        let (c, h, q) = fresh_ids(|| recall_union_profile_seed_parity::text_estate());
+        let (c, h, q) = fresh_ids(recall_union_profile_seed_parity::text_estate);
         out.push(GoldenFixture::new("union_profile_seed/text", c, h, &q, 5));
-        let (c, h, _) = fresh_ids(|| recall_shape_union_best_parity::two_provider_estate());
+        let (c, h, _) = fresh_ids(recall_shape_union_best_parity::two_provider_estate);
         out.push(GoldenFixture::new("shape_union_best/two_provider", c, h, recall_shape_union_best_parity::QUERY, 2));
         let (c, h, _) = fresh_ids(|| recall_shape_signed_weight_parity::estate_with_drawers(&recall_shape_signed_weight_parity::CONTENTS));
         out.push(GoldenFixture::new("shape_signed_weight/drawers", c, h, "apple mango banana fruit", 3));
-        let (c, h, _, q) = fresh_ids(|| recall_shape_anti_similar_parity::large_estate());
+        let (c, h, _, q) = fresh_ids(recall_shape_anti_similar_parity::large_estate);
         out.push(GoldenFixture::new("shape_anti_similar/large", c, h, &q, 10));
-        let (c, h) = fresh_ids(|| recall_shape_signal_exclusion_parity::two_drawer_estate());
+        let (c, h) = fresh_ids(recall_shape_signal_exclusion_parity::two_drawer_estate);
         out.push(GoldenFixture::new("shape_signal_exclusion/two_drawer", c, h, "alpha content", 2));
-        let (c, h, _, _) = fresh_ids(|| recall_shape_matrix_steer_parity::two_drawer_estate());
+        let (c, h, _, _) = fresh_ids(recall_shape_matrix_steer_parity::two_drawer_estate);
         out.push(GoldenFixture::new("shape_matrix_steer/two_drawer", c, h, "matrix steer alpha", 2));
-        let (c, h) = fresh_ids(|| recall_scored_parity::open_wired_estate());
+        let (c, h) = fresh_ids(recall_scored_parity::open_wired_estate);
         out.push(GoldenFixture::new("recall_scored/wired", c, h, "metamorphic rock formation", 5));
-        let (c, h) = fresh_ids(|| span_rerank_stage_parity::open_estate());
+        let (c, h) = fresh_ids(span_rerank_stage_parity::open_estate);
         out.push(GoldenFixture::new("span_rerank_stage/ledger", c, h, "ledger reconciled clerk", 10));
-        let (c, h) = fresh_ids(|| cross_encoder_stage_tests::open_estate());
+        let (c, h) = fresh_ids(cross_encoder_stage_tests::open_estate);
         out.push(GoldenFixture::new("cross_encoder_stage/ledger", c, h, "ledger reconciled clerk", 10));
         let fixture = sub_span_scoring_switch::load_fixture();
         let mut bodies = fixture.ingested_bodies.clone();
         bodies.push(fixture.control_body.clone());
         let (c, h) = fresh_ids(|| sub_span_scoring_switch::open_estate(&bodies, fixture.ingested_bodies.len()));
         out.push(GoldenFixture::new("sub_span_scoring_switch/fixture", c, h, &fixture.query, fixture.limit));
-        let (c, h) = fresh_ids(|| graph_lane_estate());
+        let (c, h) = fresh_ids(graph_lane_estate);
         out.push(GoldenFixture::new("graph_lane/two_wings", c, h, "locus-hit-A", 20));
     }
     locus_kit::drawer_id_mint::set_sequential_drawer_ids(false);

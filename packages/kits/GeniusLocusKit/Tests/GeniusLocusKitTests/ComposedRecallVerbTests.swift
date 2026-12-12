@@ -59,10 +59,10 @@ struct ComposedRecallVerbTests {
         let now = fixture.time(0)
         let owner = OwnerCredentials(ownerIdentifier: "composed-recall-fixture")
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let store = try await DrawerStore(storage: storage)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: now)
+        let store = try await DrawerStore(storage: storage, now: now)
         let kit = GeniusLocusKit()
-        let handle = try await kit.open(storage: storage, owner: owner)
+        let handle = try await kit.open(storage: storage, owner: owner, now: now)
         let estate = try await kit.estate(for: handle)
 
         let registry = EncoderModelStore(storage: storage)
@@ -103,7 +103,7 @@ struct ComposedRecallVerbTests {
                 try await store.mutateState(drawerId: spec.id, to: .superseded, via: .supersede,
                                             changedBy: "composed-fixture", now: now)
             }
-            if spec.span_indexed { _ = try await estate.setSpanIndexed(drawerId: spec.id) }
+            if spec.span_indexed { _ = try await estate.setSpanIndexed(drawerId: spec.id, now: now) }
             if !spec.rows.isEmpty {
                 try await vectors.writeSpanVectors(
                     itemID: spec.id, modelID: fixture.model_id, modelVersion: fixture.model_version,
@@ -220,7 +220,9 @@ struct ComposedRecallVerbTests {
             switch c.signal {
             case .bm25: out = try await s.kit.scoreUnitsBM25(s.handle, units: units, query: query, aggregate: c.aggregate)
             case .span: out = try await s.kit.scoreUnitsSpan(s.handle, units: units, query: query, aggregate: c.aggregate)
-            case .fact: out = try await s.kit.scoreUnitsFact(s.handle, units: units, query: query, aggregate: c.aggregate)
+            case .fact:
+                out = try await s.kit.scoreUnitsFact(
+                    s.handle, units: units, query: query, aggregate: c.aggregate, now: s.fixture.time(0))
             }
             let scored = try #require(out, "case \(index): column present")
             let observed = scored.map { $0.scores[c.signal.rawValue] ?? .nan }

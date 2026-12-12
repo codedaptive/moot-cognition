@@ -13,15 +13,16 @@ struct MaintenanceSystemStateTests {
         try await withWarmSharedEstateLock {
             let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
             let owner = OwnerCredentials(ownerIdentifier: "maintenance-system-state")
-            _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
+            let now = Date(timeIntervalSince1970: 1_700_000_000)
+            _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: now)
             let kit = GeniusLocusKit()
-            let handle = try await kit.open(storage: storage, owner: owner)
+            let handle = try await kit.open(storage: storage, owner: owner, now: now)
             let sink = EstateMaintenanceSink(handle: handle, kit: kit)
             do {
                 try await sink.propose(ProposeFrame(
                     target: "audit-break-1699999999000", kind: .other("audit_integrity"),
                     justification: "maintenance: audit chain integrity violation"),
-                    now: Date(timeIntervalSince1970: 1_700_000_000))
+                    now: now)
             } catch {
                 Issue.record("An audit-integrity alert must be filed, not refused: \(error)")
                 try await kit.close(handle)
@@ -47,13 +48,13 @@ struct MaintenanceSystemStateTests {
             let now = Date(timeIntervalSince1970: 1_700_000_000)
             let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
             let owner = OwnerCredentials(ownerIdentifier: "maintenance-reference-drift")
-            _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-            let store = try await DrawerStore(storage: storage)
+            _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: now)
+            let store = try await DrawerStore(storage: storage, now: now)
             try await store.addLearnedReference(LearnedReference(
                 id: "drifted-reference", sourceCatalogID: "", handle: "https://example.invalid/reference",
                 latticeAnchor: .udc("000"), operationalBitmap: 1024, addedBy: "integration", filedAt: now))
             let kit = GeniusLocusKit()
-            let handle = try await kit.open(storage: storage, owner: owner)
+            let handle = try await kit.open(storage: storage, owner: owner, now: now)
             let daemon = MaintenanceDaemon(
                 reader: EstateMaintenanceReader(handle: handle, kit: kit),
                 sink: EstateMaintenanceSink(handle: handle, kit: kit),
@@ -70,7 +71,7 @@ struct MaintenanceSystemStateTests {
             let frame = try #require(report.proposalsEmitted.first)
             #expect(frame.target == "drifted-reference")
             #expect(frame.kind == .byReferenceDrift)
-            #expect(try await kit.readDiaryEntries(in: handle, agentName: "maintenance-daemon").count == 1)
+            #expect(try await kit.readDiaryEntries(in: handle, agentName: "maintenance-daemon", now: now).count == 1)
             let proposals = try await kit.recallProposals(handle).filter { $0.targetRowID == "drifted-reference" }
             #expect(proposals.count == 1)
             let proposal = try #require(proposals.first)
@@ -93,9 +94,9 @@ struct MaintenanceSystemStateTests {
             let now = Date(timeIntervalSince1970: 1_700_000_000)
             let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
             let owner = OwnerCredentials(ownerIdentifier: "maintenance-quiesced-sink")
-            _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
+            _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: now)
             let kit = GeniusLocusKit()
-            let quiesced = try await kit.open(storage: storage, owner: owner)
+            let quiesced = try await kit.open(storage: storage, owner: owner, now: now)
             let drawer = try await kit.capture(quiesced, CaptureFrame(
                 content: "A quiesced estate refuses maintenance proposals.",
                 channel: .typed, room: "maintenance-quiesced-sink", latticeAnchor: .udc("000"),
@@ -108,7 +109,7 @@ struct MaintenanceSystemStateTests {
             }
             // A quiesced estate refuses reads too, so the rows are read once it is live again.
             try await kit.close(quiesced)
-            let live = try await kit.open(storage: storage, owner: owner)
+            let live = try await kit.open(storage: storage, owner: owner, now: now)
             #expect(try await kit.recallProposals(live).filter { $0.targetRowID == drawer.id }.isEmpty)
             try await EstateMaintenanceSink(handle: live, kit: kit).propose(frame, now: now)
             #expect(try await kit.recallProposals(live).filter { $0.targetRowID == drawer.id }.count == 1)

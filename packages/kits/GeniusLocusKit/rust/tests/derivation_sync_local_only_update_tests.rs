@@ -3,7 +3,7 @@
 //! outgoing change, even when its source drawer is gone; an update that also
 //! changes a synced column is still retracted with a tombstone.
 
-use std::{collections::BTreeMap, sync::Arc};
+use std::{collections::BTreeMap, sync::Arc, time::Duration};
 use genius_locus_kit::{derivation_sync_storage::DerivationSyncStorage, derivations::*};
 use persistence_kit::{*, inmemory::InMemoryStorage};
 use uuid::Uuid;
@@ -50,12 +50,14 @@ fn observer_drops_updates_that_change_only_excluded_columns() {
         s.row_store().update("derivation_results",update.into_iter().map(|(k,v)|(k.to_string(),v)).collect(),
             &eq("derivation_results","id",&result)).unwrap();
         // The marker: the insert of a result staged for an eligible source, which the observer always forwards, after anything
-        // the update produced, so the wait below ends on the first event without a time bound.
+        // the update produced, so the wait below ends on the first event. The 10 s bound only turns a silent observer into a
+        // failure instead of a hang; a passing run never waits on it.
         let (_,marker)=staged(&s);
         let (expected_key,expected_event)=if tombstone_first { (&result,StorageEvent::Delete) } else { (&marker,StorageEvent::Insert) };
-        match rx.recv() {
-            Ok(first) if first.row_key==Uuid::parse_str(expected_key).ok() && first.event==expected_event => {},
-            got => wrong.push(format!("{case}: expected {expected_event:?} of {expected_key} first, got {got:?}")),
+        let first=rx.recv_timeout(Duration::from_secs(10)).unwrap_or_else(|e| panic!(
+            "{case}: the observer emitted no event within 10 s (neither the update nor the marker insert): {e:?}"));
+        if first.row_key!=Uuid::parse_str(expected_key).ok() || first.event!=expected_event {
+            wrong.push(format!("{case}: expected {expected_event:?} of {expected_key} first, got {first:?}"));
         }
     }
     assert!(wrong.is_empty(),"{wrong:#?}");

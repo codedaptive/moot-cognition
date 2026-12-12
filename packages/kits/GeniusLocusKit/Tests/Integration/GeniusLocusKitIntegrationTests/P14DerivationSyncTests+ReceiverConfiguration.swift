@@ -44,7 +44,8 @@ extension P14DerivationSyncTests {
         try await hook(AppliedBatch(storage: p.sb, appliedByTable: [:], deletedByTable: [:]))
         #expect(try await visible(p).count == 1)
         _ = try await session.recover(now: now)
-        #expect(try await p.transport.outboxCountB() == 0)
+        let left = try await p.transport.outboxCountB()
+        #expect(left == 0, "the configured receiver's acceptance and recovery ship nothing; they left \(left) outbox entries")
         #expect(await p.extractor.calls == 1)
     }
 
@@ -87,7 +88,8 @@ extension P14DerivationSyncTests {
         #expect(first.accepted == 1 && first.invalid == 0)
         #expect(try await visible(p).count == 1)
         _ = try await p.b.reconcileDerivedArtifacts(p.bh, limit: 64, now: now.addingTimeInterval(1), policies: p.policies)
-        #expect(try await p.transport.outboxCountB() == 0)
+        let left = try await p.transport.outboxCountB()
+        #expect(left == 0, "local recovery after the failed hook ships nothing; it left \(left) outbox entries")
         #expect(try await p.transport.engineB.push().pushed == 0)
         #expect(await p.extractor.calls == 1)
     }

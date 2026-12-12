@@ -164,7 +164,7 @@ pub(super) fn seed(with_corpus: bool, with_span: bool) -> Seeded {
                 .expect("supersede");
         }
         if spec.span_indexed {
-            coord.estate_for(&h).unwrap().set_span_indexed(&spec.id).expect("set_span_indexed");
+            coord.estate_for(&h).unwrap().set_span_indexed_at(&spec.id, now).expect("set_span_indexed_at");
         }
         if !spec.rows.is_empty() {
             vectors
@@ -185,13 +185,13 @@ pub(super) fn seed(with_corpus: bool, with_span: bool) -> Seeded {
             target.room.clone(),
             spec.kind.clone(),
             "composed-fixture".to_string(),
-            fixture.time(spec.offset) * 1000,
+            fixture.time(spec.offset),
         );
         t.kind = kind(&spec.kind);
         t.source_drawer_id = Some(source.id.clone());
         t.target_drawer_id = Some(target.id.clone());
         if spec.tombstoned {
-            t.tombstoned_at = Some(fixture.time(spec.offset + 1) * 1000);
+            t.tombstoned_at = Some(fixture.time(spec.offset + 1));
         }
         store.add_tunnel(&t).expect("add tunnel");
     }

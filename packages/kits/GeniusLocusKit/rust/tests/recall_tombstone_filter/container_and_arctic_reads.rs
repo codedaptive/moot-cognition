@@ -54,7 +54,7 @@ fn container_representatives_drop_tombstoned_drawer() {
     let dead = ids[0].clone();
     let live: Vec<String> = ids[1..].to_vec();
 
-    let build = coord.rebuild_container_centroids(&handle, NOW, 10_000).expect("rebuild");
+    let build = coord.rebuild_container_centroids(&handle, NOW / 1000, 10_000).expect("rebuild");
     assert!(build.published >= 1, "the five-source room publishes: {build:?}");
     let before: Vec<String> = container_read(&coord, &handle)
         .items
@@ -66,7 +66,7 @@ fn container_representatives_drop_tombstoned_drawer() {
     assert!(live.iter().any(|id| before.contains(id)), "live members are representatives: {before:?}");
 
     tombstone(&dead, &storage);
-    let rebuilt = coord.rebuild_container_centroids(&handle, NOW, 10_000).expect("rebuild");
+    let rebuilt = coord.rebuild_container_centroids(&handle, NOW / 1000, 10_000).expect("rebuild");
     assert!(rebuilt.published >= 1, "the four live members still publish: {rebuilt:?}");
     let after: Vec<String> = container_read(&coord, &handle)
         .items
@@ -114,20 +114,20 @@ fn centroid_removal_subtracts_a_tombstoned_drawer() {
     let (coord, handle, storage) = encoded_estate();
     let ids = fold_cohort(&coord, &handle);
     let dead = ids[0].clone();
-    coord.fold_container_centroid_sources(&handle, &ids, NOW * 1000).expect("fold");
+    coord.fold_container_centroid_sources(&handle, &ids, NOW).expect("fold");
     // On this estate the fold alone builds fewer lanes than a rebuild does, so the lane set is
     // completed by a rebuild before the removal. The removal is then measured against every lane
     // the drawer contributes to.
-    coord.rebuild_all_container_centroid_lanes(&handle, NOW * 1000, 10_000).expect("rebuild");
+    coord.rebuild_all_container_centroid_lanes(&handle, NOW, 10_000).expect("rebuild");
     let full = centroid_lanes(&coord, &handle);
     assert!(full.values().any(|(exact, _)| exact["count"] == 5), "the five-drawer cohort is in a lane: {full:?}");
 
     tombstone(&dead, &storage);
-    coord.remove_container_centroid_sources(&handle, &[dead.clone()], NOW * 1000).expect("remove");
+    coord.remove_container_centroid_sources(&handle, std::slice::from_ref(&dead), NOW).expect("remove");
     let removed = centroid_lanes(&coord, &handle);
 
     // The reference: a rebuild over the live drawers, which excludes the tombstoned one.
-    coord.rebuild_all_container_centroid_lanes(&handle, NOW * 1000, 10_000).expect("rebuild");
+    coord.rebuild_all_container_centroid_lanes(&handle, NOW, 10_000).expect("rebuild");
     let rebuilt = centroid_lanes(&coord, &handle);
 
     assert_eq!(
@@ -157,7 +157,7 @@ fn cohort_counts_exclude_tombstoned_member() {
     let ids = fold_cohort(&coord, &handle);
     let dead = ids[0].clone();
 
-    coord.rebuild_container_centroids(&handle, NOW, 10_000).expect("rebuild");
+    coord.rebuild_container_centroids(&handle, NOW / 1000, 10_000).expect("rebuild");
     let before: Vec<(usize, usize)> = container_read(&coord, &handle)
         .items
         .iter()
@@ -167,7 +167,7 @@ fn cohort_counts_exclude_tombstoned_member() {
     assert!(before.contains(&(5, 5)), "the room folds five sources and five spans: {before:?}");
 
     tombstone(&dead, &storage);
-    coord.rebuild_container_centroids(&handle, NOW, 10_000).expect("rebuild");
+    coord.rebuild_container_centroids(&handle, NOW / 1000, 10_000).expect("rebuild");
     let after: Vec<(usize, usize)> = container_read(&coord, &handle)
         .items
         .iter()

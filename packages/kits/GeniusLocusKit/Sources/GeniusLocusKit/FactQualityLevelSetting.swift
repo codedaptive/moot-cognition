@@ -18,10 +18,11 @@ import SubstrateTypes
 public enum FactQualityLevelSetting {
     /// The row key prefix; the kind follows it.
     public static let keyPrefix = "fact_extraction.level."
-    /// The levels, strictest first. EstatePreferenceTableTests.swift pins
-    /// these literals and default 90, and pins the kinds to FactExtractionKit's
-    /// kgf_router_config_v2.json. That kit's own list is in FactLevelMap.swift;
-    /// GeniusLocusKit does not import it.
+    /// The levels, strictest first. EstatePreferenceTableTests+QualityLevels.swift
+    /// pins these literals and default 90, and pins the kinds to
+    /// FactExtractionKit's kgf_router_config_v2.json. That kit's own list is
+    /// `FactQualityLevel.levels` (FactQualityLevel.swift); this list does not
+    /// read it.
     public static let levels = [95, 90, 85, 80, 75]
     /// A kind's level while its row is absent.
     public static let defaultLevel = 90

@@ -26,8 +26,10 @@
 //! duty's claim lease (brain/duty_claim_lease.rs), runs one batch for them,
 //! work forward. The resident queues every owed resident duty before its
 //! signal tick; `pay_duty_until_settled` is the settle loop, the bulk path (`mootx01 drain`,
-//! `mootx01 upgrade`). "Impatient" names only the single-record write mode,
-//! never a duty (§ DUTY_LIFECYCLE).
+//! `mootx01 upgrade`); `pay_duty_until_settled_clocked` runs it against an
+//! optional caller clock and waits out a near fact-extraction retry.
+//! "Impatient" names only the single-record write mode, never a duty
+//! (§ DUTY_LIFECYCLE).
 
 mod duty_checkpoint_wal_pages;
 mod duty_drain_report;
@@ -43,6 +45,7 @@ mod estate_coordinator_duty_debt;
 mod estate_coordinator_duty_limits;
 mod estate_coordinator_enqueue_duty;
 mod estate_coordinator_pay_duty;
+mod estate_coordinator_pay_duty_clocked;
 mod estate_coordinator_run_duty_batch;
 mod with_deferred_duty_checkpoints;
 

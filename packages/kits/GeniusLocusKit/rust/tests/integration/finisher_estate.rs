@@ -76,8 +76,8 @@ impl FinisherEstate {
         for start in (0..drawers).step_by(1_000) {
             let frames = (start..drawers.min(start + 1_000)).map(|i| {
                 let mut frame = CaptureFrame::new(
-                    &format!("finisher drawer {i} harbour ferry tide crossing lantern orchard {}", i % 37),
-                    CaptureChannel::Typed, &format!("room-{}", i % rooms), LatticeAnchor::udc("000"), "finisher-wal", "deterministic");
+                    format!("finisher drawer {i} harbour ferry tide crossing lantern orchard {}", i % 37),
+                    CaptureChannel::Typed, format!("room-{}", i % rooms), LatticeAnchor::udc("000"), "finisher-wal", "deterministic");
                 frame.wing = Some("bench".into());
                 frame
             }).collect();

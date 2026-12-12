@@ -7,6 +7,7 @@ import Foundation
 import LocusKit
 @testable import NeuronKit
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 /// Scripts GLK `resolveNodeNames` for an estate whose room nodes are `rooms`
 /// (parent node id to room display name), all in `wing`: a known id resolves

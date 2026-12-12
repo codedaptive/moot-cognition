@@ -125,7 +125,8 @@ fn f4_union_best_live_rows_failure_surfaces_stage() {
         .unwrap()
         .set_test_force_internal_read_error(Some(RecallInternalRead::LiveRows));
 
-    // No corpus/vector registered → no-corpus locus-ranked path; still a locus lane.
+    // No corpus/vector registered: UnionBest runs its full pipeline over the
+    // locus and graph lanes, so the locus read still runs.
     let req = GLKRecallRequest::new(
         RecallFrame::new(vec![Filter::Unconfirmed]),
         GLKRecallMode::UnionBest,

@@ -1,5 +1,6 @@
 // MiniLLMSubjectProducerErrorGraphTests.swift
 // S-620: error graphs are traversed by distinct object, with a conservative budget.
+// Bridged service moments found nested in a graph are `.unavailable` too.
 
 import Foundation
 import Testing
@@ -52,6 +53,23 @@ private final class EndlessError: NSError, @unchecked Sendable {
 
 @Suite("MiniLLMSubjectProducer error graph budget")
 struct MiniLLMSubjectProducerErrorGraphTests {
+    @Test(.enabled(if: errorGraphRuntimeAvailable, "requires FoundationModels"), arguments: [
+        (1, true),
+        (8, false),
+    ])
+    func nestedBridgedServiceMomentsAreUnavailable(code: Int, underUnderlyingKey: Bool) throws {
+        guard #available(macOS 26.0, iOS 26.0, *) else {
+            try Test.cancel("requires macOS 26 or iOS 26")
+        }
+        let service = NSError(domain: "FoundationModels.LanguageModelError", code: code)
+        let info: [String: Any] = underUnderlyingKey
+            ? [NSUnderlyingErrorKey: NSError(domain: "test.wrapper", code: 0,
+                                             userInfo: [NSUnderlyingErrorKey: service])]
+            : [NSMultipleUnderlyingErrorsKey: [service]]
+        let root = NSError(domain: "FoundationModels.LanguageModelError", code: -1, userInfo: info)
+        #expect(MiniLLMSubjectProducer.classify(root) == .unavailable(reason: "\(root)"))
+    }
+
     @Test(.enabled(if: errorGraphRuntimeAvailable, "requires FoundationModels"))
     func wideGraphFindsANEAfterSixteenSiblings() throws {
         guard #available(macOS 26.0, iOS 26.0, *) else {

@@ -109,10 +109,10 @@ fn a_refused_room_pays_nothing_and_the_rooms_after_it_are_built() {
     file(&mut env, "rooms", "blank", &["!!! ???".to_string(), "... ---".to_string(), "*** ###".to_string()]);
     file(&mut env, "rooms", "alpha", &texts("alpha", 3));
     file(&mut env, "rooms", "beta", &texts("beta", 3));
-    assert_eq!(env.coordinator.duty_debt(&env.handle, DutyKind::RoomTopics).unwrap(), 3);
+    assert_eq!(env.coordinator.duty_debt_at(&env.handle, DutyKind::RoomTopics, NOW).unwrap(), 3);
     let paid = settle(&mut env, DutyKind::RoomTopics, 10);
     assert_eq!(paid, 2, "alpha and beta are built; the refused room pays nothing");
-    assert_eq!(env.coordinator.duty_debt(&env.handle, DutyKind::RoomTopics).unwrap(), 1,
+    assert_eq!(env.coordinator.duty_debt_at(&env.handle, DutyKind::RoomTopics, NOW).unwrap(), 1,
         "the refused room is still owed");
     assert_eq!(settle(&mut env, DutyKind::RoomTopics, 10), 0, "a second drain finds nothing it can build");
 }
@@ -125,7 +125,7 @@ fn room_topic_drain_queries(rooms: usize) -> usize {
     let reads = env.reads.clone();
     let (calls, _) = reads.measure(|| { paid = settle(&mut env, DutyKind::RoomTopics, rooms + 1); });
     assert_eq!(paid, rooms, "every room is built");
-    assert_eq!(env.coordinator.duty_debt(&env.handle, DutyKind::RoomTopics).unwrap(), 0);
+    assert_eq!(env.coordinator.duty_debt_at(&env.handle, DutyKind::RoomTopics, NOW).unwrap(), 0);
     calls
 }
 
@@ -148,7 +148,7 @@ fn wing_lexicon_drain_queries(wings: usize) -> usize {
     let reads = env.reads.clone();
     let (calls, _) = reads.measure(|| { paid = settle(&mut env, DutyKind::WingLexicon, wings + 1); });
     assert_eq!(paid, wings, "every wing is built");
-    assert_eq!(env.coordinator.duty_debt(&env.handle, DutyKind::WingLexicon).unwrap(), 0);
+    assert_eq!(env.coordinator.duty_debt_at(&env.handle, DutyKind::WingLexicon, NOW).unwrap(), 0);
     calls
 }
 

@@ -29,7 +29,7 @@ extension GeniusLocusKit {
     /// estate is registered, so a generation from before the open (a span
     /// opened by a run that outlived the last close) never matches a token
     /// the new open issues.
-    internal func assignDerivedRebuildGeneration(_ handle: EstateHandle) {
+    package func assignDerivedRebuildGeneration(_ handle: EstateHandle) {
         derivedRebuildGenerationSerial &+= 1
         derivedRebuildGenerations[handle] = derivedRebuildGenerationSerial
     }

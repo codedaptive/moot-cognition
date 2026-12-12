@@ -43,15 +43,6 @@ struct EstateProvisionSQLiteTests {
         return (storage, url, newDatabase)
     }
 
-    /// Remove a SQLite file and its WAL / SHM sidecars.
-    private func cleanup(_ url: URL) {
-        let fm = FileManager.default
-        for suffix in ["", "-wal", "-shm"] {
-            let target = URL(fileURLWithPath: url.path + suffix)
-            try? fm.removeItem(at: target)
-        }
-    }
-
     /// provision(.glk) on a fresh SQLite file must succeed and the estate must be usable.
     ///
     /// Regression guard: if migrate(to:) does not create tables, this test throws
@@ -60,7 +51,7 @@ struct EstateProvisionSQLiteTests {
     @Test
     func provisionGLKOnSQLiteSucceedsAndEstateIsUsable() async throws {
         let (storage, url, newDatabase) = try makeSQLiteStorage()
-        defer { cleanup(url) }
+        defer { removeSQLiteFiles(at: url) }
 
         let kit = GeniusLocusKit()
         let params = EstateProvisionParams(
@@ -83,7 +74,7 @@ struct EstateProvisionSQLiteTests {
             newDatabase: newDatabase,
             storage: storage,
             owner: owner,
-            params: params
+            params: params, now: fixedReferenceTime
         )
 
         // Estate is mounted and both sub-stores are wired.
@@ -129,7 +120,7 @@ struct EstateProvisionSQLiteTests {
     @Test
     func provisionCorpusOnlyOnSQLiteSucceeds() async throws {
         let (storage, url, newDatabase) = try makeSQLiteStorage()
-        defer { cleanup(url) }
+        defer { removeSQLiteFiles(at: url) }
 
         let kit = GeniusLocusKit()
         let params = EstateProvisionParams(
@@ -150,7 +141,7 @@ struct EstateProvisionSQLiteTests {
             newDatabase: newDatabase,
             storage: storage,
             owner: owner,
-            params: params
+            params: params, now: fixedReferenceTime
         )
 
         let corpus = await kit.corpusKits[handle]

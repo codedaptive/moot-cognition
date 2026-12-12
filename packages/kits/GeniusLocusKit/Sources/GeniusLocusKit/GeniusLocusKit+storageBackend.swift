@@ -26,7 +26,7 @@ extension GeniusLocusKit {
     /// process environment, so a server hosting several estates on
     /// different backends labels each one correctly.
     public func storageBackend(for handle: EstateHandle) -> EstateStorageBackend? {
-        guard let storage = storages[handle] else { return nil }
+        guard registry[handle] != nil, let storage = storages[handle] else { return nil }
         switch storage.configuration.backend {
         case .sqlite: return .sqlite
         case .postgresql: return .postgresql

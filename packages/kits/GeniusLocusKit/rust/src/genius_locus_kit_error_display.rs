@@ -34,11 +34,6 @@ impl fmt::Display for GeniusLocusKitError {
                 "estate {} is quiesced and not accepting new work",
                 upper(&Uuid::from_bytes(*estate_uuid))
             ),
-            Self::DestroyRequiresClose { estate_uuid } => write!(
-                f,
-                "destroy requires the estate {} to be closed first \u{2014} call close() before destroy()",
-                upper(&Uuid::from_bytes(*estate_uuid))
-            ),
             Self::UnderlyingEstateFailure { reason } => {
                 write!(f, "underlying LocusKit.Estate failure: {reason}")
             }

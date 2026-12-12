@@ -6,6 +6,7 @@ import NeuronKit
 import PersistenceKit
 import PersistenceKitInMemory
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 /// Drift — surprise lens (category 5, SPEC § 4.2). Recall a set, split
 /// it by event time into a before-window and an after-window, build
@@ -40,7 +41,9 @@ struct DriftRecipeTests {
         let fake = RecipeEstateReadsFake(recallFrame: { _, _ in drawers })
 
         let out = try await Drift.run(
-            reads: fake, handle: handle, frame: unconfirmed, splitAt: splitAt)
+            reads: fake, handle: handle, frame: unconfirmed, splitAt: splitAt, now: fixedNow)
+        #expect((await fake.calls).filter { $0.hasPrefix("recall(frame)") && $0.hasSuffix(" now: 1700000000.0") }.count == 1,
+                "every recall runs at the caller's instant")
 
         #expect(out.beforeCount == 3)
         #expect(out.afterCount == 3)
@@ -57,7 +60,7 @@ struct DriftRecipeTests {
         let fake = RecipeEstateReadsFake(recallFrame: { _, _ in drawers })
 
         let out = try await Drift.run(
-            reads: fake, handle: handle, frame: unconfirmed, splitAt: splitAt)
+            reads: fake, handle: handle, frame: unconfirmed, splitAt: splitAt, now: fixedNow)
 
         #expect(abs(out.drift.jensenShannon) < 1e-5, "stable filing ⇒ no drift")
     }
@@ -72,7 +75,7 @@ struct DriftRecipeTests {
         let futureSplit = fixedNow.addingTimeInterval(3600)   // everything is "before"
 
         let out = try await Drift.run(
-            reads: fake, handle: handle, frame: unconfirmed, splitAt: futureSplit)
+            reads: fake, handle: handle, frame: unconfirmed, splitAt: futureSplit, now: fixedNow)
 
         #expect(out.beforeCount == 1)
         #expect(out.afterCount == 0)
@@ -103,7 +106,7 @@ struct DriftRecipeTests {
         // An eventTime split correctly yields 3 before, 3 after.
         let splitAt = fixedNow
         let out = try await Drift.run(
-            reads: fake, handle: handle, frame: unconfirmed, splitAt: splitAt)
+            reads: fake, handle: handle, frame: unconfirmed, splitAt: splitAt, now: fixedNow)
 
         #expect(out.beforeCount == 3, "three past-event drawers should be in before-window")
         #expect(out.afterCount == 3, "three future-event drawers should be in after-window")
@@ -135,7 +138,7 @@ struct DriftRecipeTests {
 
         let splitAt = fixedNow
         let out = try await Drift.run(
-            reads: fake, handle: handle, frame: unconfirmed, splitAt: splitAt)
+            reads: fake, handle: handle, frame: unconfirmed, splitAt: splitAt, now: fixedNow)
 
         // KL must be ≥ 0 (Gibbs' inequality). A negative value indicates
         // the histogram builder constructed distributions that violate the

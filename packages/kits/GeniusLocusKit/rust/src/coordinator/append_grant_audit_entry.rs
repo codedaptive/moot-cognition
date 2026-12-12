@@ -60,7 +60,7 @@ impl EstateCoordinator {
         );
         self.audit_logs
             .entry(*handle)
-            .or_insert_with(crate::audit::UnifiedAuditLog::new)
+            .or_default()
             .add(entry);
         Ok(())
     }

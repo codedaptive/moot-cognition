@@ -5,7 +5,6 @@
 // `seedIfAbsent: true`).
 
 import CorpusKitProviders
-import OSLog
 
 extension GeniusLocusKit {
 
@@ -20,12 +19,12 @@ extension GeniusLocusKit {
     func seedEncoderRowAtOpen(for handle: EstateHandle) async {
         do {
             if try await seedDefaultEncoderModelIfAbsent(for: handle) {
-                Self.encoderLog.info(
+                GLKLog.kit.info(
                     "encoder: seeded \(EncoderModelSeed.modelID, privacy: .public) as the active encoder_models row (estate: \(handle.estateUUID, privacy: .public))"
                 )
             }
         } catch {
-            Self.encoderLog.warning(
+            GLKLog.kit.warning(
                 "encoder: could not seed the default encoder_models row (\(String(describing: error), privacy: .public)); activation reads the registry as it stands (estate: \(handle.estateUUID, privacy: .public))"
             )
         }

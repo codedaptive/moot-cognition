@@ -83,9 +83,9 @@ extension CrossEstateFederationTests {
             tag: "scope-wing-out", kit: kit)
 
         // Grant scoped to the default wing — all normal captures land here.
-        _ = try await kit.issueGrant(hB, scopedGrantOptions(to: hA, scope: .wing(LocusKit.defaultWingName)))
+        _ = try await kit.issueGrant(hB, scopedGrantOptions(to: hA, scope: .wing(LocusKit.defaultWingName)), now: Self.captureNow)
 
-        let result = try await kit.federatedRecall(unconfirmedFrame, from: hB, requestedBy: hA)
+        let result = try await kit.federatedRecall(unconfirmedFrame, from: hB, requestedBy: hA, now: Self.captureNow)
         let ids = result.drawers.map(\.id)
 
         #expect(ids.contains(dInWing.id),
@@ -111,9 +111,9 @@ extension CrossEstateFederationTests {
         let dInRoom  = try await capture(into: hB, tag: "r1", kit: kit)
         let dOutRoom = try await capture(into: hB, tag: "r2", kit: kit)
 
-        _ = try await kit.issueGrant(hB, scopedGrantOptions(to: hA, scope: .room("room-r1")))
+        _ = try await kit.issueGrant(hB, scopedGrantOptions(to: hA, scope: .room("room-r1")), now: Self.captureNow)
 
-        let result = try await kit.federatedRecall(unconfirmedFrame, from: hB, requestedBy: hA)
+        let result = try await kit.federatedRecall(unconfirmedFrame, from: hB, requestedBy: hA, now: Self.captureNow)
         let ids = result.drawers.map(\.id)
 
         #expect(ids.contains(dInRoom.id),
@@ -151,9 +151,9 @@ extension CrossEstateFederationTests {
             into: hB, wing: "w", room: "r", udcCode: "5001",  tag: "5001",  kit: kit)
 
         _ = try await kit.issueGrant(
-            hB, scopedGrantOptions(to: hA, scope: .latticeSubtree(udcCode: "500")))
+            hB, scopedGrantOptions(to: hA, scope: .latticeSubtree(udcCode: "500")), now: Self.captureNow)
 
-        let result = try await kit.federatedRecall(unconfirmedFrame, from: hB, requestedBy: hA)
+        let result = try await kit.federatedRecall(unconfirmedFrame, from: hB, requestedBy: hA, now: Self.captureNow)
         let ids = result.drawers.map(\.id)
 
         #expect(ids.contains(d500.id),
@@ -190,9 +190,9 @@ extension CrossEstateFederationTests {
             "drawer id must be a valid UUID string")
 
         _ = try await kit.issueGrant(
-            hB, scopedGrantOptions(to: hA, scope: .singleRow(targetUUID)))
+            hB, scopedGrantOptions(to: hA, scope: .singleRow(targetUUID)), now: Self.captureNow)
 
-        let result = try await kit.federatedRecall(unconfirmedFrame, from: hB, requestedBy: hA)
+        let result = try await kit.federatedRecall(unconfirmedFrame, from: hB, requestedBy: hA, now: Self.captureNow)
         let ids = result.drawers.map(\.id)
 
         #expect(ids.contains(dTarget.id),
@@ -219,9 +219,9 @@ extension CrossEstateFederationTests {
         let dB = try await capture(into: hB, tag: "whole-b", kit: kit)
 
         // grantOptions defaults to .wholeEstate — pass-through scope.
-        _ = try await kit.issueGrant(hB, grantOptions(to: hA))
+        _ = try await kit.issueGrant(hB, grantOptions(to: hA), now: Self.captureNow)
 
-        let result = try await kit.federatedRecall(unconfirmedFrame, from: hB, requestedBy: hA)
+        let result = try await kit.federatedRecall(unconfirmedFrame, from: hB, requestedBy: hA, now: Self.captureNow)
         let ids = result.drawers.map(\.id)
 
         #expect(ids.contains(dA.id),

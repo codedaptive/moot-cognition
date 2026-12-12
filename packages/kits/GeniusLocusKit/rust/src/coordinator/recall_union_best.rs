@@ -77,7 +77,7 @@ impl EstateCoordinator {
                 // at fetch time: a job already queued lands its vectors
                 // without a write verb, and a later call must see them.
                 let idle = match corpus {
-                    Some(c) => c.ingest_queue_depth().map_or(false, |(pending, in_flight)| pending == 0 && in_flight == 0),
+                    Some(c) => c.ingest_queue_depth().is_ok_and(|(pending, in_flight)| pending == 0 && in_flight == 0),
                     None => true,
                 };
                 (crate::recall_fetch::run(&fetch_plan, &request, estate, handle, now, &seams)?, cacheable && idle)
@@ -158,7 +158,7 @@ impl EstateCoordinator {
             for id in ordered_ids.iter().filter(|id| !vector_score_map.contains_key(*id)) {
                 if let Some(stored) = f.engram_by_id.get(id) {
                     let similarity = if jaccard {
-                        engram_lib::EngramLib::jaccard_similarities(probe, &[stored.clone()])[0] as f32
+                        engram_lib::EngramLib::jaccard_similarities(probe, std::slice::from_ref(stored))[0] as f32
                     } else {
                         (256 - engram_lib::EngramLib::distance(probe, stored) as i64) as f32 / 256.0
                     };
@@ -226,7 +226,7 @@ impl EstateCoordinator {
         let mut cross_by_id: HashMap<String, f32> = HashMap::new();
         let mut cross_report: Option<CrossEncoderReport> = None;
         let mut cross_eligible: Option<HashSet<String>> = None;
-        let cross_applied = request.rerank_directive.as_ref().map_or(false, |d| d.action == RerankAction::Apply);
+        let cross_applied = request.rerank_directive.as_ref().is_some_and(|d| d.action == RerankAction::Apply);
         let cross_wanted = cross_applied || signal_log.is_some() || resolved_formula.reads_cross(&formula_parameters);
         let column_directive = request.rerank_directive.clone()
             .or_else(|| if cross_wanted { Some(RerankDirective::apply(Some("column"))) } else { None });
@@ -317,7 +317,7 @@ impl EstateCoordinator {
             }
         }
         let formula = if cross_applied
-            && cross_report.as_ref().map_or(false, |r| r.status == crate::cross_encoder_stage::CrossEncoderStatus::Applied)
+            && cross_report.as_ref().is_some_and(|r| r.status == crate::cross_encoder_stage::CrossEncoderStatus::Applied)
         {
             crate::recall_ranker::RecallFormula::CrossRerank
         } else {
@@ -331,7 +331,7 @@ impl EstateCoordinator {
         // so the log's `Weighted` score is the live one.
         let ratings_and_pins = |with: bool| -> (Vec<bool>, Vec<f32>) {
             if !with { return (Vec::new(), Vec::new()); }
-            (ordered_ids.iter().map(|id| drawer_index.get(id).map_or(false, |d| d.has_feature_flag(
+            (ordered_ids.iter().map(|id| drawer_index.get(id).is_some_and(|d| d.has_feature_flag(
                 locus_kit::drawer_operational::DrawerFeatureFlags::IS_PINNED))).collect(),
              ordered_ids.iter().map(|id| f.rating_by_id.get(id).copied().unwrap_or(0.0)).collect())
         };
@@ -411,7 +411,7 @@ impl EstateCoordinator {
                     .and_then(|(id, _)| drawer_index.get(id.as_str()))
                     .map(Self::matrix_coords_for_drawer).unwrap_or_default();
                 if !query_coords.is_empty() && tier.live_row_count > 0 {
-                    let use_decayed = request.recall_shape.as_ref().map_or(false, |s| s.matrix_weighting == "decayed");
+                    let use_decayed = request.recall_shape.as_ref().is_some_and(|s| s.matrix_weighting == "decayed");
                     for (i, id) in ordered_ids.iter().enumerate() {
                         let candidate_coords: Vec<crate::matrix::MatrixValueCoord> =
                             drawer_index.get(id.as_str()).map(Self::matrix_coords_for_drawer).unwrap_or_default();

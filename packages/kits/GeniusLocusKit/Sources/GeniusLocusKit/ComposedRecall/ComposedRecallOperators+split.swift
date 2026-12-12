@@ -9,8 +9,8 @@ extension ComposedRecallOperators {
     /// keeps its rows in that order.
     ///
     /// - `.whole`: one unit.
-    /// - `.timeGap(seconds)`: a new unit when a row's event time is more
-    ///   than `seconds` after the previous row's.
+    /// - `.timeGap(seconds)`: a new unit when a row's event time, in whole
+    ///   epoch seconds, is more than `seconds` after the previous row's.
     /// - `.chainBreak(kind)`: a new unit when no `kind` tunnel, in either
     ///   direction, has the row and the previous row as its two ends.
     /// - `.roomChange`: a new unit when the row's wing or room differs
@@ -37,7 +37,7 @@ extension ComposedRecallOperators {
             case .whole:
                 breaks = false
             case .timeGap(let seconds):
-                breaks = row.eventTime.timeIntervalSince(previous.eventTime) > Double(seconds)
+                breaks = wholeSeconds(row.eventTime) - wholeSeconds(previous.eventTime) > Double(seconds)
             case .chainBreak:
                 breaks = !joined.contains(previous.id.lowercased() + "\u{0}" + row.id.lowercased())
             case .roomChange:

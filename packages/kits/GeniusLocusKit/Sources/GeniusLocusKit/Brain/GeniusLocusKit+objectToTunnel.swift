@@ -4,10 +4,6 @@
 // ladder, and why no model vote activates an edge: the header of
 // GeniusLocusKit+endorseTunnel.swift.
 import Foundation
-import MootProductIdentity
-import OSLog
-
-private let logger = Logger(subsystem: MootProductIdentity.Logging.subsystem, category: "GeniusLocusKit")
 import LocusKit
 
 public extension GeniusLocusKit {
@@ -71,7 +67,7 @@ public extension GeniusLocusKit {
         } catch LocusKitError.tunnelNoLongerProposed {
             // Concurrent respondToTunnel moved the lifecycle between our read
             // and this write — the model vote is a no-op; the user's decision prevails.
-            logger.info("stale model vote: tunnel \(tunnelID) no longer proposed — objection not applied")
+            GLKLog.kit.info("stale model vote: tunnel \(tunnelID) no longer proposed — objection not applied")
             return TunnelObjectionOutcome(
                 tunnelID: tunnelID,
                 withdrawn: false,

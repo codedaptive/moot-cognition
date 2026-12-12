@@ -6,8 +6,6 @@ import Foundation
 import CorpusKit
 import CorpusKitProviders
 import LocusKit
-import MootProductIdentity
-import OSLog
 
 public extension GeniusLocusKit {
 
@@ -18,7 +16,8 @@ public extension GeniusLocusKit {
     /// a queue, so there is no queue-empty point to release it at; it exists
     /// only while an operator has chosen another unit and the log is on. A
     /// failed load degrades that recall and is not cached, so the next one
-    /// tries again.
+    /// tries again. A load that finishes after the estate closed (or closed
+    /// and reopened) serves its own request and is not cached.
     internal func bulkPairScorer(profile: CrossEncoderProfile, for handle: EstateHandle) async -> PairScorerLoad {
         switch bulkPairScorers[handle] {
         case .loaded(let scorer)?: return .loaded(scorer: scorer, coldLoad: false)
@@ -34,6 +33,7 @@ public extension GeniusLocusKit {
         guard seam != nil || directory != nil else {
             return .unavailable(CrossEncoderStage.Reason.modelUnavailable)
         }
+        let openGeneration = derivedRebuildGenerations[handle] // read before any await
         // The slot is set before the first suspension, so a second bulk request awaits this load.
         let task = Task<(any PairScorer)?, Never> {
             do {
@@ -45,12 +45,12 @@ public extension GeniusLocusKit {
                         profile: profile, modelDirectory: directory!, runtimeAccounting: context, computeUnit: unit)
                 }
                 let placement = await scorer.computePlacement()?.description ?? "default"
-                Self.crossEncoderLog.notice(
+                GLKLog.kit.notice(
                     "cross encoder: \(profile.modelID, privacy: .public) bulk lane requested \(unit.rawValue, privacy: .public), loaded on \(placement, privacy: .public) (estate: \(handle.estateUUID, privacy: .public))"
                 )
                 return scorer
             } catch {
-                Self.crossEncoderLog.warning(
+                GLKLog.kit.warning(
                     "cross encoder: \(profile.modelID, privacy: .public) bulk lane on \(unit.rawValue, privacy: .public) unavailable (\(String(describing: error), privacy: .public)) (estate: \(handle.estateUUID, privacy: .public))"
                 )
                 return nil
@@ -58,7 +58,8 @@ public extension GeniusLocusKit {
         }
         bulkPairScorers[handle] = .loading(task)
         let scorer = await task.value
-        if case .loading(let current)? = bulkPairScorers[handle], current == task {
+        if isStillOpen(handle, since: openGeneration),
+           case .loading(let current)? = bulkPairScorers[handle], current == task {
             bulkPairScorers[handle] = scorer.map { .loaded($0) }
         }
         guard let scorer else { return .unavailable(CrossEncoderStage.Reason.modelUnavailable) }

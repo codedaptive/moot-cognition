@@ -10,7 +10,7 @@ public func openBareEstate() async throws -> (GeniusLocusKit, EstateHandle) {
     let owner = OwnerCredentials(ownerIdentifier: "dense-lane-test-owner")
     let config = EstateConfiguration(estateID: UUID(), backend: .inMemory)
     let storage = InMemoryStorage(configuration: config)
-    _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-    let handle = try await kit.open(storage: storage, owner: owner)
+    _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: testSupportEstateInstant)
+    let handle = try await kit.open(storage: storage, owner: owner, now: testSupportEstateInstant)
     return (kit, handle)
 }

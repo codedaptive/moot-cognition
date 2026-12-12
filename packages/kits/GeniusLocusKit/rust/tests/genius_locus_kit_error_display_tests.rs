@@ -14,7 +14,6 @@ fn variant_name(error: &E) -> &'static str {
         E::EstateOpenFailed { .. } => "estateOpenFailed",
         E::IdentityFolderRequired => "identityFolderRequired",
         E::EstateQuiesced { .. } => "estateQuiesced",
-        E::DestroyRequiresClose { .. } => "destroyRequiresClose",
         E::UnderlyingEstateFailure { .. } => "underlyingEstateFailure",
         E::CrossEstateReadRefused { .. } => "crossEstateReadRefused",
         E::TemplateLibraryRefused(_) => "templateLibraryRefused",
@@ -51,7 +50,6 @@ fn genius_locus_kit_error_display_vectors() {
             "estateOpenFailed" => E::EstateOpenFailed { detail: s("detail") },
             "identityFolderRequired" => E::IdentityFolderRequired,
             "estateQuiesced" => E::EstateQuiesced { estate_uuid: *uuid("estateUUID").as_bytes() },
-            "destroyRequiresClose" => E::DestroyRequiresClose { estate_uuid: *uuid("estateUUID").as_bytes() },
             "underlyingEstateFailure" => E::UnderlyingEstateFailure { reason: s("reason") },
             "crossEstateReadRefused" => E::CrossEstateReadRefused {
                 source: uuid("source"), requester: uuid("requester"),
@@ -81,7 +79,7 @@ fn genius_locus_kit_error_display_vectors() {
         let actual = error.to_string();
         if actual != expected { failures.push(format!("{name} {a}: expected {expected:?}, got {actual:?}")); }
     }
-    let expected: BTreeSet<String> = ["invalidManifest", "estateNotOpen", "duplicateEstate", "invalidLatticeRegion", "estateOpenFailed", "identityFolderRequired", "estateQuiesced", "destroyRequiresClose", "underlyingEstateFailure", "crossEstateReadRefused", "templateLibraryRefused", "cancelled", "corpusModeViolation", "counterExhausted", "malformedDrawerID"].into_iter().map(str::to_owned).collect();
+    let expected: BTreeSet<String> = ["invalidManifest", "estateNotOpen", "duplicateEstate", "invalidLatticeRegion", "estateOpenFailed", "identityFolderRequired", "estateQuiesced", "underlyingEstateFailure", "crossEstateReadRefused", "templateLibraryRefused", "cancelled", "corpusModeViolation", "counterExhausted", "malformedDrawerID"].into_iter().map(str::to_owned).collect();
     assert_eq!(seen, expected, "Rust variant coverage");
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }

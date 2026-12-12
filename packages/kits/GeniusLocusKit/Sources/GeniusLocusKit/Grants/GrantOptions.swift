@@ -3,8 +3,8 @@ import Foundation
 /// Options for issuing a grant.
 ///
 /// Note: `granteeEstateID` is part of the options because the verb
-/// surface (`issueGrant(_:_:)`) takes only the issuing estate's handle
-/// and these options; the grantee is the one party not otherwise
+/// surface (`issueGrant(_:_:now:)`) takes only the issuing estate's handle,
+/// these options and the issue instant; the grantee is the one party not otherwise
 /// derivable at the call site.
 public struct GrantOptions: Sendable {
     public let granteeEstateID: UUID

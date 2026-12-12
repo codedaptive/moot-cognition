@@ -74,8 +74,8 @@ struct RecallEffortByteIdentityTests {
         let kit = GeniusLocusKit()
         let credentials = OwnerCredentials(ownerIdentifier: owner)
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: credentials)
-        let handle = try await kit.open(storage: storage, owner: credentials)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: credentials, now: Self.t0)
+        let handle = try await kit.open(storage: storage, owner: credentials, now: Self.t0)
         let corpus = try await attachedCorpus(kit, handle)
         var tags: [String: String] = [:]
         for i in 0..<120 {
@@ -90,7 +90,7 @@ struct RecallEffortByteIdentityTests {
             let drawer = try await kit.capture(handle, frame, now: Self.t0.addingTimeInterval(TimeInterval(i)))
             // Clear the facts capture wrote: BM25 reads them, and the legacy fixture
             // holds the output over the content alone, byte for byte.
-            try await kit.setSSCFacts(in: handle, nil, for: drawer.id)
+            try await kit.setSSCFacts(in: handle, nil, for: drawer.id, now: Self.t0)
             try await corpus.indexContent(id: drawer.id, now: Self.t0)
             tags[drawer.id] = "tag\(i)zz"
         }
@@ -137,11 +137,11 @@ struct RecallEffortByteIdentityTests {
         let (kit, handle, tags) = try await openEstate(owner: owner)
         try await configure(kit)
         var lines: [String] = []
-        let plain = try await kit.recall(handle, request(directive: nil))
+        let plain = try await kit.recall(handle, request(directive: nil), now: Self.t0.addingTimeInterval(3_600))
         lines += transcript("plain", plain, tags: tags, calls: nil)
         let log = ByteIdentityScoreLog()
         await kit.registerPairScorer(ByteIdentityPairScorer(log: log), for: handle)
-        let applied = try await kit.recall(handle, request(directive: .apply(reason: "fixture")))
+        let applied = try await kit.recall(handle, request(directive: .apply(reason: "fixture")), now: Self.t0.addingTimeInterval(3_600))
         lines += transcript("apply", applied, tags: tags, calls: await log.tags)
         return lines.joined(separator: "\n") + "\n"
     }

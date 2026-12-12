@@ -8,8 +8,6 @@ import SubstrateTypes
 import Testing
 @testable import GeniusLocusKit
 
-// Duty queue refusals: each duty's debt census reports a missing table instead of swallowing it.
-
 @Test(.scratchDirectory, arguments: [
     (kind: DutyKind.subjectBackfill, table: "drawers", reason: "duty subject-backfill: debt count: invalidQuery(detail: \"count: table drawers not found\")"),
     (kind: DutyKind.wingLexicon, table: "nodes", reason: "duty wing-lexicon: wing lexicon debt: invalidQuery(detail: \"query: table nodes not found\")"),
@@ -22,7 +20,7 @@ import Testing
     (kind: DutyKind.chestRebin, table: "container_fingerprints", reason: "query: table container_fingerprints not found")
 ])
 func dutyDebtReportsCensusFailure(_ row: (kind: DutyKind, table: String, reason: String)) async throws {
-    let now = Date()
+    let now = Date(timeIntervalSince1970: 1_800_000_000)
     let kit: GeniusLocusKit
     let handle: EstateHandle
     if row.kind == .retrainBasis {
@@ -60,11 +58,11 @@ func dutyDebtReportsCensusFailure(_ row: (kind: DutyKind, table: String, reason:
     }
     if row.kind == .chestRebin {
         await #expect(throws: StorageError.invalidQuery(detail: row.reason)) {
-            try await kit.dutyDebt(row.kind, in: handle)
+            try await kit.dutyDebt(row.kind, in: handle, now: now)
         }
     } else if row.kind == .retrainBasis || row.kind == .spanEncode || row.table == "estate_preferences" {
         do {
-            _ = try await kit.dutyDebt(row.kind, in: handle, now: Date())
+            _ = try await kit.dutyDebt(row.kind, in: handle, now: now)
             Issue.record("expected wrapped debt failure")
         } catch GeniusLocusKitError.underlyingEstateFailure(let reason) {
             #expect(reason.hasPrefix(row.reason))
@@ -73,7 +71,7 @@ func dutyDebtReportsCensusFailure(_ row: (kind: DutyKind, table: String, reason:
         }
     } else {
         await #expect(throws: GeniusLocusKitError.underlyingEstateFailure(reason: row.reason)) {
-            try await kit.dutyDebt(row.kind, in: handle)
+            try await kit.dutyDebt(row.kind, in: handle, now: now)
         }
     }
     try await kit.close(handle)

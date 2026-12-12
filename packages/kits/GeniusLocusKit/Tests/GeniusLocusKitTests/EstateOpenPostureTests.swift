@@ -51,8 +51,8 @@ struct EstateOpenPostureTests {
 
     /// Open the estate through a config and count its drawers. Exercises the real
     /// SQLite/SQLCipher path, so a wrong key surfaces as a thrown error.
-    func drawerCount(of configuration: EstateConfiguration) async throws -> Int {
-        try await TwentyRowEstateFixture.drawerCount(of: configuration)
+    func drawerCount(of configuration: EstateConfiguration, now: Date) async throws -> Int {
+        try await TwentyRowEstateFixture.drawerCount(of: configuration, now: now)
     }
 
     func ciphertextBytes(seed: Int) -> Data {

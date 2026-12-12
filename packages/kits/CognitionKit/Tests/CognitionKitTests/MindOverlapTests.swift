@@ -6,6 +6,7 @@ import NeuronKit
 import PersistenceKit
 import PersistenceKitInMemory
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 /// Fixed capture instant keeps fixture filing times deterministic.
 private let mindOverlapCaptureNow = Date(timeIntervalSince1970: 1_800_000_000)
@@ -61,9 +62,11 @@ struct MindOverlapLensTests {
         })
 
         let convergent = try await MindOverlapLens.run(
-            reads: fake, handleA: a, handleB: twin, frame: unconfirmed)
+            reads: fake, handleA: a, handleB: twin, frame: unconfirmed, now: mindOverlapCaptureNow)
         let divergent = try await MindOverlapLens.run(
-            reads: fake, handleA: a, handleB: other, frame: unconfirmed)
+            reads: fake, handleA: a, handleB: other, frame: unconfirmed, now: mindOverlapCaptureNow)
+        #expect((await fake.calls).filter { $0.hasPrefix("recall(frame)") && $0.hasSuffix(" now: 1800000000.0") }.count == 4,
+                "every recall runs at the caller's instant")
 
         #expect(convergent.overlap > divergent.overlap,
                 "convergent minds overlap more")
@@ -79,7 +82,7 @@ struct MindOverlapLensTests {
         // b is empty
 
         let out = try await MindOverlapLens.run(
-            reads: fake, handleA: a, handleB: b, frame: unconfirmed)
+            reads: fake, handleA: a, handleB: b, frame: unconfirmed, now: mindOverlapCaptureNow)
 
         #expect(out.overlap == 0)
         // a has 1 drawer, b is empty — both below the k-anonymity floor, so

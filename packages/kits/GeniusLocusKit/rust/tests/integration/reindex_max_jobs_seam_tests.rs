@@ -42,7 +42,7 @@ fn reindex_max_jobs_seam_caps_collect_reindex_jobs() {
 
     for i in 0..5 {
         let frame = CaptureFrame::new(
-            &format!("legacy capture {i}"), CaptureChannel::Typed, "reindex-cap-tests",
+            format!("legacy capture {i}"), CaptureChannel::Typed, "reindex-cap-tests",
             LatticeAnchor::udc("000"), "reindex-cap-tests", "test-model-v1",
         );
         coordinator.capture(&handle, frame, NOW + i).expect("legacy capture");

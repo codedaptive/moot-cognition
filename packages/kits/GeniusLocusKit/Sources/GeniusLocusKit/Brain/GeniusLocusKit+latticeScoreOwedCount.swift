@@ -5,7 +5,8 @@ import PersistenceKit
 
 public extension GeniusLocusKit {
     func latticeScoreOwedCount(_ handle: EstateHandle) async throws -> Int {
-        guard let activation = latticeScorers[handle], let storage = storages[handle] else { return 0 }
+        guard let activation = latticeScorers[handle] else { return 0 }
+        let storage = try openStorage(handle)
         let estate = try estate(for: handle)
         let derivations = DerivationStore(storage: storage)
         let estateID = handle.estateUUID.uuidString.lowercased()

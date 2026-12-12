@@ -1049,7 +1049,7 @@ impl DreamingDaemon {
         };
         sink.record_cycle_diary(entry.clone());
 
-        // ── Bandit reward observation and re-selection (NEURONKIT_SPEC § 3.4) ─
+        // ── Bandit reward observation and re-selection ───────────────────────
         // Reward is the mean recall-trace reward this cycle: high when callers
         // acted on the substrate state the trigger mode surfaced (used → 1.0),
         // low when rows went unused (0.0). An empty reward window gets a neutral
@@ -1340,9 +1340,15 @@ impl DreamingDaemon {
 
     // ─── HNSW maintenance seam ───────────────────────────────────────────────
     //
-    // Three `_with_hnsw` variants extend the ALPHA, THETA, and BETA cycle
-    // drivers to call the appropriate HNSWGraphMaintenance operation after
-    // the primary dreaming work completes. The base methods skip HNSW maintenance.
+    // Two `_with_hnsw` variants extend the ALPHA and BETA cycle drivers; only
+    // BETA calls HNSWGraphMaintenance operations (compact, reclaim) after its
+    // primary dreaming work. The base methods skip HNSW maintenance.
+    //
+    // THETA has no `_with_hnsw` variant and calls nothing on this seam. The
+    // THETA retrain publishes through CorpusKit's
+    // `publish_shadow_registry_into`; CorpusKit's post-publish per-model loop
+    // then calls `vector_store.rebuild_hnsw_index(model_id)` for each
+    // trainable model.
     //
     // Pass `hnsw: None::<&mut InMemoryHNSWGraphMaintenance>` to disable HNSW
     // maintenance in tests that do not require a float index.
@@ -1350,16 +1356,14 @@ impl DreamingDaemon {
     /// ALPHA vocabulary-growth check with HNSW seam parameter.
     ///
     /// Extends `check_corpus_growth` with an optional HNSW maintenance parameter.
-    /// When the vocabulary growth gate fires and `probe.reindex()` succeeds, no
-    /// separate HNSW clear fires here. `probe.reindex()` shadow-swaps the corpus
-    /// internally — `VectorStore.publishShadowGeneration` rebuilds the HNSW graph
-    /// from the new serving rows inside the same atomic operation. The graph is
-    /// coherent immediately after the swap; clearing it would destroy the
-    /// newly-published graph and reopen the serving gap the swap was designed to
-    /// close.
+    /// When the vocabulary growth gate fires, `probe.reindex()` drains the same
+    /// retrain path THETA uses: the retrain publishes through CorpusKit's
+    /// `publish_shadow_registry_into`, and CorpusKit's post-publish per-model
+    /// loop then calls `vector_store.rebuild_hnsw_index(model_id)` for each
+    /// trainable model. No HNSW call fires here.
     ///
-    /// The `hnsw` parameter is accepted for signature symmetry with the THETA and
-    /// BETA `_with_hnsw` variants. The ALPHA cadence has no HNSW duty on this seam.
+    /// The `hnsw` parameter is accepted for signature symmetry with the BETA
+    /// `_with_hnsw` variant. The ALPHA cadence has no HNSW duty on this seam.
     ///
     /// `now_epoch_secs` is the injected cycle timestamp; neither the probe nor the
     /// maintenance seam may read the system clock internally.
@@ -1373,58 +1377,9 @@ impl DreamingDaemon {
         M: crate::hnsw_graph_maintenance::HNSWGraphMaintenance,
     {
         // The gate, with its `auto_reindex*` reports, is the one ALPHA runs. No
-        // HNSW clear follows: the shadow swap inside `probe.reindex()` rebuilds
-        // the graph.
+        // HNSW call follows: CorpusKit's post-publish loop behind
+        // `probe.reindex()` rebuilds each trainable model's graph.
         self.run_growth_gate(now_epoch_secs, probe);
-    }
-
-    /// THETA cycle with basis-retrain hook AND HNSW graph rebuild.
-    ///
-    /// Extends `run_theta_cycle_with_hook` with an optional HNSW rebuild step:
-    /// after the retrain hook fires (regardless of its success), calls `hnsw.rebuild_float_index(now_epoch_secs)` so
-    /// the graph topology reflects the new embedding geometry.
-    ///
-    /// Failure of the HNSW rebuild is non-fatal.
-    ///
-    /// Pass `hook: None` to skip the daily retrain (equivalent to calling
-    /// `run_theta_cycle` directly). Pass `hnsw: None` to skip the graph rebuild.
-    #[allow(unused_variables)]
-    pub fn run_theta_cycle_with_hook_and_hnsw<R, S, H, M>(
-        &mut self,
-        now_epoch_secs: f64,
-        reader: &R,
-        sink: &mut S,
-        hook: Option<&mut H>,
-        hnsw: Option<&mut M>,
-    ) -> Option<DreamingCycleReport>
-    where
-        R: DreamingSubstrateReader,
-        S: DreamingProposalSink,
-        H: ThetaBasisRetrainHook,
-        M: crate::hnsw_graph_maintenance::HNSWGraphMaintenance,
-    {
-        let result = self.run_theta_cycle(now_epoch_secs, reader, sink);
-
-        // Fire daily basis-retrain hook — same non-fatal policy as
-        // `run_theta_cycle_with_hook`. `Ok(false)` reports degraded and `Err`
-        // reports the error metric; the cycle result is returned
-        // unchanged in either case.
-        if let Some(h) = hook {
-            self.report_theta_outcome(h.retrain(now_epoch_secs), now_epoch_secs);
-        }
-
-        // Rebuild HNSW graphs after the retrain: the new embedding space makes
-        // the old graph topology stale. Rebuild from the current float records
-        // so `find_nearest_float` queries immediately use the new geometry.
-        // Non-fatal on failure — falls back to exact scan.
-        // Rebuild the float index after every retrain; THETA skips this
-        // when `hnsw` is None (the caller did not wire a graph).
-        if let Some(m) = hnsw {
-            let rebuilt = m.rebuild_float_index(now_epoch_secs);
-            self.report_hnsw_outcome("hnsw_rebuild", rebuilt, now_epoch_secs);
-        }
-
-        result
     }
 
     /// BETA weekly prune/GC with HNSW tombstone compaction and vector-generation

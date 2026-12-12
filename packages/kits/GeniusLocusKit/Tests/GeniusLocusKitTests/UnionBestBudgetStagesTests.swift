@@ -120,8 +120,8 @@ struct UnionBestBudgetStagesTests {
         let owner = OwnerCredentials(ownerIdentifier: "owner-budget-stages")
         let storage = InMemoryStorage(
             configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
+        let handle = try await kit.open(storage: storage, owner: owner, now: fixedReferenceTime)
         // The deterministic model (the Rust twin's `Deterministic`): a hashed
         // float lane, so the corpus needs no real provider and the test
         // measures the bound, not the provider.
@@ -166,7 +166,7 @@ struct UnionBestBudgetStagesTests {
             let (kit, handle) = try await openEstate(count: count) { i in
                 String(repeating: "ab ", count: 1_400) + "item \(i)"
             }
-            let result = try await kit.recall(handle, fullRequest(limit: count, query: nil))
+            let result = try await kit.recall(handle, fullRequest(limit: count, query: nil), now: fixedReferenceTime)
             #expect(!result.hits.isEmpty, "the bounded recall still answers")
             #expect(result.degradedStages.contains("unionBest.mmrBudget"),
                     "the shingle budget shortened the prefix on 256 over-cap bodies; stages: \(result.degradedStages)")
@@ -183,12 +183,10 @@ struct UnionBestBudgetStagesTests {
             // the newest rows are not candidates. Nothing is ingested, so no
             // lane can judge the question and the correct answer is empty.
             let (kit, handle) = try await openEstate(count: 20) { i in "item \(i) about nothing" }
-            let asked = try await kit.recall(handle, fullRequest(limit: 10, query: "zzqx nothing matches this"))
+            let asked = try await kit.recall(handle, fullRequest(limit: 10, query: "zzqx nothing matches this"), now: fixedReferenceTime)
             #expect(asked.hits.isEmpty, "a question never returns the newest rows as its answer")
             #expect(asked.hits.allSatisfy { !$0.sources.contains(.locusBitmap) })
-            // The same estate browsed (no question) is answered by the locus
-            // lane in event-time order.
-            let browsed = try await kit.recall(handle, fullRequest(limit: 10, query: nil))
+            let browsed = try await kit.recall(handle, fullRequest(limit: 10, query: nil), now: fixedReferenceTime)
             #expect(browsed.hits.count == 10, "a browse is the locus lane's job")
             #expect(browsed.hits.allSatisfy { $0.sources.contains(.locusBitmap) })
         }

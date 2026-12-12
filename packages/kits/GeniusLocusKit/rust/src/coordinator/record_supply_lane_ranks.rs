@@ -5,7 +5,6 @@
 use super::*;
 
 impl EstateCoordinator {
-    #[allow(clippy::too_many_arguments)]
     /// Record the five candidate-supply lanes' 1-based ranks on the rows
     /// from the per-id `(rank, score)` maps (0-based positions in each
     /// lane's capped list).

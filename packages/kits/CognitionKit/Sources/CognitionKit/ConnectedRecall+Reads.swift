@@ -10,8 +10,6 @@ import SubstrateML
 import SubstrateTypes
 
 extension ConnectedRecall {
-    /// Runs connected recall through the supplied reads; the public entry passes
-    /// the GeniusLocusKit actor. Parameters, result and errors as the public entry.
     static func run(
         reads: some RecipeEstateReads,
         handle: EstateHandle,
@@ -21,16 +19,14 @@ extension ConnectedRecall {
         limit: Int,
         seeds: Int = defaultSeeds,
         steps: Int = defaultSteps,
-        restartProbability: Float32 = defaultRestart
+        restartProbability: Float32 = defaultRestart,
+        now: Date
     ) async throws -> [ConnectedMatch] {
         let safeLimit = max(1, limit)
         let safeSeeds = max(1, seeds)
         let safeSteps = max(1, min(steps, maxWalkSteps))
         let safeRestart = max(Float32(0.0), min(restartProbability, Float32(0.999)))
 
-        // 1. ANCHOR — the same high-recall scored grab PreciseRecall uses
-        //    (.unionBest fuses BM25 + vector; .raw is the unpruned lane).
-        //    Hydration .full so anchor bodies ride along for rendering.
         var frame = LocusKit.RecallFrame(filterChain: [filter])
         frame.hydrationLevel = .full
         frame.limit = max(safeLimit, 20)
@@ -43,13 +39,9 @@ extension ConnectedRecall {
             queryText: query,
             traceLimit: safeLimit,
             origin: .internal,
-            // The door this recipe serves. Trace rows and the developer
-            // signal log file name carry it.
             door: "recall_connected",
-            // Sub-span scoring is an additive-cost stage this recipe does not
-            // request, so it is switched off explicitly.
             subSpanScoring: .off)
-        let anchor = try await reads.recall(handle, request)
+        let anchor = try await reads.recall(handle, request, now: now)
         // Shared hit → (id, room display name, content) projection with
         // PreciseRecall, so room resolution matches across the recall recipes.
         let anchorNodeNames = try await RoomNameResolution.resolve(

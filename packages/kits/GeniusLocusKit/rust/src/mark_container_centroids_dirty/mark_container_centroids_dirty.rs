@@ -32,10 +32,10 @@ pub(crate) fn mark_container_centroids_dirty(checkpoints: &QueueCheckpointStore,
                 CentroidDirtyMarkerRival::Clean => "clean".to_string(),
             };
             checkpoints.compare_and_swap(&refresh_id(), &refresh_stream(), old.as_deref(),
-                payload.as_bytes(), stamp.clone()).map_err(underlying)?;
+                payload.as_bytes(), stamp).map_err(underlying)?;
         }
         if checkpoints.compare_and_swap(&refresh_id(), &refresh_stream(), old.as_deref(),
-            format!("dirty:{}", Uuid::new_v4()).as_bytes(), stamp.clone()).map_err(underlying)? { return Ok(()); }
+            format!("dirty:{}", Uuid::new_v4()).as_bytes(), stamp).map_err(underlying)? { return Ok(()); }
         let current = checkpoints.read(&refresh_id(), &refresh_stream()).map_err(underlying)?;
         if current.as_deref() != Some(&b"clean"[..]) { return Ok(()); }
     }

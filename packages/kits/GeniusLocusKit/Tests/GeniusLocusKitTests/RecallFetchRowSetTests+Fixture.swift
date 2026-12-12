@@ -52,7 +52,7 @@ extension RecallFetchRowSetTests {
         #expect(f.laneRanks[fx.ids[5]]?["hamming"] == 1)
         let slot = try #require(f.merged.idToIndex[fx.ids[5]])
         #expect(f.merged.hammingDistance[slot] == 8)
-        let result = try await fx.kit.recall(fx.handle, request(directive: nil))
+        let result = try await fx.kit.recall(fx.handle, request(directive: nil), now: Date(timeIntervalSince1970: 1_800_000_000))
         #expect(result.laneRanks[fx.ids[5]]?["hamming"] == 1)
     }
 }

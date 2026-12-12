@@ -10,8 +10,6 @@ import CorpusKitProviders
 import FactExtractionKit
 import LatticeLib
 import Foundation
-import MootProductIdentity
-import OSLog
 import LocusKit
 import PersistenceKit
 import QueueKit
@@ -49,12 +47,6 @@ import SynapseKit
 /// actor so the registry is serialized by the actor model. No caller should
 /// assume concurrent mutation of a single estate's state.
 public actor GeniusLocusKit {
-
-    /// Logger for the kit: subsystem `com.mootx01.kit`, category `GeniusLocusKit`.
-    private static let logger = Logger(
-        subsystem: MootProductIdentity.Logging.subsystem,
-        category: "GeniusLocusKit"
-    )
 
     /// Trace retention window in seconds: 30 days.
     ///
@@ -99,11 +91,12 @@ public actor GeniusLocusKit {
 
     /// Registry of currently-open estates keyed by handle.
     ///
-    /// Internal so that the coordinator and read-fan-out extensions in
-    /// sibling files can reach the live `Estate` references without
-    /// exposing them to outside callers. Production callers go through
+    /// Package-level so that the coordinator and read-fan-out extensions in
+    /// sibling files, and the package's test support, can reach the live
+    /// `Estate` references without exposing them to callers outside the
+    /// package. Production callers go through
     /// `estate(for:)` which round-trips the lookup with a clear error.
-    internal var registry: [EstateHandle: LocusKit.Estate] = [:]
+    package var registry: [EstateHandle: LocusKit.Estate] = [:]
 
     /// Registry of per-estate standing-signal schedulers. Empty until
     /// the first `registerStandingSignal` call against a given handle;
@@ -132,7 +125,7 @@ public actor GeniusLocusKit {
     /// own database. Captured in `open`, dropped in `close`. The
     /// coordinator never shares a storage across estates, so this keeps
     /// grants in the same backend as the estate they belong to.
-    internal var storages: [EstateHandle: any Storage] = [:]
+    package var storages: [EstateHandle: any Storage] = [:]
 
     /// Per-estate `CorpusContentEngine` instances for BM25 and embedding
     /// recall lanes (attached mode: whole-Drawer index units, Drawer IDs across
@@ -141,7 +134,7 @@ public actor GeniusLocusKit {
     /// Populated via `registerCorpus(_:for:)` after an estate is opened.
     /// The RecallDirector reads this registry to drive `corpusOnly` and
     /// `hybrid` BM25/vector lanes. Dropped when the estate is closed.
-    internal var corpusKits: [EstateHandle: CorpusContentEngine] = [:]
+    package var corpusKits: [EstateHandle: CorpusContentEngine] = [:]
 
     /// Per-estate cache of the encode lane's unqueued-owed count, so a status
     /// poll stays cheap (see `encodeUnqueuedOwedForStatus`): the count, when it
@@ -179,7 +172,7 @@ public actor GeniusLocusKit {
     /// `derivedRebuildGenerationSerial`) and carried by every span token
     /// issued during that open. Dropped in `close`, so a token issued before
     /// a close closes nothing after it, reopen or not.
-    internal var derivedRebuildGenerations: [EstateHandle: UInt64] = [:]
+    package var derivedRebuildGenerations: [EstateHandle: UInt64] = [:]
     /// Source of the span generations: incremented per generation assigned,
     /// never reused, so no two opens of any estate share one. The first
     /// generation assigned is 1, so generation 0 is never an estate's and
@@ -198,6 +191,12 @@ public actor GeniusLocusKit {
     /// Containers the encode rider's coalesced room rollup has not rolled up
     /// yet, with the `now` each stamps (`rollupRoomsCoalesced`).
     internal var pendingRoomRollups: [EstateHandle: [UUID: Date]] = [:]
+    /// Estates whose `close` is still running. `close` drops the registry
+    /// entry before its first await and clears the rest of the estate's state
+    /// after its awaits, so `open` refuses an estate in this set as well as
+    /// one in the registry: an open that landed during close would have its
+    /// state wiped by close's later clearing.
+    internal var closingHandles: Set<EstateHandle> = []
     /// Room container listings the anomaly sweep has made (`anomalyContainers`),
     /// a test seam: the per-batch debt read must make none.
     internal var anomalySweepRoomListings = 0
@@ -294,11 +293,11 @@ public actor GeniusLocusKit {
     internal var testActiveEncoderModelRecord: (@Sendable (EstateHandle) async throws -> EncoderModelRow?)?
     /// Test seam: when set, `provisionedEncoderBatch(for:)` answers through
     /// this instead of the estate manifest. Production code never sets it.
-    internal var testEncoderBatchRead: (@Sendable (EstateHandle) async -> Int)?
+    package var testEncoderBatchRead: (@Sendable (EstateHandle) async -> Int)?
     /// Test seam: when set, span-encoder activation reads the thread setting
     /// (`SpanEncoderThreads.configured(environment:)`) from this instead of
     /// the process environment. Production code never sets it.
-    internal var testEncoderEnvironment: [String: String]?
+    package var testEncoderEnvironment: [String: String]?
     /// The compute unit each encoder lane asks for, from the estate settings
     /// (`setEncoderComputeUnits(_:)`); both on the Neural Engine by default.
     /// Read when an encoder is built. See EncoderComputeUnits.swift.
@@ -319,7 +318,7 @@ public actor GeniusLocusKit {
     /// pass retry activation every cycle while no encoder is registered; this
     /// set keeps the lane-off line to one per handle per open. Dropped when
     /// the estate is closed, so a reopen logs again, and never written for a
-    /// handle whose storage is gone. See GeniusLocusKit+EncoderActivation.swift.
+    /// handle that is not in the estate registry. See GeniusLocusKit+EncoderActivation.swift.
     internal var encoderLaneOffLogged: Set<EstateHandle> = []
 
     /// Per-estate runtime and active recipe for the distilled-fact standing
@@ -403,15 +402,15 @@ public actor GeniusLocusKit {
     internal var scopeVaults: [EstateHandle: ScopeKeyVault] = [:]
 
     /// Per-estate diary `DrawerStore` facade (dreaming sink). Built lazily
-    /// by `ensureDiaryStore(for:)` on the first `addDiaryEntry(in:_:)`,
+    /// by `ensureDiaryStore(for:now:)` on the first `addDiaryEntry(in:_:now:)`,
     /// `readDiaryEntries(in:agentName:lastN:)` or `proposeSystemState` call
     /// against a handle; the store is backed by the same `Storage` as the
     /// estate's LocusKit tier. Dropped in `close` (`GeniusLocusKit+close.swift`).
     internal var diaryStores: [EstateHandle: DrawerStore] = [:]
 
     /// Per-estate KGFact `DrawerStore` facade (verb surface). Built lazily
-    /// by `ensureKGStore(for:)` on the first `captureKGFact` or `retireKGFact`
-    /// call against a handle. Mirrors `diaryStores` — same backing `Storage`,
+    /// by `ensureKGStore(for:now:)` on first use against a handle (the KG
+    /// verbs, the Brain filing seams and the recall sensitivity count). Mirrors `diaryStores` — same backing `Storage`,
     /// separate facade to avoid cross-concern entanglement. Dropped in `close`.
     internal var kgStores: [EstateHandle: DrawerStore] = [:]
 
@@ -464,15 +463,16 @@ public actor GeniusLocusKit {
     ///
     /// Tracks whether each open estate is fully mounted, quiesced, or draining.
     /// Set to `.mounted` on `open` or `provision`; updated by `quiesce`, `drain`,
-    /// and `close`/`destroy`. Dropped when the handle is removed from the registry.
+    /// and `close`/`destroy`. `close` sets `.draining` right after dropping the
+    /// registry entry and drops this entry after its awaits.
     ///
     /// The admin plane reads this registry via `mountState(for:)` to drive the
     /// Estates view lifecycle badges in the moot-mgr GUI (GENIUSLOCUSKIT_SPEC § PROVISION, EstateMountState).
-    internal var mountStates: [EstateHandle: EstateMountState] = [:]
+    package var mountStates: [EstateHandle: EstateMountState] = [:]
 
     /// Per-estate DrawerStore facade for temporal reads.
     ///
-    /// Built lazily by `ensureFingerprintStore(for:)` in `Brain/GeniusLocusKit+ensureFingerprintStore.swift` on the
+    /// Built lazily by `ensureFingerprintStore(for:now:)` in `Brain/GeniusLocusKit+ensureFingerprintStore.swift` on the
     /// first `glkFingerprintsCaptured` or `glkFingerprintBitSeries` call. Follows the
     /// same pattern as `diaryStores` — backed by the same `Storage` as the estate,
     /// separate facade to avoid cross-concern entanglement. Dropped in `close`.
@@ -513,7 +513,7 @@ public actor GeniusLocusKit {
     #if MOOTX01_DEVELOPER
     /// Recall signal log per estate (RecallSignalLog.swift): the path and
     /// the run id its query header carries; absent → no log is written.
-    /// Developer builds only.
+    /// Developer builds only. Dropped in `close`.
     internal var signalLogByHandle: [EstateHandle: RecallSignalLogTarget] = [:]
     #endif
 
@@ -642,6 +642,6 @@ public actor GeniusLocusKit {
     /// Construct an empty kit. The estate registry starts empty;
     /// callers admit estates via `open(storage:owner:)`.
     public init() {
-        Self.logger.debug("GeniusLocusKit initialized with empty registry")
+        GLKLog.kit.debug("GeniusLocusKit initialized with empty registry")
     }
 }

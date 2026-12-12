@@ -24,7 +24,7 @@ extension RecallShapeAntiSimilarTests {
     func antiSimilarLaneSurfacesDissimilar() async throws {
         let (kit, handle, ids, query) = try await openLargeEstate(owner: "antisim-surface-owner")
 
-        let nearest = try await kit.recall(handle, unionBestRRF(query: query))
+        let nearest = try await kit.recall(handle, unionBestRRF(query: query), now: testSupportEstateInstant.addingTimeInterval(3_600))
         let dropped = someNearestDroppedDrawer(nearest, ids: ids)
         let droppedID = try #require(dropped,
             "test setup: the corpus must exceed frontierK so the dense top-K drops a dissimilar tail")
@@ -32,7 +32,7 @@ extension RecallShapeAntiSimilarTests {
         #expect(!hasDenseProvenance(droppedID, in: nearest))
 
         let anti = try await kit.recall(
-            handle, unionBestRRF(query: query, antiSimilarLanes: ["dense:\(Self.miniLMID)"]))
+            handle, unionBestRRF(query: query, antiSimilarLanes: ["dense:\(Self.miniLMID)"]), now: testSupportEstateInstant.addingTimeInterval(3_600))
         // Under anti-similarity the most-dissimilar drawers are now the dense
         // lane's top-K, so the tail drawer nearest dropped now gains dense provenance.
         #expect(hasDenseProvenance(droppedID, in: anti),
@@ -60,18 +60,16 @@ extension RecallShapeAntiSimilarTests {
         let (kit, handle, ids, query) = try await openLargeEstate(owner: "antisim-distinct-owner")
         let denseKey = "dense:\(Self.miniLMID)"
 
-        let baseline = try await kit.recall(handle, unionBestRRF(query: query))
+        let baseline = try await kit.recall(handle, unionBestRRF(query: query), now: testSupportEstateInstant.addingTimeInterval(3_600))
         let droppedID = try #require(someNearestDroppedDrawer(baseline, ids: ids),
             "test setup: the corpus must exceed frontierK so a dissimilar tail drawer is dropped")
 
-        // anti-similar + positive (forward the dissimilar).
         let antiResult = try await kit.recall(
             handle, unionBestRRF(query: query, laneWeights: [denseKey: 1.0],
-                                 antiSimilarLanes: [denseKey]))
+                                 antiSimilarLanes: [denseKey]), now: testSupportEstateInstant.addingTimeInterval(3_600))
 
-        // nearest + negative (demote the similar). NOT anti-similar.
         let negResult = try await kit.recall(
-            handle, unionBestRRF(query: query, laneWeights: [denseKey: -1.0]))
+            handle, unionBestRRF(query: query, laneWeights: [denseKey: -1.0]), now: testSupportEstateInstant.addingTimeInterval(3_600))
 
         // Anti-similarity gives the dissimilar drawer dense provenance…
         #expect(hasDenseProvenance(droppedID, in: antiResult),
@@ -93,16 +91,16 @@ extension RecallShapeAntiSimilarTests {
         let (kit, handle, ids, query) = try await openLargeEstate(owner: "antisim-compose-owner")
         let denseKey = "dense:\(Self.miniLMID)"
 
-        let baseline = try await kit.recall(handle, unionBestRRF(query: query))
+        let baseline = try await kit.recall(handle, unionBestRRF(query: query), now: testSupportEstateInstant.addingTimeInterval(3_600))
         let droppedID = try #require(someNearestDroppedDrawer(baseline, ids: ids),
             "test setup: the corpus must exceed frontierK so a dissimilar tail drawer is dropped")
 
         let forwardResult = try await kit.recall(
             handle, unionBestRRF(query: query, laneWeights: [denseKey: 1.0],
-                                 antiSimilarLanes: [denseKey]))
+                                 antiSimilarLanes: [denseKey]), now: testSupportEstateInstant.addingTimeInterval(3_600))
         let suppressResult = try await kit.recall(
             handle, unionBestRRF(query: query, laneWeights: [denseKey: -1.0],
-                                 antiSimilarLanes: [denseKey]))
+                                 antiSimilarLanes: [denseKey]), now: testSupportEstateInstant.addingTimeInterval(3_600))
 
         // Both anti-similar paths retrieved the dissimilar drawer (same farthest
         // scan) — proving the anti-similar RETRIEVAL is independent of vote sign.
@@ -139,8 +137,8 @@ extension RecallShapeAntiSimilarTests {
         }
         let emptyShape = RecallShape(antiSimilarLanes: [])
 
-        let nilResult = try await kit.recall(handle, req(nil))
-        let emptyResult = try await kit.recall(handle, req(emptyShape))
+        let nilResult = try await kit.recall(handle, req(nil), now: testSupportEstateInstant.addingTimeInterval(3_600))
+        let emptyResult = try await kit.recall(handle, req(emptyShape), now: testSupportEstateInstant.addingTimeInterval(3_600))
 
         #expect(nilResult.hits.map(\.id) == emptyResult.hits.map(\.id),
             "empty antiSimilarLanes must produce the same unionBest id order as nil shape")

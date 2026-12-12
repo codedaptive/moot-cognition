@@ -1,6 +1,4 @@
 import Foundation
-import MootProductIdentity
-import OSLog
 import SubstrateTypes
 import PersistenceKit
 import PersistenceKitInMemory
@@ -24,7 +22,7 @@ extension StandingSignalScheduler {
         if case .interval = spec.trigger {
             lastRunAt[id] = now
         }
-        Self.logger.debug("Registered signal \(spec.name, privacy: .public) as \(id.rawValue, privacy: .public)")
+        GLKLog.standingSignalScheduler.debug("Registered signal \(spec.name, privacy: .public) as \(id.rawValue, privacy: .public)")
         return id
     }
 

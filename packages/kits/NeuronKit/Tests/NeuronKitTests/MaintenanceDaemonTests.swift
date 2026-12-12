@@ -1,7 +1,7 @@
 // MaintenanceDaemonTests.swift
 //
-// Conformance tests for the maintenance daemon (NEURONKIT_SPEC § 3.2 /
-// § 3.5).
+// Conformance tests for the maintenance daemon (NEURONKIT_SPEC § 4 I-3,
+// § 5 B-4a, § 9 C-4).
 // Covers (peer-file mirror): Maintenance/MaintenanceDaemon.swift,
 // Maintenance/MaintenanceDecision.swift,
 // Maintenance/MaintenancePolicy.swift, Maintenance/MaintenanceSeams.swift
@@ -50,17 +50,22 @@ import GeniusLocusKit
 
 /// Records every write the daemon makes. The presence of exactly three
 /// methods — and the absence of any broader remediation method — is
-/// itself the structural proof of the never-remediate invariant (B-2 /
-/// § 3.2). The QID update is recorded so the QID retry tests can assert
+/// itself the structural proof of the never-remediate invariant (B-2).
+/// The QID update is recorded so the QID retry tests can assert
 /// that the provenance bitmap was written with the correct new value.
-private actor RecordingSink: MaintenanceProposalSink {
+actor RecordingSink: MaintenanceProposalSink {
     private(set) var proposals: [ProposeFrame] = []
     private(set) var diaryEntries: [DiaryEntry] = []
+    /// The `now` each `recordCycleDiary` call received, in call order.
+    private(set) var diaryInstants: [Date] = []
     /// (rowID, newProvenance) pairs from QID-pending retry writes.
     private(set) var enrichmentUpdates: [(rowID: RowID, newProvenance: Int64)] = []
 
     func propose(_ frame: ProposeFrame, now: Date) async throws { proposals.append(frame) }
-    func recordCycleDiary(_ entry: DiaryEntry) async throws { diaryEntries.append(entry) }
+    func recordCycleDiary(_ entry: DiaryEntry, now: Date) async throws {
+        diaryEntries.append(entry)
+        diaryInstants.append(now)
+    }
     func updateEnrichmentStatus(rowID: RowID, newProvenance: Int64, now: Date) async throws {
         enrichmentUpdates.append((rowID: rowID, newProvenance: newProvenance))
     }
@@ -127,7 +132,7 @@ private actor FailingSink: MaintenanceProposalSink {
         if proposeCalls == failAt { throw SinkError() }
         proposals.append(frame)
     }
-    func recordCycleDiary(_ entry: DiaryEntry) async throws { diaryEntries.append(entry) }
+    func recordCycleDiary(_ entry: DiaryEntry, now: Date) async throws { diaryEntries.append(entry) }
     func updateEnrichmentStatus(rowID: RowID, newProvenance: Int64, now: Date) async throws {}
 
     func proposalCount() -> Int { proposals.count }
@@ -143,6 +148,7 @@ private actor FailingSink: MaintenanceProposalSink {
 /// read — the fake returns it without writing any trace rows.
 actor FakeMaintenanceReader: MaintenanceSubstrateReader {
     var active: [Drawer]
+    var allActive: [Drawer]?
     var tombstoned: [Drawer]
     var references: [LearnedReferenceObservation]
     var auditLog: UnifiedAuditLog
@@ -151,12 +157,14 @@ actor FakeMaintenanceReader: MaintenanceSubstrateReader {
 
     init(
         active: [Drawer] = [],
+        allActive: [Drawer]? = nil,
         tombstoned: [Drawer] = [],
         references: [LearnedReferenceObservation] = [],
         auditLog: UnifiedAuditLog = UnifiedAuditLog(),
         qidPending: [Drawer] = []
     ) {
         self.active = active
+        self.allActive = allActive
         self.tombstoned = tombstoned
         self.references = references
         self.auditLog = auditLog
@@ -164,6 +172,7 @@ actor FakeMaintenanceReader: MaintenanceSubstrateReader {
     }
 
     func activeDrawers() async throws -> [Drawer] { active }
+    func allActiveDrawers() async throws -> [Drawer] { allActive ?? active }
     func tombstonedDrawers() async throws -> [Drawer] { tombstoned }
     func learnedReferences() async throws -> [LearnedReferenceObservation] { references }
     func currentAuditLog() async throws -> UnifiedAuditLog { auditLog }
@@ -410,6 +419,9 @@ struct MaintenanceDaemonTests {
             #expect(afterOne == 1)
             #expect(report.diaryEntry.wing == "wing_maintenance-daemon")
             #expect(report.diaryEntry.agentName == "maintenance-daemon")
+            // The sink is handed the cycle's now, which is also the entry's filedAt.
+            #expect(await sink.diaryInstants == [Date(timeIntervalSince1970: 1_800_000_000)])
+            #expect(report.diaryEntry.filedAt == Date(timeIntervalSince1970: 1_800_000_000))
 
             _ = try await d.triggerMaintenanceCycle(now: maintenanceT0.addingTimeInterval(600))
             _ = try await d.triggerMaintenanceCycle(now: maintenanceT0.addingTimeInterval(1_200))

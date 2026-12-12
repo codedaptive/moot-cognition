@@ -50,8 +50,8 @@ struct WingScopedLexicalLaneTests {
         await kit.setLexicalDepthForTests(50)
         let owner = OwnerCredentials(ownerIdentifier: "wing-scope-owner")
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: t0)
+        let handle = try await kit.open(storage: storage, owner: owner, now: t0)
         let corpus = try await attachedCorpus(kit, handle, models: [.lsa(provider: FlatProvider())])
 
         func frame(_ content: String, wing: String) -> CaptureFrame {
@@ -76,30 +76,23 @@ struct WingScopedLexicalLaneTests {
         let query = "plans travel"
         // The lexical read itself takes the lowered depth: 51 rows match, 50 are read.
         let fetched = try await kit.planAndFetchUnionBest(
-            handle, request(query, wing: nil), frontierK: 64, bm25ListCap: 64).fetched
+            handle, request(query, wing: nil), frontierK: 64, bm25ListCap: 64, now: Date(timeIntervalSince1970: 1_800_000_000)).fetched
         #expect(fetched.lexicalRankByID.count == 50, "\(fetched.lexicalRankByID.count)")
-        let unscoped = try await kit.recall(handle, request(query, wing: nil))
+        let unscoped = try await kit.recall(handle, request(query, wing: nil), now: Date(timeIntervalSince1970: 1_800_000_000))
         #expect(!unscoped.hits.contains { $0.id == alpha.id },
                 "unscoped recall is not expected to surface the weak alpha drawer")
-        // The same recall is served from the fetch cache (no lexical read); at depth 51 (the
-        // depth plus one) its key differs, so the lane is read again; the depth is then restored.
-        _ = try await kit.recall(handle, request(query, wing: nil))
+        _ = try await kit.recall(handle, request(query, wing: nil), now: Date(timeIntervalSince1970: 1_800_000_000))
         let warm = try #require(await kit.lastRecallReadCounts[handle])
         #expect(warm.lexicalReads == 0, "the same recall at the same depth is served from the fetch cache (got \(warm))")
         await kit.setLexicalDepthForTests(51)
-        _ = try await kit.recall(handle, request(query, wing: nil))
+        _ = try await kit.recall(handle, request(query, wing: nil), now: Date(timeIntervalSince1970: 1_800_000_000))
         let deeper = try #require(await kit.lastRecallReadCounts[handle])
         #expect(deeper.lexicalReads == 1, "a recall at another lexical depth reads the lane again (got \(deeper))")
         await kit.setLexicalDepthForTests(50)
-        let scoped = try await kit.recall(handle, request(query, wing: "alpha"))
+        let scoped = try await kit.recall(handle, request(query, wing: "alpha"), now: Date(timeIntervalSince1970: 1_800_000_000))
         #expect(scoped.hits.count == 1, "the alpha wing holds exactly one drawer")
         #expect(scoped.hits.first?.id == alpha.id, "the wing's own drawer must be found under scope")
-        // Scoped to beta: 50 identical rows tie on every lane, and time is
-        // never a tie-break (ruling 2026-09-28), so the tie group exceeds the
-        // 4N window and the reply is the empty determinate prefix, marked
-        // tie.nonDeterminate: no arbitrary member of an unresolved tie is
-        // returned, and nothing from alpha leaks in.
-        let beta = try await kit.recall(handle, request(query, wing: "beta"))
+        let beta = try await kit.recall(handle, request(query, wing: "beta"), now: Date(timeIntervalSince1970: 1_800_000_000))
         #expect(beta.hits.isEmpty, "\(beta.hits.map(\.id))")
         #expect(beta.degradedStages.contains("tie.nonDeterminate"), "\(beta.degradedStages)")
         #expect(!beta.hits.contains { $0.id == alpha.id })

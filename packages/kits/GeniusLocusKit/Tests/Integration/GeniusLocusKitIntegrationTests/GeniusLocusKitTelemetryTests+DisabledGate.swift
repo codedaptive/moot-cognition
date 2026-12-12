@@ -26,7 +26,7 @@ extension GLKTelemetrySuite {
 
                 let kit = GeniusLocusKit()
                 let storage = makeStorage()
-                _ = try await kit.open(storage: storage, owner: testOwner)
+                _ = try await kit.open(storage: storage, owner: testOwner, now: testSupportEstateInstant)
 
                 #expect(sink.count == 0,
                     "open() must not emit when monitoring is disabled")
@@ -44,7 +44,7 @@ extension GLKTelemetrySuite {
 
                 let kit = GeniusLocusKit()
                 let storage = makeStorage()
-                let handle = try await kit.open(storage: storage, owner: testOwner)
+                let handle = try await kit.open(storage: storage, owner: testOwner, now: testSupportEstateInstant)
                 try await kit.close(handle)
 
                 #expect(sink.count == 0,
@@ -67,7 +67,7 @@ extension GLKTelemetrySuite {
                     newDatabase: try await newEstateDatabase(storage),
                     storage: storage,
                     owner: testOwner,
-                    params: locusOnlyParams()
+                    params: locusOnlyParams(), now: testSupportEstateInstant
                 )
 
                 #expect(sink.count == 0,
@@ -86,7 +86,7 @@ extension GLKTelemetrySuite {
 
                 let kit = GeniusLocusKit()
                 let storage = makeStorage()
-                let handle = try await kit.open(storage: storage, owner: testOwner)
+                let handle = try await kit.open(storage: storage, owner: testOwner, now: testSupportEstateInstant)
                 try await kit.quiesce(handle)
 
                 #expect(sink.count == 0,

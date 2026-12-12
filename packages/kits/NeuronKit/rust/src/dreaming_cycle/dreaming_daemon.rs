@@ -17,7 +17,7 @@ pub struct DreamingDaemon {
     /// after each cycle by the bandit's Thompson-Sampling re-selection.
     pub trigger_mode: DreamingTriggerMode,
     /// Thompson-Sampling Beta bandit that selects the trigger mode per estate from
-    /// observed dreaming-cycle reward (NEURONKIT_SPEC § 3.4). Each cycle updates
+    /// observed dreaming-cycle reward (trigger modes: NEURONKIT_SPEC § 12.7). Each cycle updates
     /// the selected arm's posterior and re-selects. Persisted/restored by the host (governor) via the
     /// policy store's `load_bandit`/`save_bandit` seam.
     pub(super) bandit: SolverBandit,

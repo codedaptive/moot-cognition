@@ -47,7 +47,7 @@ extension GLKNodeTopologyProviderTests {
             origin: .internal
         )
 
-        let result = try await kit.recall(handle, request)
+        let result = try await kit.recall(handle, request, now: topologyCaptureNow)
 
         // nodeTreeNative delegates to locusOnly for drawer retrieval — the mode
         // must be preserved on the result and every hit (if any) must come

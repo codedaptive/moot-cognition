@@ -59,7 +59,7 @@ pub(super) fn settled_source(f: &mut Fixture, body: &str) -> String {
     let id = f.coordinator.capture(&f.handle,
         CaptureFrame::new(body, CaptureChannel::Typed, "facts", LatticeAnchor::udc("000"), "rederive", "test-v1"), NOW)
         .expect("capture source").id;
-    assert_eq!(f.store.set_facts_extracted(&id).unwrap(), 1);
+    assert_eq!(f.store.set_facts_extracted_at(&id, NOW).unwrap(), 1);
     id
 }
 

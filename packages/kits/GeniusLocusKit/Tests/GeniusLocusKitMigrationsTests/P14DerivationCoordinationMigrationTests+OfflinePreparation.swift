@@ -32,7 +32,7 @@ extension P14DerivationCoordinationMigrationTests {
         // Obtain valid synthetic estate metadata without ever opening the old
         // SQLite file through a current schema constructor.
         let seed = InMemoryStorage(configuration: EstateConfiguration(estateID: estateID, backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: seed, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: seed, owner: owner, now: now)
         for table in frozen.tables where locusNames.contains(table.name) {
             for row in try await seed.rowStore.query(table: table.name, where: nil, orderBy: [], limit: nil, offset: nil) {
                 let columns = Set(table.columns.map(\.name))
@@ -49,7 +49,7 @@ extension P14DerivationCoordinationMigrationTests {
 
         let storage = try SQLiteStorage(configuration: configuration)
         let kit = GeniusLocusKit()
-        let handle = try await kit.open(storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore())
+        let handle = try await kit.open(storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore(), now: now)
         #expect(try await storage.currentSchemaVersion(for: LocusKitSchema.kitID) == LocusKitSchema.version)
         let result = try await GLKMigrationCatalog.prepare(kit: kit, handle: handle, now: now, offlineUpgrade: true)
         #expect(result.format == .current && result.migrated)

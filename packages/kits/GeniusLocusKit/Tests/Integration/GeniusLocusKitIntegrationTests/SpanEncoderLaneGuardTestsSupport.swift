@@ -26,9 +26,9 @@ extension SpanEncoderLaneIntegrationGuardTests {
     func countingKit(owner: String) async throws -> (GeniusLocusKit, EstateHandle, LocusKit.Estate, FactDebtCountingStorage) {
         let credentials = OwnerCredentials(ownerIdentifier: owner)
         let storage = FactDebtCountingStorage(InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory)))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: credentials)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: credentials, now: now)
         let kit = GeniusLocusKit()
-        let handle = try await kit.open(storage: storage, owner: credentials)
+        let handle = try await kit.open(storage: storage, owner: credentials, now: now)
         let estate = try await kit.estate(for: handle)
         let vectors = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
         try await vectors.open(schema: VectorStore.schemaDeclaration)

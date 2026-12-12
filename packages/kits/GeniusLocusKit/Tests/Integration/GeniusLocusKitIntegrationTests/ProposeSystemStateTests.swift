@@ -73,13 +73,13 @@ struct ProposeSystemStateTests {
     @Test func proposeSystemStateStaleHandle() async throws {
         let owner = OwnerCredentials(ownerIdentifier: "system-state-stale")
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: factOffNow)
         let kit = GeniusLocusKit()
-        let handle = try await kit.open(storage: storage, owner: owner)
+        let handle = try await kit.open(storage: storage, owner: owner, now: factOffNow)
         try await kit.close(handle)
 
         let reader = GeniusLocusKit()
-        let readerHandle = try await reader.open(storage: storage, owner: owner)
+        let readerHandle = try await reader.open(storage: storage, owner: owner, now: factOffNow)
         let estate = try await reader.estate(for: readerHandle)
         let before = try await estate.allProposals()
         let drawersBefore = try await estate.allDrawers()

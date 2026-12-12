@@ -15,18 +15,10 @@ extension GLKMigrationCatalog {
     /// the post-prepare passes read declared tables. Historical estates run the
     /// contiguous compiled chain and return only after the five-signal lane is
     /// verified; physical reclamation remains separately retryable.
-    ///
-    /// The format stamp is read, and every refusal decided, before any write:
-    /// a refused estate is left byte for byte unchanged. Geometry
-    /// normalization, which can rewrite the estate file, runs only once the
-    /// estate is accepted, and ahead of every capsule and every schema open,
-    /// because VACUUM (called by later capsules) fails on estates with nonzero
-    /// SQLite reserved-bytes-per-page. Errors are parked by the capsule so a
-    /// geometry failure never blocks the estate from opening.
     public static func prepare(
         kit: GeniusLocusKit,
         handle: EstateHandle,
-        now: Date = Date(),
+        now: Date,
         offlineUpgrade: Bool = false
     ) async throws -> GLKMigrationPreparation {
         let storage = try await kit.migrationStorage(for: handle)

@@ -76,8 +76,8 @@ struct RecallShapeUnionBestTests {
         let owner = OwnerCredentials(ownerIdentifier: ownerID)
         let storage = InMemoryStorage(
             configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: Self.t0)
+        let handle = try await kit.open(storage: storage, owner: owner, now: Self.t0)
 
         // The two slots are registered under `miniLMID` / `mpNetID` so the
         // `dense:<modelID>` keys the shapes steer name these providers.

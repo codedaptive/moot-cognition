@@ -74,7 +74,7 @@ struct EstateDatabaseClassifierTests {
     @Test("an in-memory storage an estate was created on without a stamp is migration required")
     func createdWithoutStampIsMigrationRequired() async throws {
         let storage = inMemory()
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: now)
         #expect(try await EstateDatabaseClassifier.classify(storage: storage) == .migrationRequired)
         #expect(try await EstateFormatStore(storage: storage).readIfPresent() == nil, "no stamp was written")
     }
@@ -82,7 +82,7 @@ struct EstateDatabaseClassifierTests {
     @Test("a stamped storage reads its stamp", arguments: [EstateFormatVersion.v1_17, .current])
     func stampedReadsBack(version: EstateFormatVersion) async throws {
         let storage = inMemory()
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: now)
         try await EstateFormatStore(storage: storage).stamp(version, now: now)
         #expect(try await EstateDatabaseClassifier.classify(storage: storage) == .stamped(version))
     }
@@ -128,7 +128,7 @@ struct EstateDatabaseClassifierTests {
     func initializedSQLiteWithoutStamp() async throws {
         let url = scratchURL("classify-initialized")
         let first = try sqliteStorage(at: url)
-        _ = try await LocusKit.Estate.create(storage: first, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: first, owner: owner, now: now)
         await first.close()
 
         #expect(try EstateDatabaseClassifier.sqliteFile(at: url) == nil)
@@ -173,7 +173,7 @@ struct EstateDatabaseClassifierTests {
     func linkToRegularFileIsRefused() async throws {
         let estate = scratchURL("estate-target")
         let first = try sqliteStorage(at: estate)
-        _ = try await LocusKit.Estate.create(storage: first, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: first, owner: owner, now: now)
         await first.close()
         let toEstate = scratchURL("to-estate")
         try FileManager.default.createSymbolicLink(at: toEstate, withDestinationURL: estate)

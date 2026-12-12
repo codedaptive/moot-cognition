@@ -20,7 +20,7 @@ impl MemoryTopologyProvider {
     /// parent of `child`. Roots are absent from the list (no parent entry).
     pub fn new(edges: impl IntoIterator<Item = (String, String)>) -> Self {
         let parent_map: std::collections::HashMap<String, String> =
-            edges.into_iter().map(|(child, parent)| (child, parent)).collect();
+            edges.into_iter().collect();
         Self { parent_map }
     }
 }

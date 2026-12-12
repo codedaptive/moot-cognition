@@ -81,7 +81,8 @@ extension P14DerivationSyncTests {
         #expect(try await rows(p.sb, "kg_facts").count == 1)
         #expect(try await rows(p.sb, "kg_fact_canonical_values").count == 1)
         #expect(await p.extractor.calls == 1, "The receiver must not rerun extraction")
-        #expect(try await p.transport.outboxCountB() == 0)
+        let left = try await p.transport.outboxCountB()
+        #expect(left == 0, "the receiver's acceptance ships nothing; it left \(left) outbox entries")
         try await p.a.close(p.ah); try await p.b.close(p.bh)
     }
 }

@@ -29,8 +29,6 @@
 // daemon. Two daemons fed the same inputs produce the same outputs.
 
 import Foundation
-import MootProductIdentity
-import OSLog
 // ─────────────────────────────────────────────────────────────────
 // DO NOT REIMPLEMENT SUBSTRATE MATH.
 //
@@ -53,10 +51,6 @@ import SubstrateTypes
 /// the only mutation point (`watermark`) is serialised by the
 /// scheduler's per-estate actor that owns the registered signal.
 public final class TrainingDaemon: @unchecked Sendable {
-
-    private static let logger = Logger(
-        subsystem: MootProductIdentity.Logging.subsystem,
-        category: "TrainingDaemon")
 
     /// The admission gate. Manifest-set at construction; reused across
     /// every tick. Immutable so two daemons sharing the same gate
@@ -111,7 +105,7 @@ public final class TrainingDaemon: @unchecked Sendable {
             // Dormant tick. No enrichment work. Watermark untouched
             // so the next tick that finds the gate open will fold in
             // the full backlog.
-            Self.logger.debug("training daemon dormant: \(count)/\(self.gate.transitionThreshold)")
+            GLKLog.trainingDaemon.debug("training daemon dormant: \(count)/\(self.gate.transitionThreshold)")
             return TrainingDaemonTick(
                 decision: decision,
                 passResult: .empty,
@@ -123,7 +117,7 @@ public final class TrainingDaemon: @unchecked Sendable {
             calibration: &calibration,
             highWaterMark: watermark)
         watermark = pass.highWaterMark
-        Self.logger.debug("training daemon active: folded \(pass.transitionsConsidered) entries")
+        GLKLog.trainingDaemon.debug("training daemon active: folded \(pass.transitionsConsidered) entries")
         return TrainingDaemonTick(
             decision: decision,
             passResult: pass,

@@ -104,7 +104,7 @@ struct EstateFormatRequireCurrentTests {
     @Test("an initialized substrate whose GLK format is unregistered is refused as migration required, and the check writes nothing")
     func unregisteredFormatIsMigrationRequired() async throws {
         let (url, storage) = try openSQLiteEstate(named: "rc-unregistered")
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: now)
 
         let run = await runCheck(storage, at: url)
         #expect(run.outcome == .refused(.migrationRequired(current: .current)))

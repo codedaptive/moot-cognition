@@ -44,7 +44,7 @@ struct EncodeOwedCacheTests {
             syncMode: .none, lifetime: .ephemeral)
         let handle = try await kit.provision(
             newDatabase: try await newEstateDatabase(storage),
-            storage: storage, owner: owner, params: params, embeddingModels: [.deterministic])
+            storage: storage, owner: owner, params: params, embeddingModels: [.deterministic], now: fixedReferenceTime)
         let frames = (0..<4).map { i in
             CaptureFrame(
                 content: "Owed cache drawer number \(i) about niobium alloys.", channel: .typed,
@@ -58,7 +58,7 @@ struct EncodeOwedCacheTests {
     }
 
     private func lane(_ kit: GeniusLocusKit, _ handle: EstateHandle) async throws -> DrainStatus {
-        let statuses = try await kit.drainStatuses(handle)
+        let statuses = try await kit.drainStatuses(handle, now: Self.captureNow)
         return try #require(statuses.first { $0.name == DrainStatus.corpusEncodeName })
     }
 
@@ -102,6 +102,6 @@ struct EncodeOwedCacheTests {
         let after = try await lane(kit, handle)
         #expect(await kit.owedCountCallCount() == 2, "non-zero to zero recomputes")
         #expect(after.isDraining, "owed drawers keep the lane draining")
-        #expect(!DrainStatus.encodeSettled(try await kit.drainStatuses(handle)))
+        #expect(!DrainStatus.encodeSettled(try await kit.drainStatuses(handle, now: Self.captureNow)))
     }
 }

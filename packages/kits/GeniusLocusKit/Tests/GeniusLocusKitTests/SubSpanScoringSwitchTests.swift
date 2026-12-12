@@ -59,8 +59,8 @@ struct SubSpanScoringSwitchTests {
         let owner = OwnerCredentials(ownerIdentifier: "owner-sub-span-switch")
         let storage = InMemoryStorage(
             configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
+        let handle = try await kit.open(storage: storage, owner: owner, now: fixedReferenceTime)
         let corpus = try await attachedCorpus(kit, handle, models: [.deterministic])
         let now = Date(timeIntervalSinceReferenceDate: 1_000_000)
         for (i, text) in bodies.enumerated() {
@@ -95,7 +95,7 @@ struct SubSpanScoringSwitchTests {
             let bodies = fixture.ingested_bodies + [fixture.control_body]
             let (kit, handle) = try await openEstate(bodies: bodies, ingested: fixture.ingested_bodies.count)
             let result = try await kit.recall(
-                handle, request(query: fixture.query, limit: fixture.limit, subSpanScoring: .off))
+                handle, request(query: fixture.query, limit: fixture.limit, subSpanScoring: .off), now: Date(timeIntervalSinceReferenceDate: 1_001_000))
             // Under a question the candidates come from the lexical and dense
             // lanes only (ruling 2026-09-28): every ingested body is a hit and
             // the control body, with no corpus record, is not a candidate.
@@ -118,9 +118,9 @@ struct SubSpanScoringSwitchTests {
             let bodies = fixture.ingested_bodies + [fixture.control_body]
             let (kit, handle) = try await openEstate(bodies: bodies, ingested: fixture.ingested_bodies.count)
             let off = try await kit.recall(
-                handle, request(query: fixture.query, limit: fixture.limit, subSpanScoring: .off))
+                handle, request(query: fixture.query, limit: fixture.limit, subSpanScoring: .off), now: Date(timeIntervalSinceReferenceDate: 1_001_000))
             let result = try await kit.recall(
-                handle, request(query: fixture.query, limit: fixture.limit, subSpanScoring: .on))
+                handle, request(query: fixture.query, limit: fixture.limit, subSpanScoring: .on), now: Date(timeIntervalSinceReferenceDate: 1_001_000))
             #expect(result.hits.count == fixture.ingested_bodies.count, "every ingested body is a hit at limit \(fixture.limit)")
             #expect(!result.hits.contains { $0.drawer?.content == fixture.control_body },
                     "the control body has no corpus record, so no lane supplies it")

@@ -1,12 +1,8 @@
 import Foundation
-import MootProductIdentity
 import CorpusKit
 import LocusKit
-import OSLog
 import SubstrateKernel
 import SynapseKit
-
-private let log = Logger(subsystem: MootProductIdentity.Logging.subsystem, category: "GeniusLocusKit")
 
 extension SpanEncodeDuty {
     // MARK: - Internal testable core
@@ -23,7 +19,7 @@ extension SpanEncodeDuty {
             // Encoder nil: log once per call and return immediately. The signal
             // fires every 30 s; one log line per fire meets "log once per estate"
             // for the governor's duty-skipped diagnostic.
-            log.warning("spanEncode: encoder is nil — duty skipped, all bits stay clear")
+            GLKLog.kit.warning("spanEncode: encoder is nil — duty skipped, all bits stay clear")
             return SpanEncodeBatchResult(encoded: 0, skipped: 0, failed: 0)
         }
 
@@ -76,10 +72,10 @@ extension SpanEncodeDuty {
             do {
                 try await context.setSpanIndexed(drawerID: item.id, indexed: true, now: now)
                 encodedSourceIDs.append(item.id)
-                log.debug("spanEncode: encoded drawer=\(item.id, privacy: .public) spans=\(spans, privacy: .public)")
+                GLKLog.kit.debug("spanEncode: encoded drawer=\(item.id, privacy: .public) spans=\(spans, privacy: .public)")
             } catch {
                 failed += 1
-                log.warning("spanEncode: drawer=\(item.id, privacy: .public) error: \(error, privacy: .public)")
+                GLKLog.kit.warning("spanEncode: drawer=\(item.id, privacy: .public) error: \(error, privacy: .public)")
             }
         }
 

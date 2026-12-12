@@ -10,7 +10,7 @@ public extension GeniusLocusKit {
     /// Compute and persist layered signatures for a dataset handle.
     ///
     /// Derives and stores two tiers of content fingerprint in the handle's
-    /// `DatasetHandleContent` JSON payload. See the `DatasetSignatures.swift`
+    /// `DatasetHandleContent` JSON payload. See the `datasetSignatureSampleSize.swift`
     /// header for the full architecture description.
     ///
     /// - Parameters:

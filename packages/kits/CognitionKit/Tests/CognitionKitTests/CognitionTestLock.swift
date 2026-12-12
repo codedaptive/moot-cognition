@@ -14,10 +14,12 @@
 // the lock is free. The finite test run drains shared holders before the
 // remaining exclusive tests enter; this is not a FIFO mutex.
 //
-// The mutex is CognitionTestMutex.swift; the shared mode is
-// withSharedCognitionLock.swift.
+// The mutex, its instance and the shared mode are in
+// Tests/CognitionKitTestSupport: CognitionTestMutex.swift,
+// cognitionTestMutexInstance.swift and withSharedCognitionLock.swift.
 
 import Foundation
+import CognitionKitTestSupport
 
 /// Exclusive: change global Intellectus state or inspect a capturing sink.
 /// Releases on both return and throw.

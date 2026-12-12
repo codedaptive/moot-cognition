@@ -31,8 +31,8 @@ struct GrantMillisecondRoundTripTests {
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("glk-grant-ms-\(UUID().uuidString).sqlite")
         let storage = try SQLiteStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .sqlite(url: url)))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner, identityKeyStore: keyStore, federate: true)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
+        let handle = try await kit.open(storage: storage, owner: owner, identityKeyStore: keyStore, federate: true, now: fixedReferenceTime)
         return SQLiteEstate(url: url, storage: storage, handle: handle)
     }
 
@@ -59,7 +59,7 @@ struct GrantMillisecondRoundTripTests {
         await estate.storage.close()
 
         let reader = try SQLiteStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .sqlite(url: estate.url)))
-        let inspect = try await LocusKit.Estate.open(storage: reader, owner: owner, identityKeyStore: keyStore)
+        let inspect = try await LocusKit.Estate.open(storage: reader, owner: owner, identityKeyStore: keyStore, now: now)
         let rawPublicKey = try #require(try await inspect.manifest.ed25519PublicKey)
         let publicKey = try Curve25519.Signing.PublicKey(rawRepresentation: rawPublicKey)
         try await inspect.close()

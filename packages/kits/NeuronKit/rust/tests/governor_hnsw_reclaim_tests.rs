@@ -55,10 +55,6 @@ struct CountingReclaim {
 }
 
 impl HNSWGraphMaintenance for CountingReclaim {
-    fn rebuild_float_index(&mut self, _now_epoch_secs: f64) -> bool {
-        true
-    }
-
     fn compact_float_index_tombstones(&mut self, _now_epoch_secs: f64) -> bool {
         true
     }

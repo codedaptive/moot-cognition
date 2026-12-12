@@ -13,10 +13,6 @@ use super::HNSWGraphMaintenance;
 /// then pass `Option<&mut Box<dyn HNSWGraphMaintenance + Send>>` without
 /// introducing a wrapper type or changing the generic signatures.
 impl HNSWGraphMaintenance for Box<dyn HNSWGraphMaintenance + Send> {
-    fn rebuild_float_index(&mut self, now_epoch_secs: f64) -> bool {
-        (**self).rebuild_float_index(now_epoch_secs)
-    }
-
     fn compact_float_index_tombstones(&mut self, now_epoch_secs: f64) -> bool {
         (**self).compact_float_index_tombstones(now_epoch_secs)
     }

@@ -78,7 +78,7 @@ fn d3_recent_recall_blocks_consolidation() {
         RecallTraceItem::new(Uuid::new_v4().to_string(), target.clone(), format_iso8601(at), None, 0)
     };
     coord
-        .insert_recall_traces(&handle, &[mk(&ids[0], aged - DAY), mk(&ids[1], aged - DAY / 2)])
+        .insert_recall_traces_at(&handle, &[mk(&ids[0], aged - DAY), mk(&ids[1], aged - DAY / 2)], aged)
         .expect("seed traces");
     let produced = coord
         .consolidation_sweep(&handle, aged, &ConsolidationConfig::default(), None)

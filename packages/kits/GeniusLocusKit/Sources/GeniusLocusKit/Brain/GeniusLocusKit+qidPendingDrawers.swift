@@ -1,7 +1,7 @@
 // GeniusLocusKit+qidPendingDrawers.swift
 //
 // GLK brain-layer surface methods for the maintenance daemon's
-// QID-pending enrichment retry path (NEURONKIT_SPEC § 3.2).
+// QID-pending enrichment retry path (NEURONKIT_SPEC § 5.1).
 //
 // ── Why this lives in GeniusLocusKit, not NeuronKit ──────────────────
 // B-1 invariant: NeuronKit never calls LocusKit directly. The GLK actor

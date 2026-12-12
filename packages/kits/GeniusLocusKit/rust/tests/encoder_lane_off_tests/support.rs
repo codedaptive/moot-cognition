@@ -64,7 +64,7 @@ pub(super) fn span_rows(store: &VectorStore, id: &str, model: &str) -> Vec<SpanV
 
 pub(super) fn lane(coord: &EstateCoordinator, h: &EstateHandle, name: &str) -> DrainStatus {
     coord
-        .drain_statuses(h)
+        .drain_statuses_at(h, NOW)
         .expect("drain_statuses")
         .into_iter()
         .find(|s| s.name == name)

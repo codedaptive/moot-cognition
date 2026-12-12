@@ -77,12 +77,12 @@ extension P14DerivationSyncTests {
         if acceptedSource {
             // An accepted source needs trust of canonical, derived or proposed (LocusKit S-1); facts filed from it
             // copy its whole adjective bitmap, so they are filed accepted.
-            try await a.mutate(ah, MutateFrame(rowID: sourceID, kind: .correctTrust(.canonical)))
-            try await a.mutate(ah, MutateFrame(rowID: sourceID, kind: .accept))
+            try await a.mutate(ah, MutateFrame(rowID: sourceID, kind: .correctTrust(.canonical)), now: now)
+            try await a.mutate(ah, MutateFrame(rowID: sourceID, kind: .accept), now: now)
         }
         var contest: (@Sendable () async throws -> Void)? = nil
         if contestDuringInference {
-            contest = { try await a.mutate(ah, MutateFrame(rowID: sourceID, kind: .contest)) }
+            contest = { try await a.mutate(ah, MutateFrame(rowID: sourceID, kind: .contest), now: now) }
         }
         let extractor = P14CanonicalExtractor(rejectedReasons: mixedResults
             ? ["duplicate_model_candidate", "duplicate_model_candidate", "missing_required_verbatim_field"] : [],

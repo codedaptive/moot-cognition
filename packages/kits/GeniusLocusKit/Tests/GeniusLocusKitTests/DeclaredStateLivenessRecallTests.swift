@@ -69,7 +69,7 @@ struct DeclaredStateSweepRecallTests {
             params: EstateProvisionParams(
                 estateName: name, kind: .glk, zoomWindowLow: 1, zoomWindowHigh: 10,
                 frameworkProfile: "KnowledgeWork", syncMode: .none),
-            embeddingModels: [.deterministic])
+            embeddingModels: [.deterministic], now: fixedReferenceTime)
         return (kit, handle)
     }
 
@@ -110,7 +110,7 @@ struct DeclaredStateSweepRecallTests {
         let (kit, handle) = try await provision("G1 precondition")
         let ids = try await seed(kit, handle, vague: true)
         _ = try await kit.fingerprintAllDrawers(handle: handle, now: now)
-        let result = try await kit.vagueRecall(handle, query: Self.vagueQuery, hitLimit: Self.poolLimit)
+        let result = try await kit.vagueRecall(handle, query: Self.vagueQuery, hitLimit: Self.poolLimit, now: now)
         #expect(result.vagueHits.contains { $0.id == ids[0] }, "raw 0 is a live vague item and must surface")
     }
 
@@ -122,7 +122,7 @@ struct DeclaredStateSweepRecallTests {
         let (kit, handle) = try await provision("G1 sweep")
         let ids = try await seed(kit, handle, vague: true)
         _ = try await kit.fingerprintAllDrawers(handle: handle, now: now)
-        let result = try await kit.vagueRecall(handle, query: Self.vagueQuery, hitLimit: Self.poolLimit)
+        let result = try await kit.vagueRecall(handle, query: Self.vagueQuery, hitLimit: Self.poolLimit, now: now)
         let rawByID = Dictionary(uniqueKeysWithValues: ids.map { ($0.value, $0.key) })
         let observed = Set(result.vagueHits.compactMap { rawByID[$0.id] })
         #expect(observed == DeclaredStateSweepContract.clusterA,
@@ -193,7 +193,7 @@ struct DeclaredStateSweepRecallTests {
                 let id = try #require(ids[raw])
                 _ = try await storage.rowStore.update(table: "drawers", values: ["adjectiveBitmap": .bitmap(Int64(raw) | (tier << 6))],
                     where: .eq(Column(table: "drawers", name: "id"), .text(id)))
-                let result = try await kit.vagueRecall(handle, query: Self.vagueQuery, hitLimit: Self.poolLimit)
+                let result = try await kit.vagueRecall(handle, query: Self.vagueQuery, hitLimit: Self.poolLimit, now: now)
                 let expected = tier >= 32 && DeclaredStateSweepContract.clusterA.contains(raw) ? 1 : 0
                 #expect(result.withheldBySensitivity == expected,
                         "raw \(raw), tier \(tier): expected withheld count \(expected), got \(result.withheldBySensitivity)")

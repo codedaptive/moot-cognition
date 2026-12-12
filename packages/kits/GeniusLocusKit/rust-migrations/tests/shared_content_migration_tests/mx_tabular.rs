@@ -119,7 +119,7 @@ fn mx_tabular_backing_table_and_handle_survive_migration_reclaim_and_reopen() {
         );
     }
     let signed =
-        compute_dataset_signatures(&estate, &handle.id, &summaries, &stats_before, &rows_before)
+        compute_dataset_signatures(&estate, &handle.id, &summaries, &stats_before, &rows_before, NOW)
             .expect("dataset signatures");
     let handle_json_before = signed.content.clone();
     let decoded = DatasetHandleContent::decode(&handle_json_before).expect("decode handle");

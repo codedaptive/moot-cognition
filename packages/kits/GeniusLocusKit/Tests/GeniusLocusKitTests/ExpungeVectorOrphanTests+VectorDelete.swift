@@ -50,7 +50,7 @@ extension ExpungeVectorOrphanTests {
         )
         let handle = try await kit.provision(
             newDatabase: try await newEstateDatabase(storage),
-            storage: storage, owner: owner, params: params)
+            storage: storage, owner: owner, params: params, now: fixedReferenceTime)
         defer { Task { try? await kit.close(handle) } }
 
         // Capture a drawer on the locusOnly estate so the rowID is valid.
@@ -70,7 +70,7 @@ extension ExpungeVectorOrphanTests {
                 rowID: drawer.id,
                 reason: "fail-closed probe",
                 confirmation: true
-            ))
+            ), now: Self.writeInstant)
         }
         guard case .crossKitVectorDeleteFailed? = thrown else {
             Issue.record(
@@ -97,7 +97,7 @@ extension ExpungeVectorOrphanTests {
         // Must not throw — no corpus/vectorStore registered, cross-kit step is a no-op.
         _ = try await kit.expunge(handle, ExpungeFrame(
             rowID: drawer.id, reason: "locusOnly test", confirmation: true
-        ))
+        ), now: Self.writeInstant)
 
         // Drawer must not appear in active recall.
         let activeRows = try await kit.recall(
@@ -107,7 +107,7 @@ extension ExpungeVectorOrphanTests {
                 hydrationLevel: .structured,
                 ordering: .byEventTimeDesc
             )
-        )
+        , now: Self.writeInstant)
         #expect(!activeRows.contains { $0.id == drawer.id },
                 "expunged drawer must not appear in active locusOnly recall")
     }

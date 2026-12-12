@@ -11,14 +11,13 @@ import PersistenceKitInMemory
 @testable import GeniusLocusKit
 
 extension GLKDormantSurfacesTests {
-    // MARK: - Temporal reads (forwarding only — full coverage is in LocusKit tests)
-
     @Test("glkFingerprintsCaptured: estateNotOpen for closed handle")
     func fingerprintsCapturedUnknownHandle() async throws {
         let (kit, handle) = try await makeKit()
         try await kit.close(handle)
         do {
-            _ = try await kit.glkFingerprintsCaptured(in: handle, window: Date()...Date())
+            _ = try await kit.glkFingerprintsCaptured(
+                in: handle, window: Self.captureNow...Self.captureNow, now: Self.captureNow)
             Issue.record("Expected estateNotOpen to be thrown")
         } catch let err as GeniusLocusKitError {
             if case .estateNotOpen = err { /* expected */ }
@@ -34,11 +33,50 @@ extension GLKDormantSurfacesTests {
             _ = try await kit.glkFingerprintBitSeries(
                 in: handle, bit: 0,
                 bucketSeconds: 60, bucketCount: 1,
-                endingAt: Date())
+                endingAt: Self.captureNow, now: Self.captureNow)
             Issue.record("Expected estateNotOpen to be thrown")
         } catch let err as GeniusLocusKitError {
             if case .estateNotOpen = err { /* expected */ }
             else { Issue.record("Wrong error type: \(err)") }
+        }
+    }
+
+    @Test("glkFingerprintsCaptured(in:window:now:) returns the drawers captured in the window")
+    func fingerprintsCapturedAtInstantCountsTheWindow() async throws {
+        let (kit, handle) = try await makeKit()
+        for offset in [0.0, 100, 200] {
+            _ = try await kit.capture(handle, captureFrame(content: "fp-\(offset)", room: "study"),
+                                      now: Self.captureNow.addingTimeInterval(offset))
+        }
+        let window = Self.captureNow.addingTimeInterval(50)...Self.captureNow.addingTimeInterval(250)
+        let fingerprints = try await kit.glkFingerprintsCaptured(
+            in: handle, window: window, now: Self.captureNow.addingTimeInterval(300))
+        #expect(fingerprints.count == 2)
+    }
+
+    @Test("glkFingerprintBitSeries(...now:) marks only the bucket holding a drawer with the bit set")
+    func fingerprintBitSeriesAtInstantMarksTheCaptureBucket() async throws {
+        let (kit, handle) = try await makeKit()
+        let drawer = try await kit.capture(handle, captureFrame(content: "rhythm", room: "study"),
+                                           now: Self.captureNow.addingTimeInterval(30))
+        let fingerprint = EstateFingerprintFamilies(estateUUID: handle.estateUUID.uuidString)
+            .fingerprint(of: drawer)
+        let bits = (0..<256).map { bit in
+            let block = [fingerprint.block0, fingerprint.block1, fingerprint.block2, fingerprint.block3][bit / 64]
+            return (block >> UInt64(bit % 64)) & 1 != 0
+        }
+        let setBit = try #require(bits.firstIndex(of: true))
+        let clearBit = try #require(bits.firstIndex(of: false))
+        let cases: [(bit: Int, expected: [Bool])] = [
+            (setBit, [false, true, false]),
+            (clearBit, [false, false, false]),
+        ]
+        for row in cases {
+            let series = try await kit.glkFingerprintBitSeries(
+                in: handle, bit: row.bit, bucketSeconds: 60, bucketCount: 3,
+                endingAt: Self.captureNow.addingTimeInterval(120),
+                now: Self.captureNow.addingTimeInterval(120))
+            #expect(series == row.expected, "bit \(row.bit)")
         }
     }
 

@@ -26,12 +26,12 @@ extension CompositionConformanceTests {
         let sA = try await storage(zoomLow: 0, high: 10)
         let sB = try await storage(zoomLow: 5, high: 15)
         let sC = try await storage(zoomLow: 20, high: 30)
-        _ = try await LocusKit.Estate.create(storage: sA, owner: owner)
-        _ = try await LocusKit.Estate.create(storage: sB, owner: owner)
-        _ = try await LocusKit.Estate.create(storage: sC, owner: owner)
-        let hA = try await kit.open(storage: sA, owner: owner)
-        let hB = try await kit.open(storage: sB, owner: owner)
-        let hC = try await kit.open(storage: sC, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: sA, owner: owner, now: fixedReferenceTime)
+        _ = try await LocusKit.Estate.create(storage: sB, owner: owner, now: fixedReferenceTime)
+        _ = try await LocusKit.Estate.create(storage: sC, owner: owner, now: fixedReferenceTime)
+        let hA = try await kit.open(storage: sA, owner: owner, now: fixedReferenceTime)
+        let hB = try await kit.open(storage: sB, owner: owner, now: fixedReferenceTime)
+        let hC = try await kit.open(storage: sC, owner: owner, now: fixedReferenceTime)
         defer {
             Task {
                 try? await kit.close(hA); try? await kit.close(hB); try? await kit.close(hC)
@@ -81,8 +81,8 @@ extension CompositionConformanceTests {
         let kit = GeniusLocusKit()
         let owner = OwnerCredentials(ownerIdentifier: "owner-verb-composition")
         let storage = try await self.storage(zoomLow: 0, high: 100)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
+        let handle = try await kit.open(storage: storage, owner: owner, now: fixedReferenceTime)
         defer {
             Task { try? await kit.close(handle) }
         }
@@ -94,7 +94,7 @@ extension CompositionConformanceTests {
         // have provenance==0; default-prepend `.userConfirmed` would
         // prune them before the verb surface returned.
         let recalled = try await kit.recall(handle,
-            RecallFrame(filterChain: [.unconfirmed]))
+            RecallFrame(filterChain: [.unconfirmed]), now: Self.captureNow)
         #expect(recalled.map(\.id).contains(captured.id),
                 "captured drawer must appear in the recall result")
 
@@ -103,13 +103,13 @@ extension CompositionConformanceTests {
         // `.state(.active)` predicate must prune it. A second recall
         // scoped to `.state(.withdrawn)` must return it.
         try await kit.withdraw(handle,
-            WithdrawFrame(rowID: captured.id, reason: "composition-test"))
+            WithdrawFrame(rowID: captured.id, reason: "composition-test"), now: Self.captureNow)
         let stillActive = try await kit.recall(handle,
-            RecallFrame(filterChain: [.unconfirmed, .state(.active)]))
+            RecallFrame(filterChain: [.unconfirmed, .state(.active)]), now: Self.captureNow)
         #expect(!stillActive.contains(where: { $0.id == captured.id }),
                 "withdrawn drawer must not surface under .state(.active)")
         let nowWithdrawn = try await kit.recall(handle,
-            RecallFrame(filterChain: [.unconfirmed, .state(.withdrawn)]))
+            RecallFrame(filterChain: [.unconfirmed, .state(.withdrawn)]), now: Self.captureNow)
         #expect(nowWithdrawn.contains(where: { $0.id == captured.id }),
                 "withdrawn drawer must surface under .state(.withdrawn)")
     }

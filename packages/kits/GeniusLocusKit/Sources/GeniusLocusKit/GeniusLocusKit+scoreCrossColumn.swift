@@ -8,8 +8,6 @@ import Foundation
 import CorpusKit
 import CorpusKitProviders
 import LocusKit
-import MootProductIdentity
-import OSLog
 
 // MARK: - The stage as the director runs it
 
@@ -247,7 +245,7 @@ extension GeniusLocusKit {
                     scored += 1
                 }
             } catch {
-                Self.crossEncoderLog.error(
+                GLKLog.kit.error(
                     "cross encoder: scoring failed (\(String(describing: error), privacy: .public)); the cross column stays unscored (estate: \(handle.estateUUID, privacy: .public))"
                 )
                 return strict

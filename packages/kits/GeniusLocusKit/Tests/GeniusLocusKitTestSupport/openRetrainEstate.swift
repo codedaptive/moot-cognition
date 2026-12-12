@@ -11,7 +11,7 @@ import LocusKit
 import PersistenceKit
 import PersistenceKitSQLite
 import Testing
-@testable import GeniusLocusKit
+import GeniusLocusKit
 
 /// An estate whose basis retrain is owed (an untrained corpus), or one with no corpus and no retrain owed.
 public func openRetrainEstate(_ root: URL, owed: Bool, now: Date) async throws -> (GeniusLocusKit, EstateHandle) {
@@ -21,7 +21,7 @@ public func openRetrainEstate(_ root: URL, owed: Bool, now: Date) async throws -
         estateID: UUID(), backend: .sqlite(url: root.appendingPathComponent("estate.sqlite")), encryptionConfig: .plaintext))
     let kit = GeniusLocusKit()
     let handle = try await kit.open(storage: storage, owner: OwnerCredentials(ownerIdentifier: "drain-checkpoint"),
-                                    identityKeyStore: InMemoryEstateIdentityKeyStore())
+                                    identityKeyStore: InMemoryEstateIdentityKeyStore(), now: now)
     if owed {
         try await kit.wireGLKSubstores(for: handle, backingStorage: storage, now: now)
         let frames = (0..<25).map { i in

@@ -17,7 +17,7 @@ extension GeniusLocusKit {
     /// encoder's, else the estate's active `encoder_models` row, else nil.
     func factVectorModelID(_ handle: EstateHandle) async throws -> String? {
         if let registered = registeredSpanEncoder(for: handle)?.spec.modelID { return registered }
-        guard let storage = storages[handle] else { return nil }
+        guard registry[handle] != nil, let storage = storages[handle] else { return nil }
         return try await EncoderModelStore(storage: storage).active()?.modelID
     }
 
@@ -26,10 +26,11 @@ extension GeniusLocusKit {
     /// set, in recall order, each once. The read is LocusKit's own recall at
     /// bitmap hydration with an unbounded limit, so every visible drawer is
     /// considered; a degraded read throws rather than score a partial set.
-    func spanIndexedReadableDrawerIDs(_ handle: EstateHandle, filter: [Filter]) async throws -> [String] {
+    /// `now` is the calling verb's instant, passed to LocusKit's recall.
+    func spanIndexedReadableDrawerIDs(_ handle: EstateHandle, filter: [Filter], now: Date) async throws -> [String] {
         let estate = try estate(for: handle)
         let stream = await estate.recall(RecallFrame(
-            filterChain: filter, hydrationLevel: .bitmapOnly, limit: Int.max))
+            filterChain: filter, hydrationLevel: .bitmapOnly, limit: Int.max), now: now)
         guard stream.degradedStages.isEmpty else {
             throw GeniusLocusKitError.underlyingEstateFailure(
                 reason: "fact read: drawer recall degraded (\(stream.degradedStages.joined(separator: ", ")))")

@@ -31,7 +31,7 @@ use super::support::{cap_frame, make_corpus_for_test, open_one, NOW};
 /// D-1: locusOnly result carries dense_lane_status = None.
 #[test]
 fn d1_locus_only_dense_lane_status_is_none() {
-    let (mut coord, h) = open_one();
+    let (coord, h) = open_one();
     let req = GLKRecallRequest::new(
         RecallFrame::new(vec![Filter::Unconfirmed]),
         GLKRecallMode::LocusOnly,
@@ -53,7 +53,7 @@ fn d1_locus_only_dense_lane_status_is_none() {
 /// ran and produced hits.
 #[test]
 fn d2_union_best_no_corpus_dense_lane_status_is_dark_no_corpus() {
-    let (mut coord, h) = open_one();
+    let (coord, h) = open_one();
     let req = GLKRecallRequest::new(
         RecallFrame::new(vec![Filter::Unconfirmed]),
         GLKRecallMode::UnionBest,

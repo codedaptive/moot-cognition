@@ -24,7 +24,7 @@ extension ConsolidationCycleTests {
         #expect(produced == 1)
 
         let full = try await kit.vagueRecall(
-            handle, query: "Project Falcon rollout checklist")
+            handle, query: "Project Falcon rollout checklist", now: testSupportEstateInstant)
         #expect(full.vagueHits.count == 1)
         let allVague = full.vagueHits.allSatisfy(\.isVague)
         #expect(allVague)
@@ -34,13 +34,13 @@ extension ConsolidationCycleTests {
         // K bound: cluster of 4 with K=2 hydrates exactly 2.
         let kBound = try await kit.vagueRecall(
             handle, query: "Project Falcon rollout checklist",
-            constituentsPerHit: 2)
+            constituentsPerHit: 2, now: testSupportEstateInstant)
         #expect(kBound.constituents.count == 2)
 
         // M bound: M=1 wins over K.
         let mBound = try await kit.vagueRecall(
             handle, query: "Project Falcon rollout checklist",
-            constituentsPerHit: 8, totalConstituents: 1)
+            constituentsPerHit: 8, totalConstituents: 1, now: testSupportEstateInstant)
         #expect(mBound.constituents.count == 1)
     }
 
@@ -116,7 +116,7 @@ extension ConsolidationCycleTests {
             // Two hot members leave two eligible, below the D5 minimum of three.
             try await estate.insertRecallTraces(clusterIDs.prefix(2).map {
                 RecallTraceItem(target: $0, recalledAt: window.recalledAt, score: nil, operationalBitmap: 0)
-            })
+            }, now: epochNow)
             let stored = try await estate.recentRecallTraces(
                 since: epochNow.addingTimeInterval(-40 * 86_400),
                 now: epochNow.addingTimeInterval(86_400))

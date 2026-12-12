@@ -1,7 +1,5 @@
 import Foundation
-import MootProductIdentity
 import IntellectusLib
-import OSLog
 import CryptoKit
 import CorpusKit
 import EngramLib
@@ -36,12 +34,6 @@ import SubstrateTypes
 /// which remains `VerbError.everAcceptedRefused`. Other LocusKit failures
 /// become `VerbError.underlyingEstateFailure(verb:reason:)`.
 public extension GeniusLocusKit {
-    /// Logger reused across verb dispatch. The static logger on the
-    /// actor is private; declaring a local computed accessor keeps the
-    /// subsystem/category in one place.
-    internal static var verbLog: Logger {
-        Logger(subsystem: MootProductIdentity.Logging.subsystem, category: "GeniusLocusKit")
-    }
 
     // MARK: - Mount-state gate
 

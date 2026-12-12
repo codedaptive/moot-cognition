@@ -43,7 +43,7 @@ pub(super) fn recall_all() -> RecallFrame {
 /// Build a CaptureFrame with distinct content for each drawer.
 fn cap_frame(idx: usize) -> CaptureFrame {
     CaptureFrame::new(
-        &format!("dreaming-test-drawer-{idx}"),
+        format!("dreaming-test-drawer-{idx}"),
         CaptureChannel::Typed,
         "dreaming-test-room",
         LatticeAnchor::udc("0"),

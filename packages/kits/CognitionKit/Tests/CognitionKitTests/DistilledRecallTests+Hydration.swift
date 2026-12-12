@@ -14,6 +14,7 @@ import SubstrateML
 import PersistenceKit
 import PersistenceKitInMemory
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 extension DistilledRecallTests {
 

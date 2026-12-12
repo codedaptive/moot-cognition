@@ -23,7 +23,7 @@ extension GLKTelemetrySuite {
                 Intellectus.setEnabled(false)
                 let kitOff = GeniusLocusKit()
                 let storageOff = makeStorage()
-                let handleOff = try await kitOff.open(storage: storageOff, owner: testOwner)
+                let handleOff = try await kitOff.open(storage: storageOff, owner: testOwner, now: testSupportEstateInstant)
                 let mountStateOff = await kitOff.mountState(for: handleOff)
 
                 // ON path.
@@ -33,7 +33,7 @@ extension GLKTelemetrySuite {
                 defer { resetIntellectus() }
                 let kitOn = GeniusLocusKit()
                 let storageOn = makeStorage()
-                let handleOn = try await kitOn.open(storage: storageOn, owner: testOwner)
+                let handleOn = try await kitOn.open(storage: storageOn, owner: testOwner, now: testSupportEstateInstant)
                 let mountStateOn = await kitOn.mountState(for: handleOn)
 
                 // Mount state must be identical regardless of monitoring.
@@ -58,7 +58,7 @@ extension GLKTelemetrySuite {
                     newDatabase: try await newEstateDatabase(storageOff),
                     storage: storageOff,
                     owner: testOwner,
-                    params: locusOnlyParams(name: "ConformanceOff")
+                    params: locusOnlyParams(name: "ConformanceOff"), now: testSupportEstateInstant
                 )
                 let mountStateOff = await kitOff.mountState(for: handleOff)
 
@@ -73,7 +73,7 @@ extension GLKTelemetrySuite {
                     newDatabase: try await newEstateDatabase(storageOn),
                     storage: storageOn,
                     owner: testOwner,
-                    params: locusOnlyParams(name: "ConformanceOn")
+                    params: locusOnlyParams(name: "ConformanceOn"), now: testSupportEstateInstant
                 )
                 let mountStateOn = await kitOn.mountState(for: handleOn)
 
@@ -95,7 +95,7 @@ extension GLKTelemetrySuite {
                 Intellectus.setEnabled(false)
                 let kitOff = GeniusLocusKit()
                 let storageOff = makeStorage()
-                let handleOff = try await kitOff.open(storage: storageOff, owner: testOwner)
+                let handleOff = try await kitOff.open(storage: storageOff, owner: testOwner, now: testSupportEstateInstant)
                 try await kitOff.quiesce(handleOff)
                 let mountStateOff = await kitOff.mountState(for: handleOff)
 
@@ -106,7 +106,7 @@ extension GLKTelemetrySuite {
                 defer { resetIntellectus() }
                 let kitOn = GeniusLocusKit()
                 let storageOn = makeStorage()
-                let handleOn = try await kitOn.open(storage: storageOn, owner: testOwner)
+                let handleOn = try await kitOn.open(storage: storageOn, owner: testOwner, now: testSupportEstateInstant)
                 try await kitOn.quiesce(handleOn)
                 let mountStateOn = await kitOn.mountState(for: handleOn)
 

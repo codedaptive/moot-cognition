@@ -100,10 +100,10 @@ impl EstateCoordinator {
                 if drawer_ids.contains(&room_id) {
                     continue;
                 }
-                let names = estate.resolve_drawer_node_names(&[room_id.clone()]).unwrap_or_default();
+                let names = estate.resolve_drawer_node_names(std::slice::from_ref(&room_id)).unwrap_or_default();
                 let Some((wing, room)) = names.get(&room_id) else { continue };
                 self.anomaly_sweep_room_listings.set(self.anomaly_sweep_room_listings.get() + 1);
-                for (container, count) in containers_of(&estate, wing, room).map_err(failure)? {
+                for (container, count) in containers_of(estate, wing, room).map_err(failure)? {
                     mark_container_dirty(&checkpoints, &container, now)?;
                     if count < chest_placement::CAPACITY {
                         note_owed(&container);
@@ -134,7 +134,7 @@ impl EstateCoordinator {
         if let Some(known) = known {
             for entry in estate.room_level_fingerprints().map_err(failure)? {
                 self.anomaly_sweep_room_listings.set(self.anomaly_sweep_room_listings.get() + 1);
-                for (container, count) in containers_of(&estate, &entry.wing, &entry.room).map_err(failure)? {
+                for (container, count) in containers_of(estate, &entry.wing, &entry.room).map_err(failure)? {
                     if count >= chest_placement::CAPACITY {
                         continue;
                     }

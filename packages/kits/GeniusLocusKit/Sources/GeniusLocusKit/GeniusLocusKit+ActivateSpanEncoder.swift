@@ -12,7 +12,6 @@ import Foundation
 import CorpusKit
 import CorpusKitProviders
 import LocusKit
-import OSLog
 
 extension GeniusLocusKit {
 
@@ -36,7 +35,7 @@ extension GeniusLocusKit {
         if seedIfAbsent { await seedEncoderRowAtOpen(for: handle) }
         guard let spec = await activationEncoderSpec(for: handle) else { return }
         guard let directory = modelDirectoryResolver.encoderModelDirectory(for: spec.modelID) else {
-            Self.encoderLog.warning(
+            GLKLog.kit.warning(
                 "encoder: no model directory for \(spec.modelID, privacy: .public); recall runs lexical-only (estate: \(handle.estateUUID, privacy: .public))"
             )
             return
@@ -55,7 +54,7 @@ extension GeniusLocusKit {
         // finished after a close (or a close and reopen) registers nothing,
         // and a lane that went off while it ran stays off.
         guard activationOpenIsLive(handle, openGeneration) else { return }
-        Self.encoderLog.notice(
+        GLKLog.kit.notice(
             "encoder: \(spec.modelID, privacy: .public) batch \(batch, privacy: .public) threads \(threads, privacy: .public) unit \(unit, privacy: .public) (the thread setting is recorded, not applied) (estate: \(handle.estateUUID, privacy: .public))"
         )
         registerSpanEncoder(encoder, for: handle)
@@ -67,11 +66,11 @@ extension GeniusLocusKit {
                                spanVectors: SynapseSpanVectorReader(store: store),
                                head: head, for: handle)
         } else {
-            Self.encoderLog.warning(
+            GLKLog.kit.warning(
                 "encoder: no vector store registered; span rerank stage not registered (estate: \(handle.estateUUID, privacy: .public))"
             )
         }
-        Self.encoderLog.info(
+        GLKLog.kit.info(
             "encoder: activated \(spec.modelID, privacy: .public) on \(unit, privacy: .public) from \(directory.path, privacy: .public) (estate: \(handle.estateUUID, privacy: .public))"
         )
     }

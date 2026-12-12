@@ -13,8 +13,11 @@ use locus_kit::estate_types::{LatticeAnchor, OwnerCredentials};
 use locus_kit::frames::{CaptureFrame, MutationKind};
 use locus_kit::tunnel_operational::TunnelKind;
 
-const CAPTURE_NOW: i64 = 1_700_000_000;
-const CALLER_NOW: i64 = 1_709_618_828_123;
+/// The suite's instant, epoch milliseconds: the Swift twin's `now`,
+/// `Date(timeIntervalSince1970: 1_700_000_000)` (FileSelectedConflictProposalBatchTests).
+const CAPTURE_NOW: i64 = 1_700_000_000_000;
+/// The filing instant, 60 s after the captures: the Swift twin's `fileInstant`.
+const CALLER_NOW: i64 = 1_700_000_060_000;
 const RENEWAL: &str = "tier3:value_divergence@1";
 
 fn open_one() -> (EstateCoordinator, EstateHandle) {
@@ -126,7 +129,7 @@ fn stale_input_files_nothing() {
         selection(&coordinator, &handle, &c, &d, "aria-v2:second"),
     ];
     coordinator
-        .mutate(&handle, &d.id, MutationKind::SetSubject("The retry limit changed.".into()), None)
+        .mutate_at(&handle, &d.id, MutationKind::SetSubject("The retry limit changed.".into()), None, CAPTURE_NOW)
         .expect("change stored material");
     assert_eq!(
         coordinator.file_selected_conflict_proposal_batch(&handle, &selected, CALLER_NOW).unwrap(),

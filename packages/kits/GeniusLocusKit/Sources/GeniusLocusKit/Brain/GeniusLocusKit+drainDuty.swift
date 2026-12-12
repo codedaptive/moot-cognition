@@ -1,16 +1,10 @@
 import Foundation
 import CorpusKitProviders
 import LocusKit
-import MootProductIdentity
-import OSLog
 import QueueKit
 import SubstrateTypes
 
 public extension GeniusLocusKit {
-
-    private static var dutyLog: Logger {
-        Logger(subsystem: MootProductIdentity.Logging.subsystem, category: "GeniusLocusKit")
-    }
 
     /// Claim the jobs on `kind`'s stream, run ONE batch, reply done to every
     /// claimed job, and re-enqueue while debt remains. Every job on a duty
@@ -36,6 +30,14 @@ public extension GeniusLocusKit {
     /// default while the batch's own writes have grown it past that. A stale
     /// handle (closed, never opened on this kit, or mid-close) throws
     /// `GeniusLocusKitError.estateNotOpen` before the claim lease is taken.
+    /// A close, or a close and reopen, during the drain throws `estateNotOpen`
+    /// before its next queued-mark or census write. Before the batch, the
+    /// claimed jobs get no reply and are left to the next mount's reclaim. A
+    /// throw from inside the batch, or from the census mark after it (a
+    /// fact-extraction batch, or a batch that paid a kind that does not
+    /// settle its own census), replies to the claimed jobs with concerns, as
+    /// a failed batch's are. A throw from the count, or the open check, after
+    /// the replies leaves them replied to as done.
     func drainDuty(_ kind: DutyKind, in handle: EstateHandle, now: Date) async throws -> DutyDrainReport {
         _ = try estate(for: handle)
         let claimLease = await acquireDutyClaimLease(kind, in: handle)
@@ -52,6 +54,7 @@ public extension GeniusLocusKit {
     }
 
     private func drainDutyBody(_ kind: DutyKind, in handle: EstateHandle, now: Date) async throws -> DutyDrainReport {
+        let openGeneration = derivedRebuildGenerations[handle] // read before any await
         // A recall's cached fetch never outlives this write: bumped at entry and exit.
         bumpRecallGeneration(handle)
         defer { bumpRecallGeneration(handle) }
@@ -68,6 +71,9 @@ public extension GeniusLocusKit {
         let batch = try await DutyBatchStep.drain(kind).run {
             try await queue.drain(stream: kind.streamID, limit: QueueClaim.defaultBatchLimit)
         }
+        // A close during the awaits above cleared this estate's marks; a close
+        // and reopen gives marks that belong to the next open.
+        guard isStillOpen(handle, since: openGeneration) else { throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID) }
         dutyQueued[handle]?.remove(kind)
         var jobsRun = 0
         var unitsPaid = 0
@@ -79,6 +85,7 @@ public extension GeniusLocusKit {
                     let result = try await extraction!.run()
                     unitsPaid = result.completedSources
                     advanced = result.madeProgress
+                    guard isStillOpen(handle, since: openGeneration) else { throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID) }
                     // Published facts are bare kg_facts inserts the audit log
                     // does not carry, each owing its two span vectors: the
                     // span-encode census takes its next count fresh.
@@ -86,33 +93,13 @@ public extension GeniusLocusKit {
                 } else {
                     (unitsPaid, subjectReport) = try await runDutyBatch(kind, in: handle, now: now)
                     advanced = unitsPaid > 0
-                    // A batch that paid changed what its own duty owes. The
-                    // census recounts a kind only after an audit write or this
-                    // mark. The scope-list duties (room topics, wing lexicon)
-                    // write CorpusKit tables the audit log does not carry and
-                    // settle their own count scope by scope (DutyCensus.swift),
-                    // so they are not marked: a mark would recount every room
-                    // or wing after every batch. The anomaly sweep's batch
-                    // reports what it scored itself, and a completed retrain
-                    // settles its own count to 0 (`reindexCorpus`). A span-encode batch that paid
-                    // a full encoder batch read full debt pages, so debt is
-                    // still owed: its count drops by the units paid rather
-                    // than being taken again (three counts over the estate per
-                    // batch). A short batch is the signal the work is done and
-                    // is counted fresh.
-                    if advanced && !kind.settlesOwnCensus {
-                        if kind == .spanEncode, unitsPaid >= (await provisionedEncoderBatch(for: handle)) {
-                            dutyBatchPaid(kind, units: unitsPaid, in: handle)
-                        } else {
-                            dutyBatchRan(kind, in: handle)
-                        }
-                    }
+                    try await markDutyBatchCensus(kind, unitsPaid: unitsPaid, in: handle, since: openGeneration)
                 }
             } catch {
                 for entry in batch {
                     try? await queue.reply(to: entry.job.id, status: .doneWithConcerns, artifacts: [])
                 }
-                Self.dutyLog.error(
+                GLKLog.kit.error(
                     "duty \(kind.rawValue, privacy: .public) batch failed (estate \(handle.estateUUID, privacy: .public)): \(String(describing: error), privacy: .public)")
                 throw error
             }
@@ -120,13 +107,14 @@ public extension GeniusLocusKit {
                 do {
                     try await queue.reply(to: entry.job.id, status: .done, artifacts: [])
                 } catch {
-                    Self.dutyLog.error(
+                    GLKLog.kit.error(
                         "duty \(kind.rawValue, privacy: .public) reply failed for \(entry.job.id.rawValue, privacy: .public) (estate \(handle.estateUUID, privacy: .public)): \(String(describing: error), privacy: .public)")
                 }
                 jobsRun += 1
             }
         }
         let remaining = try await dutyDebt(kind, in: handle, now: now)
+        guard isStillOpen(handle, since: openGeneration) else { throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID) }
         // The span-encode queue is empty: the bulk lanes' own span encoder
         // (held only when `encoder.bulk_compute_unit` differs from
         // `encoder.compute_unit`) is released rather than kept idle.

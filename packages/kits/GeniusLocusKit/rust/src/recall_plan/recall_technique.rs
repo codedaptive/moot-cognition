@@ -22,7 +22,7 @@ impl RecallTechnique {
     pub fn proposes(&self, index: usize, rows: &crate::recall_ranker::RecallRows) -> bool {
         let Some(propose_from) = &self.propose_from else { return true };
         propose_from.iter().any(|(lane, depth)| {
-            rows.lane_rank.get(lane).map_or(false, |r| r[index] >= 1 && r[index] <= *depth)
+            rows.lane_rank.get(lane).is_some_and(|r| r[index] >= 1 && r[index] <= *depth)
         })
     }
 

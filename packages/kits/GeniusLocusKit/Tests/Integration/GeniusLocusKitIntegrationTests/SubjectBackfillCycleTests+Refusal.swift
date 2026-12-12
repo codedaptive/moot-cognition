@@ -48,7 +48,7 @@ extension SubjectBackfillCycleTests {
         // Another producer still sees those two rows as debt.
         #expect(try await estate.countSubjectDebt(includingPipelines: [], refusedBy: "other-v1") == 2)
         // The lane reports the refusals and the second sweep enumerates none of them.
-        let lane = try await kit.drainStatuses(handle).first { $0.name == DrainStatus.subjectBackfillName }
+        let lane = try await kit.drainStatuses(handle, now: Date(timeIntervalSince1970: 1_700_000_001)).first { $0.name == DrainStatus.subjectBackfillName }
         #expect(lane?.pending == 0)
         #expect(lane?.detail == "pipeline: refusing-v1, refused: 2")
         let again = try await kit.subjectBackfillSweep(handle, now: Date(timeIntervalSince1970: 1_700_000_002))

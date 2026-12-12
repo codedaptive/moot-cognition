@@ -152,7 +152,8 @@ struct RecallFetchRowSetTests {
 
     /// The query's structural fingerprint, as the fetch's sketch derives it.
     private func queryFingerprint(_ kit: GeniusLocusKit, _ handle: EstateHandle) async throws -> Engram {
-        let (sketch, _) = await kit.unionBestSketch(request: request(directive: nil), handle: handle)
+        let (sketch, _) = await kit.unionBestSketch(
+            request: request(directive: nil), handle: handle, now: Date(timeIntervalSince1970: 1_800_000_000))
         return try #require(sketch.queryFingerprint, "the query names an entity, so Lane B runs")
     }
 
@@ -165,8 +166,8 @@ struct RecallFetchRowSetTests {
         let kit = GeniusLocusKit()
         let credentials = OwnerCredentials(ownerIdentifier: owner)
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: credentials)
-        let handle = try await kit.open(storage: storage, owner: credentials)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: credentials, now: Self.t0)
+        let handle = try await kit.open(storage: storage, owner: credentials, now: Self.t0)
         let corpus = try await attachedCorpus(kit, handle, models: [.lsa(provider: RowSetProbeProvider())])
         let vectorStorage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
         try await vectorStorage.migrate(to: VectorStore.schemaDeclaration)
@@ -226,7 +227,7 @@ struct RecallFetchRowSetTests {
         let cap = RecallSettings.bm25ListCap(effort: .low, frontierK: Self.frontierK)
         let (_, f) = try await fx.kit.planAndFetchUnionBest(
             fx.handle, request(directive: nil, shape: RecallShape(binaryMetric: "jaccard")),
-            frontierK: Self.frontierK, bm25ListCap: cap)
+            frontierK: Self.frontierK, bm25ListCap: cap, now: Date(timeIntervalSince1970: 1_800_000_000))
         let hamming = f.vectorHits.enumerated().map { entry in
             "\(fx.tags[entry.element.id] ?? "untagged"):\(entry.offset + 1):d\(Int((256 - entry.element.score.final * 256).rounded()))"
         }
@@ -236,7 +237,7 @@ struct RecallFetchRowSetTests {
     func fetch(_ fx: Fixture, effort: CrossEncoderEffort) async throws -> RecallFetched {
         let cap = RecallSettings.bm25ListCap(effort: effort, frontierK: Self.frontierK)
         let (plan, f) = try await fx.kit.planAndFetchUnionBest(
-            fx.handle, request(directive: nil), frontierK: Self.frontierK, bm25ListCap: cap)
+            fx.handle, request(directive: nil), frontierK: Self.frontierK, bm25ListCap: cap, now: Date(timeIntervalSince1970: 1_800_000_000))
         #expect(plan.frontierK == Self.frontierK && plan.fetchKey.bm25ListCap == cap)
         return f
     }
@@ -267,7 +268,7 @@ struct RecallFetchRowSetTests {
 
         let log = RowSetScoreLog()
         await fx.kit.registerPairScorer(RowSetPairScorer(log: log), for: fx.handle)
-        let result = try await fx.kit.recall(fx.handle, request(directive: .apply(reason: "fetch-row-set")))
+        let result = try await fx.kit.recall(fx.handle, request(directive: .apply(reason: "fetch-row-set")), now: Date(timeIntervalSince1970: 1_800_000_000))
         let calls = await log.tags
         lines.append("scored \(calls.count) " + calls.sorted().joined(separator: " "))
         // Every hit's supply-lane ranks, hits by tag.

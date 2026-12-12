@@ -24,8 +24,8 @@ extension P06SourceMutationHooksTests {
         let owner = OwnerCredentials(ownerIdentifier: "batch-fold")
         let storage: any Storage = given
             ?? InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
+        let handle = try await kit.open(storage: storage, owner: owner, now: fixedReferenceTime)
         let corpus = try await attachedCorpus(kit, handle, models: [.deterministic])
         try await storage.migrate(to: WingLexiconStore.payloadSchemaDeclaration)
         try await kit.registerCorpus(corpus, for: handle)

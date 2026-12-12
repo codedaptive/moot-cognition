@@ -5,6 +5,8 @@
 mod lattice_off_fixture;
 mod fact_extraction_off_support;
 mod fact_extraction_off_tests;
+mod fact_extraction_duty_tests;
+mod fact_vector_pass_census_tests;
 mod feature_preference_absent_tests;
 mod receiver_gate_refusal_helpers;
 mod receiver_gate_refusal_support;
@@ -54,6 +56,7 @@ mod span_encoder_dead_lane_tests;
 mod span_encoder_lane_guard_tests;
 mod watched_span_encoder_tests;
 mod coordinator_open_failure_detail_tests;
+mod dreaming_queue_hlc_tests;
 // Not test files: the setup the span-encoder lane tests share.
 mod span_encoder_lane_support;
 mod span_encoder_lane_guard_support;

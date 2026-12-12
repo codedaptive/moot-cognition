@@ -23,6 +23,8 @@ extension MigrationBenchmark {
     ///   - branchIDs: the branches to discard. Each must be disqualified or
     ///     already discarded.
     ///   - kit: the kit whose registry resolves the ids.
+    ///   - now: the caller's instant, passed unchanged to each branch's
+    ///     `discard(now:)`.
     /// - Returns: one outcome per distinct id. `.discarded` for a branch this
     ///   call discarded; `.alreadyDiscarded` for one discarded earlier.
     /// - Throws: `RecipeError.userConfirmationRequired` if an id is not tracked
@@ -31,17 +33,19 @@ extension MigrationBenchmark {
     ///   `merged`).
     public func confirmDiscard(
         branchIDs: [BranchID],
-        kit: GeniusLocusKit
+        kit: GeniusLocusKit,
+        now: Date
     ) async throws -> [MigrationDiscardOutcome] {
-        try await confirmDiscard(branchIDs: branchIDs, reads: kit)
+        try await confirmDiscard(branchIDs: branchIDs, reads: kit, now: now)
     }
 
     /// The confirmed discard with its branch lookups taken from `reads`; the
-    /// public entry passes the GeniusLocusKit actor. Result and errors as the
-    /// public entry.
+    /// public entry passes the GeniusLocusKit actor. `now` is required, as on
+    /// the public entry: every caller names the instant. Result and errors as the public entry.
     func confirmDiscard(
         branchIDs: [BranchID],
-        reads: some RecipeEstateReads
+        reads: some RecipeEstateReads,
+        now: Date
     ) async throws -> [MigrationDiscardOutcome] {
         let distinct = Array(Set(branchIDs)).sorted { $0.uuidString < $1.uuidString }
 
@@ -81,7 +85,7 @@ extension MigrationBenchmark {
             }
             var status: MigrationDiscardStatus = .failed
             do {
-                try await branch.discard()
+                try await branch.discard(now: now)
                 if branch.status == .discarded { status = .discarded }
             } catch {
                 status = .failed

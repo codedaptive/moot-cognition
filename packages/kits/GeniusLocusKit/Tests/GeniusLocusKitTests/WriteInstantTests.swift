@@ -30,7 +30,7 @@ private func provisionDurableEstate(
         frameworkProfile: "KnowledgeWork", syncMode: .none, lifetime: .ephemeral)
     let handle = try await kit.provision(
         newDatabase: newDatabase, storage: storage, owner: OwnerCredentials(ownerIdentifier: "write-instant-tests"),
-        params: params, embeddingModels: [.deterministic])
+        params: params, embeddingModels: [.deterministic], now: fixedReferenceTime)
     return (handle, configuration)
 }
 
@@ -155,8 +155,8 @@ struct WriteInstantTests {
         let kit = GeniusLocusKit()
         let owner = OwnerCredentials(ownerIdentifier: "write-instant-tests")
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: Self.writeInstant)
+        let handle = try await kit.open(storage: storage, owner: owner, now: Self.writeInstant)
         defer { Task { try? await kit.close(handle) } }
 
         let drawer = try await kit.capture(

@@ -9,7 +9,8 @@ impl EstateCoordinator {
     /// `batch_limit` subject-debt rows (deterministic eventTime-then-id
     /// order), produce + validate + write each, and report. Settled-work
     /// skip is structural — written rows leave the debt predicate, so
-    /// reruns never revisit them. Refuses while the lane is dark (no
+    /// reruns never revisit them. A handle that is not open is refused
+    /// first with `EstateNotOpen`. Refuses while the lane is dark (no
     /// producer): the interactive consent-gated backfill is the only
     /// subject path until a rider exists. During the lane's wait after an
     /// `Unavailable` answer (`now`, epoch millis, before its end) it returns
@@ -20,6 +21,7 @@ impl EstateCoordinator {
         batch_limit: usize,
         now: i64,
     ) -> Result<SubjectBackfillReport, GeniusLocusKitError> {
+        let estate = self.estate_for(handle)?;
         self.duty_batch_ran(handle, crate::brain::duty_queue::DutyKind::SubjectBackfill);
         let Some(producer) = self.subject_producers.get(handle) else {
             return Err(GeniusLocusKitError::UnderlyingEstateFailure {
@@ -29,7 +31,6 @@ impl EstateCoordinator {
                     .to_string(),
             });
         };
-        let estate = self.estate_for(handle)?;
         let remaining_debt = || {
             estate
                 .count_subject_debt_for_producer(&producer.regenerates_pipelines(), Some(producer.pipeline_version()))
@@ -73,7 +74,7 @@ impl EstateCoordinator {
                 Err(SubjectProducerError::Unavailable(reason)) => {
                     self.subject_backfill_waits
                         .borrow_mut()
-                        .insert(handle.clone(), SubjectBackfillWait::after_unavailable(now, &reason));
+                        .insert(*handle, SubjectBackfillWait::after_unavailable(now, &reason));
                     return Err(GeniusLocusKitError::UnderlyingEstateFailure {
                         reason: format!("subject producer: unavailable: {reason}"),
                     });

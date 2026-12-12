@@ -34,7 +34,10 @@ public extension GeniusLocusKit {
     /// returned value is the row as inserted, bit 14 clear: the indexing
     /// state is derived data read from the store (`getKGFact`).
     ///
-    /// - Throws: `GeniusLocusKitError.estateNotOpen` if `handle` is stale.
+    /// - Throws: `GeniusLocusKitError.estateNotOpen` if `handle` is stale, and
+    ///   when the estate closes (or closes and reopens) during the call: before
+    ///   the insert nothing is filed; during the insert the row stays, owing
+    ///   its vectors.
     func captureKGFact(
         _ handle: EstateHandle,
         id: String = UUID().uuidString,
@@ -48,7 +51,8 @@ public extension GeniusLocusKit {
         extraction: KGFactExtractionMetadata = .empty,
         now: Date
     ) async throws -> KGFact {
-        let store = try await ensureKGStore(for: handle)
+        let openGeneration = derivedRebuildGenerations[handle] // read before any await
+        let store = try await ensureKGStore(for: handle, now: now)
         // A fact drawn from a drawer is as sensitive as the drawer it came
         // from, so it inherits that drawer's adjective and provenance bitmaps
         // verbatim. Loading by id deliberately bypasses the recall sensitivity
@@ -99,9 +103,19 @@ public extension GeniusLocusKit {
             templateBitmap: extraction.templateBitmap,
             filedAt: now
         )
+        // A close, or a close and reopen, during the store and source-drawer
+        // reads above: file nothing into the estate's earlier open.
+        guard isStillOpen(handle, since: openGeneration) else {
+            throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID)
+        }
         try await store.addKGFact(fact)
         // A bare kg_facts insert writes no audit event, so the span-encode
         // census would not see the new debt: its next count is taken fresh.
+        // A census mark for an estate closed during the insert would outlive
+        // the close.
+        guard isStillOpen(handle, since: openGeneration) else {
+            throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID)
+        }
         dutyBatchRan(.spanEncode, in: handle)
         await writeFactVectorsInline(handle, fact: fact, now: now)
         return fact

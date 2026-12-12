@@ -5,4 +5,3 @@
 pub mod attached_corpus;
 pub mod flat_provider;
 mod flat_provider_embedding_provider;
-pub mod scoped_frame;

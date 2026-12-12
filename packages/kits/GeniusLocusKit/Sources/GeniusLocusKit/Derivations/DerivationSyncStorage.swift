@@ -1,9 +1,7 @@
 import ConvergenceKit
 import Foundation
 import LocusKit
-import MootProductIdentity
 import PersistenceKit
-import os
 
 /// Domain boundary for source-derived sync, wrapping the existing transport
 /// storage. Source permission is re-read for every observation and every send.
@@ -16,8 +14,7 @@ public final class DerivationSyncStorage: Storage, OutboundSyncAuthorizing, Send
     public typealias FailureReporter = @Sendable (DerivationSyncFailure) -> Void
     /// The default failure reporter, emitting at error level through GeniusLocusKit's OSLog category.
     public static let logFailure: FailureReporter = { failure in
-        let logger = Logger(subsystem: MootProductIdentity.Logging.subsystem, category: "GeniusLocusKit")
-        logger.error("derivation sync: \(String(describing: failure), privacy: .public)")
+        GLKLog.kit.error("derivation sync: \(String(describing: failure), privacy: .public)")
     }
 
     let base: any Storage

@@ -19,8 +19,8 @@ import NeuronKit
 /// on an invalid label).
 ///
 /// Layer discipline (SPEC § 7 B-1/B-2): pure sequencing — recall via GLK +
-/// NeuronKit `complexity`. Read-only (B-6, I-6). No write verb. The `now`
-/// parameter is accepted but not read by this recipe.
+/// NeuronKit `complexity`. Read-only (B-6, I-6). No write verb. The GLK
+/// recall runs at the caller's `now`.
 public enum Complexity {
 
     /// Recall drawers, build their field-value distributions, and surface the
@@ -36,7 +36,7 @@ public enum Complexity {
     ///     `"wing"`, `"addedBy"`, `"embeddingModelID"`.
     ///   - fieldB: Optional second label field; when non-nil, mutual
     ///     information between fieldA and fieldB is also computed.
-    ///   - now: Current clock tick for determinism (I-6).
+    ///   - now: Caller's instant the GLK recall runs at (I-6).
     public static func run(
         kit: GeniusLocusKit,
         handle: EstateHandle,
@@ -57,7 +57,7 @@ public enum Complexity {
         fieldB: String? = nil,
         now: Date
     ) async throws -> ComplexityOutput {
-        let drawers = try await reads.recall(handle, frame)
+        let drawers = try await reads.recall(handle, frame, now: now)
         let totalCount = drawers.count
 
         let (countsA, keysA) = distribution(from: drawers, field: fieldA)

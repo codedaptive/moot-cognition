@@ -5,11 +5,12 @@ import PersistenceKit
 
 public extension GeniusLocusKit {
     /// Opt-in, review-only activation. Registration performs no model load and
-    /// does not reclassify a deterministic capture.
+    /// does not reclassify a deterministic capture. A stale handle throws
+    /// `GeniusLocusKitError.estateNotOpen` before the policy is checked.
     func activateLatticeScorer(_ activation: LatticeScorerActivation,
                                for handle: EstateHandle) throws {
-        guard storages[handle] != nil,
-              activation.catalog.catalogID == activation.policy.catalogID,
+        _ = try estate(for: handle)
+        guard activation.catalog.catalogID == activation.policy.catalogID,
               activation.policy.qualityRanks[activation.scorer.policyProfileID] != nil,
               let threshold = activation.policy.minimumScoreByProfile[activation.scorer.policyProfileID],
               threshold.isFinite, (0...1).contains(threshold),

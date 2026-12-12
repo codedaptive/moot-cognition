@@ -37,8 +37,8 @@ struct RecallShapeSignalExclusionTests {
         let owner = OwnerCredentials(ownerIdentifier: ownerID)
         let storage = InMemoryStorage(
             configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: Self.captureNow)
+        let handle = try await kit.open(storage: storage, owner: owner, now: Self.captureNow)
         let f1 = CaptureFrame(content: "signal exclusion alpha content", channel: .typed,
                               room: "signal-exclusion-tests", latticeAnchor: .udc("000"),
                               addedBy: "signal-exclusion-tests", embeddingModelID: "test-v1")
@@ -69,11 +69,11 @@ struct RecallShapeSignalExclusionTests {
         let (kit, handle) = try await openTwoDrawerEstate(owner: "signal-graph-owner")
         await kit.registerGraphCache(ConstantGraphCache(score: 0.8), for: handle)
 
-        let neutral = try await kit.recall(handle, matrixReq(shape: nil))
+        let neutral = try await kit.recall(handle, matrixReq(shape: nil), now: Self.captureNow.addingTimeInterval(1))
         let laneZero = try await kit.recall(
-            handle, matrixReq(shape: RecallShape(laneWeights: ["graph": 0.0])))
+            handle, matrixReq(shape: RecallShape(laneWeights: ["graph": 0.0])), now: Self.captureNow.addingTimeInterval(1))
         let excluded = try await kit.recall(
-            handle, matrixReq(shape: RecallShape(laneWeights: [RecallShape.SignalKey.graph: 0.0])))
+            handle, matrixReq(shape: RecallShape(laneWeights: [RecallShape.SignalKey.graph: 0.0])), now: Self.captureNow.addingTimeInterval(1))
 
         let neutralFinals = finals(neutral)
         let laneZeroFinals = finals(laneZero)
@@ -98,9 +98,9 @@ struct RecallShapeSignalExclusionTests {
     func signalAgreementExclusionLowersEveryFinal() async throws {
         let (kit, handle) = try await openTwoDrawerEstate(owner: "signal-agreement-owner")
 
-        let neutral = try await kit.recall(handle, matrixReq(shape: nil))
+        let neutral = try await kit.recall(handle, matrixReq(shape: nil), now: Self.captureNow.addingTimeInterval(1))
         let noBonus = try await kit.recall(
-            handle, matrixReq(shape: RecallShape(laneWeights: [RecallShape.SignalKey.agreement: 0.0])))
+            handle, matrixReq(shape: RecallShape(laneWeights: [RecallShape.SignalKey.agreement: 0.0])), now: Self.captureNow.addingTimeInterval(1))
 
         let neutralFinals = finals(neutral)
         #expect(!noBonus.hits.isEmpty)
@@ -127,9 +127,9 @@ struct RecallShapeSignalExclusionTests {
             ($0, RecallShape.defaultWeight(for: $0))
         })
         #expect(defaults[RecallShape.SignalKey.vector] == 0)
-        let neutral = try await kit.recall(handle, matrixReq(shape: nil))
-        let explicit = try await kit.recall(handle, matrixReq(shape: RecallShape(laneWeights: defaults)))
-        let noVector = try await kit.recall(handle, matrixReq(shape: RecallShape.preset("no_vector")))
+        let neutral = try await kit.recall(handle, matrixReq(shape: nil), now: Self.captureNow.addingTimeInterval(1))
+        let explicit = try await kit.recall(handle, matrixReq(shape: RecallShape(laneWeights: defaults)), now: Self.captureNow.addingTimeInterval(1))
+        let noVector = try await kit.recall(handle, matrixReq(shape: RecallShape.preset("no_vector")), now: Self.captureNow.addingTimeInterval(1))
 
         #expect(neutral.hits.map(\.id) == explicit.hits.map(\.id))
         #expect(neutral.hits.map(\.score.final) == explicit.hits.map(\.score.final))
@@ -137,7 +137,7 @@ struct RecallShapeSignalExclusionTests {
 
         var vectorOn = defaults
         vectorOn[RecallShape.SignalKey.vector] = 1.0
-        let withVector = try await kit.recall(handle, matrixReq(shape: RecallShape(laneWeights: vectorOn)))
+        let withVector = try await kit.recall(handle, matrixReq(shape: RecallShape(laneWeights: vectorOn)), now: Self.captureNow.addingTimeInterval(1))
         #expect(neutral.hits.map(\.score.final) != withVector.hits.map(\.score.final),
             "asking for the vector column must change the redistributed finals")
         try await kit.close(handle)
@@ -157,11 +157,11 @@ struct RecallShapeSignalExclusionTests {
     @Test("(e) empty-store columns are excluded automatically (Part C)")
     func absentColumnsExcludedAutomatically() async throws {
         let (kit, handle) = try await openTwoDrawerEstate(owner: "signal-absent-owner")
-        let neutral = try await kit.recall(handle, matrixReq(shape: nil))
+        let neutral = try await kit.recall(handle, matrixReq(shape: nil), now: Self.captureNow.addingTimeInterval(1))
         let explicit = try await kit.recall(handle, matrixReq(shape: RecallShape(laneWeights: [
             RecallShape.SignalKey.fieldFit: 0, RecallShape.SignalKey.matrix: 0,
             RecallShape.SignalKey.graph: 0, RecallShape.SignalKey.preference: 0,
-        ])))
+        ])), now: Self.captureNow.addingTimeInterval(1))
         let a = neutral.hits.map(\.score.final)
         let b = explicit.hits.map(\.score.final)
         #expect(!a.isEmpty)
@@ -189,13 +189,13 @@ struct RecallShapeSignalExclusionTests {
                 fallback: .allowDegraded, queryText: "alpha content",
                 origin: .internal, recallShape: shape)
         }
-        let a = try await kit.recall(handle, textReq(nil)).hits.map(\.score.final)
-        let b = try await kit.recall(handle, textReq(RecallShape(laneWeights: [RecallShape.SignalKey.locus: 0])))
+        let a = try await kit.recall(handle, textReq(nil), now: Self.captureNow.addingTimeInterval(1)).hits.map(\.score.final)
+        let b = try await kit.recall(handle, textReq(RecallShape(laneWeights: [RecallShape.SignalKey.locus: 0])), now: Self.captureNow.addingTimeInterval(1))
             .hits.map(\.score.final)
         #expect(!a.isEmpty)
         #expect(a == b, "text query: automatic locus exclusion must equal explicit exclusion")
-        let c = try await kit.recall(handle, matrixReq(shape: nil)).hits.map(\.score.final)
-        let d = try await kit.recall(handle, matrixReq(shape: RecallShape(laneWeights: [RecallShape.SignalKey.locus: 0])))
+        let c = try await kit.recall(handle, matrixReq(shape: nil), now: Self.captureNow.addingTimeInterval(1)).hits.map(\.score.final)
+        let d = try await kit.recall(handle, matrixReq(shape: RecallShape(laneWeights: [RecallShape.SignalKey.locus: 0])), now: Self.captureNow.addingTimeInterval(1))
             .hits.map(\.score.final)
         #expect(c != d, "structured browse: the locus recency rank must stay in the score")
         try await kit.close(handle)
@@ -212,12 +212,12 @@ struct RecallShapeSignalExclusionTests {
                 fallback: .allowDegraded, queryText: "alpha content",
                 origin: .internal, recallShape: shape)
         }
-        let neutral = try await kit.recall(handle, textReq(nil))
+        let neutral = try await kit.recall(handle, textReq(nil), now: Self.captureNow.addingTimeInterval(1))
         #expect(!neutral.hits.isEmpty)
         for (name, key) in [("no_vector", RecallShape.SignalKey.vector), ("no_bm25", RecallShape.SignalKey.bm25)] {
             let preset = try #require(RecallShape.preset(name))
-            let viaPreset = try await kit.recall(handle, textReq(preset))
-            let viaKey = try await kit.recall(handle, textReq(RecallShape(laneWeights: [key: 0])))
+            let viaPreset = try await kit.recall(handle, textReq(preset), now: Self.captureNow.addingTimeInterval(1))
+            let viaKey = try await kit.recall(handle, textReq(RecallShape(laneWeights: [key: 0])), now: Self.captureNow.addingTimeInterval(1))
             // The preset is exactly the explicit key at 0: same hits, same finals.
             #expect(viaPreset.hits.map(\.id) == viaKey.hits.map(\.id), "\(name) must equal explicit \(key) = 0")
             #expect(viaPreset.hits.map(\.score.final) == viaKey.hits.map(\.score.final))

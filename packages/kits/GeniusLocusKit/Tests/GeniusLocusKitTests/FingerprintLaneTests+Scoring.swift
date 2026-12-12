@@ -15,6 +15,8 @@ import SubstrateML
 import GeniusLocusKitTestSupport
 
 extension FingerprintLaneTests {
+    private static let now = Date(timeIntervalSince1970: 1_750_000_000)
+
     /// Float provider that returns the same constant 384-d vector for every
     /// non-empty input — used in T4 to saturate the dense lane so it carries
     /// zero discrimination. When all texts map to the same vector, cosine
@@ -65,7 +67,7 @@ extension FingerprintLaneTests {
         // Query contains "Tokyo" and "Treaty" — these will produce a non-nil
         // queryFingerprint that closely matches drawer A's fingerprint.
         let query = "What does the Tokyo Treaty say about Pacific shipping?"
-        let result = try await kit.recall(handle, unionBestRequest(queryText: query))
+        let result = try await kit.recall(handle, fingerprintUnionBestRequest(queryText: query), now: Self.now)
 
         // Drawer A must rank above drawer B: the only discriminating signal is
         // Lane B (dense is saturated — identical for both drawers).
@@ -99,8 +101,8 @@ extension FingerprintLaneTests {
         let entityQuery    = "What about the Geneva Conference throughput report?"
         let nonEntityQuery = "system throughput stability across regions"
 
-        let entityResult    = try await kit.recall(handle, unionBestRequest(queryText: entityQuery))
-        let nonEntityResult = try await kit.recall(handle, unionBestRequest(queryText: nonEntityQuery))
+        let entityResult    = try await kit.recall(handle, fingerprintUnionBestRequest(queryText: entityQuery), now: Self.now)
+        let nonEntityResult = try await kit.recall(handle, fingerprintUnionBestRequest(queryText: nonEntityQuery), now: Self.now)
 
         let entityHit    = try #require(entityResult.hits.first    { $0.id == drawerID },
                                         "drawer must appear in entity-query result")

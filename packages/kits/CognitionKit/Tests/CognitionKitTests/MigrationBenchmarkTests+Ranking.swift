@@ -17,6 +17,7 @@ import PersistenceKitSQLite
 import QueueKit
 import Synchronization
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 extension MigrationBenchmarkTests {
 
@@ -44,7 +45,7 @@ extension MigrationBenchmarkTests {
             // `.full` hydration: the default `.structured` level reads no content blob,
             // and the rows are told apart by content.
             let rows = try await branch.recall(
-                LocusKit.RecallFrame(filterChain: [.unconfirmed], hydrationLevel: .full))
+                LocusKit.RecallFrame(filterChain: [.unconfirmed], hydrationLevel: .full), now: benchmarkNow)
 
             #expect(rows.count == 2)
             let snapshot = try #require(rows.first { $0.content == "parent seed row" })
@@ -149,7 +150,7 @@ extension MigrationBenchmarkTests {
             #expect(dqBranch.disqualificationReason == "silentConceptLoss: lost 1 concept(s): blank")
 
             let parentFrame = LocusKit.RecallFrame(filterChain: [.unconfirmed])
-            let parentBefore = try await kit.recall(handle, parentFrame).count
+            let parentBefore = try await kit.recall(handle, parentFrame, now: confirmationNow).count
             await #expect {
                 try await recipe.confirmPromotion(
                     winnerBranchID: dq.branchID,
@@ -161,7 +162,7 @@ extension MigrationBenchmarkTests {
             }
             #expect(dqBranch.status == .active, "the refused promotion must leave the branch active")
             #expect(dqBranch.isDisqualified, "the refused promotion must leave the disqualification marker in place")
-            let parentAfter = try await kit.recall(handle, parentFrame).count
+            let parentAfter = try await kit.recall(handle, parentFrame, now: confirmationNow).count
             #expect(parentAfter == parentBefore, "the refused promotion must not write to the parent estate")
         }
     }

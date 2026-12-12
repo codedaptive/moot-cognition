@@ -48,25 +48,30 @@ public enum Anticipate {
     /// (successes) and an unconfirmed recall (non-successes) under the
     /// caller's scope so the learned success rate differentiates.
     /// Read-only; a recall failure propagates.
+    ///
+    /// `now` is the caller's instant: every GLK recall the recipe makes runs
+    /// at it; GLK uses it for the lanes, the fetch window and the trace stamps.
     public static func run(
         kit: GeniusLocusKit,
         handle: EstateHandle,
         frame: LocusKit.RecallFrame,
         targetOutcome: UInt8,
         k: Int,
-        minObservations: UInt32
+        minObservations: UInt32,
+        now: Date
     ) async throws -> [ActionPrediction] {
-        try await run(reads: kit, handle: handle, frame: frame, targetOutcome: targetOutcome, k: k, minObservations: minObservations)
+        try await run(reads: kit, handle: handle, frame: frame, targetOutcome: targetOutcome, k: k,
+                      minObservations: minObservations, now: now)
     }
 
-    /// Learn action-outcome predictions from confirmed and unconfirmed recalls through the supplied reads.
     static func run(
         reads: some RecipeEstateReads,
         handle: EstateHandle,
         frame: LocusKit.RecallFrame,
         targetOutcome: UInt8,
         k: Int,
-        minObservations: UInt32
+        minObservations: UInt32,
+        now: Date
     ) async throws -> [ActionPrediction] {
         let base = withoutConfirmationLevel(frame.filterChain)
 
@@ -75,8 +80,8 @@ public enum Anticipate {
         var unconfirmedFrame = frame
         unconfirmedFrame.filterChain = base + [.unconfirmed]
 
-        let confirmed = try await reads.recall(handle, confirmedFrame)
-        let unconfirmed = try await reads.recall(handle, unconfirmedFrame)
+        let confirmed = try await reads.recall(handle, confirmedFrame, now: now)
+        let unconfirmed = try await reads.recall(handle, unconfirmedFrame, now: now)
 
         // success = whether the row is user-confirmed. The confirmed
         // recall yields the true observations; the unconfirmed recall

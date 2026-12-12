@@ -13,10 +13,11 @@ import Testing
 struct DerivationQualityRankMigrationTests {
     let now = Date(timeIntervalSince1970: 1_790_300_000)
 
-    @Test("the frozen 1.15 composite is the current one without the rank, one version lower")
+    @Test("the frozen 1.15 composite is the current one without the rank, at LocusKit v22 and derivations v1")
     func frozenComposite() {
         let frozen = GeniusLocusKitSchema.preQualityRankEstateSchemaDeclaration
-        #expect(frozen.version == GeniusLocusKitSchema.version - 1)
+        #expect(frozen.version == GeniusLocusKitSchema.version - (LocusKitSchema.version - 22)
+            - (DerivationStore.schemaDeclaration.version - 1))
         #expect(!frozen.tables.first { $0.name == "derivation_results" }!.columns.contains { $0.name == "quality_rank" })
         #expect(GeniusLocusKitSchema.estateSchemaDeclaration.tables.first { $0.name == "derivation_results" }!
             .columns.contains { $0.name == "quality_rank" })

@@ -1,7 +1,7 @@
 # MOOT Cognition
 
 Apache-2.0 public SDK repository in the MOOTx01 Framework.
-Current release: v1.1.8
+Current release: v1.1.9
 Repository: https://github.com/codedaptive/moot-cognition
 
 Choose this repository when: You need the layers above storage and retrieval — autonomic duties, dreaming, anomaly sweeps, and the estate composition that binds memory, vectors, and the knowledge graph into one addressable whole.

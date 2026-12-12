@@ -16,9 +16,9 @@ struct WireCorpusRollupRecoveryTests {
         let storage = InMemoryStorage(configuration: EstateConfiguration(
             estateID: UUID(), backend: .inMemory))
         let owner = OwnerCredentials(ownerIdentifier: "rollup-recovery")
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: t0)
         let kit = GeniusLocusKit()
-        let handle = try await kit.open(storage: storage, owner: owner)
+        let handle = try await kit.open(storage: storage, owner: owner, now: t0)
         let estate = try await kit.estate(for: handle)
 
         for (wing, room) in [("Science", "Lab"), ("Arts", "Studio")] {

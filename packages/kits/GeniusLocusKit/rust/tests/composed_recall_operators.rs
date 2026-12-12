@@ -12,3 +12,4 @@ mod scoring;
 mod sequence;
 mod support;
 mod unit_selection;
+mod whole_seconds;

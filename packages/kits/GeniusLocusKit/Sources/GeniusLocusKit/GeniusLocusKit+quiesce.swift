@@ -4,9 +4,7 @@
 // Part of the estate lifecycle; the design contract is in EstateLifecycle.swift.
 
 import Foundation
-import MootProductIdentity
 import IntellectusLib
-import OSLog
 import CorpusKit
 import CorpusKitProviders
 import LocusKit
@@ -44,7 +42,7 @@ public extension GeniusLocusKit {
         // admin plane stops issuing new ticks — no explicit scheduler shutdown
         // is needed here. Signals that are mid-execution complete normally; no
         // new ticks are dispatched once the caller honours the quiesced state.
-        Self.lifecycleLog.info("quiesced estate \(handle.estateUUID, privacy: .public)")
+        GLKLog.kit.info("quiesced estate \(handle.estateUUID, privacy: .public)")
 
         // Telemetry: emit mount-state transition to quiesced.
         Intellectus.report(.metric(

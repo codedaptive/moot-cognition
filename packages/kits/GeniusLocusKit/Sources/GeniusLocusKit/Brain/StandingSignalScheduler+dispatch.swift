@@ -8,7 +8,8 @@ import QueueKit
 import LocusKit
 
 extension StandingSignalScheduler {
-    internal func dispatchPropose(frame: ProposalFrame) async -> SignalRouteOutcome {
+    /// `now` is the drain's instant, forwarded to the dispatcher.
+    internal func dispatchPropose(frame: ProposalFrame, now: Date) async -> SignalRouteOutcome {
         // Both ProposalFrame (Brain layer) and ProposeFrame (verb surface)
         // carry the typed ProposalKind; the scheduler passes the kind
         // through unchanged so the substrate boundary sees the same typed
@@ -18,7 +19,7 @@ extension StandingSignalScheduler {
             kind: frame.kind,
             justification: frame.justification)
         do {
-            try await dispatcher.dispatchPropose(handle: handle, frame: substrateFrame)
+            try await dispatcher.dispatchPropose(handle: handle, frame: substrateFrame, now: now)
             return .routed(verb: "propose")
         } catch let verbError as VerbError {
             if case .notSupportedByEstate = verbError {
@@ -30,10 +31,11 @@ extension StandingSignalScheduler {
         }
     }
 
-    internal func dispatchAssociate(frame: AssociationFrame) async -> SignalRouteOutcome {
+    /// `now` is the drain's instant, forwarded to the dispatcher.
+    internal func dispatchAssociate(frame: AssociationFrame, now: Date) async -> SignalRouteOutcome {
         let substrateFrame = AssociateFrame(a: frame.a, b: frame.b, weight: frame.weight)
         do {
-            try await dispatcher.dispatchAssociate(handle: handle, frame: substrateFrame)
+            try await dispatcher.dispatchAssociate(handle: handle, frame: substrateFrame, now: now)
             return .routed(verb: "associate")
         } catch let verbError as VerbError {
             if case .notSupportedByEstate = verbError {

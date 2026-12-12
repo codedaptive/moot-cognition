@@ -139,7 +139,7 @@ extension FactVectorLifecycleTests {
 
         #expect(try await rows(store, "fact-retire").isEmpty)
         #expect(try await rows(store, "fact-keep").count == 2, "another fact's rows survive")
-        let retired = try #require(try await kit.ensureKGStore(for: handle).getKGFact(id: "fact-retire"))
+        let retired = try #require(try await kit.ensureKGStore(for: handle, now: Self.now).getKGFact(id: "fact-retire"))
         #expect(!retired.isFactVectorsIndexed)
         let estate = try await kit.estate(for: handle)
         #expect(try await estate.countRetiredFactVectorHolders() == 0)
@@ -153,7 +153,7 @@ extension FactVectorLifecycleTests {
         try await file(kit, handle, "fact-swept")
         // The extraction publication retires through DrawerStore directly,
         // which cannot reach the vector store; this is that path.
-        try await kit.ensureKGStore(for: handle).withdrawKGFact(id: "fact-swept", changedBy: "test", now: Self.now)
+        try await kit.ensureKGStore(for: handle, now: Self.now).withdrawKGFact(id: "fact-swept", changedBy: "test", now: Self.now)
         #expect(try await rows(store, "fact-swept").count == 2)
         let estate = try await kit.estate(for: handle)
         #expect(try await estate.countRetiredFactVectorHolders() == 1)
@@ -177,7 +177,7 @@ extension FactVectorLifecycleTests {
         await kit.registerSpanEncoder(StubEncoder(), for: handle)
         try await file(kit, handle, "fact-switched")
         #expect(try await rows(store, "fact-switched").count == 2)
-        let kgStore = try await kit.ensureKGStore(for: handle)
+        let kgStore = try await kit.ensureKGStore(for: handle, now: Self.now)
 
         try await registry.activate(modelID: "next-model-w4")
         #expect(try #require(try await kgStore.getKGFact(id: "fact-switched")).isFactVectorsIndexed == false,
@@ -219,7 +219,7 @@ extension FactVectorLifecycleTests {
         let third = try await kit.runFactVectorBatch(handle: handle, encoder: encoder, store: store,
                                                      limit: 1, now: Self.now)
         #expect(third.encoded == 0 && third.failed == 1, "the cursor wrapped to the failing fact")
-        let poisoned = try #require(try await kit.ensureKGStore(for: handle).getKGFact(id: "fact-a-poison"))
+        let poisoned = try #require(try await kit.ensureKGStore(for: handle, now: Self.now).getKGFact(id: "fact-a-poison"))
         #expect(poisoned.isFactVectorsIndexed == false, "it stays owed")
     }
 
@@ -232,7 +232,7 @@ extension FactVectorLifecycleTests {
         try await file(kit, handle, "fact-b-swept")
         // Retire both through DrawerStore, which cannot reach the vector
         // store, so both stay holders for the sweep.
-        let kgStore = try await kit.ensureKGStore(for: handle)
+        let kgStore = try await kit.ensureKGStore(for: handle, now: Self.now)
         for id in ["fact-a-stuck", "fact-b-swept"] {
             try await kgStore.withdrawKGFact(id: id, changedBy: "test", now: Self.now)
         }

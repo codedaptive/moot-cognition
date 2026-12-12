@@ -20,7 +20,7 @@ struct MarkContainerCentroidsDirtyTests {
             owner: OwnerCredentials(ownerIdentifier: "dirty-marker-tests"),
             params: EstateProvisionParams(estateName: "Dirty marker estate", kind: .glk,
                 zoomWindowLow: 1, zoomWindowHigh: 10, frameworkProfile: "KnowledgeWork",
-                syncMode: .none, lifetime: .ephemeral), embeddingModels: [.deterministic])
+                syncMode: .none, lifetime: .ephemeral), embeddingModels: [.deterministic], now: now)
         let estate = try await kit.estate(for: handle)
         let vectors = try #require(await kit.vectorStores[handle])
         let encoder = DirtyMarkerEncoder()
@@ -51,11 +51,11 @@ struct MarkContainerCentroidsDirtyTests {
         do {
             switch scenario {
             case .mutateDirty, .mutateClean:
-                try await kit.mutate(handle, MutateFrame(rowID: drawers[0].id, kind: .contest))
+                try await kit.mutate(handle, MutateFrame(rowID: drawers[0].id, kind: .contest), now: now)
             case .withdrawDirty:
-                try await kit.withdraw(handle, WithdrawFrame(rowID: drawers[0].id, reason: "obsolete"))
+                try await kit.withdraw(handle, WithdrawFrame(rowID: drawers[0].id, reason: "obsolete"), now: now)
             case .reanchorDirty:
-                try await kit.reanchor(handle, ReanchorFrame(rowID: drawers[0].id, toRoom: "destination", toWing: "engineering"))
+                try await kit.reanchor(handle, ReanchorFrame(rowID: drawers[0].id, toRoom: "destination", toWing: "engineering"), now: now)
             }
         } catch {
             Issue.record("committed verb must succeed despite lost marker races: \(error)")

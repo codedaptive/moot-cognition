@@ -1,13 +1,9 @@
 import Foundation
-import MootProductIdentity
 import CorpusKit
 import LocusKit
-import OSLog
 import SubstrateKernel
 import SubstrateTypes
 import SynapseKit
-
-private let log = Logger(subsystem: MootProductIdentity.Logging.subsystem, category: "GeniusLocusKit")
 
 extension GeniusLocusKit {
     /// Encode and write `fact`'s two vectors inline at filing, then set its
@@ -29,7 +25,7 @@ extension GeniusLocusKit {
         do {
             let vectors = try await encoder.encodeSpans(FactVectorHalves.texts(of: fact))
             guard vectors.count == 2 else {
-                log.warning("factVectors: encoder returned \(vectors.count, privacy: .public) vectors for 2 halves of fact=\(fact.id, privacy: .public) — left owed")
+                GLKLog.kit.warning("factVectors: encoder returned \(vectors.count, privacy: .public) vectors for 2 halves of fact=\(fact.id, privacy: .public) — left owed")
                 return
             }
             try await store.writeSpanVectors(
@@ -40,9 +36,9 @@ extension GeniusLocusKit {
                 filedAt: now)
             _ = try await estate(for: handle).setFactVectorsIndexed(factID: fact.id, indexed: true)
         } catch {
-            log.warning("factVectors: inline encode of fact=\(fact.id, privacy: .public) failed (\(error, privacy: .public)) — left owed")
+            GLKLog.kit.warning("factVectors: inline encode of fact=\(fact.id, privacy: .public) failed (\(error, privacy: .public)) — left owed")
             return
         }
-        await reclaimIfRetiredAfterWrite(handle, store: store, factID: fact.id)
+        await reclaimIfRetiredAfterWrite(handle, store: store, factID: fact.id, now: now)
     }
 }

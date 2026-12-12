@@ -13,6 +13,7 @@ import GeniusLocusKit
 import LocusKit
 import NeuronKit
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 @Suite("ExploratoryRecallTests")
 struct ExploratoryRecallTests {

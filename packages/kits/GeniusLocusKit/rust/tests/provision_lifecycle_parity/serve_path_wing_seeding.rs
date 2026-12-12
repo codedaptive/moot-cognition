@@ -10,14 +10,13 @@ use locus_kit::estate_types::OwnerCredentials;
 use super::support::{resolve_names, wing_of, room_of, NOW, make_stores, glk_params};
 
 // ─────────────────────────────────────────────────────────────────────────────
-// –Serve-path wing seeding via seed_default_wings (wing organization + serve fix)
+// –Serve-path wing seeding via seed_default_wings
 //
-// Parity of Swift `ServePathWingSeedingTests` in EstateProvisionLifecycleTests.swift.
+// Parity of Swift `ServePathWingSeedingTests` (ServePathWingSeedingTests.swift).
 //
-// Background: `mootx01 serve` opens estates via coord.open (not provision).
-// Before this fix, a bare-opened estate had zero wings. The fix adds
-// `seed_default_wings` to EstateCoordinator and calls it from the serve open
-// path. These tests prove the method works and is idempotent.
+// Background: `mootx01 serve` opens estates via coord.open (not provision), so a
+// bare-opened estate has zero wings until `EstateCoordinator::seed_default_wings`
+// runs. These tests prove the method works and is idempotent.
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// T19: Serve-style open (coord.open, no provision) + seed_default_wings produces

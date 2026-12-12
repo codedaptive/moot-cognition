@@ -23,7 +23,7 @@ private actor RefusingEnrichmentSink: MaintenanceProposalSink {
     func propose(_ frame: ProposeFrame, now: Date) async throws {
         if refuseEnrichment && frame.kind == .enrichment { throw SinkError() }
     }
-    func recordCycleDiary(_ entry: DiaryEntry) async throws {}
+    func recordCycleDiary(_ entry: DiaryEntry, now: Date) async throws {}
     func updateEnrichmentStatus(rowID: RowID, newProvenance: Int64, now: Date) async throws {
         enrichmentUpdates.append((rowID: rowID, newProvenance: newProvenance))
     }

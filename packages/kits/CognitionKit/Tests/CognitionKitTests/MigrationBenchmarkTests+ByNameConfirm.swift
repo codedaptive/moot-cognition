@@ -15,6 +15,7 @@ import PersistenceKitSQLite
 import QueueKit
 import Synchronization
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 extension MigrationBenchmarkTests {
 
@@ -32,7 +33,7 @@ extension MigrationBenchmarkTests {
             // The plan is clean, so the C-13 report guard does not refuse it. Only
             // the winner's own status can. Discard the branch directly, as a
             // confirmed discard would.
-            try await winner.discard()
+            try await winner.discard(now: branchSetupNow)
             #expect(winner.status == .discarded)
 
             await #expect {

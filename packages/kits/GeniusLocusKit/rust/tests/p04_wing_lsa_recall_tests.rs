@@ -25,7 +25,7 @@ const NOW: i64 = 1_800_000_000_000;
 #[derive(Deserialize)]
 struct Source { key: String, id: String, text: String, sensitivity: String, eligible: bool }
 #[derive(Deserialize)]
-struct Wing { key: String, id: String, sources: Vec<Source> }
+struct Wing { key: String, sources: Vec<Source> }
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Edit { source_key: String, replacement_text: String }
@@ -49,8 +49,6 @@ impl TempDb {
 
 struct Env {
     fixture: Fixture,
-    store: Arc<SqliteDrawerStore>,
-    storage: Arc<dyn Storage>,
     coordinator: EstateCoordinator,
     handle: EstateHandle,
     corpus: Arc<CorpusContentEngine>,
@@ -115,7 +113,7 @@ fn env() -> Env {
         };
         wing_ids.insert(name.to_lowercase(), id);
     }
-    Env { fixture, store, storage, coordinator, handle, corpus, captures, wing_ids, _db: db }
+    Env { fixture, coordinator, handle, corpus, captures, wing_ids, _db: db }
 }
 
 fn query(env: &Env, wing_ids: &[String], limit: usize, expected: Option<&str>) -> Result<SignalReadResult, SignalReadError> {
@@ -179,7 +177,7 @@ fn q03_reads_distinct_wing_bases_and_fuses_local_ranks() {
 
 #[test]
 fn editing_one_source_rebuilds_only_its_wing() {
-    let mut env = env();
+    let env = env();
     build(&env, "engineering", NOW);
     build(&env, "operations", NOW);
     let operations_before = query(&env, std::slice::from_ref(&env.wing_ids["operations"]), 4, None)
@@ -261,7 +259,7 @@ fn import_tail_rebuilds_only_the_sources_wing() {
     let env = env();
     let source = env.fixture.wings.iter().find(|w| w.key == "engineering").unwrap().sources.iter().find(|s| s.eligible).unwrap();
     let selected = &env.captures[&source.key];
-    let report = env.coordinator.rebuild_derived_signals(&env.handle, Some(&[selected.id.clone()]), None, &["dense".into()], false, None, NOW).unwrap();
+    let report = env.coordinator.rebuild_derived_signals(&env.handle, Some(std::slice::from_ref(&selected.id)), None, &["dense".into()], false, None, NOW).unwrap();
     assert_eq!(report.touched_wings, vec![env.wing_ids["engineering"].clone()]);
     assert_eq!(report.rebuilt_wings, report.touched_wings);
 }

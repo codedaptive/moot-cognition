@@ -65,14 +65,15 @@ struct GrantSigningSecureStoreTests {
         let kit = GeniusLocusKit()
         let storage = makeStorage()
 
-        _ = try await LocusKit.Estate.create(storage: storage, owner: testOwner)
-        let handle = try await kit.open(storage: storage, owner: testOwner, federate: true)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: testOwner, now: fixedReferenceTime)
+        let handle = try await kit.open(storage: storage, owner: testOwner, federate: true, now: fixedReferenceTime)
 
         // Re-read the estate manifest via a fresh LocusKit handle to inspect
         // what was actually written to estate_meta.
         let inspectEstate = try await LocusKit.Estate.open(
             storage: storage,
-            owner: testOwner
+            owner: testOwner,
+            now: fixedReferenceTime
         )
         defer { Task { try? await inspectEstate.close() } }
         let manifest = try await inspectEstate.manifest
@@ -97,11 +98,12 @@ struct GrantSigningSecureStoreTests {
         let keyStore = InMemoryEstateIdentityKeyStore()
 
         // Establish the manifest through a non-federating LocusKit open.
-        _ = try await LocusKit.Estate.create(storage: storage, owner: testOwner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: testOwner, now: fixedReferenceTime)
         let seedEstate = try await LocusKit.Estate.open(
             storage: storage,
             owner: testOwner,
-            identityKeyStore: keyStore
+            identityKeyStore: keyStore,
+            now: fixedReferenceTime
         )
         // Federation defaults to false, so this open does not mint a keypair.
         let seedEstateID = await seedEstate.estateUUID
@@ -114,19 +116,21 @@ struct GrantSigningSecureStoreTests {
             storage: storage,
             owner: testOwner,
             identityKeyStore: keyStore,
-            federate: true
+            federate: true,
+            now: fixedReferenceTime
         )
         defer { Task { try? await kit.close(handle) } }
 
         // Issue a mode-1 (mediated) grant — this internally calls signingIdentity(for:)
         // which reads from the in-memory cache loaded at open time.
-        let result = try await kit.issueGrant(handle, options(.mediated))
+        let result = try await kit.issueGrant(handle, options(.mediated), now: fixedReferenceTime)
 
         // Read the manifest public key and verify the signature.
         let inspectEstate = try await LocusKit.Estate.open(
             storage: storage,
             owner: testOwner,
-            identityKeyStore: keyStore
+            identityKeyStore: keyStore,
+            now: fixedReferenceTime
         )
         defer { Task { try? await inspectEstate.close() } }
         let manifest = try await inspectEstate.manifest
@@ -156,12 +160,13 @@ struct GrantSigningSecureStoreTests {
 
         // First open: seeds the estate with a fresh keypair (stored in firstStore).
         let firstStore = InMemoryEstateIdentityKeyStore()
-        _ = try await LocusKit.Estate.create(storage: storage, owner: testOwner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: testOwner, now: fixedReferenceTime)
         let seedEstate = try await LocusKit.Estate.open(
             storage: storage,
             owner: testOwner,
             identityKeyStore: firstStore,
-            federate: true
+            federate: true,
+            now: fixedReferenceTime
         )
         try await seedEstate.close()
 
@@ -174,7 +179,8 @@ struct GrantSigningSecureStoreTests {
             storage: storage,
             owner: testOwner,
             identityKeyStore: emptyStore,
-            federate: true
+            federate: true,
+            now: fixedReferenceTime
         )
         defer { Task { try? await kit.close(handle) } }
 
@@ -191,13 +197,14 @@ struct GrantSigningSecureStoreTests {
     @Test("issueGrant maps a non-federating signing failure to invalidManifest")
     func issueGrantOnNonFederatingOpenPreservesSigningFailureDetail() async throws {
         let storage = makeStorage()
-        _ = try await LocusKit.Estate.create(storage: storage, owner: testOwner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: testOwner, now: fixedReferenceTime)
         let kit = GeniusLocusKit()
         let handle = try await kit.open(
             storage: storage,
             owner: testOwner,
             identityKeyStore: InMemoryEstateIdentityKeyStore(),
-            federate: false
+            federate: false,
+            now: fixedReferenceTime
         )
         defer { Task { try? await kit.close(handle) } }
 
@@ -214,12 +221,13 @@ struct GrantSigningSecureStoreTests {
     @Test("issueGrant maps a mismatched stored key to invalidManifest with both public keys")
     func issueGrantWithMismatchedKeyPreservesSigningFailureDetail() async throws {
         let storage = makeStorage()
-        _ = try await LocusKit.Estate.create(storage: storage, owner: testOwner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: testOwner, now: fixedReferenceTime)
         let seedEstate = try await LocusKit.Estate.open(
             storage: storage,
             owner: testOwner,
             identityKeyStore: InMemoryEstateIdentityKeyStore(),
-            federate: true
+            federate: true,
+            now: fixedReferenceTime
         )
         let estateID = await seedEstate.estateUUID
         let manifestPublicKey = try #require(try await seedEstate.manifest.ed25519PublicKey)
@@ -235,7 +243,8 @@ struct GrantSigningSecureStoreTests {
             storage: storage,
             owner: testOwner,
             identityKeyStore: mismatchedStore,
-            federate: true
+            federate: true,
+            now: fixedReferenceTime
         )
         defer { Task { try? await kit.close(handle) } }
 
@@ -260,7 +269,7 @@ struct GrantSigningSecureStoreTests {
         let vector = try #require(fixture.cases.first)
         let now = try GrantSigningTokenVectorTests.date(vector.issued_at)
         let storage = makeStorage()
-        let created = try await LocusKit.Estate.create(storage: storage, owner: testOwner)
+        let created = try await LocusKit.Estate.create(storage: storage, owner: testOwner, now: now)
         let estateID = await created.estateUUID
         try await created.close()
 
@@ -272,7 +281,8 @@ struct GrantSigningSecureStoreTests {
             storage: storage,
             owner: testOwner,
             identityKeyStore: keyStore,
-            federate: true
+            federate: true,
+            now: now
         )
         defer { Task { try? await kit.close(handle) } }
         let grant = try await kit.issueGrant(handle, options(.mediated, grantee: grantee), now: now).grant

@@ -72,4 +72,20 @@ extension GLK_COW_01_BranchTests {
             #expect(row.eventTime == eventTime, "\(row.content)")
         }
     }
+
+    /// `discard(now:)`, called through `any BranchHandle`, stamps the caller's
+    /// `now` on both sentinel estates the released branch holds.
+    @Test
+    func discardStampsCallerInstant() async throws {
+        let (kit, handle) = try await openEstate()
+        let branch: any BranchHandle = try await kit.glkDeriveBranch(
+            name: "discard-clock", from: handle, now: Self.writeInstant)
+        let discardInstant = Date(timeIntervalSince1970: 1_810_000_000)
+
+        try await branch.discard(now: discardInstant)
+
+        let concrete = try #require(branch as? EstateBranch)
+        #expect(try await concrete.branchEstate.manifest.createdAt == discardInstant)
+        #expect(try await concrete.parentEstate.manifest.createdAt == discardInstant)
+    }
 }

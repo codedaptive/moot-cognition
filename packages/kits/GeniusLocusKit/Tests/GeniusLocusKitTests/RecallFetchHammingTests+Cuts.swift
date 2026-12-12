@@ -43,7 +43,7 @@ extension RecallFetchHammingTests {
             #expect(cut.allSatisfy { fx.rooms[$0] == "kept" }, "\(effort): an excluded row holds a Hamming rank")
             #expect(cut == Array(expected), "\(effort): the Hamming cut is the admissible rows' nearest \(Self.frontierK)")
             #expect(f.laneRanks.allSatisfy { $0.value["hamming"] == nil || fx.rooms[$0.key] == "kept" })
-            let result = try await fx.kit.recall(fx.handle, request(directive: nil))
+            let result = try await fx.kit.recall(fx.handle, request(directive: nil), now: Date(timeIntervalSince1970: 1_800_000_000))
             #expect(result.laneRanks.allSatisfy { $0.value["hamming"] == nil || fx.rooms[$0.key] == "kept" },
                     "\(effort): a reported hamming rank belongs to an admissible row")
         }
@@ -96,7 +96,7 @@ extension RecallFetchHammingTests {
                     "\(effort): a row beyond the Hamming cut holds no hamming lane rank")
             let log = HammingScoreLog()
             await fx.kit.registerPairScorer(HammingPairScorer(log: log), for: fx.handle)
-            let result = try await fx.kit.recall(fx.handle, request(directive: .apply(reason: "fetch-hamming")))
+            let result = try await fx.kit.recall(fx.handle, request(directive: .apply(reason: "fetch-hamming")), now: Date(timeIntervalSince1970: 1_800_000_000))
             #expect(result.hits.allSatisfy { fx.rooms[$0.id] == "kept" }, "\(effort): a hit is an admissible row")
             // The scored set is every admissible pool row.
             let scored = await log.tags.sorted()

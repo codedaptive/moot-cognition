@@ -49,7 +49,10 @@ impl EstateCoordinator {
                 hit_limit.saturating_mul(4),
                 synapsekit::engine::metric::DenseMetric::HAMMING,
             )
-            .map_err(|e| VerbDispatchError::RecallLaneUnavailable { reason: format!("find_nearest: {e:?}") })?;
+            .map_err(|e| VerbDispatchError::Verb(VerbError::UnderlyingEstateFailure {
+                verb: "vague_recall".to_string(),
+                reason: format!("find_nearest: {e:?}"),
+            }))?;
         if matches.is_empty() {
             return Ok(empty);
         }

@@ -20,7 +20,7 @@ extension ConsolidationCycleTests {
 
     @Test("sweep consolidates the similar cluster and only it; constituents keep state (AC-5)")
     func sweepConsolidatesCluster() async throws {
-        let (kit, handle, clusterIDs, _, produced) = try await consolidatedEstate()
+        let (kit, handle, clusterIDs, aged, produced) = try await consolidatedEstate()
         #expect(produced == 1, "exactly the one similar cluster consolidates")
 
         let estate = try await kit.estate(for: handle)
@@ -36,7 +36,7 @@ extension ConsolidationCycleTests {
             #expect(!drawer.content.isEmpty)
         }
         let recalled = try await kit.recall(handle, RecallFrame(
-            filterChain: [], hydrationLevel: .full, ordering: .byEventTimeDesc))
+            filterChain: [], hydrationLevel: .full, ordering: .byEventTimeDesc), now: aged)
         let vagueResult = recalled.first(where: { $0.isVague })
         let vague = try #require(vagueResult)
         // Distinct source bodies retain their grammar and document boundaries;
@@ -99,7 +99,7 @@ extension ConsolidationCycleTests {
                 recalledAt: aged.addingTimeInterval(-43_200),
                 score: nil,
                 operationalBitmap: 0),
-        ])
+        ], now: now)
         let produced = try await kit.consolidationSweep(
             handle: handle,
             distillFn: GeniusLocusKit.defaultDistillFn,

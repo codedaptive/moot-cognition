@@ -20,9 +20,12 @@ extension GeniusLocusKit {
     /// A handle not in the registry (closed, never opened on this kit, or
     /// mid-close) answers 0 without throwing; it mounts no queue. The registry
     /// is checked first because close drops the Corpus after the registry
-    /// entry. In this kit only the drain status reads it, and `drainStatuses`
-    /// refuses a stale handle first.
+    /// entry. A close, or a close and reopen, that lands during the counts
+    /// caches nothing and answers 0, as for a stale handle. In this kit only
+    /// the drain status reads it, and `drainStatuses` refuses a stale handle
+    /// first.
     public func encodeUnqueuedOwed(_ handle: EstateHandle) async throws -> Int {
+        let openGeneration = derivedRebuildGenerations[handle] // read before any await
         guard registry[handle] != nil, let corpus = corpusKits[handle] else { return 0 }
         owedCountCalls += 1
         let eligible = try await estate(for: handle).countStatusDrawers().subjectEligible
@@ -30,8 +33,13 @@ extension GeniusLocusKit {
         let depth = try await corpus.ingestQueueDepth()
         let blocked = try await corpus.ingestBlockedOwed()
         let owed = max(0, eligible - indexed - depth.pending - depth.inFlight - blocked)
-        // Every full computation refreshes the status cache, so a caller that
-        // asked for the exact count never leaves a staler figure behind.
+        // The counts were awaits: a close during them dropped this estate's
+        // cache, and caching now would leave an entry behind for an estate
+        // that is gone, or hand the earlier open's count to the next one.
+        guard isStillOpen(handle, since: openGeneration) else { return 0 }
+        // Every full computation on a still-open estate refreshes the status
+        // cache, so a caller that asked for the exact count never leaves a
+        // staler figure behind.
         encodeOwedCache[handle] = (owed, owedClock(), indexed, blocked)
         return owed
     }

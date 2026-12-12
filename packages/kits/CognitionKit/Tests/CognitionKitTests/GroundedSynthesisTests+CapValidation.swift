@@ -8,6 +8,7 @@ import Foundation
 import GeniusLocusKit
 import LocusKit
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 extension GroundedSynthesisTests {
 

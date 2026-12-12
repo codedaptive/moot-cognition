@@ -40,7 +40,7 @@ struct ScoringFallbackDispositionTests {
             queryText: nil,
             origin: .internal
         )
-        let result = try await kit.recall(handle, request)
+        let result = try await kit.recall(handle, request, now: testSupportEstateInstant)
         #expect(result.degradedStages.contains("locusOnly.matrixAware"),
             "matrixAware on locusOnly must name the raw fallback; got \(result.degradedStages)")
     }
@@ -59,7 +59,7 @@ struct ScoringFallbackDispositionTests {
             queryText: "cosmos galaxy recall probe",
             origin: .internal
         )
-        let result = try await kit.recall(handle, request)
+        let result = try await kit.recall(handle, request, now: testSupportEstateInstant)
         #expect(result.degradedStages.contains("corpusOnly.matrixAware"),
             "matrixAware on corpusOnly must name the rrf fallback; got \(result.degradedStages)")
     }
@@ -78,7 +78,7 @@ struct ScoringFallbackDispositionTests {
             queryText: "cosmos galaxy recall probe",
             origin: .internal
         )
-        let result = try await kit.recall(handle, request)
+        let result = try await kit.recall(handle, request, now: testSupportEstateInstant)
         #expect(result.degradedStages.contains("hybrid.matrixAware"),
             "matrixAware on hybrid must name the rrf fallback; got \(result.degradedStages)")
     }
@@ -87,7 +87,7 @@ struct ScoringFallbackDispositionTests {
     @Test("unionBest + rrf surfaces unionBest.rrf degraded stage")
     func unionBestRRFSurfaces() async throws {
         let (kit, handle, _) = try await openFullyWiredEstate(ownerSuffix: "sf-ub-rrf")
-        let result = try await kit.recall(handle, unionBestRequest(scoring: .rrf))
+        let result = try await kit.recall(handle, unionBestRequest(scoring: .rrf), now: testSupportEstateInstant)
         #expect(result.degradedStages.contains("unionBest.rrf"),
             "rrf on unionBest must name the raw fallback; got \(result.degradedStages)")
     }
@@ -97,7 +97,7 @@ struct ScoringFallbackDispositionTests {
     @Test("unionBest + matrixAware records NO scoring fallback (real impl)")
     func unionBestMatrixAwareNoFallback() async throws {
         let (kit, handle, _) = try await openFullyWiredEstate(ownerSuffix: "sf-ub-ma")
-        let result = try await kit.recall(handle, unionBestRequest(scoring: .matrixAware))
+        let result = try await kit.recall(handle, unionBestRequest(scoring: .matrixAware), now: testSupportEstateInstant)
         #expect(!result.degradedStages.contains("unionBest.rrf"),
             "matrixAware unionBest must not record an rrf fallback; got \(result.degradedStages)")
         #expect(!result.degradedStages.contains("unionBest.matrixAware"),
@@ -108,7 +108,7 @@ struct ScoringFallbackDispositionTests {
     @Test("hybrid + rrf records NO scoring fallback (real RRF fusion)")
     func hybridRRFNoFallback() async throws {
         let (kit, handle, _) = try await openFullyWiredEstate(ownerSuffix: "sf-hy-rrf")
-        let result = try await kit.recall(handle, hybridRequest())
+        let result = try await kit.recall(handle, hybridRequest(), now: testSupportEstateInstant)
         #expect(!result.degradedStages.contains("hybrid.matrixAware"),
             "rrf on hybrid is real fusion, not a fallback; got \(result.degradedStages)")
     }
@@ -129,7 +129,7 @@ struct ScoringFallbackDispositionTests {
             queryText: nil,
             origin: .internal
         )
-        let result = try await kit.recall(handle, request)
+        let result = try await kit.recall(handle, request, now: testSupportEstateInstant)
         #expect(result.degradedStages.contains("locusOnly.discriminative"),
             "discriminative on locusOnly must record locusOnly.discriminative; got \(result.degradedStages)")
     }
@@ -148,7 +148,7 @@ struct ScoringFallbackDispositionTests {
             queryText: "cosmos galaxy recall probe",
             origin: .internal
         )
-        let result = try await kit.recall(handle, request)
+        let result = try await kit.recall(handle, request, now: testSupportEstateInstant)
         #expect(result.degradedStages.contains("corpusOnly.discriminative"),
             "discriminative on corpusOnly must record corpusOnly.discriminative; got \(result.degradedStages)")
     }
@@ -167,7 +167,7 @@ struct ScoringFallbackDispositionTests {
             queryText: "cosmos galaxy recall probe",
             origin: .internal
         )
-        let result = try await kit.recall(handle, request)
+        let result = try await kit.recall(handle, request, now: testSupportEstateInstant)
         #expect(result.degradedStages.contains("hybrid.discriminative"),
             "discriminative on hybrid must record hybrid.discriminative; got \(result.degradedStages)")
     }
@@ -176,7 +176,7 @@ struct ScoringFallbackDispositionTests {
     @Test("unionBest + discriminative records NO scoring fallback (real impl)")
     func unionBestDiscriminativeNoFallback() async throws {
         let (kit, handle, _) = try await openFullyWiredEstate(ownerSuffix: "sf-ub-disc")
-        let result = try await kit.recall(handle, unionBestRequest(scoring: .discriminative))
+        let result = try await kit.recall(handle, unionBestRequest(scoring: .discriminative), now: testSupportEstateInstant)
         #expect(!result.degradedStages.contains("unionBest.discriminative"),
             "discriminative on unionBest is a real implementation, not a fallback; got \(result.degradedStages)")
         #expect(!result.degradedStages.contains("unionBest.rrf"),

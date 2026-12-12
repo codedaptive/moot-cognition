@@ -22,7 +22,7 @@ extension MigrationBenchmark {
     ///
     /// `now` is the caller's confirmation instant, separate from the benchmark
     /// run's input time. It is required and forwarded unchanged to
-    /// `NeuronKit.promoteBranch`.
+    /// `NeuronKit.promoteBranch` and to each losing branch's `discard(now:)`.
     ///
     /// C-5 across the boundary is enforced server-side. `run` marks every
     /// disqualified branch before returning. This confirm refuses a discarded
@@ -118,7 +118,7 @@ extension MigrationBenchmark {
         // `unknown`, the winner's id reports `winnerSkipped`, and a discarded id
         // reports `alreadyDiscarded`. The loop runs over a `Set`, so a duplicate
         // id spawns one task. Without the `Set`, a second task on the same branch
-        // would race the first on `discard()`. The `Set` iteration order is
+        // would race the first on `discard(now:)`. The `Set` iteration order is
         // unspecified; the sort below makes the returned order deterministic.
         return await withTaskGroup(of: MigrationDiscardOutcome.self) { group in
             for id in Set(discardBranchIDs) {
@@ -126,7 +126,7 @@ extension MigrationBenchmark {
                     if id == winnerBranchID { return .init(branchID: id, status: .winnerSkipped) }
                     guard let branch = await reads.branchHandle(for: id) else { return .init(branchID: id, status: .unknown) }
                     if branch.status == .discarded { return .init(branchID: id, status: .alreadyDiscarded) }
-                    do { try await branch.discard(); return .init(branchID: id, status: branch.status == .discarded ? .discarded : .failed) }
+                    do { try await branch.discard(now: now); return .init(branchID: id, status: branch.status == .discarded ? .discarded : .failed) }
                     catch { return .init(branchID: id, status: .failed) }
                 }
             }

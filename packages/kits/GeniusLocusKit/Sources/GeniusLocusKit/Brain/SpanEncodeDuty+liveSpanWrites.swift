@@ -1,8 +1,4 @@
-import MootProductIdentity
-import OSLog
 import SynapseKit
-
-private let log = Logger(subsystem: MootProductIdentity.Logging.subsystem, category: "GeniusLocusKit")
 
 extension SpanEncodeDuty {
 
@@ -34,13 +30,13 @@ extension SpanEncodeDuty {
                 guard let liveContent = try await context.liveSpanEncodeContent(drawerID: entry.item.id),
                       SpanContentVersion.fnv1a64(liveContent) == encodedVersion else {
                     skipped += 1
-                    log.info("spanEncode: drawer=\(entry.item.id, privacy: .public) erased or rewritten during encode — span write skipped")
+                    GLKLog.kit.info("spanEncode: drawer=\(entry.item.id, privacy: .public) erased or rewritten during encode — span write skipped")
                     continue
                 }
                 live.append(entry)
             } catch {
                 failed += 1
-                log.warning("spanEncode: drawer=\(entry.item.id, privacy: .public) error: \(error, privacy: .public)")
+                GLKLog.kit.warning("spanEncode: drawer=\(entry.item.id, privacy: .public) error: \(error, privacy: .public)")
             }
         }
         return (live, skipped, failed)

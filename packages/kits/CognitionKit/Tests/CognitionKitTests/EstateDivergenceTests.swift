@@ -8,6 +8,7 @@ import NeuronKit
 import PersistenceKit
 import PersistenceKitInMemory
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 /// Fixed capture instant keeps fixture filing times deterministic.
 private let estateDivergenceCaptureNow = Date(timeIntervalSince1970: 1_800_000_000)
@@ -49,7 +50,9 @@ struct EstateDivergenceTests {
         }
 
         let out = try await EstateDivergenceLens.run(
-            reads: fake, handleA: a, handleB: b, frame: unconfirmed)
+            reads: fake, handleA: a, handleB: b, frame: unconfirmed, now: estateDivergenceCaptureNow)
+        #expect((await fake.calls).filter { $0.hasPrefix("recall(frame)") && $0.hasSuffix(" now: 1800000000.0") }.count == 2,
+                "every recall runs at the caller's instant")
 
         #expect(out.aCount == 3)
         #expect(out.bCount == 3)
@@ -74,7 +77,7 @@ struct EstateDivergenceTests {
         }
 
         let out = try await EstateDivergenceLens.run(
-            reads: fake, handleA: a, handleB: b, frame: unconfirmed)
+            reads: fake, handleA: a, handleB: b, frame: unconfirmed, now: estateDivergenceCaptureNow)
 
         #expect(abs(out.divergence.jensenShannon) < 1e-5, "aligned minds converge")
     }
@@ -90,7 +93,7 @@ struct EstateDivergenceTests {
         await fake.scriptResolveNodeNames { _, _ in [:] }
 
         let out = try await EstateDivergenceLens.run(
-            reads: fake, handleA: a, handleB: b, frame: unconfirmed)
+            reads: fake, handleA: a, handleB: b, frame: unconfirmed, now: estateDivergenceCaptureNow)
         #expect(!(await fake.calls).contains { $0.hasPrefix("resolveNodeNames") })
         #expect(out.aCount == 1)
         #expect(out.bCount == 0)
@@ -98,7 +101,7 @@ struct EstateDivergenceTests {
         #expect(out.divergence.klDivergence == 0)
 
         let reversed = try await EstateDivergenceLens.run(
-            reads: fake, handleA: b, handleB: a, frame: unconfirmed)
+            reads: fake, handleA: b, handleB: a, frame: unconfirmed, now: estateDivergenceCaptureNow)
         #expect(!(await fake.calls).contains { $0.hasPrefix("resolveNodeNames") })
         #expect(reversed.aCount == 0)
         #expect(reversed.bCount == 1)
@@ -117,7 +120,7 @@ struct EstateDivergenceTests {
         await fake.scriptResolveNodeNames { _, _ in [:] }
 
         let out = try await EstateDivergenceLens.run(
-            reads: fake, handleA: a, handleB: b, frame: unconfirmed)
+            reads: fake, handleA: a, handleB: b, frame: unconfirmed, now: estateDivergenceCaptureNow)
         #expect(out.divergence.jensenShannon > 0.1)
         #expect(out.aCount == 2)
         #expect(out.bCount == 2)
@@ -128,7 +131,7 @@ struct EstateDivergenceTests {
         await sharedFake.scriptResolveNodeNames { _, _ in [:] }
 
         let shared = try await EstateDivergenceLens.run(
-            reads: sharedFake, handleA: a, handleB: b, frame: unconfirmed)
+            reads: sharedFake, handleA: a, handleB: b, frame: unconfirmed, now: estateDivergenceCaptureNow)
         #expect(abs(shared.divergence.jensenShannon) < 1e-5)
         #expect(shared.aCount == 2)
         #expect(shared.bCount == 2)
@@ -147,7 +150,7 @@ struct EstateDivergenceTests {
         }
 
         await #expect(throws: EstateDivergenceTestError.sentinel) {
-            try await EstateDivergenceLens.run(reads: fake, handleA: a, handleB: b, frame: unconfirmed)
+            try await EstateDivergenceLens.run(reads: fake, handleA: a, handleB: b, frame: unconfirmed, now: estateDivergenceCaptureNow)
         }
     }
 
@@ -163,7 +166,7 @@ struct EstateDivergenceTests {
         })
 
         await #expect(throws: EstateDivergenceTestError.sentinel) {
-            try await EstateDivergenceLens.run(reads: fake, handleA: a, handleB: b, frame: unconfirmed)
+            try await EstateDivergenceLens.run(reads: fake, handleA: a, handleB: b, frame: unconfirmed, now: estateDivergenceCaptureNow)
         }
         #expect(!(await fake.calls).contains { $0.hasPrefix("resolveNodeNames") })
     }

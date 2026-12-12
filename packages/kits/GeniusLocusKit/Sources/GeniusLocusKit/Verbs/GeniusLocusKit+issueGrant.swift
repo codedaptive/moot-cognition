@@ -1,7 +1,5 @@
 import Foundation
-import MootProductIdentity
 import IntellectusLib
-import OSLog
 import CryptoKit
 import CorpusKit
 import EngramLib
@@ -28,8 +26,8 @@ public extension GeniusLocusKit {
     ///   - handle: the issuing estate. Must be open in this kit.
     ///   - options: grant terms, including the grantee estate id.
     ///   - now: issue instant, supplied so issuance is deterministic and
-    ///     testable. Defaults to the current time at the call site. The grant
-    ///     is issued at the millisecond the store keeps (`Grant.storedInstant`).
+    ///     testable. The grant is issued at the millisecond the store keeps
+    ///     (`Grant.storedInstant`).
     /// - Throws: `GeniusLocusKitError.estateNotOpen` for a stale handle;
     ///   `GrantError` for a gated custody mode;
     ///   `GeniusLocusKitError.invalidManifest` for a signing identity unavailable
@@ -39,7 +37,7 @@ public extension GeniusLocusKit {
     func issueGrant(
         _ handle: EstateHandle,
         _ options: GrantOptions,
-        now: Date = Date()
+        now: Date
     ) async throws -> IssueGrantResult {
         let estate = try estate(for: handle)
         // Gate experimental custody modes before any key or storage work.
@@ -118,7 +116,7 @@ public extension GeniusLocusKit {
             handle: handle,
             now: now
         )
-        Self.verbLog.debug("issueGrant \(id, privacy: .public) custody=\(grant.custodyMode.columnToken, privacy: .public)")
+        GLKLog.kit.debug("issueGrant \(id, privacy: .public) custody=\(grant.custodyMode.columnToken, privacy: .public)")
         return IssueGrantResult(grant: grant, scopeKey: scopeKey)
     }
 }

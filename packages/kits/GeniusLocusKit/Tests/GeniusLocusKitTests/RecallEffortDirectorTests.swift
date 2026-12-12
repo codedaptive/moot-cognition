@@ -39,8 +39,8 @@ struct RecallEffortDirectorTests {
         let kit = GeniusLocusKit()
         let credentials = OwnerCredentials(ownerIdentifier: owner)
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: credentials)
-        let handle = try await kit.open(storage: storage, owner: credentials)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: credentials, now: Self.t0)
+        let handle = try await kit.open(storage: storage, owner: credentials, now: Self.t0)
         guard drawers > 0 else { return (kit, handle) }
         // Match the Rust twin's deterministic provider. These tests exercise
         // lexical caps and explicit scorers, not an untrained RI vocabulary.
@@ -90,7 +90,8 @@ struct RecallEffortDirectorTests {
     func bm25CapInTheFetch() async throws {
         let (kit, handle) = try await openEstate(owner: "effort-bm25")
         for (cap, kept) in [(64, 64), (128, 128), (256, 200), (512, 200)] {
-            let fetched = try await kit.planAndFetchUnionBest(handle, request(nil), frontierK: 64, bm25ListCap: cap).fetched
+            let fetched = try await kit.planAndFetchUnionBest(
+                handle, request(nil), frontierK: 64, bm25ListCap: cap, now: Date(timeIntervalSince1970: 1_800_000_000)).fetched
             #expect(fetched.bm25Hits.count == kept, "cap \(cap)")
         }
     }
@@ -107,7 +108,7 @@ struct RecallEffortDirectorTests {
                               (.high, .legacy), (.low, .score)] {
             await kit.setRecallSettings(RecallSettings(effort: level, candidatePick: pick))
             let before = await calls.count
-            let result = try await kit.recall(handle, request(.apply(reason: "effort")))
+            let result = try await kit.recall(handle, request(.apply(reason: "effort")), now: Date(timeIntervalSince1970: 1_800_000_000))
             let report = try #require(result.crossEncoder)
             #expect(report.status == .applied)
             #expect((report.pool, report.head, report.spans) == (level.pool, level.head, level.spans))
@@ -117,13 +118,12 @@ struct RecallEffortDirectorTests {
             #expect(report.candidatePick == pick)
             #expect(result.hits.count == 20)
         }
-        // Bypass carries no setting.
-        let bypass = try await kit.recall(handle, request(.bypass(reason: "off")))
+        let bypass = try await kit.recall(handle, request(.bypass(reason: "off")), now: Date(timeIntervalSince1970: 1_800_000_000))
         #expect(bypass.crossEncoder?.effort == nil)
         #expect(bypass.crossEncoder?.candidatePick == nil)
         // Strict transcript keeps the frozen recipe and records no level.
         await kit.setRecallSettings(RecallSettings(effort: .ultra, candidatePick: .score))
-        let strict = try await kit.recall(handle, request(.strictTranscript()))
+        let strict = try await kit.recall(handle, request(.strictTranscript()), now: Date(timeIntervalSince1970: 1_800_000_000))
         #expect(strict.crossEncoder?.effort == nil)
     }
 
@@ -169,7 +169,8 @@ struct RecallEffortDirectorTests {
         // Twelve rows keep three of each query term and candidates beyond
         // lexical rank ten, while the tested rerank pool still contains three.
         let (kit, handle) = try await openEstate(owner: "effort-span-pool", drawers: 12)
-        let fetched = try await kit.planAndFetchUnionBest(handle, request(nil), frontierK: 80, bm25ListCap: 80).fetched
+        let fetched = try await kit.planAndFetchUnionBest(
+            handle, request(nil), frontierK: 80, bm25ListCap: 80, now: Date(timeIntervalSince1970: 1_800_000_000)).fetched
         var denseRank: [String: Int] = [:]
         for (i, hit) in fetched.denseHits.enumerated() { denseRank[hit.id] = i + 1 }
         let target = try #require(fetched.bm25Hits.dropFirst(10).map(\.id).first { (denseRank[$0] ?? .max) > 3 })
@@ -190,7 +191,7 @@ struct RecallEffortDirectorTests {
         await kit.registerPairScorer(TagScorer(tags: tags), for: handle)
         try await kit.provisionCrossEncoderLimits(pool: 3, head: 3, spans: 3, for: handle)
         await kit.setRecallSettings(RecallSettings(effort: nil, candidatePick: .legacy))
-        let result = try await kit.recall(handle, request(.apply(reason: "pool")))
+        let result = try await kit.recall(handle, request(.apply(reason: "pool")), now: Date(timeIntervalSince1970: 1_800_000_000))
         #expect(result.crossEncoder?.status == .applied)
         let scored = await tags.tags
         #expect(scored.count == 3)

@@ -20,11 +20,11 @@ struct GrantRevokedAtReadTests {
         let owner = OwnerCredentials(ownerIdentifier: "owner-revoked-at-read")
         let storage = InMemoryStorage(
             configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner, federate: true)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
+        let handle = try await kit.open(storage: storage, owner: owner, federate: true, now: fixedReferenceTime)
         _ = try await kit.issueGrant(handle, GrantOptions(
             granteeEstateID: UUID(), scope: .wholeEstate,
-            custodyMode: .mediated, lifetime: .permanent))
+            custodyMode: .mediated, lifetime: .permanent), now: fixedReferenceTime)
         let store = try #require(await kit.grantStore(for: handle))
         return (store, storage)
     }

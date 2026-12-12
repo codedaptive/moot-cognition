@@ -56,7 +56,7 @@ extension GeniusLocusKit {
     ///
     /// - Complexity: eleven independent `SELECT COUNT(*)` calls.
     public func topologyChangeSignature(for handle: EstateHandle) async throws -> String {
-        guard let storage = storages[handle] else {
+        guard registry[handle] != nil, let storage = storages[handle] else {
             // Estate not open — return the conservative sentinel. The governor
             // will treat any mismatch against saved state as a change trigger.
             return "0,0,0,0,0,0,0,0,0,0,0"

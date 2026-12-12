@@ -41,6 +41,9 @@ public extension GeniusLocusKit {
     /// across runs should sort the returned contributions by
     /// `handle.estateUUID` themselves.
     ///
+    /// Clock: the call reads the clock once, at its start, and every
+    /// contributing estate's recall runs at that one instant.
+    ///
     /// - Parameters:
     ///   - frame: the recall to route. Every contributing estate
     ///     receives the same frame; per-estate variants are not offered.
@@ -52,6 +55,7 @@ public extension GeniusLocusKit {
         _ frame: RecallFrame,
         region: LatticeRegion
     ) async throws -> [EstateRecallContribution] {
+        let now = Date()
         let targets = try estatesOverlapping(region)
         var contributions: [EstateRecallContribution] = []
         contributions.reserveCapacity(targets.count)
@@ -65,7 +69,7 @@ public extension GeniusLocusKit {
                 continue
             }
             var drawers: [Drawer] = []
-            let stream = await estate.recall(frame)
+            let stream = await estate.recall(frame, now: now)
             for await page in stream {
                 drawers.append(contentsOf: page.rows)
             }

@@ -24,12 +24,12 @@ impl EstateCoordinator {
     /// stands.
     ///
     /// Lane off: when the registry holds no active row, or the record cannot
-    /// be read (including a handle whose storage is gone), no encoder is
+    /// be read (including a handle not in the estate registry), no encoder is
     /// registered and nothing is encoded under any model. Only one encoder is
     /// ever on and there is no substitute for the recorded one. For an open
     /// handle the lane-off line is written once per open
     /// (`encoder_lane_off_logged`, cleared on close) and the drain status
-    /// reports the lane as off; a handle whose storage is gone is not
+    /// reports the lane as off; a handle not in the estate registry is not
     /// recorded, so the once-set never holds a closed handle.
     ///
     /// Dead lane: while the span-encoder lane is dead for this open
@@ -72,7 +72,7 @@ impl EstateCoordinator {
                 self.log_encoder_lane_off(handle, "no active encoder recorded");
                 return;
             }
-            // The handle's storage is gone (closed, or never opened): there
+            // The handle is not in the estate registry (closed, or never opened): there
             // is no open to hold the lane-off record for, and `close` has
             // already cleared the once-set. Recording it here would leak the
             // handle past its close, so this returns without logging.

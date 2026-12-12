@@ -70,17 +70,8 @@ struct EncodeIntakeTests {
         let handle = try await kit.provision(
             newDatabase: try await newEstateDatabase(storage),
             storage: storage, owner: owner, params: params,
-            embeddingModels: [.deterministic])
+            embeddingModels: [.deterministic], now: fixedReferenceTime)
         return (kit, handle)
-    }
-
-    /// A recall frame matching every newly captured active row.
-    private func recallAllActive() -> RecallFrame {
-        RecallFrame(
-            filterChain: [.unconfirmed],
-            hydrationLevel: .structured,
-            ordering: .byEventTimeDesc
-        )
     }
 
     /// A hybrid recall request with the given query text.

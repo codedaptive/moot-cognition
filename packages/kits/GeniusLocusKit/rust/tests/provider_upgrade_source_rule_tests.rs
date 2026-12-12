@@ -47,7 +47,7 @@ fn upgrades_follow_the_fact_extraction_source_rule() {
     let active = capture(&coordinator, &handle, "Jacke works at Kohler.");
     let superseded = capture(&coordinator, &handle, "Jacke works at Acme.");
     let withdrawn = capture(&coordinator, &handle, "Jacke works at Plexus.");
-    coordinator.mutate(&handle, &superseded, MutationKind::Supersede, None).expect("supersede");
+    coordinator.mutate_at(&handle, &superseded, MutationKind::Supersede, None, NOW).expect("supersede");
     coordinator.withdraw(&handle, &withdrawn, Some("fixture"), NOW).expect("withdraw");
     assert!(is_current(&coordinator, &handle, &active), "an active source is current");
     assert!(is_current(&coordinator, &handle, &superseded), "a superseded source is still a fact-extraction source");

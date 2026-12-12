@@ -59,7 +59,7 @@ public extension GeniusLocusKit {
             filedAt: now
         )
         do {
-            try await ensureDiaryStore(for: handle).addProposal(proposal)
+            try await ensureDiaryStore(for: handle, now: now).addProposal(proposal)
         } catch {
             throw remap(verb: "proposeSystemState", estateID: estateID, error: error)
         }

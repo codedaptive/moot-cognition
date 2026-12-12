@@ -7,8 +7,8 @@ use std::collections::{BTreeMap, BTreeSet};
 /// Parent node id (a room or a chest) → (wing, room) through the estate's
 /// node store; drawers whose room cannot be resolved are skipped (an
 /// estate opened without a node tree). `pub(crate)` so
-/// `coordinator::reanchor` can resolve a drawer's pre-move container
-/// before calling `Estate::reanchor`.
+/// `EstateCoordinator::reanchor_at` can resolve a drawer's pre-move
+/// container before calling `Estate::reanchor_at`.
 pub(crate) fn resolve_room_names<'a>(
     estate: &Estate,
     parent_ids: impl Iterator<Item = &'a str>,

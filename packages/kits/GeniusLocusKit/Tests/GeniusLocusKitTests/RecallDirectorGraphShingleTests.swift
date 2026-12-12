@@ -26,8 +26,8 @@ struct RecallDirectorGraphShingleTests {
         let owner = OwnerCredentials(ownerIdentifier: "owner-graph-shingle-tests-\(UUID())")
         let config = EstateConfiguration(estateID: UUID(), backend: .inMemory)
         let storage = InMemoryStorage(configuration: config)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
+        let handle = try await kit.open(storage: storage, owner: owner, now: fixedReferenceTime)
         let frame = CaptureFrame(
             content: content,
             channel: .typed,
@@ -78,7 +78,7 @@ struct RecallDirectorGraphShingleTests {
             fallback: .failClosed,
             origin: .internal
         )
-        let result = try await kit.recall(handle, request)
+        let result = try await kit.recall(handle, request, now: directorCaptureNow.addingTimeInterval(3_600))
         // With a registered GraphCache returning 0.8, every hit's graph score
         // must be non-zero. After normalisation, a measured-uniform non-zero
         // column produces 0.5 for all slots (normalizeFinals sets measured-uniform
@@ -116,7 +116,7 @@ struct RecallDirectorGraphShingleTests {
             fallback: .failClosed,
             origin: .internal
         )
-        let result = try await kit.recall(handle, request)
+        let result = try await kit.recall(handle, request, now: directorCaptureNow.addingTimeInterval(3_600))
         #expect(!result.hits.isEmpty)
         let allPrefNonZero = result.hits.allSatisfy { $0.score.preference > 0 }
         #expect(allPrefNonZero, "preference score must be non-zero when PreferenceStore is registered")
@@ -134,8 +134,8 @@ struct RecallDirectorGraphShingleTests {
         let owner = OwnerCredentials(ownerIdentifier: "owner-shingle-suppress-\(UUID())")
         let config = EstateConfiguration(estateID: UUID(), backend: .inMemory)
         let storage = InMemoryStorage(configuration: config)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
+        let handle = try await kit.open(storage: storage, owner: owner, now: fixedReferenceTime)
 
         // Capture two near-duplicate drawers and one clearly different drawer.
         let nearDupA = "apple mango banana tropical fruit salad smoothie blend"
@@ -167,7 +167,7 @@ struct RecallDirectorGraphShingleTests {
             fallback: .failClosed,
             origin: .internal
         )
-        let result = try await kit.recall(handle, request)
+        let result = try await kit.recall(handle, request, now: directorCaptureNow.addingTimeInterval(3_600))
         #expect(result.hits.count == 2, "limit=2 must yield exactly 2 hits")
         let contents = Set(result.hits.compactMap { $0.drawer?.content })
         #expect(!contents.isEmpty, "structured hydration must preserve content on hits")
@@ -214,9 +214,7 @@ struct RecallDirectorGraphShingleTests {
             fallback: .failClosed,
             origin: .internal
         )
-        // Must not throw or crash. With bitmapOnly, content is "" so
-        // sourceMask Jaccard fallback is used. All hits must have empty content.
-        let result = try await kit.recall(handle, request)
+        let result = try await kit.recall(handle, request, now: directorCaptureNow.addingTimeInterval(3_600))
         #expect(!result.hits.isEmpty, "bitmapOnly unionBest must return hits")
         let allEmpty = result.hits.allSatisfy { ($0.drawer?.content ?? "") == "" }
         #expect(allEmpty, "bitmapOnly hits must have empty content (stripped)")

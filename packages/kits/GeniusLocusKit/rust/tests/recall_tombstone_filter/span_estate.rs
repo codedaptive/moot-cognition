@@ -110,8 +110,8 @@ pub(super) fn capture_span_indexed(
     coord
         .estate_for(handle)
         .expect("estate")
-        .set_span_indexed(&drawer.id)
-        .expect("set_span_indexed");
+        .set_span_indexed_at(&drawer.id, NOW)
+        .expect("set_span_indexed_at");
     coord
         .vector_store_for(handle)
         .expect("vector store")

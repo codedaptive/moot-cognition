@@ -136,7 +136,7 @@ struct FactVectorReadsCrossPortFixtureTests {
             frameworkProfile: "KnowledgeWork", syncMode: .none, lifetime: .ephemeral)
         let handle = try await kit.provision(
             newDatabase: try await newEstateDatabase(storage),
-            storage: storage, owner: owner, params: params, embeddingModels: [.deterministic])
+            storage: storage, owner: owner, params: params, embeddingModels: [.deterministic], now: Self.now)
         defer { Task { try? await kit.close(handle) } }
         let vectorStore = try #require(await kit.vectorStores[handle])
         let estate = try await kit.estate(for: handle)
@@ -158,7 +158,7 @@ struct FactVectorReadsCrossPortFixtureTests {
                 latticeAnchor: .udc("000"), addedBy: "fact-vector-fixture",
                 embeddingModelID: "test-model-v1", sensitivity: try sensitivity(spec.sensitivity)), now: Self.now.addingTimeInterval(TimeInterval(drawerIDByKey.count)))
             drawerIDByKey[spec.key] = drawer.id
-            if spec.span_indexed { _ = try await estate.setSpanIndexed(drawerId: drawer.id) }
+            if spec.span_indexed { _ = try await estate.setSpanIndexed(drawerId: drawer.id, now: Self.now) }
             if !spec.rows.isEmpty {
                 try await vectorStore.writeSpanVectors(
                     itemID: drawer.id, modelID: fixture.model_id, modelVersion: fixture.model_version,
@@ -205,14 +205,14 @@ struct FactVectorReadsCrossPortFixtureTests {
                 Observed(id: $0.factID, score: $0.score, half: nil, spanIndex: nil, sourceDrawer: key($0.sourceDrawerID))
             }
         case "memories_for_fact":
-            return try await kit.memoriesForFact(handle, factID: try #require(probe.fact_id), limit: fixture.limit).map {
+            return try await kit.memoriesForFact(handle, factID: try #require(probe.fact_id), limit: fixture.limit, now: Self.now).map {
                 Observed(id: key($0.drawerID), score: Double($0.score), half: $0.half.rawValue,
                          spanIndex: $0.spanIndex, sourceDrawer: "")
             }
         case "facts_for_memory":
             let drawerKey = try #require(probe.drawer)
             let drawerID = try #require(drawerIDByKey[drawerKey])
-            return try await kit.factsForMemory(handle, drawerID: drawerID, limit: fixture.limit).map {
+            return try await kit.factsForMemory(handle, drawerID: drawerID, limit: fixture.limit, now: Self.now).map {
                 Observed(id: $0.factID, score: Double($0.score), half: $0.half.rawValue,
                          spanIndex: nil, sourceDrawer: key($0.sourceDrawerID))
             }
@@ -226,15 +226,15 @@ struct FactVectorReadsCrossPortFixtureTests {
             // repeated and one unknown, so absence and dedup are covered too.
             let ids = fixture.facts.map(\.id) + [fixture.facts[0].id, "fact-not-in-fixture"]
             for limit in [fixture.limit, 1, 100] {
-                let batch = try await kit.memoriesForFacts(handle, factIDs: ids, limit: limit)
+                let batch = try await kit.memoriesForFacts(handle, factIDs: ids, limit: limit, now: Self.now)
                 for id in Set(ids) {
-                    let single = try await kit.memoriesForFact(handle, factID: id, limit: limit)
+                    let single = try await kit.memoriesForFact(handle, factID: id, limit: limit, now: Self.now)
                     #expect((batch[id] ?? []) == single, "fact \(id) limit \(limit)")
                     #expect((batch[id] == nil) == single.isEmpty, "fact \(id) limit \(limit): absent iff empty")
                 }
                 #expect(Set(batch.keys).isSubset(of: Set(ids)))
             }
-            return try await kit.memoriesForFacts(handle, factIDs: ids, limit: fixture.limit)[
+            return try await kit.memoriesForFacts(handle, factIDs: ids, limit: fixture.limit, now: Self.now)[
                 try #require(probe.fact_id)]?.map {
                 Observed(id: key($0.drawerID), score: Double($0.score), half: $0.half.rawValue,
                          spanIndex: $0.spanIndex, sourceDrawer: "")
@@ -244,9 +244,6 @@ struct FactVectorReadsCrossPortFixtureTests {
         }
     }
 
-    /// Compare exactly. A vector read's score is a Float32; the fixture holds
-    /// it as a JSON number that round-trips to that Float32. A null expected
-    /// score is never accepted.
     private func check(_ name: String, read: String? = nil) async throws {
         var fixture = try load(name)
         if let read { fixture.read = read }

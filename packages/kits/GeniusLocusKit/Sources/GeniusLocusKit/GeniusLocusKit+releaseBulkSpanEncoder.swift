@@ -3,8 +3,6 @@
 // Releases the bulk lanes' own span encoder (encoder activation: GeniusLocusKit+EncoderActivation.swift).
 
 import Foundation
-import MootProductIdentity
-import OSLog
 import CorpusKit
 import LocusKit
 import CorpusKitProviders
@@ -18,7 +16,7 @@ public extension GeniusLocusKit {
     /// request builds it again.
     func releaseBulkSpanEncoder(for handle: EstateHandle) {
         guard bulkSpanEncoders.removeValue(forKey: handle) != nil else { return }
-        Self.encoderLog.notice(
+        GLKLog.kit.notice(
             "encoder: released the bulk-lane span encoder, its lane is idle (estate: \(handle.estateUUID, privacy: .public))"
         )
     }

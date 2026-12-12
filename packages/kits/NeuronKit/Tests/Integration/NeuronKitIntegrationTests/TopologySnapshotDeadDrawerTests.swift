@@ -24,7 +24,7 @@ struct TopologySnapshotDeadDrawerTests {
             let beforeRooms = try #require(before["rooms"] as? [[String: Any]])
             #expect(beforeRooms.first { $0["id"] as? String == roomID }?["liveDrawerCount"] as? Int == 1)
 
-            let store = try await DrawerStore(storage: fixture.storage)
+            let store = try await DrawerStore(storage: fixture.storage, now: fixture.now)
             try await store.mutateState(drawerId: id, to: .tombstoned, via: .tombstone,
                                         changedBy: "test", now: Date(timeIntervalSince1970: 2_524_608_000))
             let stored = try #require(try await fixture.kit.drawerById(in: fixture.handle, rowID: id))
@@ -69,7 +69,7 @@ struct TopologySnapshotDeadDrawerTests {
             try await fixture.snapshot(log)
             let fingerprint = try #require(await log.records.last?.1)
             let count = await log.records.count
-            let store = try await DrawerStore(storage: fixture.storage)
+            let store = try await DrawerStore(storage: fixture.storage, now: fixture.now)
             try await store.mutateState(drawerId: cases[0].drawer.id, to: .tombstoned, via: .tombstone,
                                         changedBy: "test", now: Date(timeIntervalSince1970: 2_524_608_000))
             for name in ["live 7", "live 8", "live 9"] {

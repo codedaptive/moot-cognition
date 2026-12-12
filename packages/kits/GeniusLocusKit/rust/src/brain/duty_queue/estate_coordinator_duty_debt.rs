@@ -1,18 +1,11 @@
-// brain/duty_queue/estate_coordinator_duty_debt.rs — the coordinator's duty
-// debt read and the census count behind it.
+// brain/duty_queue/estate_coordinator_duty_debt.rs — the census count behind
+// the coordinator's duty debt read, `duty_debt_at`.
 
 use super::DutyKind;
 use crate::coordinator::{EstateCoordinator, GeniusLocusKitError};
 use crate::EstateHandle;
 
 impl EstateCoordinator {
-    /// How much this estate still owes on `kind`: the incremental census of
-    /// `brain/duty_census.rs`, which counts only when something that can
-    /// change the answer was written.
-    pub fn duty_debt(&self, handle: &EstateHandle, kind: DutyKind) -> Result<usize, GeniusLocusKitError> {
-        self.duty_debt_at(handle, kind, substrate_types::epoch_millis::epoch_millis_from_secs(queuekit::wall_now_secs()))
-    }
-
     /// The census itself: count what this estate owes on `kind` now. Every
     /// answer is a query over the estate, so callers go through
     /// `duty_debt_at`, which takes this count only when the estate changed.

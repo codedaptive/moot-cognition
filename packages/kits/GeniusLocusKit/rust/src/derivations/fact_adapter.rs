@@ -31,7 +31,7 @@ pub(crate) use typed_fact_progress::TypedFactProgress;
 #[cfg(test)]
 mod fact_artifact_filed_at_tests;
 
-// The publish-guard sweeps drive the crate-private `publish_typed` route and the untyped
+// The publish-guard sweeps drive the crate-private `publish_typed_with_profile` route and the untyped
 // `publish` route directly, so they are wired here as a sibling file rather than placed in
 // the integration tests.
 #[cfg(test)]

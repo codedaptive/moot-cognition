@@ -35,7 +35,7 @@ struct EstateMaintenanceReaderTests {
     /// and the audit read returns an empty log.
     private func fakeReader(drawers: [Drawer] = []) -> EstateMaintenanceReader {
         EstateMaintenanceReader(
-            allDrawers: { _ in drawers },
+            allDrawers: { limit in limit.map { Array(drawers.prefix($0)) } ?? drawers },
             recallLearnedReferences: { [] },
             qidPendingDrawers: { _ in [] },
             currentAuditLog: { UnifiedAuditLog() })
@@ -60,6 +60,19 @@ struct EstateMaintenanceReaderTests {
         }
     }
 
+
+    @Test("allActiveDrawers reaches beyond the bounded active scan")
+    func allActiveDrawersIsUnbounded() async throws {
+        let forbidden = Drawer(
+            id: "last", content: "last", parentNodeId: "test-room-node", addedBy: "reader-test",
+            filedAt: captureNow, embeddingModelID: "test-model-v1", tombstonedAt: nil,
+            adjectiveBitmap: (48 << 6) | (32 << 12))
+        let reader = fakeReader(drawers: (0..<512).map { liveDrawer(content: "row \($0)") } + [forbidden])
+        let all = try await reader.allActiveDrawers()
+        #expect(all.count == 513)
+        #expect(all.contains { $0.id == "last" })
+        #expect(try await reader.activeDrawers().count == 512)
+    }
 
     // MARK: - § 4  Signal reads
 

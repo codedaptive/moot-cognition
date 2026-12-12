@@ -74,10 +74,10 @@ extension SharedContentMigrationTests {
         let kit = GeniusLocusKit()
         let owner = OwnerCredentials(ownerIdentifier: "scm-fresh-stamp")
         let (storage, url) = try scratchStorage()
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: now)
         let handle = try await kit.open(
             storage: storage, owner: owner,
-            identityKeyStore: InMemoryEstateIdentityKeyStore())
+            identityKeyStore: InMemoryEstateIdentityKeyStore(), now: now)
         return (kit, handle, storage, url)
     }
 

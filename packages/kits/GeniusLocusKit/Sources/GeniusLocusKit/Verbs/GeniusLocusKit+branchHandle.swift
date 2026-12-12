@@ -28,7 +28,7 @@ public extension GeniusLocusKit {
     ///
     /// Read-only: it neither mints nor mutates branch state. Promotion,
     /// merge, and discard still flow through `glkPromoteBranch` /
-    /// `glkMergeDrawers` / `BranchHandle.discard()` — the write surface is
+    /// `glkMergeDrawers` / `BranchHandle.discard(now:)` — the write surface is
     /// unchanged.
     func branchHandle(for branchID: BranchID) -> (any BranchHandle)? {
         branches[branchID]

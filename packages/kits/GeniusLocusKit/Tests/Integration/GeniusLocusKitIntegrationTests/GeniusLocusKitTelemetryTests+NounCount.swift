@@ -26,7 +26,7 @@ extension GLKTelemetrySuite {
 
                 let kit = GeniusLocusKit()
                 let storage = makeStorage()
-                let handle = try await kit.open(storage: storage, owner: testOwner)
+                let handle = try await kit.open(storage: storage, owner: testOwner, now: testSupportEstateInstant)
 
                 // Filter to THIS estate's noun_count by its estate_id tag.
                 // withIntellectusLock serialises tests that ENABLE monitoring,
@@ -63,7 +63,7 @@ extension GLKTelemetrySuite {
 
                 let kit = GeniusLocusKit()
                 let storage = makeStorage()
-                let handle = try await kit.open(storage: storage, owner: testOwner)
+                let handle = try await kit.open(storage: storage, owner: testOwner, now: testSupportEstateInstant)
 
                 // Match by THIS estate's estate_id rather than taking .first,
                 // which under the parallel runner could be a concurrent test's

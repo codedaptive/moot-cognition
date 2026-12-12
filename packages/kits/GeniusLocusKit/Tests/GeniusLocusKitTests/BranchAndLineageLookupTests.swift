@@ -17,9 +17,9 @@ struct BranchAndLineageLookupTests {
         let kit = GeniusLocusKit()
         let storage = InMemoryStorage(configuration: .init(estateID: UUID(), backend: .inMemory))
         let owner = OwnerCredentials(ownerIdentifier: "step4-contract")
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: now)
         let handle = try await kit.open(storage: storage, owner: owner,
-            identityKeyStore: InMemoryEstateIdentityKeyStore())
+            identityKeyStore: InMemoryEstateIdentityKeyStore(), now: now)
         return (kit, handle)
     }
 

@@ -18,7 +18,7 @@ impl RegradingExtractor {
     pub(super) fn new(coordinator: &std::sync::Arc<std::sync::Mutex<EstateCoordinator>>, handle: &EstateHandle, target: &str, changes: Vec<MutationKind>) -> Self {
         Self { spec: FactExtractorModelSpec {provider_id:"controlled".into(),model_id:"untyped".into(),model_version:"1".into(),
                 schema_version:"kgfact-extraction-v1".into(),extractor_kind:FactExtractorKind::SpecializedModel,maximum_input_characters:16_384,maximum_facts_per_source:8},
-            coordinator: std::sync::Arc::downgrade(coordinator), handle: handle.clone(), target: target.into(), changes, target_calls: Default::default() }
+            coordinator: std::sync::Arc::downgrade(coordinator), handle: *handle, target: target.into(), changes, target_calls: Default::default() }
     }
 }
 impl FactExtractor for RegradingExtractor {
@@ -29,7 +29,7 @@ impl FactExtractor for RegradingExtractor {
             let call = self.target_calls.fetch_add(1, Ordering::SeqCst);
             if let Some(change) = self.changes.get(call) {
                 let coordinator = self.coordinator.upgrade().expect("the test's coordinator outlives the batch");
-                coordinator.lock().unwrap().mutate(&self.handle, &self.target, change.clone(), None).expect("change during inference");
+                coordinator.lock().unwrap().mutate_at(&self.handle, &self.target, change.clone(), None, NOW).expect("change during inference");
             }
         }
         let (subject, object) = BIRTHDAYS.iter().find(|(text,_,_)| *text == request.source_text)

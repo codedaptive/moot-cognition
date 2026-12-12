@@ -16,7 +16,9 @@ impl EstateCoordinator {
     /// `tier` (the audit entry field) is always `Locus` since a sensitivity grant
     /// governs LocusKit-tier drawers.
     ///
-    /// Missing retained storage returns `GeniusLocusKitError::UnderlyingEstateFailure`
+    /// A handle not in the registry returns `GeniusLocusKitError::EstateNotOpen`
+    /// first, as Swift's `appendSensitivityAuditEntry` does. On an open handle,
+    /// missing retained storage returns `GeniusLocusKitError::UnderlyingEstateFailure`
     /// with reason "no durable storage for the sensitivity audit row", and a
     /// missing DrawerStore with reason "no drawer store to stamp the sensitivity
     /// audit row". An exhausted generator returns `CounterExhausted`; any other
@@ -33,6 +35,7 @@ impl EstateCoordinator {
         after_value: crate::audit::UnifiedAuditValue,
         now_ms: i64,
     ) -> Result<(), GeniusLocusKitError> {
+        self.estate_for(handle)?;
         let storage = self.storages.get(handle).ok_or_else(|| {
             GeniusLocusKitError::UnderlyingEstateFailure {
                 reason: "no durable storage for the sensitivity audit row".into(),
@@ -71,7 +74,7 @@ impl EstateCoordinator {
         );
         self.audit_logs
             .entry(*handle)
-            .or_insert_with(crate::audit::UnifiedAuditLog::new)
+            .or_default()
             .add(entry);
         Ok(())
     }

@@ -80,7 +80,8 @@ extension P14DerivationSyncTests {
         #expect(again.accepted == 0 && again.refused == 0 && again.retained == rechecked.accepted)
         #expect(try await rows(p.sb, "derivation_acceptance").count == pointers.count)
         #expect(try await store.accepted(workKey: p.result.workKey)?.resultID == p.result.resultID)
-        #expect(try await p.transport.outboxCountB() == 0, "the rewind and the re-check write nothing that syncs")
+        let left = try await p.transport.outboxCountB()
+        #expect(left == 0, "the rewind and the re-check write nothing that syncs; they left \(left) outbox entries")
     }
 
     /// A fact result whose ID sorts before the qualification receipt it cites:

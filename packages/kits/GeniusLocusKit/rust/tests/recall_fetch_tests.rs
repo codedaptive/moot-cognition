@@ -215,7 +215,7 @@ fn a_full_frame_question_reads_once_per_signal() {
     ).expect("recall");
     let late = coord.last_recall_read_counts(&h).expect("counts");
     assert_eq!(late.body_reads, 1, "one late body read: the MMR view, reused by the returned rows");
-    assert!(!result.hits.is_empty() && result.hits.iter().all(|hit| hit.drawer.as_ref().map_or(false, |d| !d.content.is_empty())),
+    assert!(!result.hits.is_empty() && result.hits.iter().all(|hit| hit.drawer.as_ref().is_some_and(|d| !d.content.is_empty())),
         "a Full recall returns every hit's body");
 }
 

@@ -32,9 +32,9 @@ struct ImportTailCostTests {
     private func env() async throws -> Env {
         let owner = OwnerCredentials(ownerIdentifier: "import-tail-cost")
         let storage = CountingStorage(InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory)))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: now)
         let kit = GeniusLocusKit()
-        let handle = try await kit.open(storage: storage, owner: owner)
+        let handle = try await kit.open(storage: storage, owner: owner, now: now)
         let corpus = try await attachedCorpus(kit, handle, models: [.deterministic])
         try await storage.migrate(to: WingLexiconStore.payloadSchemaDeclaration)
         try await kit.registerCorpus(corpus, for: handle)

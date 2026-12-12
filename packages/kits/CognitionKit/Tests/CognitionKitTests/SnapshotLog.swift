@@ -9,6 +9,7 @@ import Synchronization
 import LocusKit
 import NeuronKit
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 /// One snapshot under construction, filled by the forwarding fake's scripts.
 final class SnapshotLog: Sendable {
@@ -37,11 +38,11 @@ final class SnapshotLog: Sendable {
         }
     }
 
-    /// A fake whose four recipe reads forward 1:1 to `kit` and are recorded.
-    func forwardingReads(kit: GeniusLocusKit) async -> RecipeEstateReadsFake {
+    func forwardingReads(kit: GeniusLocusKit) async throws -> RecipeEstateReadsFake {
         let reads = RecipeEstateReadsFake()
+        let now = try RecordingPlan.now(snapshot: state.withLock { $0.name })
         await reads.scriptRecallRequest { [self] handle, request in
-            let result = try await kit.recall(handle, request)
+            let result = try await kit.recall(handle, request, now: now)
             try record(request, result)
             return result
         }

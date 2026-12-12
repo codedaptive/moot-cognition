@@ -1,11 +1,11 @@
 // DreamingPolicy.swift
 //
 // The dreaming daemon's five discovery parameters (NEURONKIT_SPEC
-// § 3.1), REM-BETA's age-prune window (S-623), and the manifest
+// § 12.5), REM-BETA's age-prune window (S-623), and the manifest
 // persistence seam.
 //
-// The spec says the discovery parameters are "substrate-resident in
-// manifest" and configured via `registerDreamingPolicy()`. Policy
+// The discovery parameters are stored in the estate manifest
+// (NEURONKIT_SPEC § 10.1) and configured via `registerDreamingPolicy()`. Policy
 // persistence flows through the `DreamingPolicyStore` seam: the daemon
 // loads and saves through this protocol. The production adapter
 // `EstateManifestPolicyStore` binds it to the estate manifest via the
@@ -17,7 +17,9 @@ import Foundation
 
 /// The dreaming daemon's discovery parameters.
 ///
-/// Defaults are the spec defaults (NEURONKIT_SPEC § 3.1): a candidate
+/// Defaults are the spec defaults (NEURONKIT_SPEC § 12.5, § 12.6, § 9 C-1) except
+/// `eventObservationThreshold`, whose default 1 implements C-1's
+/// `pending_count > 0` gate. A candidate
 /// association must clear `minConfidence` and have been observed at least
 /// `minAttempts` times before it is emitted, and the reward signal is
 /// thresholded at `minSuccessRate`. `betaPruneWindowSeconds` sets how long
@@ -41,8 +43,7 @@ public struct DreamingPolicy: Sendable, Equatable {
 
     /// Tick cadence in milliseconds. Spec default 30_000 (30s). The
     /// daemon fires a cycle once this interval has elapsed since the last
-    /// tick (conformance C-1 allows ±10%). Used by `.timer` and `.hybrid`
-    /// modes; ignored by `.event` mode.
+    /// tick. Used by `.timer` and `.hybrid` modes; ignored by `.event` mode.
     public var tickIntervalMs: Int
 
     /// Minimum pending dreaming-queue job count that triggers a cycle in
@@ -50,9 +51,9 @@ public struct DreamingPolicy: Sendable, Equatable {
     /// `pumpOnEvent(observationCount:now:sessionID:)` with the estate's pending job
     /// count; a cycle fires when that count is at or above this threshold,
     /// indicating the estate has accumulated enough new recall activity to
-    /// warrant dreaming. Spec default 1: any non-zero pending count
-    /// triggers the event path. In `.timer` mode this field is unused;
-    /// the timer fires on cadence regardless of queue depth.
+    /// warrant dreaming. Default 1, C-1's `pending_count > 0` gate: any
+    /// non-zero pending count triggers the event path. In `.timer` mode this
+    /// field is unused; the timer fires on cadence regardless of queue depth.
     public var eventObservationThreshold: Int
 
     /// Seconds a pair may go without a co-recall before REM-BETA drops it from
@@ -68,7 +69,7 @@ public struct DreamingPolicy: Sendable, Equatable {
     /// co-recall.
     public static let defaultBetaPruneWindowSeconds: Double = 1_209_600
 
-    /// Designated initializer. Parameter defaults are the spec defaults.
+    /// Designated initializer. Parameter defaults match `DreamingPolicy.default`.
     public init(
         minSuccessRate: Float = 0.6,
         minConfidence: Float = 0.7,
@@ -85,7 +86,7 @@ public struct DreamingPolicy: Sendable, Equatable {
         self.betaPruneWindowSeconds = betaPruneWindowSeconds
     }
 
-    /// Spec-default policy (0.6 / 0.7 / 3 / 30_000 / 1) with the 14-day
-    /// BETA prune window.
+    /// Default policy (0.6 / 0.7 / 3 / 30_000 / 1) with the 14-day BETA
+    /// prune window.
     public static let `default` = DreamingPolicy()
 }

@@ -92,7 +92,7 @@ struct EstateFormatProvisionStampOrderTests {
         var failure: (any Error)?
         do {
             _ = try await kit.provision(newDatabase: sourceToken, storage: source, corpusStorage: corpusStorage,
-                                        owner: owner, params: params)
+                                        owner: owner, params: params, now: fixedReferenceTime)
         } catch {
             failure = error
         }

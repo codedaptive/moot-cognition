@@ -17,14 +17,17 @@ public extension GeniusLocusKit {
     /// Withdraw a drawer in the estate addressed by `handle` — move its
     /// `State` axis to `.withdrawn`. The substrate writes a
     /// bitmap-audit row atomically with the UPDATE.
-    func withdraw(_ handle: EstateHandle, _ frame: WithdrawFrame) async throws {
+    ///
+    /// - Parameter now: the caller's instant (SPEC I-8). The audit row and
+    ///   the derived-source fold carry it.
+    func withdraw(_ handle: EstateHandle, _ frame: WithdrawFrame, now: Date) async throws {
         try requireMounted(handle, verb: "withdraw")
         let estate = try estate(for: handle)
         let previous = try await estate.drawerById(rowID: frame.rowID)
         do {
-            try await estate.withdraw(rowID: frame.rowID, reason: frame.reason)
+            try await estate.withdraw(rowID: frame.rowID, reason: frame.reason, now: now)
             let current = try await estate.drawerById(rowID: frame.rowID)
-            try await foldDerivedSourceMutation(handle, previous: previous, current: current, now: Date())
+            try await foldDerivedSourceMutation(handle, previous: previous, current: current, now: now)
         } catch {
             throw remap(verb: "withdraw", estateID: handle.estateUUID.uuidString, error: error)
         }

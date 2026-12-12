@@ -7,6 +7,7 @@ use super::encoder_placement_kind::EncoderPlacementKind;
 use super::encoder_placement_report::EncoderPlacementReport;
 use crate::coordinator::EstateCoordinator;
 use crate::cross_encoder_lifecycle::CrossEncoderLane;
+#[cfg(feature = "cross-encoder")]
 use crate::cross_encoder_stage::reason;
 use crate::encoder_compute_units::EncoderLane;
 use crate::EstateHandle;
@@ -44,9 +45,11 @@ impl EstateCoordinator {
             Some(CrossEncoderLane::Resident { scorer, .. }) => Some(EncoderPlacementReport::from_placement(
                 Cross, Recall, scorer.profile().model_id.clone(), units.compute, scorer.compute_placement(),
             )),
+            #[cfg(feature = "cross-encoder")]
             Some(CrossEncoderLane::Off { reason }) => {
                 Some(EncoderPlacementReport::not_loaded(Cross, Recall, packaged.clone(), units.compute, Some(reason.clone())))
             }
+            #[cfg(feature = "cross-encoder")]
             Some(CrossEncoderLane::Retrying { .. }) => Some(EncoderPlacementReport::not_loaded(
                 Cross, Recall, packaged.clone(), units.compute, Some(reason::TEMPORARILY_UNAVAILABLE.to_string()),
             )),

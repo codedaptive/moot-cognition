@@ -60,8 +60,9 @@
 //! # Policy
 //!
 //! Cadence policy comes from manifest-backed policy stores, so an operator's
-//! policy survives restarts. Spec defaults (dreaming 30 s, maintenance 5 min)
-//! apply when nothing is persisted.
+//! policy survives restarts. When nothing is persisted the defaults apply:
+//! dreaming 30 s, the SPEC's C-1 `tickIntervalMs` 30 000, and maintenance
+//! 5 min, a default the SPEC does not hold.
 //!
 //! # Standing signals
 //!
@@ -167,6 +168,7 @@ mod drop_for_governor_thread;
 mod panic_message;
 mod system_time_to_nanos;
 mod tick_signals_lane;
+mod load_dreaming_policy;
 mod graph_centrality_duty;
 mod preference_duty;
 mod live_drawer_count;

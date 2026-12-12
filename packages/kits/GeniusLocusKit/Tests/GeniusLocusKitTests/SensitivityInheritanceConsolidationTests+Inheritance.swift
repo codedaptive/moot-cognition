@@ -104,7 +104,7 @@ extension SensitivityInheritanceConsolidationTests {
 
         // The v2 vague drawer must still carry .restricted — fold-in must not lower tier.
         let v2Hits = try await kit.vagueRecall(
-            handle, query: "Project Falcon rollout checklist")
+            handle, query: "Project Falcon rollout checklist", now: now)
         // vagueRecall hop-1 is capped at ≤ .elevated, so a restricted vague item
         // is invisible — this is expected and correct behaviour after §D.3.
         // Instead verify the v2 tier directly through the estate.

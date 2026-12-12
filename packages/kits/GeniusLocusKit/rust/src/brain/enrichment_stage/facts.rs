@@ -52,7 +52,7 @@ pub fn facts(content: &str) -> Option<String> {
             if let Some(qid) = &anchor.wikidata_qid {
                 if !qid.is_empty() {
                     if let Some(country) = lattice_lib::qid_facts::country_label(qid) {
-                        let country = grammar_safe(&country);
+                        let country = grammar_safe(country);
                         if seen_values.insert(format!("place:{token}")) {
                             pairs.push(("place", token.clone()));
                         }

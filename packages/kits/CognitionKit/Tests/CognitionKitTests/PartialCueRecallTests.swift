@@ -6,6 +6,7 @@ import NeuronKit
 import PersistenceKit
 import PersistenceKitInMemory
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 /// Fixed capture instant keeps fixture filing times deterministic.
 private let partialCueRecallCaptureNow = Date(timeIntervalSince1970: 1_800_000_000)
@@ -40,7 +41,9 @@ struct PartialCueRecallTests {
 
         let out = try await PartialCueRecall.run(
             reads: fake, handle: handle, frame: unconfirmed,
-            anchorID: anchor, mode: .feelsLike, k: 5)
+            anchorID: anchor, mode: .feelsLike, k: 5, now: partialCueRecallCaptureNow)
+        #expect((await fake.calls).filter { $0.hasPrefix("recall(frame)") && $0.hasSuffix(" now: 1800000000.0") }.count == 1,
+                "every recall runs at the caller's instant")
 
         let ids = out.map(\.id)
         #expect(!ids.contains(anchor), "the anchor is never ranked against itself")
@@ -59,7 +62,7 @@ struct PartialCueRecallTests {
         await #expect(throws: AnchorNotInRecalledSetError(anchorID: "no-such-id")) {
             _ = try await PartialCueRecall.run(
                 reads: fake, handle: handle, frame: unconfirmed,
-                anchorID: "no-such-id", mode: .aboutThis, k: 5)
+                anchorID: "no-such-id", mode: .aboutThis, k: 5, now: partialCueRecallCaptureNow)
         }
     }
 
@@ -79,10 +82,10 @@ struct PartialCueRecallTests {
         for mode in [CueMode.feelsLike, .aboutThis, .fromThen] {
             let first = try await PartialCueRecall.run(
                 reads: fake, handle: handle, frame: unconfirmed,
-                anchorID: anchor, mode: mode, k: 3)
+                anchorID: anchor, mode: mode, k: 3, now: partialCueRecallCaptureNow)
             let second = try await PartialCueRecall.run(
                 reads: fake, handle: handle, frame: unconfirmed,
-                anchorID: anchor, mode: mode, k: 3)
+                anchorID: anchor, mode: mode, k: 3, now: partialCueRecallCaptureNow)
             #expect(first == second, "mode \(mode) is deterministic")
         }
     }

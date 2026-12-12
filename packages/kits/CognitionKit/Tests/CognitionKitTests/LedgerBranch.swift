@@ -9,6 +9,7 @@ import LocusKit
 import NeuronKit
 import Synchronization
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 /// An in-memory twin of GLK's `EstateBranch` for the tests that run the recipe
 /// without an estate. Each behaviour mirrors GLK's: `capture` mints a drawer
@@ -16,13 +17,15 @@ import Synchronization
 /// `.contentMatches` filters and LocusKit's default sensitivity ceiling
 /// (`BitmapEvaluator.insertDefaults`, at most `.elevated`), so a `.restricted`
 /// capture is withheld; `disqualify` applies `EstateBranch.disqualify`'s guards
-/// in its order; `discard` sets `.discarded`, clears the marker and drops the
-/// rows. `FakeBranchHandle` does not serve here: promote and merge move a branch
-/// to `.won` or `.merged` mid-test, and its status is set only at init.
+/// in its order; `discard(now:)` sets `.discarded`, clears the marker, drops the
+/// rows and records the caller's instant in `discardedAt`. `FakeBranchHandle`
+/// does not serve here: promote and merge move a branch to `.won` or `.merged`
+/// mid-test, and its status changes only on discard.
 final class LedgerBranch: BranchHandle {
     private struct State {
         var status: BranchStatus = .active
         var disqualificationReason: String?
+        var discardedAt: Date?
         var rows: [(drawer: Drawer, sensitivity: AdjectiveSensitivity)] = []
     }
 
@@ -38,6 +41,7 @@ final class LedgerBranch: BranchHandle {
     var status: BranchStatus { state.withLock { $0.status } }
     var disqualificationReason: String? { state.withLock { $0.disqualificationReason } }
     var isDisqualified: Bool { disqualificationReason != nil }
+    var discardedAt: Date? { state.withLock { $0.discardedAt } }
 
     /// The ledger's terminal transitions (promote, merge) set the status here.
     func setStatus(_ status: BranchStatus) {
@@ -50,7 +54,7 @@ final class LedgerBranch: BranchHandle {
         return drawer
     }
 
-    func recall(_ frame: RecallFrame) async throws -> [Drawer] {
+    func recall(_ frame: RecallFrame, now: Date) async throws -> [Drawer] {
         let needles = frame.filterChain.compactMap { filter -> String? in
             guard case .contentMatches(let text) = filter else { return nil }
             return text
@@ -63,11 +67,12 @@ final class LedgerBranch: BranchHandle {
         }
     }
 
-    func discard() async throws {
+    func discard(now: Date) async throws {
         state.withLock {
             $0.status = .discarded
             $0.disqualificationReason = nil
             $0.rows = []
+            $0.discardedAt = now
         }
     }
 
@@ -88,7 +93,7 @@ final class LedgerBranch: BranchHandle {
         if let refusal { throw refusal }
     }
 
-    func compareToParent(over interval: DateInterval) async throws -> DifferentialReport {
+    func compareToParent(over interval: DateInterval, now: Date) async throws -> DifferentialReport {
         throw FakeUnscripted(verb: "compareToParent")
     }
 }

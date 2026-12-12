@@ -1,7 +1,7 @@
 //! The live migration recall-fidelity benchmark (NEURONKIT_SPEC B-7).
 //!
 //! It scores how faithfully a COW branch recalls the concepts of an origin
-//! corpus. The ONLY substrate call it makes is `branch.recall_with(frame)`
+//! corpus. The ONLY substrate call it makes is `branch.recall_with(frame, now)`
 //! per query — read-only, the C-13 corollary; the branch is never
 //! perturbed. Every metric is delegated to the conformance-gated
 //! `benchmark_scoring::score` (already in this crate), so this module is a thin,

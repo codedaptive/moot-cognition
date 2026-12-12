@@ -18,7 +18,7 @@ fn indexed_old_or_malformed_span_sets_are_repair_debt() {
         "legacy transcript",
         2,
         3,
-        &[valid.clone()],
+        std::slice::from_ref(&valid),
         false
     ));
     let mut stale = valid.clone();

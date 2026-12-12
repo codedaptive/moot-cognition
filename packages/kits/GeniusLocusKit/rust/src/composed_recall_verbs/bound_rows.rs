@@ -18,6 +18,8 @@ impl EstateCoordinator {
     /// (currently-believed rows, the default sensitivity ceiling); then one
     /// node-name read for the rows' wings and rooms. An `as_of` bound arrives
     /// as `Filter::EventBefore` inside `filter`.
+    /// Each row's `event_time` is the drawer's epoch-ms event time floored to
+    /// epoch seconds.
     pub fn bound_rows(
         &self,
         handle: &EstateHandle,
@@ -49,7 +51,7 @@ impl EstateCoordinator {
             .filter_map(|id| {
                 let drawer = by_id.get(&id.to_lowercase())?;
                 let (wing, room) = names.get(&drawer.parent_node_id).cloned().unwrap_or_default();
-                Some(ComposedRow { id: drawer.id.clone(), event_time: drawer.event_time, wing, room })
+                Some(ComposedRow { id: drawer.id.clone(), event_time: drawer.event_time.div_euclid(1000), wing, room })
             })
             .collect())
     }

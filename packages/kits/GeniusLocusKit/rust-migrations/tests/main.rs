@@ -42,6 +42,8 @@ mod grant_wire_form_migration_tests;
 #[cfg(feature = "migration-v1-5-to-v1-6")]
 mod index_composition_column_drop_migration_tests;
 mod linked_sqlite_engine_tests;
+#[path = "../../rust/tests/vendored_define.rs"]
+mod vendored_define;
 mod matrix_record_migration_tests;
 // The chain's entry gate (stamp read, floor and ceiling refusals, dispatch from the detected
 // version) needs a compiled chain to gate.

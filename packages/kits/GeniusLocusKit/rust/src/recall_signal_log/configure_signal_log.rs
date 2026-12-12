@@ -12,7 +12,7 @@ impl EstateCoordinator {
     pub fn configure_signal_log(&self, handle: &EstateHandle, path: Option<String>, run_id: Option<String>) {
         let mut logs = self.signal_logs.borrow_mut();
         match path {
-            Some(p) if !p.is_empty() => { logs.insert(handle.clone(), (p, run_id)); }
+            Some(p) if !p.is_empty() => { logs.insert(*handle, (p, run_id)); }
             _ => { logs.remove(handle); }
         }
     }

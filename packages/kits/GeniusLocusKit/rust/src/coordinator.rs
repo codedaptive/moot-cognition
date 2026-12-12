@@ -8,6 +8,10 @@
 //
 // The boundary guards (EmptyReanchor at reanchor, ExpungeNotConfirmed at
 // expunge) fire before any estate dispatch.
+
+// After a committed source change, mutate, withdraw and reanchor fold the drawer's
+// container centroids (`fold_derived_source_mutation`, with a bounded retry and a durable
+// repair marker when the fold keeps losing its race); expunge removes the drawer from them.
 //
 // The verb taxonomy (VerbError, VERB_NAMES, Verb, Noun, SurfaceTarget)
 // lives in `verbs::lexicon` and is imported by this coordinator and its tests.
@@ -18,17 +22,20 @@
 //
 // Scoring modes implemented:
 //   GLKRecallMode::LocusOnly — bitmap-index scan with RecallScoreVector::locus(1.0)
-//   GLKRecallMode::Hybrid   — all three lanes active when corpus/vector registered:
-//                              locus (bitmap), BM25 (CorpusKit), vector (SynapseKit).
-//                              RRF fusion (k=60) over all populated lists.
-//                              Falls back to rank-normalised locus-only when neither
-//                              corpus nor vector store is registered for the handle.
-//   GLKRecallMode::CorpusOnly — BM25 + vector lanes. If corpus/vector absent,
-//                              falls back to rank-normalised locus-only.
+//   GLKRecallMode::Hybrid   — locus (bitmap), BM25 (CorpusKit) and vector
+//                              (SynapseKit) lanes, RRF fusion (k=60) over all
+//                              populated lists. The BM25 and vector lanes need a
+//                              registered corpus; a VectorStore adds the vector
+//                              lanes beside it. With no corpus the locus lane is
+//                              fused alone, under its Shape weight.
+//   GLKRecallMode::CorpusOnly — BM25 + vector lanes. With no corpus registered,
+//                              FailClosed refuses (RecallLaneUnavailable(Corpus));
+//                              AllowDegraded runs the LocusOnly recall under a
+//                              LocusOnly plan, "corpusOnly.degraded" first.
 //   GLKRecallMode::UnionBest — all three lanes + union profile. No fallback:
 //                              every UnionBest request runs the full pipeline,
-//                              over the locus and graph lanes alone when neither
-//                              corpus nor vector store is registered.
+//                              over the locus and graph lanes alone with no query
+//                              text, or with neither a corpus nor a vector store.
 //   GLKRecallMode::NodeTreeNative — host-tree topology path; tree edges are
 //                              frozen once per recall_tunnels call (G1) and
 //                              unioned with estate tunnel edges for the
@@ -127,7 +134,7 @@ mod chest_mates_lane_on;
 mod close;
 mod close_derived_rebuild_span;
 mod compose_and_distill;
-mod compute_dataset_signatures;
+mod compute_dataset_signatures_at;
 mod conflict_projection_sweep;
 mod consolidation_sweep;
 mod consolidation_sweep_report;
@@ -153,7 +160,7 @@ mod developer_log_target_for_door;
 mod diary_entries;
 mod drain;
 mod drain_dreaming_items;
-mod drain_statuses;
+mod drain_statuses_at;
 mod drawers_carrying_lineages;
 mod dreaming_queue_drain;
 mod dreaming_queue_is_mounted;
@@ -195,7 +202,7 @@ mod inference_budget;
 mod inject_embed_error;
 mod inject_pool_get_drawers_error;
 mod inject_vector_hamming_error;
-mod insert_recall_traces;
+mod insert_recall_traces_at;
 mod install_recall_settings;
 mod inventory_snapshot_storage;
 mod is_frozen_handle;
@@ -268,7 +275,7 @@ mod provisioned_recall_tuning;
 mod prune_recall_traces;
 mod quiesce;
 mod reanchor;
-mod reanchor_anchor;
+mod reanchor_anchor_at;
 mod rebuild_derived_accelerators;
 mod recall;
 mod recall_associations;
@@ -279,8 +286,8 @@ mod recall_kg_facts;
 mod recall_learned_references;
 mod recall_proposals;
 mod recall_scored;
+mod recall_scored_corpus_only_without_corpus;
 mod recall_scored_locus_only;
-mod recall_scored_locus_ranked;
 mod recall_scored_multi_lane;
 mod recall_settings;
 mod recall_settings_table;
@@ -614,10 +621,17 @@ use crate::verbs::lexicon::VerbError;
 /// Corpus and vector store registrations (`corpus_kits`, `vector_stores`)
 /// are optional per-estate handles that activate the BM25 and vector recall
 /// lanes in `recall_scored`. Callers wire them via `register_corpus` and
-/// `register_vector_store` after opening the estate. Absent registrations
-/// cause Hybrid/CorpusOnly to fall back to locus-only ranked scoring.
-/// UnionBest has no fallback: it runs over the locus and graph lanes alone.
-
+/// `register_vector_store` after opening the estate. With no corpus,
+/// Hybrid fuses its locus lane alone and CorpusOnly runs the LocusOnly
+/// recall under AllowDegraded (under FailClosed it refuses).
+/// UnionBest has no fallback: each lane proposes when its inputs exist
+/// (`plan_union_best.rs`): the fingerprint lane needs a vector store and
+/// query text; the BM25 and dense lanes a corpus and query text; the Hamming
+/// (embed) lane a corpus, a vector store and query text; the locus lane
+/// proposes unless a corpus and query text are both present. With no query
+/// text, or with neither a corpus nor a vector store, the locus and graph
+/// lanes run alone.
+///
 /// # Adding a per-estate registry
 ///
 /// Every field below keyed by `EstateHandle` (a `HashMap` or `HashSet`, bare,

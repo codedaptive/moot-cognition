@@ -25,8 +25,8 @@ struct EstateMaintenanceSinkTests {
         let owner = OwnerCredentials(ownerIdentifier: "maintenance-sink-test")
         let config = EstateConfiguration(estateID: UUID(), backend: .inMemory)
         let storage = InMemoryStorage(configuration: config)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: captureNow)
+        let handle = try await kit.open(storage: storage, owner: owner, now: captureNow)
         return (kit, handle)
     }
 
@@ -58,9 +58,12 @@ struct EstateMaintenanceSinkTests {
                 justification: "maintenance: decay candidate for testing"
             )
             let sink = EstateMaintenanceSink(handle: handle, kit: kit)
-            // propose must not throw — this verifies the adapter routes through
-            // the GLK verb surface (B-1) successfully.
-            try await sink.propose(frame, now: captureNow)
+            let proposalNow = Date(timeIntervalSince1970: 1_700_000_123)
+            try await sink.propose(frame, now: proposalNow)
+            let proposals = try await kit.recallProposals(handle).filter { $0.targetRowID == captured.id }
+            #expect(proposals.count == 1)
+            let proposal = try #require(proposals.first)
+            #expect(proposal.filedAt == proposalNow)
         }
     }
 
@@ -86,12 +89,13 @@ struct EstateMaintenanceSinkTests {
                 filedAt: testNow,
                 embeddingModelID: ""
             )
-            try await sink.recordCycleDiary(entry)
+            try await sink.recordCycleDiary(entry, now: testNow)
             // Read back via the GLK diary surface.
             let entries = try await kit.readDiaryEntries(
                 in: handle,
                 agentName: "maintenance-daemon",
-                lastN: 10
+                lastN: 10,
+                now: testNow
             )
             #expect(entries.count == 1)
             let stored = try #require(entries.first)
@@ -139,11 +143,12 @@ struct EstateMaintenanceSinkTests {
                 filedAt: cycleInstant,
                 embeddingModelID: ""
             )
-            try await sink.recordCycleDiary(entry)
+            try await sink.recordCycleDiary(entry, now: cycleInstant)
             let entries = try await kit.readDiaryEntries(
                 in: handle,
                 agentName: "maintenance-daemon",
-                lastN: 10
+                lastN: 10,
+                now: cycleInstant
             )
             #expect(entries.count == 1)
             let stored = try #require(entries.first)

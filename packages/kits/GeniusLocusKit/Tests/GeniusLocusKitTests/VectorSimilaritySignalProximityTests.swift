@@ -34,8 +34,8 @@ struct VectorSimilaritySignalProximityTests {
         let owner = OwnerCredentials(ownerIdentifier: "owner-rag-tests")
         let storage = InMemoryStorage(configuration: EstateConfiguration(
             estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: t0)
+        let handle = try await kit.open(storage: storage, owner: owner, now: t0)
 
         // Build a VectorStore on a separate in-memory storage.
         let vsStorage = InMemoryStorage(configuration: EstateConfiguration(
@@ -133,8 +133,8 @@ struct VectorSimilaritySignalProximityTests {
         let owner = OwnerCredentials(ownerIdentifier: "owner-far-tests")
         let storage = InMemoryStorage(configuration: EstateConfiguration(
             estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: t0)
+        let handle = try await kit.open(storage: storage, owner: owner, now: t0)
 
         // Use default threshold (64) — far-A and far-B are at distance 256.
         let spec = VectorSimilaritySignal.spec(
@@ -174,8 +174,8 @@ struct VectorSimilaritySignalProximityTests {
         let owner = OwnerCredentials(ownerIdentifier: "owner-corpus-lane")
         let storage = InMemoryStorage(configuration: EstateConfiguration(
             estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: t0)
+        let handle = try await kit.open(storage: storage, owner: owner, now: t0)
 
         // Token-bag provider: sums a per-token deterministic vector so
         // sentences sharing most tokens land near each other in engram

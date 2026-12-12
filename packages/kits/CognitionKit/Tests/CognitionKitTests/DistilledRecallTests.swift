@@ -36,6 +36,7 @@ import LocusKit
 import PersistenceKit
 import PersistenceKitInMemory
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 @Suite("DistilledRecallTests")
 struct DistilledRecallTests {
@@ -59,8 +60,8 @@ struct DistilledRecallTests {
         let owner = OwnerCredentials(ownerIdentifier: "distilled-recall-tests")
         let config = EstateConfiguration(estateID: UUID(), backend: .inMemory)
         let storage = InMemoryStorage(configuration: config)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: t0)
+        let handle = try await kit.open(storage: storage, owner: owner, now: t0)
         return (kit, handle)
     }
 
@@ -96,7 +97,7 @@ struct DistilledRecallTests {
             fallback: .allowDegraded,
             queryText: query,
             origin: .internal)
-        let result = try await kit.recall(handle, request)
+        let result = try await kit.recall(handle, request, now: t0)
         return result.hits.compactMap { $0.drawer?.id }
     }
 
@@ -167,7 +168,11 @@ struct DistilledRecallTests {
                                  compressionStrategy: .learnedRequired),
                     estate: handle, reads: reads)
                 Issue.record("Expected unavailable learned provider error")
-            } catch is DistilledRecallCompressionError { }
+            } catch DistilledRecallCompressionError.learnedProviderUnavailable(let reason) {
+                // ContextDistillLib's receipt reason when no scorer is given; the Rust twin pins the same text.
+                // Any other error propagates out of the catch and fails the test.
+                #expect(reason == "learned provider unavailable")
+            }
         }
     }
 }

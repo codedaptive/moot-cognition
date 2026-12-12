@@ -13,14 +13,25 @@ extension GeniusLocusKit {
     /// commit and already makes the estate owed: the call returns. A clean
     /// token means a settle ran in between, so the marker tries again, up to
     /// four attempts, and throws if every one meets a clean token.
+    ///
+    /// A close, or a close and reopen, during one of its awaits throws
+    /// `estateNotOpen` before the next write: the checkpoints it holds belong
+    /// to an open that is gone.
     func markContainerCentroidsDirty(_ handle: EstateHandle, now: Date) async throws {
+        let openGeneration = derivedRebuildGenerations[handle] // read before any await
         let checkpoints = try await factCheckpoints(handle)
         let stamp = HLC(physicalTime: EpochMillis.from(now),
                         logicalCount: 0, nodeID: 0)
         for _ in 0..<4 {
             let old = try await checkpoints.read(id: Self.centroidRefreshID,
                                                  stream: Self.centroidRefreshStream)
+            guard isStillOpen(handle, since: openGeneration) else {
+                throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID)
+            }
             try await writeCentroidDirtyMarkerRival(checkpoints, expected: old, stamp: stamp)
+            guard isStillOpen(handle, since: openGeneration) else {
+                throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID)
+            }
             let token = Data("dirty:\(UUID().uuidString)".utf8)
             if try await checkpoints.compareAndSwap(id: Self.centroidRefreshID,
                 stream: Self.centroidRefreshStream, expected: old, payload: token,

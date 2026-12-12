@@ -15,6 +15,7 @@ import PersistenceKitSQLite
 import QueueKit
 import Synchronization
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 extension MigrationBenchmarkTests {
 
@@ -87,7 +88,8 @@ extension MigrationBenchmarkTests {
             // still Won. A refused call changes nothing, so the by-id call after it
             // sees the same state.
             await #expect {
-                _ = try await recipe.confirmDiscard(branchIDs: [second, first], reads: ledger.reads)
+                _ = try await recipe.confirmDiscard(
+                    branchIDs: [second, first], reads: ledger.reads, now: confirmationNow)
             } throws: { error in
                 guard case RecipeError.userConfirmationRequired(let action) = error else { return false }
                 return action == expected

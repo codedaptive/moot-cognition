@@ -11,7 +11,7 @@ import PersistenceKitInMemory
 /// is the stored reason itself: `disqualificationReason` is nil until
 /// `disqualify(reason:)` succeeds, and `isDisqualified` is computed from it.
 /// `glkPromoteBranch` and `glkMergeDrawers` refuse a disqualified branch with
-/// `GeniusLocusKitError.branchDisqualified`, and only `discard()` clears the
+/// `GeniusLocusKitError.branchDisqualified`, and only `discard(now:)` clears the
 /// marker. Rust twin: the `branches/disqualify_tests.rs` tests with the same snake_case names.
 ///
 /// Error vectors use `do` / `catch let error as GeniusLocusKitError` and match
@@ -31,8 +31,8 @@ struct GLK_COW_02_DisqualifyTests {
         let kit = GeniusLocusKit()
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
         let credentials = OwnerCredentials(ownerIdentifier: "test-owner")
-        _ = try await LocusKit.Estate.create(storage: storage, owner: credentials)
-        let handle = try await kit.open(storage: storage, owner: credentials)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: credentials, now: fixedReferenceTime)
+        let handle = try await kit.open(storage: storage, owner: credentials, now: fixedReferenceTime)
         return (kit, handle)
     }
 
@@ -58,6 +58,6 @@ struct GLK_COW_02_DisqualifyTests {
             hydrationLevel: .full,
             ordering: .byEventTimeDesc
         )
-        return try await kit.recall(handle, frame)
+        return try await kit.recall(handle, frame, now: Self.writeInstant.addingTimeInterval(1))
     }
 }

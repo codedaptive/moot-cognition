@@ -22,14 +22,14 @@ extension GeniusLocusKit {
     func turnSpanEncoderLaneOff(
         for handle: EstateHandle, openGeneration: UInt64?, spec: EncoderModelSpec, cause: String
     ) {
-        guard storages[handle] != nil, isSameOpen(handle, openGeneration),
+        guard registry[handle] != nil, isSameOpen(handle, openGeneration),
               spanEncoderLaneDeadCause(for: handle) == nil else { return }
         spanEncoders[handle] = DeadSpanEncoderLane(spec: spec, cause: cause)
         spanRerankSources[handle] = nil
         bulkSpanEncoders[handle] = nil
         // A recall's cached fetch never outlives this change.
         bumpRecallGeneration(handle)
-        Self.encoderLog.warning(
+        GLKLog.kit.warning(
             "encoder: \(spec.modelID, privacy: .public) lane off, \(cause, privacy: .public); recall runs lexical-only until the estate reopens (estate: \(handle.estateUUID, privacy: .public))"
         )
     }

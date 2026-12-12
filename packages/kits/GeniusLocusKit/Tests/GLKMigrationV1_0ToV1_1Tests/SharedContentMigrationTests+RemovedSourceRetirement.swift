@@ -94,7 +94,7 @@ extension SharedContentMigrationTests {
         let reopenedKit = GeniusLocusKit()
         let reopenedHandle = try await reopenedKit.open(
             storage: reopenedStorage, owner: OwnerCredentials(ownerIdentifier: "scm-owner"),
-            identityKeyStore: InMemoryEstateIdentityKeyStore())
+            identityKeyStore: InMemoryEstateIdentityKeyStore(), now: now)
         #expect(try await reopenedStorage.tableExists("removed_sources") == false)
         #expect(try await reopenedStorage.currentSchemaVersion(for: owner.kitID) == 0)
         try await reopenedKit.close(reopenedHandle)

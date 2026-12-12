@@ -9,11 +9,9 @@ import SubstrateTypes
 public extension GeniusLocusKit {
     /// The preferences table of the estate `handle` names.
     ///
-    /// - Throws: `GeniusLocusKitError.estateNotOpen` for a stale handle.
+    /// - Throws: `GeniusLocusKitError.estateNotOpen` for a handle not in the
+    ///   estate registry (stale or mid-close).
     func preferenceTable(for handle: EstateHandle) throws -> EstatePreferenceTable {
-        guard let storage = storages[handle] else {
-            throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID)
-        }
-        return EstatePreferenceTable(storage: storage, estateID: handle.estateUUID)
+        EstatePreferenceTable(storage: try openStorage(handle), estateID: handle.estateUUID)
     }
 }

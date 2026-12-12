@@ -8,6 +8,7 @@ import PersistenceKitInMemory
 import SubstrateML
 import SubstrateTypes
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 /// MomentTests — temporal fingerprint signature recipe (Lens 1, Time).
 /// Verifies the recipe result equals the lens result on the same shaped

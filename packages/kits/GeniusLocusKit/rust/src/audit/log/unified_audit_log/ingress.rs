@@ -61,7 +61,7 @@ impl UnifiedAuditLog {
     /// Routes each entry through `add` so the content-id verification
     /// is applied uniformly on every ingress path.
     pub fn merge(&mut self, other: &UnifiedAuditLog) {
-        for (_, entry) in &other.entries {
+        for entry in other.entries.values() {
             self.add(entry.clone());  // validated ingress — forged entries dropped
         }
     }

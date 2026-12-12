@@ -9,6 +9,7 @@ import PersistenceKit
 import PersistenceKitInMemory
 import PersistenceKitSQLite
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 /// Fixed capture instant keeps fixture filing times deterministic.
 private let contradictionCaptureNow = Date(timeIntervalSince1970: 1_800_000_000)
@@ -61,7 +62,9 @@ struct ContradictionTests {
         // outlier reaches z ≈ −1.73, while a coherent set's small
         // spread cannot exceed it.
         let out = try await Contradiction.run(
-            reads: fake, handle: handle, frame: unconfirmed, threshold: 1.5)
+            reads: fake, handle: handle, frame: unconfirmed, threshold: 1.5, now: contradictionCaptureNow)
+        #expect((await fake.calls).filter { $0.hasPrefix("recall(frame)") && $0.hasSuffix(" now: 1800000000.0") }.count == 1,
+                "every recall runs at the caller's instant")
 
         #expect(out.considered == 4)
         #expect(out.outliers.contains(odd), "the unrelated memory is the odd-one-out")
@@ -80,7 +83,7 @@ struct ContradictionTests {
         })
 
         let out = try await Contradiction.run(
-            reads: fake, handle: handle, frame: unconfirmed, threshold: 1.5)
+            reads: fake, handle: handle, frame: unconfirmed, threshold: 1.5, now: contradictionCaptureNow)
 
         #expect(out.outliers.isEmpty, "a coherent set has no odd-one-out")
     }
@@ -97,7 +100,7 @@ struct ContradictionTests {
         })
 
         let out = try await Contradiction.run(
-            reads: fake, handle: handle, frame: unconfirmed, threshold: 1.5)
+            reads: fake, handle: handle, frame: unconfirmed, threshold: 1.5, now: contradictionCaptureNow)
 
         #expect(out.considered == 2)
         #expect(out.outliers.isEmpty)
@@ -147,7 +150,7 @@ struct ContradictionTests {
         let handle = try await kit.open(
             storage: storage,
             owner: OwnerCredentials(ownerIdentifier: "contradiction-sqlite-test"),
-            identityKeyStore: InMemoryEstateIdentityKeyStore())
+            identityKeyStore: InMemoryEstateIdentityKeyStore(), now: contradictionCaptureNow)
 
         // Three similar drawers (fox/dog content — high shingle overlap
         // with each other, so each has moderate cohesion with the set).
@@ -163,7 +166,7 @@ struct ContradictionTests {
             content: "zzz qqq vvv mmm kkk www")
 
         let out = try await Contradiction.run(
-            kit: kit, handle: handle, frame: unconfirmed, threshold: 1.5)
+            kit: kit, handle: handle, frame: unconfirmed, threshold: 1.5, now: contradictionCaptureNow)
 
         // a. All four drawers were considered.
         #expect(out.considered == 4,

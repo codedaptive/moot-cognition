@@ -1,9 +1,11 @@
 // MiniLLMSubjectProducer+Classify.swift
 //
 // How the Apple subject rider classifies the errors its session throws: the
-// service's moment (including the Neural Engine having no resources, and an
-// error graph too large to search) is `.unavailable` (the sweep waits), every
-// other error is `.refused` (the sweep marks the drawer).
+// service's moment (a rate limit, a timeout, missing assets, too many
+// concurrent requests or the Neural Engine having no resources, typed or
+// bridged anywhere in the underlying error graph, the task's cancellation, and
+// an error graph too large to search) is `.unavailable` (the sweep waits),
+// every other error is `.refused` (the sweep marks the drawer).
 
 import Foundation
 
@@ -17,61 +19,41 @@ extension MiniLLMSubjectProducer {
     /// `.unavailable` (below), only the service's moment is `.unavailable`,
     /// which makes the sweep wait: a rate limit, too many
     /// concurrent requests, a timeout, missing assets, cancellation of the
-    /// task (e.g. at shutdown), and the Neural Engine having no resources
-    /// anywhere in the underlying error graph (S-620), none of which is an
-    /// answer about the drawer. An error graph too large to search to its end
-    /// is also `.unavailable`: it cannot rule out the Neural Engine's moment.
-    /// A `SubjectProducerError` (the deadline's `.unavailable`) passes through; macOS 27's
-    /// `LanguageModelError` and macOS 26's `GenerationError` are classified by
-    /// their own cases. Every other error, named or not, is a refusal with its
-    /// text as the reason, so the sweep marks the drawer and the lane drains.
+    /// task (e.g. at shutdown), and the Neural Engine having no resources,
+    /// none of which is an answer about the drawer. Each of these but
+    /// cancellation is matched by its (domain, code) pair anywhere in the
+    /// underlying error graph; the Neural Engine's code 54 is S-620. A typed
+    /// moment is matched by the same pairs, since a typed value bridges to
+    /// its own pair. An error graph too large to search to its end is also
+    /// `.unavailable`: it cannot rule out a service moment.
+    /// A `SubjectProducerError` (the deadline's `.unavailable`) passes
+    /// through. Every other error, typed or not, is a refusal with its text
+    /// as the reason, so the sweep marks the drawer and the lane drains.
     static func classify(_ error: any Error) -> SubjectProducerError {
         if let producerError = error as? SubjectProducerError {
             return producerError
         }
-        if error is CancellationError || neuralEngineMayHaveNoResources(error) {
+        if error is CancellationError || mayBeServiceMoment(error) {
             return .unavailable(reason: "\(error)")
-        }
-        if #available(macOS 27.0, iOS 27.0, *), let modelError = error as? LanguageModelError {
-            return classify(modelError)
-        }
-        if let generationError = error as? LanguageModelSession.GenerationError {
-            return classify(generationError)
         }
         return .refused(reason: "\(error)")
     }
 
-    /// Only the service's moment (missing assets, a rate limit, too many
-    /// concurrent requests) is `.unavailable`, which makes the sweep wait;
-    /// every other case, unknown ones included, is a refusal that marks the
-    /// drawer.
-    static func classify(_ error: LanguageModelSession.GenerationError) -> SubjectProducerError {
-        switch error {
-        case .assetsUnavailable, .rateLimited, .concurrentRequests:
-            return .unavailable(reason: "\(error)")
-        default:
-            return .refused(reason: "\(error)")
-        }
-    }
-
-    /// `classify` for macOS 27's `LanguageModelError`: a rate limit or a
-    /// timeout is the service's moment (`.unavailable`); every other case,
-    /// unknown ones included, is a refusal that marks the drawer.
-    @available(macOS 27.0, iOS 27.0, *)
-    static func classify(_ error: LanguageModelError) -> SubjectProducerError {
-        switch error {
-        case .rateLimited, .timeout:
-            return .unavailable(reason: "\(error)")
-        default:
-            return .refused(reason: "\(error)")
-        }
-    }
-
-    /// The Neural Engine's error domain, as bridged into `NSError`.
-    private static let neuralEngineDomain = "com.apple.appleneuralengine"
-
-    /// The Neural Engine's "no ANE resources (transient; retry)" code.
-    private static let neuralEngineNoResourcesCode = 54
+    /// The (domain, code) pairs of the service's moments as `NSError`s: the
+    /// Neural Engine's "no ANE resources (transient; retry)" code 54, and the
+    /// bridged forms of the typed moments, taken from constructed values cast
+    /// `as NSError` so they follow the SDK's own bridging.
+    private static let serviceMomentPairs: [(domain: String, code: Int)] = [
+        ("com.apple.appleneuralengine", 54),
+    ] + ([
+        LanguageModelError.rateLimited(.init(resetDate: nil, debugDescription: "")),
+        LanguageModelError.timeout(.init(debugDescription: "")),
+        SystemLanguageModel.Error.assetsUnavailable(.init(debugDescription: "")),
+        LanguageModelSession.Error.concurrentRequests,
+        LanguageModelSession.GenerationError.rateLimited(.init(debugDescription: "")),
+        LanguageModelSession.GenerationError.assetsUnavailable(.init(debugDescription: "")),
+        LanguageModelSession.GenerationError.concurrentRequests(.init(debugDescription: "")),
+    ] as [any Error]).map { (($0 as NSError).domain, ($0 as NSError).code) }
 
     /// How many distinct errors the walk visits at most. The live guardrail
     /// chain is six links deep: `FoundationModels.LanguageModelError` -1, then
@@ -84,19 +66,19 @@ extension MiniLLMSubjectProducer {
     /// `MiniLLMSubjectProducerANETests.gateHLiveChainWithANENoResourcesIsUnavailable`
     /// pins). 256 leaves room for wide and nested graphs
     /// while still bounding one that never ends (a `userInfo` that mints a new
-    /// error on every read). A 257th distinct error answers "may have no
-    /// resources": a search cut short is never a definite no.
+    /// error on every read). A 257th distinct error answers "may be a service
+    /// moment": a search cut short is never a definite no.
     private static let underlyingErrorVisitLimit = 256
 
     /// Whether the error itself, or any error reachable from it through
     /// `userInfo[NSUnderlyingErrorKey]` and `userInfo[NSMultipleUnderlyingErrorsKey]`,
-    /// is the Neural Engine's no-resources code, or the graph is too large to
-    /// rule that out. Each distinct error is visited once, the walk ends when
+    /// carries one of `serviceMomentPairs`, or the graph is too large to rule
+    /// that out. Each distinct error is visited once, the walk ends when
     /// the queue empties (false) or when a 257th distinct error turns up
     /// (true, so unavailable). Visited errors are held in `visited` for the whole walk so
     /// that no `ObjectIdentifier` in `seen` outlives its error and is reused by
     /// a newly minted one.
-    private static func neuralEngineMayHaveNoResources(_ error: any Error) -> Bool {
+    private static func mayBeServiceMoment(_ error: any Error) -> Bool {
         var pending: [NSError] = [error as NSError]
         var next = 0
         var seen = Set<ObjectIdentifier>()
@@ -108,7 +90,7 @@ extension MiniLLMSubjectProducer {
             guard visited.count < underlyingErrorVisitLimit else { return true }
             seen.insert(ObjectIdentifier(current))
             visited.append(current)
-            if current.domain == neuralEngineDomain, current.code == neuralEngineNoResourcesCode {
+            if serviceMomentPairs.contains(where: { $0 == (current.domain, current.code) }) {
                 return true
             }
             if let underlying = current.userInfo[NSUnderlyingErrorKey] as? NSError {

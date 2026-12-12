@@ -36,7 +36,7 @@ fn completed_theta_retrain_settles_retrain_census() {
     let estate = Estate::with_drawers(60);
     let mut governor = estate.governor();
     assert!(estate.coord.lock().unwrap().basis_retrain_owed(&estate.handle).unwrap());
-    assert_eq!(estate.coord.lock().unwrap().duty_debt(&estate.handle, KIND).unwrap(), 1);
+    assert_eq!(estate.coord.lock().unwrap().duty_debt_at(&estate.handle, KIND, NOW).unwrap(), 1);
     estate.budget(true);
     let degraded = estate.tick(&mut governor, 1_700_000_000);
     assert!(degraded.iter().any(|m| m == "neuronkit.dream.theta_retrain_degraded"), "{degraded:?}");
@@ -46,15 +46,13 @@ fn completed_theta_retrain_settles_retrain_census() {
     {
         let coord = estate.coord.lock().unwrap();
         assert!(!coord.basis_retrain_owed(&estate.handle).unwrap());
-        assert_eq!(coord.duty_debt(&estate.handle, KIND).unwrap(), 0);
+        assert_eq!(coord.duty_debt_at(&estate.handle, KIND, NOW).unwrap(), 0);
         coord.enqueue_owed_duties(&estate.handle, NOW).unwrap();
         assert_eq!(estate.queue().0.pending_count_for_stream(&KIND.stream_id()).unwrap(), 0);
     }
     estate.grow_and_recall();
     let coord = estate.coord.lock().unwrap();
     assert!(coord.basis_retrain_owed(&estate.handle).unwrap());
-    // The fixed-time writes precede the census's wall-clock cursor; recount them.
-    coord.duty_batch_ran(&estate.handle, KIND);
     coord.enqueue_owed_duties(&estate.handle, NOW + 86_400_000).unwrap();
     assert_eq!(estate.queue().0.pending_count_for_stream(&KIND.stream_id()).unwrap(), 1);
 }
@@ -67,7 +65,7 @@ fn completed_alpha_retrain_settles_retrain_census() {
     assert!(baseline.iter().any(|m| m == "neuronkit.dream.theta_retrain"), "{baseline:?}");
     assert!(!estate.coord.lock().unwrap().basis_retrain_owed(&estate.handle).unwrap());
     estate.grow_and_recall();
-    assert_eq!(estate.coord.lock().unwrap().duty_debt(&estate.handle, KIND).unwrap(), 1);
+    assert_eq!(estate.coord.lock().unwrap().duty_debt_at(&estate.handle, KIND, NOW).unwrap(), 1);
     estate.budget(true);
     let degraded = estate.tick(&mut governor, 1_700_000_060);
     assert!(degraded.iter().any(|m| m == "neuronkit.dream.auto_reindex_degraded"), "{degraded:?}");
@@ -79,13 +77,11 @@ fn completed_alpha_retrain_settles_retrain_census() {
     {
         let coord = estate.coord.lock().unwrap();
         assert!(!coord.basis_retrain_owed(&estate.handle).unwrap());
-        assert_eq!(coord.duty_debt(&estate.handle, KIND).unwrap(), 0);
+        assert_eq!(coord.duty_debt_at(&estate.handle, KIND, NOW).unwrap(), 0);
     }
     estate.grow_and_recall();
     let coord = estate.coord.lock().unwrap();
     assert!(coord.basis_retrain_owed(&estate.handle).unwrap());
-    // The fixed-time writes precede the census's wall-clock cursor; recount them.
-    coord.duty_batch_ran(&estate.handle, KIND);
     coord.enqueue_owed_duties(&estate.handle, NOW + 120_000).unwrap();
     assert_eq!(estate.queue().0.pending_count_for_stream(&KIND.stream_id()).unwrap(), 1);
 }

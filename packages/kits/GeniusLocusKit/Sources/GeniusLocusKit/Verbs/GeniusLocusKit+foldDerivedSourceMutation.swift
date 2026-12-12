@@ -56,7 +56,7 @@ public extension GeniusLocusKit {
         }
         if let current, let previous, previous.content != current.content,
            let corpus = corpusKits[handle] {
-            await writeSSCFacts(handle: handle, drawer: current)
+            await writeSSCFacts(handle: handle, drawer: current, now: now)
             try await corpus.enqueueChange(.upsert(id: current.id, revision: 1,
                 digest: CorpusContentDigest.digest(current.content)), cursor: nil, writeInstant: now)
         }

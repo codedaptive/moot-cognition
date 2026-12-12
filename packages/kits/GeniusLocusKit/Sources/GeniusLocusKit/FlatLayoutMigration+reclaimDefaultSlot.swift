@@ -5,8 +5,6 @@
 
 import Foundation
 import LocusKit
-import MootProductIdentity
-import OSLog
 import PersistenceKit
 import PersistenceKitInMemory
 import PersistenceKitSQLite
@@ -29,11 +27,14 @@ extension FlatLayoutMigration {
     ///
     /// - Parameter ownerIdentifier: the owner credential the product opens
     ///   estates with; the proof passes it to the frozen LocusKit attach.
+    /// - Parameter now: the instant the proof's frozen attach opens at; passed
+    ///   to `proveSeededOnly`.
     /// - Throws: a file-system error removing a retired file, or whatever
     ///   `run` throws. A failure to read the catalog estate is a refusal,
     ///   not an error: the state is left for the operator.
     public static func reclaimDefaultSlot(configurationDirectory: URL, record: EstateRecord,
                                           ownerIdentifier: String,
+                                          now: Date,
                                           fileManager: FileManager = .default,
                                           relocateKey: (URL, URL) throws -> Bool = { try EstateOpenPosture.relocateKey(from: $0, to: $1) }
     ) async throws -> ReclaimOutcome {
@@ -43,8 +44,8 @@ extension FlatLayoutMigration {
                                   fileManager: fileManager, relocateKey: relocateKey))
         }
         let flatDatabase = flatURL(EstateCatalogNames.database, in: configurationDirectory)
-        if case .refused(let refusal) = await proveSeededOnly(record: record, ownerIdentifier: ownerIdentifier) {
-            logger.error("catalog estate at \(record.databaseURL.path, privacy: .public) not retired: \(refusal.description, privacy: .public)")
+        if case .refused(let refusal) = await proveSeededOnly(record: record, ownerIdentifier: ownerIdentifier, now: now) {
+            GLKLog.kit.error("catalog estate at \(record.databaseURL.path, privacy: .public) not retired: \(refusal.description, privacy: .public)")
             return .refused(flat: flatDatabase, catalog: record.databaseURL, reason: refusal)
         }
         var retired: [String] = []
@@ -54,9 +55,9 @@ extension FlatLayoutMigration {
             retired.append(url.lastPathComponent)
         }
         for failure in EstateOpenPosture.disposeKey(databaseURL: record.databaseURL) {
-            logger.error("catalog estate retired but its key could not be removed: \(String(describing: failure), privacy: .public)")
+            GLKLog.kit.error("catalog estate retired but its key could not be removed: \(String(describing: failure), privacy: .public)")
         }
-        logger.info("catalog estate at \(record.directory.path, privacy: .public) held only seeded charters; retired \(retired.joined(separator: ", "), privacy: .public)")
+        GLKLog.kit.info("catalog estate at \(record.directory.path, privacy: .public) held only seeded charters; retired \(retired.joined(separator: ", "), privacy: .public)")
         switch try run(configurationDirectory: configurationDirectory, into: record,
                        fileManager: fileManager, relocateKey: relocateKey) {
         case .moved(let files):

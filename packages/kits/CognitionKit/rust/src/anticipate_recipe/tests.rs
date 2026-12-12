@@ -4,7 +4,7 @@ use super::run_anticipate::without_confirmation_level;
 use locus_kit::drawer_operational::{CaptureChannel, ContentKind};
 use locus_kit::filter::Filter;
 use locus_kit::frames::MutationKind;
-use super::support::{NOW, all, capture, coord_with_parent};
+use super::support::{NOW, NOW_MS, all, capture, coord_with_parent};
 
 // CK-AC-1: the action→outcome mapping. The channel that captured Code-kind
 // memories surfaces as the action for that outcome. No confirmations here;
@@ -55,7 +55,7 @@ fn ck_ac3_confirmation_differentiates_success() {
         let id = capture(&coord, &h, CaptureChannel::Typed, ContentKind::Code);
         if i < 3 {
             coord
-                .mutate(&h, &id, MutationKind::Confirm, None)
+                .mutate_at(&h, &id, MutationKind::Confirm, None, NOW_MS)
                 .expect("confirm");
         }
     }
@@ -64,7 +64,7 @@ fn ck_ac3_confirmation_differentiates_success() {
         let id = capture(&coord, &h, CaptureChannel::Voiced, ContentKind::Code);
         if i < 1 {
             coord
-                .mutate(&h, &id, MutationKind::Confirm, None)
+                .mutate_at(&h, &id, MutationKind::Confirm, None, NOW_MS)
                 .expect("confirm");
         }
     }

@@ -40,7 +40,7 @@ fn anomaly_sweep_split_phases_pay_the_same_as_the_inline_batch() {
         .map(|d| d.id)
         .collect();
     assert_eq!(flagged, vec![outlier], "the split form flags the same outlier as the batch");
-    assert_eq!(coord.duty_debt(&handle, DutyKind::AnomalySweep).expect("debt"), 0, "settle clears the debt");
+    assert_eq!(coord.duty_debt_at(&handle, DutyKind::AnomalySweep, NOW).expect("debt"), 0, "settle clears the debt");
 }
 
 /// The owed set is kept between batches: a partial batch leaves the
@@ -80,7 +80,7 @@ fn anomaly_duty_keeps_owed_set_between_batches() {
     assert_eq!(coord.run_anomaly_sweep_batch(&handle, 1, NOW + 1_000).expect("batch"), 1);
     let remaining = coord.anomaly_sweep_owed_containers(&handle, NOW + 1_000).expect("owed");
     assert_eq!(remaining, owed[1..].to_vec());
-    assert_eq!(coord.duty_debt(&handle, DutyKind::AnomalySweep).expect("debt"), 2);
+    assert_eq!(coord.duty_debt_at(&handle, DutyKind::AnomalySweep, NOW + 1_000).expect("debt"), 2);
 
     // Two writes into the scored container put it back, once, at the end.
     let scored = owed[0].clone();

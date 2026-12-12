@@ -26,7 +26,7 @@ struct SubjectBackfillCycleTests {
             _ = try await kit.subjectBackfillSweep(handle, now: Date())
         }
         // And the drain lane does not render while dark (barrier safety).
-        let drains = try await kit.drainStatuses(handle)
+        let drains = try await kit.drainStatuses(handle, now: Date())
         #expect(!drains.contains { $0.name == DrainStatus.subjectBackfillName },
                 "subject_backfill lane must not render without a rider: \(drains)")
     }
@@ -41,7 +41,7 @@ struct SubjectBackfillCycleTests {
         try await kit.provisionPreference(.factExtraction, .on, for: handle, now: Self.captureNow)
 
         // Empty estate: lane present, nothing owed, idle.
-        let empty = try await kit.drainStatuses(handle)
+        let empty = try await kit.drainStatuses(handle, now: Self.captureNow)
         let emptyLane = try #require(empty.first { $0.name == DrainStatus.factExtractionName })
         #expect(emptyLane.pending == 0)
         #expect(!emptyLane.isDraining)
@@ -50,7 +50,7 @@ struct SubjectBackfillCycleTests {
         // count and the detail names the missing extractor.
         try await seedDebt(kit, handle, count: 2)
         #expect(try await estate.countFactExtractionDebt() == 2)
-        let drains = try await kit.drainStatuses(handle)
+        let drains = try await kit.drainStatuses(handle, now: Self.captureNow.addingTimeInterval(2))
         let lane = try #require(drains.first { $0.name == DrainStatus.factExtractionName })
         #expect(lane.pending == 2, "pending must be the bit-28 row debt: \(drains)")
         #expect(lane.inFlight == 0)
@@ -69,7 +69,7 @@ struct SubjectBackfillCycleTests {
 
         try await kit.registerSubjectProducer(StubProducer(), for: handle)
         // Lane renders once the rider is registered, pending = debt.
-        let drains = try await kit.drainStatuses(handle)
+        let drains = try await kit.drainStatuses(handle, now: Self.captureNow.addingTimeInterval(5))
         let lane = drains.first { $0.name == DrainStatus.subjectBackfillName }
         #expect(lane?.pending == 5, "lane pending must be the presence debt: \(drains)")
         #expect(lane?.detail == "pipeline: stub-v1, refused: 0")

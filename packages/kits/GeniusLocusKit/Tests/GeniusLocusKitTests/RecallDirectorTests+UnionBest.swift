@@ -30,7 +30,7 @@ extension RecallDirectorTests {
             queryText: "fruit mango recall",
             origin: .internal
         )
-        let result = try await kit.recall(handle, request)
+        let result = try await kit.recall(handle, request, now: directorCaptureNow.addingTimeInterval(3_600))
         #expect(!result.hits.isEmpty, "unionBest should return at least one hit for seeded estate")
         // The union profile must be populated by unionBest.
         #expect(result.unionProfile != nil, "unionBest result must carry a non-nil unionProfile")
@@ -56,7 +56,7 @@ extension RecallDirectorTests {
             queryText: "fruit mango recall",
             origin: .internal
         )
-        let result = try await kit.recall(handle, request)
+        let result = try await kit.recall(handle, request, now: directorCaptureNow.addingTimeInterval(3_600))
         let ids = result.hits.map(\.id)
         // All returned IDs must be unique — no duplicates should survive MMR.
         #expect(Set(ids).count == ids.count,
@@ -80,7 +80,7 @@ extension RecallDirectorTests {
             queryText: "fruit mango recall",
             origin: .internal
         )
-        let result = try await kit.recall(handle, request)
+        let result = try await kit.recall(handle, request, now: directorCaptureNow.addingTimeInterval(3_600))
         #expect(result.hits.count <= limit,
                 "unionBest must return ≤ limit hits, got \(result.hits.count) for limit \(limit)")
     }

@@ -44,7 +44,7 @@ struct LocusDrawerCorpusContentSourceTests {
         let storage = try SQLiteStorage(configuration: EstateConfiguration(
             estateID: UUID(),
             backend: .sqlite(url: dir.appendingPathComponent("estate.sqlite3"), busyTimeout: 5.0)))
-        let estate = try await LocusKit.Estate.create(storage: storage, owner: owner)
+        let estate = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
 
         let drawer = try await estate.capture(CaptureFrame(
             content: content,
@@ -54,7 +54,7 @@ struct LocusDrawerCorpusContentSourceTests {
             addedBy: addedBy,
             embeddingModelID: "no-embedding",
             lineageID: UUID()), now: filed2020)
-        let written = try await estate.setSSCFacts(facts, for: drawer.id)
+        let written = try await estate.setSSCFacts(facts, for: drawer.id, now: filed2020)
         #expect(written == 1)
         return (estate, drawer.id)
     }
@@ -89,7 +89,7 @@ struct LocusDrawerCorpusContentSourceTests {
         #expect(rec.sscFacts == Self.facts)
         // Clearing the column clears the record, so a regenerated NULL after
         // a content write is what the engine sees, never a stale value.
-        _ = try await estate.setSSCFacts(nil, for: id)
+        _ = try await estate.setSSCFacts(nil, for: id, now: Self.filed2020)
         let cleared = try await Self.record(estate, id)
         #expect(cleared.sscFacts == nil)
         #expect(cleared.text == Self.content)
@@ -133,7 +133,7 @@ struct LocusDrawerCorpusContentSourceTests {
         let storage = try SQLiteStorage(configuration: EstateConfiguration(
             estateID: UUID(),
             backend: .sqlite(url: dir.appendingPathComponent("estate.sqlite3"), busyTimeout: 5.0)))
-        let estate = try await LocusKit.Estate.create(storage: storage, owner: Self.owner)
+        let estate = try await LocusKit.Estate.create(storage: storage, owner: Self.owner, now: fixedReferenceTime)
         let now = Date(timeIntervalSince1970: 1_700_000_000)
         for (i, id) in filed.enumerated() {
             let filedAt = Date(timeIntervalSince1970: i == 3 ? 1_699_999_999 : 1_700_000_000)
@@ -169,7 +169,7 @@ struct LocusDrawerCorpusContentSourceTests {
         let storage = try SQLiteStorage(configuration: EstateConfiguration(
             estateID: UUID(),
             backend: .sqlite(url: dir.appendingPathComponent("estate.sqlite3"), busyTimeout: 5.0)))
-        let estate = try await LocusKit.Estate.create(storage: storage, owner: owner)
+        let estate = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
         // The write instant of these rows, distinct from every filed date.
         let writeInstant = Date(timeIntervalSince1970: 1_800_000_000)
         // The row read does not resolve nodes, so one fixed parent serves.

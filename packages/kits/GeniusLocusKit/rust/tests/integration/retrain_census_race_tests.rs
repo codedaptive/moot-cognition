@@ -1,4 +1,4 @@
-use crate::duty_stream_support::{corpus, open, KIND, NOW};
+use crate::duty_stream_support::{corpus, open, wall_now_ms, KIND, NOW};
 use crate::scratch::ScratchDir;
 use locus_kit::drawer_operational::CaptureChannel;
 use locus_kit::estate_types::LatticeAnchor;
@@ -16,7 +16,7 @@ fn retrain_census_race() {
             let (mut coord, handle, _) = open(&scratch.file("estate.sqlite"));
             corpus(&mut coord, &handle, 8);
             assert!(coord.basis_retrain_owed(&handle).unwrap(), "{case}");
-            assert_eq!(coord.duty_debt(&handle, KIND).unwrap(), 1, "{case}");
+            assert_eq!(coord.duty_debt_at(&handle, KIND, wall_now_ms()).unwrap(), 1, "{case}");
 
             let before = coord.recall_generation(&handle);
             coord.basis_retrain_began(&handle);
@@ -32,15 +32,15 @@ fn retrain_census_race() {
                 );
                 // Stamped after the wall clock, which the census cursor follows,
                 // so the mid-retrain fold reads this write.
-                let later = substrate_types::epoch_millis::epoch_millis_from_secs(queuekit::wall_now_secs()).max(NOW) + 1_000;
+                let later = wall_now_ms().max(NOW) + 1_000;
                 coord.capture(&handle, frame, later).unwrap();
-                assert_eq!(coord.duty_debt(&handle, KIND).unwrap(), 1, "{case}");
+                assert_eq!(coord.duty_debt_at(&handle, KIND, wall_now_ms()).unwrap(), 1, "{case}");
             }
             coord.record_retrain_outcome(&handle, true);
             let before_end = coord.recall_generation(&handle);
             coord.basis_retrain_ended(&handle);
             assert_eq!(coord.recall_generation(&handle) - before_end, 1, "{case}");
-            assert_eq!(coord.duty_debt(&handle, KIND).unwrap(), expected_debt, "{case}");
+            assert_eq!(coord.duty_debt_at(&handle, KIND, wall_now_ms()).unwrap(), expected_debt, "{case}");
         });
         if result.is_err() {
             failures.push(case);

@@ -116,7 +116,7 @@ pub(super) fn rows(store: &VectorStore, fact_id: &str, model: &str) -> Vec<SpanV
 
 pub(super) fn fact_lane(coord: &EstateCoordinator, h: &EstateHandle) -> DrainStatus {
     coord
-        .drain_statuses(h)
+        .drain_statuses_at(h, NOW)
         .expect("drain_statuses")
         .into_iter()
         .find(|s| s.name == DrainStatus::FACT_VECTORS_NAME)

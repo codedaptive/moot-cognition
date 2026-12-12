@@ -13,8 +13,9 @@ extension GeniusLocusKitSchema {
 
     /// Frozen 1.14 composite: LocusKit v21, before the v22 template mask
     /// (ADR-037). The frozen 1.15 composite without `kg_facts.template_bitmap`,
-    /// one version lower. The 1.14 → 1.15 capsule's fixtures and frozen 1.14
-    /// estates use it.
+    /// one version lower: its LocusKit contribution holds at v21 because the
+    /// 1.15 one holds at v22. The 1.14 → 1.15 capsule's fixtures and frozen
+    /// 1.14 estates use it.
     public static var preTemplateMaskEstateSchemaDeclaration: SchemaDeclaration {
         let current = preQualityRankEstateSchemaDeclaration
         return SchemaDeclaration(kitID: kitID, version: current.version - 1,
@@ -33,10 +34,10 @@ extension GeniusLocusKitSchema {
             }, indices: previous.indices.filter { index in !worker.indices.contains { $0.name == index.name } })
     }
 
-    /// Composite version addends for LocusKit hops after the pre-fact-marker layout
-    /// (LocusKit v20): v21 (the fact marker), v22 (the template mask) and any later hop.
-    /// Every composite older than that subtracts them; a later LocusKit hop raises
-    /// the count by itself.
+    /// LocusKit hops after v20, the pre-fact-marker layout: v21 (the fact
+    /// marker), v22 (the template mask) and any later hop. preP11, preP06 and
+    /// preP03 subtract them; preTemplateMask and preP14 take their LocusKit
+    /// contribution from preQualityRank.
     private static var locusHopsAfterPreP14: Int { LocusKitSchema.version - 20 }
 
     /// LocusKit tables at v20: kg_facts without the v21 marker and the v22 mask.

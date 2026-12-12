@@ -22,8 +22,8 @@
 //
 // Swift parity: these scenarios mirror the Swift
 // SchedulerDispatcher integration path described in Brain/SchedulerDispatcher.swift:
-// `dispatchPropose` calls `kit.propose(handle, frame)` and
-// `dispatchAssociate` calls `kit.associate(handle, frame)`. A
+// `dispatchPropose` calls `kit.propose(handle, frame, now: now)` and
+// `dispatchAssociate` calls `kit.associate(handle, frame, now: now)`. A
 // success records `.routed`; `VerbError.notSupportedByEstate`
 // records `.routedButVerbStubbed`; anything else records
 // `.routeFailed`.

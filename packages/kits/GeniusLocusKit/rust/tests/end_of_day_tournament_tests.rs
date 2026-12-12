@@ -33,7 +33,7 @@ fn two_traces_in_one_minute_make_one_contest_and_two_rating_rows() {
         RecallTraceItem::new(Uuid::new_v4().to_string(), winner.clone(), "2023-11-14T22:10:05Z", None, 0),
         RecallTraceItem::new(Uuid::new_v4().to_string(), loser.clone(), "2023-11-14T22:10:40Z", None, 0),
     ];
-    coord.insert_recall_traces(&handle, &traces).expect("seed traces");
+    coord.insert_recall_traces_at(&handle, &traces, NOW_SECS * 1000).expect("seed traces");
 
     let report = coord
         .end_of_day_tournament(&handle, NOW_SECS * 1000)
@@ -72,7 +72,7 @@ fn traces_recalled_earlier_in_the_tournaments_own_second_take_part() {
         RecallTraceItem::new(Uuid::new_v4().to_string(), Uuid::new_v4().to_string(), "2023-11-14T22:13:20.500Z", None, 0),
         RecallTraceItem::new(Uuid::new_v4().to_string(), Uuid::new_v4().to_string(), "2023-11-14T22:13:20.700Z", None, 0),
     ];
-    coord.insert_recall_traces(&handle, &traces).expect("seed traces");
+    coord.insert_recall_traces_at(&handle, &traces, NOW_SECS * 1000 + 900).expect("seed traces");
 
     let report = coord
         .end_of_day_tournament(&handle, NOW_SECS * 1000 + 900)

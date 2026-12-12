@@ -5,6 +5,7 @@ import LocusKit
 import NeuronKit
 import SubstrateTypes
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 /// Free association — structure lens (category 1). Spreads activation from
 /// a seed drawer over a wing's drawer-to-drawer tunnel graph (a restart

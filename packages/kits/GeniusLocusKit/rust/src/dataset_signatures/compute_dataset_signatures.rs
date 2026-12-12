@@ -16,8 +16,8 @@ use super::{column_signature_preimage, compute_top_k, table_signature_preimage, 
 ///
 /// Computes a tier-1 table signature (schema + sampled content) and one
 /// tier-2 column signature per declared column, then calls
-/// `Estate::patch_dataset_handle_signatures` to persist both tiers into
-/// the handle's `DatasetHandleContent` JSON.
+/// `Estate::patch_dataset_handle_signatures_at` to persist both tiers into
+/// the handle's `DatasetHandleContent` JSON. Reads no clock.
 ///
 /// - `estate`: The LocusKit estate that owns the dataset handle drawer.
 /// - `drawer_id`: Row id of the dataset handle drawer.
@@ -27,12 +27,15 @@ use super::{column_signature_preimage, compute_top_k, table_signature_preimage, 
 ///   Missing entries are treated as all-zero stats.
 /// - `sampled_rows`: Up to `DATASET_SIGNATURE_SAMPLE_SIZE` rows fetched from
 ///   the dataset table in backend default order.
+/// - `now`: Epoch milliseconds, never seconds; stamps the handle's
+///   container fingerprint.
 pub fn compute_dataset_signatures(
     estate: &Estate,
     drawer_id: &str,
     columns: &[DatasetColumnSummary],
     column_stats: &HashMap<String, ColumnStats>,
     sampled_rows: &[StorageRow],
+    now: i64,
 ) -> Result<Drawer, LocusKitError> {
     // --- Tier 1: table signature ---
     //
@@ -64,7 +67,7 @@ pub fn compute_dataset_signatures(
         col_signatures.insert(col.name.clone(), hex_encode(&col_sig_bytes));
     }
 
-    estate.patch_dataset_handle_signatures(drawer_id, &table_signature, col_signatures)
+    estate.patch_dataset_handle_signatures_at(drawer_id, &table_signature, col_signatures, now)
 }
 
 fn hex_encode(bytes: &[u8]) -> String {

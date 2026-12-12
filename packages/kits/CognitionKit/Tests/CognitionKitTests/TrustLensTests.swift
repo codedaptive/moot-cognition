@@ -8,6 +8,7 @@ import PersistenceKit
 import PersistenceKitInMemory
 import PersistenceKitSQLite
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 /// Fixed capture instant keeps fixture filing times deterministic.
 private let trustLensCaptureNow = Date(timeIntervalSince1970: 1_800_000_000)
@@ -60,7 +61,9 @@ struct TrustLensTests {
         })
 
         let out = try await TrustLens.run(
-            reads: fake, handle: handle, frame: unconfirmed)
+            reads: fake, handle: handle, frame: unconfirmed, now: trustLensCaptureNow)
+        #expect((await fake.calls).filter { $0.hasPrefix("recall(frame)") && $0.hasSuffix(" now: 1800000000.0") }.count == 1,
+                "every recall runs at the caller's instant")
 
         #expect(out.rankedIDs.count == 4)
         #expect(Set(out.rankedIDs.prefix(2)) == Set([c1, c2]),
@@ -77,7 +80,7 @@ struct TrustLensTests {
         let fake = RecipeEstateReadsFake(recallFrame: { _, _ in [] })
 
         let out = try await TrustLens.run(
-            reads: fake, handle: handle, frame: unconfirmed)
+            reads: fake, handle: handle, frame: unconfirmed, now: trustLensCaptureNow)
 
         #expect(out.rankedIDs.isEmpty)
         #expect(out.highTrustCount == 0)
@@ -98,8 +101,8 @@ struct TrustLensTests {
             return []
         })
 
-        let first = try await TrustLens.run(reads: fake, handle: handle, frame: unconfirmed)
-        let second = try await TrustLens.run(reads: fake, handle: handle, frame: unconfirmed)
+        let first = try await TrustLens.run(reads: fake, handle: handle, frame: unconfirmed, now: trustLensCaptureNow)
+        let second = try await TrustLens.run(reads: fake, handle: handle, frame: unconfirmed, now: trustLensCaptureNow)
 
         #expect(first.rankedIDs == second.rankedIDs)
         #expect(first.highTrustCount == second.highTrustCount)
@@ -149,7 +152,7 @@ struct TrustLensTests {
         let handle = try await kit.open(
             storage: storage,
             owner: OwnerCredentials(ownerIdentifier: "trust-lens-sqlite-test"),
-            identityKeyStore: InMemoryEstateIdentityKeyStore())
+            identityKeyStore: InMemoryEstateIdentityKeyStore(), now: trustLensCaptureNow)
 
         // Two canonical drawers with substantive prose bodies — high-trust,
         // non-empty content for the synthesizer to extract themes from.
@@ -165,7 +168,7 @@ struct TrustLensTests {
             sourceType: .derived)
 
         let out = try await TrustLens.run(
-            kit: kit, handle: handle, frame: unconfirmed)
+            kit: kit, handle: handle, frame: unconfirmed, now: trustLensCaptureNow)
 
         // a. All three drawers were ranked.
         #expect(out.rankedIDs.count == 3,

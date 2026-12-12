@@ -38,10 +38,10 @@ struct MiniLLMSubjectProducerValidationTests {
         let storage = InMemoryStorage(configuration: EstateConfiguration(
             estateID: UUID(), backend: .inMemory))
         let creds = OwnerCredentials(ownerIdentifier: "minillm-live")
-        _ = try await LocusKit.Estate.create(storage: storage, owner: creds)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: creds, now: Self.captureNow)
         let handle = try await kit.open(
             storage: storage, owner: creds,
-            identityKeyStore: InMemoryEstateIdentityKeyStore())
+            identityKeyStore: InMemoryEstateIdentityKeyStore(), now: Self.captureNow)
         defer { Task { try? await kit.close(handle) } }
         let estate = try await kit.estate(for: handle)
 
@@ -88,7 +88,7 @@ struct MiniLLMSubjectProducerValidationTests {
         let ai = after.first { $0.id == aiDrawer.id }
         #expect(ai?.subjectPipelineVersion == "ai-v1", "ai-v1 must be untouched")
         // Drain lane reports the sweep's aftermath.
-        let drains = try await kit.drainStatuses(handle)
+        let drains = try await kit.drainStatuses(handle, now: Date())
         let lane = drains.first { $0.name == DrainStatus.subjectBackfillName }
         #expect(lane != nil)
         #expect(lane?.pending == report.remainingDebt)

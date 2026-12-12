@@ -131,7 +131,7 @@ extension GLK_COW_01_BranchTests {
         _ = try await branch.capture(branchFrame, now: Self.writeInstant.addingTimeInterval(1))
 
         let interval = DateInterval(start: Date.distantPast, end: Date.distantFuture)
-        let report = try await branch.compareToParent(over: interval)
+        let report = try await branch.compareToParent(over: interval, now: Self.writeInstant.addingTimeInterval(1))
 
         #expect(!report.newInBranch.isEmpty,
             "compareToParent must detect rows added to branch after derivation")

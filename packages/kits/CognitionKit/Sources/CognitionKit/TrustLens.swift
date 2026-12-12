@@ -51,35 +51,30 @@ public enum TrustLens {
     ///     or when the estate holds no curve for the model, the output's
     ///     `calibratedConfidences` field is nil and the rest of the output is
     ///     unchanged.
+    ///   - now: the caller's instant. Every GLK recall the recipe makes runs at
+    ///     it; GLK uses it for the lanes, the fetch window and the trace stamps.
     public static func run(
         kit: GeniusLocusKit,
         handle: EstateHandle,
         frame: LocusKit.RecallFrame,
-        modelID: String = ""
+        modelID: String = "",
+        now: Date
     ) async throws -> TrustGroundedOutput {
-        try await run(reads: kit, handle: handle, frame: frame, modelID: modelID)
+        try await run(reads: kit, handle: handle, frame: frame, modelID: modelID, now: now)
     }
 
-    /// Synthesize trust-ranked drawers and optionally calibrate confidence through the supplied reads.
     static func run(
         reads: some RecipeEstateReads,
         handle: EstateHandle,
         frame: LocusKit.RecallFrame,
-        modelID: String = ""
+        modelID: String = "",
+        now: Date
     ) async throws -> TrustGroundedOutput {
-        // B-5: capability gate before any substrate touch.
         try verifyCapabilities(required: [.synthesize])
 
-        // Override hydration to .full. ContextSynthesizer extracts patterns and
-        // themes from drawer content bodies, which are "" under .structured
-        // recall (LOCUSKIT_SPEC § 5 B-12: blob loading is skipped unless the filter chain
-        // has a content predicate or hydration is .full). Synthesizing over
-        // structured rows would silently produce an empty-pattern context.
-        // Only hydrationLevel changes; the filter chain, limit, ordering, and
-        // asOf are kept as supplied.
         var fullFrame = frame
         fullFrame.hydrationLevel = .full
-        let drawers = try await reads.recall(handle, fullFrame)
+        let drawers = try await reads.recall(handle, fullFrame, now: now)
 
         // Trust order: source-type authority desc, confidence desc,
         // id asc (deterministic).

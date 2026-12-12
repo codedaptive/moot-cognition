@@ -1,8 +1,6 @@
 // Over 150 lines: expunge(_:_:now:) is one function; splitting its body would be a logic change.
 import Foundation
-import MootProductIdentity
 import IntellectusLib
-import OSLog
 import CryptoKit
 import CorpusKit
 import EngramLib
@@ -86,7 +84,7 @@ public extension GeniusLocusKit {
     /// sibling is not a success, and a caller that summarises it as one is
     /// the defect.
     func expunge(
-        _ handle: EstateHandle, _ frame: ExpungeFrame, now: Date = Date()
+        _ handle: EstateHandle, _ frame: ExpungeFrame, now: Date
     ) async throws -> ExpungeVerbOutcome {
         try requireMounted(handle, verb: "expunge")
         guard frame.confirmation else {
@@ -218,7 +216,7 @@ public extension GeniusLocusKit {
                     id: Self.factWorkID(deleteId), stream: Self.factWorkStream)
             }
         } catch {
-            Self.verbLog.error(
+            GLKLog.kit.error(
                 "expunge fact-extraction checkpoint cleanup failed — rowID=\(frame.rowID, privacy: .public) estate=\(handle.estateUUID.uuidString, privacy: .public) error=\(error.localizedDescription, privacy: .public)"
             )
         }
@@ -303,7 +301,7 @@ public extension GeniusLocusKit {
                     // vector delete failed, but the audit trail also could not record
                     // the orphan state. Log at fault level so operators can identify
                     // and remediate dangling vectors via the row ID + estate.
-                    Self.verbLog.fault(
+                    GLKLog.kit.fault(
                         "expunge orphan-audit seal failed — rowID=\(frame.rowID, privacy: .public) estate=\(handle.estateUUID.uuidString, privacy: .public) sealError=\(error.localizedDescription, privacy: .public)"
                     )
                 }
@@ -319,7 +317,7 @@ public extension GeniusLocusKit {
                 } catch let sealError {
                     // Same as the VerbError path above: log at fault level so operators
                     // can scrape the log for dangling-vector remediation.
-                    Self.verbLog.fault(
+                    GLKLog.kit.fault(
                         "expunge orphan-audit seal failed — rowID=\(frame.rowID, privacy: .public) estate=\(handle.estateUUID.uuidString, privacy: .public) sealError=\(sealError.localizedDescription, privacy: .public)"
                     )
                 }
@@ -367,7 +365,7 @@ public extension GeniusLocusKit {
                     // Table drop failed after the handle was already tombstoned.
                     // Log at fault level; propagate so callers learn of the
                     // partial state. Step 3 (tombstone audit seal) is not reached.
-                    Self.verbLog.fault(
+                    GLKLog.kit.fault(
                         "dataset table drop failed — rowID=\(frame.rowID, privacy: .public) datasetId=\(datasetId.uuidString, privacy: .public) estate=\(handle.estateUUID.uuidString, privacy: .public) error=\(error.localizedDescription, privacy: .public)"
                     )
                     throw VerbError.crossKitVectorDeleteFailed(
@@ -401,7 +399,7 @@ public extension GeniusLocusKit {
                     // Log at error level (not fault: the destructive work is done;
                     // only the audit record is missing). Do NOT abort — proceed to
                     // step 3 so the tombstone audit still seals.
-                    Self.verbLog.error(
+                    GLKLog.kit.error(
                         "datasetTableDrop audit append failed — rowID=\(frame.rowID, privacy: .public) datasetId=\(datasetId.uuidString, privacy: .public) error=\(error.localizedDescription, privacy: .public)"
                     )
                 }

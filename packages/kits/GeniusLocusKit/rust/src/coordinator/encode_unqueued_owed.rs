@@ -14,16 +14,20 @@ impl EstateCoordinator {
     /// non-zero exactly when some drawer would be left unindexed with nothing
     /// queued to index it; `sweep_reindex_missing` is what queues them.
     /// Clamped at zero (the drawer count excludes restricted and secret
-    /// drawers the Corpus may still index). Zero when no Corpus is registered,
-    /// so a handle not in the registry answers zero. Its reader in this kit is
-    /// `drain_statuses` (through `encode_unqueued_owed_for_status`), which
+    /// drawers the Corpus may still index). A handle not in the registry
+    /// (closed, never opened, or mid-close) or with no Corpus registered
+    /// answers `Ok(0)` without throwing, and neither counts a call nor touches
+    /// the status cache. The registry is checked first because `close` drops
+    /// the Corpus after the registry entry. Its reader in this kit is
+    /// `drain_statuses_at` (through `encode_unqueued_owed_for_status`), which
     /// refuses such a handle with `EstateNotOpen` first; the mootx01 drain
     /// command reads it directly and gets `Ok(0)` for a stale handle.
     pub fn encode_unqueued_owed(
         &self,
         handle: &EstateHandle,
     ) -> Result<usize, GeniusLocusKitError> {
-        let Some(corpus) = self.corpus_kits.get(handle) else {
+        let (true, Some(corpus)) = (self.registry.contains_key(handle), self.corpus_kits.get(handle))
+        else {
             return Ok(0);
         };
         let underlying = |what: &str, e: String| GeniusLocusKitError::UnderlyingEstateFailure {

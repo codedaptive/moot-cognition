@@ -62,7 +62,7 @@ extension PostureDeclarationStampChainTests {
         let owner = OwnerCredentials(ownerIdentifier: "owner-posture-declaration-stamp-chain")
         let storage = try SQLiteStorage(configuration: EstateConfiguration(
             estateID: UUID(), backend: .sqlite(url: url, busyTimeout: 5.0)))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: now)
         try await storage.migrate(to: CorpusIndexStateStore.schemaDeclaration)
         let indexState = CorpusIndexStateStore(storage: storage)
         let contentIDs = ["live"] + tombstones.map { $0.contentID }
@@ -78,7 +78,7 @@ extension PostureDeclarationStampChainTests {
         }
         try await EstateFormatStore(storage: storage).stamp(stamp, now: now)
         let handle = try await kit.open(storage: storage, owner: owner,
-                                        identityKeyStore: InMemoryEstateIdentityKeyStore())
+                                        identityKeyStore: InMemoryEstateIdentityKeyStore(), now: now)
         return (handle, storage)
     }
 }

@@ -30,7 +30,7 @@ extension GeniusLocusKit {
             turnSpanEncoderLaneOff(for: handle, openGeneration: openGeneration, spec: spec,
                                    cause: Self.spanEncoderLaneCause(step: step, error))
         } catch {
-            Self.encoderLog.warning(
+            GLKLog.kit.warning(
                 "encoder: \(spec.modelID, privacy: .public) \(step, privacy: .public) on \(unit.rawValue, privacy: .public) unavailable (\(String(describing: error), privacy: .public)); a later request may load again (estate: \(handle.estateUUID, privacy: .public))"
             )
         }

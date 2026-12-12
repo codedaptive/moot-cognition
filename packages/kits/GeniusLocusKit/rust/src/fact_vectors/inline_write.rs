@@ -62,18 +62,23 @@ impl EstateCoordinator {
     /// Open a deferral of inline fact vectors for `handle`: until the matching
     /// `end_deferred_fact_vectors`, a filed fact is stored with its vector debt set (bit 14 clear)
     /// instead of being encoded alone. A bulk import files thousands of facts in a row, and one
-    /// encoder call per fact would run the accelerator at batch size one. Deferrals nest.
-    pub fn begin_deferred_fact_vectors(&self, handle: &EstateHandle) {
+    /// encoder call per fact would run the accelerator at batch size one. Deferrals nest. A handle
+    /// not in the registry returns `EstateNotOpen` before the deferral is opened.
+    pub fn begin_deferred_fact_vectors(&self, handle: &EstateHandle) -> Result<(), GeniusLocusKitError> {
+        self.estate_for(handle)?;
         *self.deferred_fact_vectors.borrow_mut().entry(*handle).or_insert(0) += 1;
+        Ok(())
     }
 
-    /// Close a deferral. The outermost close pays every fact owed its vectors, a page of
+    /// Close a deferral. A handle not in the registry returns `EstateNotOpen` first, whatever
+    /// deferral depth it holds. The outermost close pays every fact owed its vectors, a page of
     /// `encoder_batch` facts per encoder call (`encode_owed_fact_vector_page`, the fact-vector
     /// duty's own path), so the facts the deferral filed leave it vectored, bit 14 set, as inline
     /// filing left them. With no encoder or vector store registered nothing is paid, as inline
     /// filing paid nothing. A lane-fatal encode error turns the lane off and ends the pages
     /// (`encode_owed_fact_vector_page`); the facts not paid stay owed. Returns the facts encoded.
     pub fn end_deferred_fact_vectors(&self, handle: &EstateHandle, now: i64) -> Result<usize, GeniusLocusKitError> {
+        self.estate_for(handle)?;
         {
             let mut depths = self.deferred_fact_vectors.borrow_mut();
             let Some(depth) = depths.get_mut(handle) else { return Ok(0) };

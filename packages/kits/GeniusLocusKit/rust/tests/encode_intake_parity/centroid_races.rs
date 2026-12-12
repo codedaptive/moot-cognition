@@ -23,7 +23,7 @@ fn impatient_capture_survives_lost_centroid_races() {
     );
     assert!(result.is_ok(), "lost centroid races short of the limit must not fail capture: {result:?}");
     let drawer = result.unwrap();
-    coord.fold_container_centroid_sources(&handle, &[drawer.id.clone()], NOW + 1)
+    coord.fold_container_centroid_sources(&handle, std::slice::from_ref(&drawer.id), NOW + 1)
         .expect("no forced loss left over: the capture's retries consumed all of them");
     let recalled = coord
         .recall_scored(&handle, hybrid_request("heron wading bird"), NOW + 1)

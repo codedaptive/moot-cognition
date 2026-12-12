@@ -63,11 +63,15 @@ extension GeniusLocusKit {
 
     /// Expands only the sparse query text. The entire caller recall request,
     /// including filters, scope, origin, limits, and fallback, is preserved.
+    ///
+    /// - Parameter now: the caller's instant (GENIUSLOCUSKIT_SPEC I-8); the
+    ///   recall runs at it.
     public func recallWithWingLexicon(_ handle: EstateHandle, request: GLKRecallRequest,
                                       wingID: String, maxExpansionTerms: Int = 0,
-                                      maxUTF8Bytes: Int = 256) async throws -> GLKRecallResult {
+                                      maxUTF8Bytes: Int = 256,
+                                      now: Date) async throws -> GLKRecallResult {
         guard maxExpansionTerms > 0, let query = request.queryText, !query.isEmpty else {
-            return try await recall(handle, request)
+            return try await recall(handle, request, now: now)
         }
         var bySeed: [String: [PPMINeighbour]] = [:]
         var generation: String?
@@ -80,7 +84,7 @@ extension GeniusLocusKit {
         }
         let expanded = WingLexiconExpansion.expand(query: query, neighbours: bySeed,
             generation: generation, maxTerms: maxExpansionTerms, maxUTF8Bytes: maxUTF8Bytes)
-        guard !expanded.addedTerms.isEmpty else { return try await recall(handle, request) }
+        guard !expanded.addedTerms.isEmpty else { return try await recall(handle, request, now: now) }
         let next = GLKRecallRequest(frame: request.frame, mode: request.mode,
             scoring: request.scoring, limit: request.limit, fallback: request.fallback,
             queryText: expanded.text, traceLimit: request.traceLimit, origin: request.origin,
@@ -88,6 +92,6 @@ extension GeniusLocusKit {
             composition: request.composition, frontierK: request.frontierK,
             anomalousFilter: request.anomalousFilter, subSpanScoring: request.subSpanScoring,
             rerankDirective: request.rerankDirective, chestDiversity: request.chestDiversity)
-        return try await recall(handle, next)
+        return try await recall(handle, next, now: now)
     }
 }

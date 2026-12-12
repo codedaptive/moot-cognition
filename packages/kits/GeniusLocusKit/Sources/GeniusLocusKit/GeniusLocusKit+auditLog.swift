@@ -32,9 +32,7 @@ public extension GeniusLocusKit {
     ///   not in the registry (stale or never issued); any storage-tier
     ///   error surfaced by `AuditLog.iterate`.
     func auditLog(for handle: EstateHandle) async throws -> UnifiedAuditLog {
-        guard let storage = storages[handle] else {
-            throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID)
-        }
+        let storage = try openStorage(handle)
         // Paginate with an HLC cursor. `iterate` returns HLC-ascending and
         // enforces the page limit, so a single fixed LIMIT would silently drop
         // audit rows past the first page, grant and sensitivity records included.

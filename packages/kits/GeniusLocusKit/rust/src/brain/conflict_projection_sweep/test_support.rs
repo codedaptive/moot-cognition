@@ -28,9 +28,9 @@ pub(super) fn seconds(entries: &[(&str, i64)]) -> HashMap<String, i64> {
 /// §2.3, the same layout `Drawer` uses). LocusKit publishes the
 /// decoder (`KGFact::adjective_sensitivity`) but no encoder, so the
 /// shift is written out here rather than hidden behind a local helper
-/// that would silently rot if the field ever moved. The tests in
-/// `fact_sensitivity_ceiling_tests.rs` that check the shift assert the
-/// round-trip through `adjective_sensitivity` before relying on it.
+/// that would silently rot if the field ever moved. The helper asserts
+/// the round-trip through `adjective_sensitivity` itself, so every test
+/// that builds a fact here fails at the fixture if the layout moves.
 pub(super) fn sensitive_fact(
     id: &str,
     subject: &str,
@@ -40,6 +40,11 @@ pub(super) fn sensitive_fact(
 ) -> KGFact {
     let mut f = fact(id, subject, object, source);
     f.adjective_bitmap = sensitivity.raw_value() << 6;
+    assert_eq!(
+        f.adjective_sensitivity(),
+        sensitivity,
+        "the bits 6-11 shift no longer round-trips through KGFact::adjective_sensitivity"
+    );
     f
 }
 

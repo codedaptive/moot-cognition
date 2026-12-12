@@ -40,8 +40,8 @@ struct AssociateSweepTests {
         let owner = OwnerCredentials(ownerIdentifier: "assoc-sweep-test")
         let storage = InMemoryStorage(
             configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: now)
+        let handle = try await kit.open(storage: storage, owner: owner, now: now)
 
         // Build a separate in-memory VectorStore and register it.
         let vsStorage = InMemoryStorage(
@@ -192,8 +192,8 @@ struct AssociateSweepTests {
         let owner = OwnerCredentials(ownerIdentifier: "assoc-sweep-novs")
         let storage = InMemoryStorage(
             configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: now)
+        let handle = try await kit.open(storage: storage, owner: owner, now: now)
         // No registerVectorStore call.
 
         let report = try await kit.associateSweep(in: handle, probeLimit: nil, now: now)

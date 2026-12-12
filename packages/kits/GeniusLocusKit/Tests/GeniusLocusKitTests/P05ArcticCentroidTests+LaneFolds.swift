@@ -137,7 +137,7 @@ extension P05ArcticCentroidTests {
         let removed = base[1], mover = base[0]
         try await env.kit.removeContainerCentroidSources(env.handle, sourceIDs: [removed], now: env.now)
         try await env.vectorStore.deleteAllVectors(itemID: removed, modelID: "arctic-test-w60")
-        try await env.kit.reanchor(env.handle, ReanchorFrame(rowID: mover, toRoom: "eq-2", toWing: "engineering"))
+        try await env.kit.reanchor(env.handle, ReanchorFrame(rowID: mover, toRoom: "eq-2", toWing: "engineering"), now: env.now)
         try await env.kit.foldContainerCentroidSources(env.handle, sourceIDs: [mover], now: env.now)
         let rooms = Set(try await env.locus.getDrawers(ids: base).map { $0.parentNodeId.lowercased() })
         // Per room: (count, member digest, Arctic digest) exactly, and the sum,

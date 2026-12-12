@@ -43,7 +43,7 @@ extension SensitivityInheritanceConsolidationTests {
 
         // vagueRecall must NOT return the secret vague item in hop-1 (§D.3 ceiling).
         let result = try await kit.vagueRecall(
-            handle, query: "Project Falcon rollout checklist")
+            handle, query: "Project Falcon rollout checklist", now: now)
         let hasSecretHit = result.vagueHits.contains { $0.adjectiveSensitivity == .secret }
         #expect(!hasSecretHit,
                 "vagueRecall hop-1 must not surface .secret vague items (≤ .elevated ceiling)")
@@ -74,7 +74,7 @@ extension SensitivityInheritanceConsolidationTests {
             now: aged)
 
         let result = try await kit.vagueRecall(
-            handle, query: "Project Falcon rollout checklist")
+            handle, query: "Project Falcon rollout checklist", now: now)
         // Elevated is ≤ .elevated, so it must appear.
         let hasElevatedHit = result.vagueHits.contains { $0.adjectiveSensitivity == .elevated }
         #expect(hasElevatedHit,
@@ -182,7 +182,7 @@ extension SensitivityInheritanceConsolidationTests {
             estateName: "Off-tier Consolidation Test Estate", kind: .glk,
             zoomWindowLow: 1, zoomWindowHigh: 10, frameworkProfile: "KnowledgeWork", syncMode: .none, lifetime: .ephemeral)
         let handle = try await kit.provision(newDatabase: try await newEstateDatabase(storage), storage: storage, owner: owner, params: params,
-                                             embeddingModels: [.deterministic])
+                                             embeddingModels: [.deterministic], now: fixedReferenceTime)
         let now = Date()
         let aged = now.addingTimeInterval(91 * 86_400)
         for body in clusterBodies {

@@ -31,8 +31,8 @@ struct CrossEncoderStageDirectorTests {
         let kit = GeniusLocusKit()
         let owner = OwnerCredentials(ownerIdentifier: ownerID)
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: Self.t0)
+        let handle = try await kit.open(storage: storage, owner: owner, now: Self.t0)
         guard drawers > 0 else { return (kit, handle) }
         let corpus = try await attachedCorpus(
             kit, handle, models: [.lsa(provider: HashFloatProvider(modelID: "test-miniLM-v1"))])
@@ -105,19 +105,19 @@ struct CrossEncoderStageDirectorTests {
     /// The page an apply widens to: the pool as the limit, at the frontier the
     /// caller's own limit-20 request computes (`min(max(20 × 4, 64), 256)`).
     func poolPage(_ kit: GeniusLocusKit, _ handle: EstateHandle) async throws -> GLKRecallResult {
-        try await kit.recall(handle, request(limit: 50, frontierK: 80, directive: nil))
+        try await kit.recall(handle, request(limit: 50, frontierK: 80, directive: nil), now: Self.t0.addingTimeInterval(3_600))
     }
 
     // slow: nil and bypass orders are compared on the shared 200-row golden-input estate, without changing its recall pool.
     @Test("nil is byte-identical and carries no report; bypass only attaches a report")
     func nilAndBypass() async throws {
         let (kit, handle) = try await openEstate(owner: "ce-nil")
-        let plain = try await kit.recall(handle, request(directive: nil))
+        let plain = try await kit.recall(handle, request(directive: nil), now: Self.t0.addingTimeInterval(3_600))
         #expect(plain.hits.count >= 20)
         #expect(plain.crossEncoder == nil)
-        let again = try await kit.recall(handle, request(directive: nil))
+        let again = try await kit.recall(handle, request(directive: nil), now: Self.t0.addingTimeInterval(3_600))
         #expect(again.hits.map(\.id) == plain.hits.map(\.id))
-        let bypass = try await kit.recall(handle, request(directive: .bypass(reason: "strategy")))
+        let bypass = try await kit.recall(handle, request(directive: .bypass(reason: "strategy")), now: Self.t0.addingTimeInterval(3_600))
         #expect(bypass.hits.map(\.id) == plain.hits.map(\.id))
         #expect(bypass.crossEncoder?.status == .bypassed)
         #expect(bypass.crossEncoder?.requested == false)
@@ -130,7 +130,7 @@ struct CrossEncoderStageDirectorTests {
     @Test("apply reaches the scorer, reorders within the pool, re-cuts to the limit and reports applied")
     func apply() async throws {
         let (kit, handle) = try await openEstate(owner: "ce-apply")
-        let plain = try await kit.recall(handle, request(directive: nil))
+        let plain = try await kit.recall(handle, request(directive: nil), now: Self.t0.addingTimeInterval(3_600))
         let wide = try await poolPage(kit, handle)
         #expect(wide.hits.count > 20)
         // Favour a candidate inside the head (incoming rank 6..30) so the
@@ -141,7 +141,7 @@ struct CrossEncoderStageDirectorTests {
         let log = ScoreLog()
         await kit.registerPairScorer(FakePairScorer(favored: favored, log: log, failing: false), for: handle)
 
-        let applied = try await kit.recall(handle, request(directive: .apply(reason: "explicit")))
+        let applied = try await kit.recall(handle, request(directive: .apply(reason: "explicit")), now: Self.t0.addingTimeInterval(3_600))
         let report = try #require(applied.crossEncoder)
         #expect(report.status == .applied)
         #expect(report.requested)

@@ -80,7 +80,7 @@ fn ck_bi3_confirm_and_withdraw_drive_learned_preference() {
         let d = capture(&coord, &h, "kept");
         kept_node = d.parent_node_id;
         coord
-            .mutate(&h, &d.id, MutationKind::Confirm, None)
+            .mutate_at(&h, &d.id, MutationKind::Confirm, None, NOW)
             .expect("confirm");
     }
     // "dropped": captured then withdrawn (dismissed).

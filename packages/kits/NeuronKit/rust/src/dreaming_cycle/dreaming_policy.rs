@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
-/// Dreaming-policy gates the cycle reads (NEURONKIT_SPEC § 3.1).
+/// Dreaming-policy gates the cycle reads (NEURONKIT_SPEC § 12.5, § 9 C-1).
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct DreamingPolicy {
     /// Reward threshold (spec default 0.6).
@@ -20,8 +20,9 @@ pub struct DreamingPolicy {
     /// `.event` and `.hybrid` modes. The host passes the count to
     /// `pump_on_event`; a cycle fires when that count meets or exceeds
     /// this threshold, indicating the estate has accumulated enough new
-    /// recall activity to warrant dreaming. Spec default 1 (any non-zero
-    /// pending count triggers the event path). Ignored by `.timer` mode.
+    /// recall activity to warrant dreaming. Default 1, C-1's
+    /// `pending_count > 0` gate (any non-zero pending count triggers the
+    /// event path). Ignored by `.timer` mode.
     pub event_observation_threshold: i64,
     /// REM-BETA's age-prune window in seconds (S-623): a pair not co-recalled
     /// for longer than this is dropped unless it is confident on both counts.

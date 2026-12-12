@@ -104,8 +104,9 @@ pub fn run(
     // pool hits first; the first hit per id with a span wins.
     let mut span_hits = span_hits_by_id(&result.hits);
 
-    // Take the GENIUSLOCUS_ENGINEERING_COOKBOOK § 8.3 (lattice distance) anchor from the GLK result. recall_scored_multi_lane
-    // derives it once, so callers must not call query_anchor on the same text.
+    // Take the GENIUSLOCUS_ENGINEERING_COOKBOOK § 8.3 (lattice distance) anchor from the GLK result. The GLK UnionBest fetch
+    // (recall_scored -> recall_union_best -> recall_fetch::run) derives it once, so callers
+    // must not call query_anchor on the same text.
     let result_lattice_anchor = result.query_lattice_anchor.clone();
 
     // a. Window resolution. Explicit bounds win. A month-only query expands

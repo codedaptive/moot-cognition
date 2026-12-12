@@ -1,9 +1,10 @@
 //! A typed checkpoint staged under one template library, then continued by an
 //! extractor on another (a re-exported selector package), restarts at byte
 //! zero under the active library instead of failing the storage guard at
-//! publish on every pass (CONTRACT C15). It runs in its own binary, which
-//! cargo runs after the duty binary rather than alongside it, so its batches
-//! never contend for the drain lease with `fact_extraction_duty_tests`. Twin of Swift
+//! publish on every pass (CONTRACT C15). It is a module of the unit-group
+//! program (`--test main`) and `fact_extraction_duty_tests` of the integration
+//! program (`--test integration`). Each test's drain lease lives in the estate
+//! that test opens, so the two never share one. Twin of Swift
 //! `FactExtractionDutyTests.checkpointStagedUnderAnotherLibraryRestarts`.
 use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -69,7 +70,7 @@ fn a_checkpoint_staged_under_another_template_library_restarts_under_the_active_
     storage.open(&locus_kit::fact_derivation_binding::FactDerivationBindingStore::schema_declaration()).unwrap();
     coordinator.permit_fact_extraction_for_testing(&handle, NOW).unwrap();
     let source = coordinator.capture(&handle, CaptureFrame::new(
-        &format!("Jane is an engineer at Acme.{}", " Trailing filler content.".repeat(40)),
+        format!("Jane is an engineer at Acme.{}", " Trailing filler content.".repeat(40)),
         CaptureChannel::Typed, "facts", LatticeAnchor::udc("000"), "test", "test-v1"), NOW).unwrap().id;
 
     let (first_calls, second_calls) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));

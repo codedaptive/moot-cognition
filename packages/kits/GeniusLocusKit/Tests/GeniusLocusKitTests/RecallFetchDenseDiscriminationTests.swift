@@ -29,9 +29,9 @@ struct RecallFetchDenseDiscriminationTests {
         let kit = GeniusLocusKit()
         let storage = InMemoryStorage(configuration: .init(estateID: UUID(), backend: .inMemory))
         let owner = OwnerCredentials(ownerIdentifier: "step4-contract")
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: now)
         let handle = try await kit.open(storage: storage, owner: owner,
-            identityKeyStore: InMemoryEstateIdentityKeyStore())
+            identityKeyStore: InMemoryEstateIdentityKeyStore(), now: now)
         return (kit, handle)
     }
 
@@ -54,7 +54,8 @@ struct RecallFetchDenseDiscriminationTests {
         let request = GLKRecallRequest(frame: RecallFrame(filterChain: [.unconfirmed], hydrationLevel: .structured,
             ordering: .byEventTimeDesc), mode: .unionBest, scoring: .raw, limit: 10,
             fallback: .allowDegraded, queryText: "query", origin: .internal)
-        return try await kit.planAndFetchUnionBest(handle, request, frontierK: 64, bm25ListCap: 64)
+        return try await kit.planAndFetchUnionBest(
+            handle, request, frontierK: 64, bm25ListCap: 64, now: Date(timeIntervalSince1970: 1_800_000_000))
             .fetched.denseDiscriminationFactor
     }
 
@@ -79,7 +80,8 @@ struct RecallFetchDenseDiscriminationTests {
         let request = GLKRecallRequest(frame: RecallFrame(filterChain: [.unconfirmed], hydrationLevel: .structured,
             ordering: .byEventTimeDesc), mode: .unionBest, scoring: .raw, limit: 10,
             fallback: .allowDegraded, queryText: "query", origin: .internal)
-        let fetched = try await kit.planAndFetchUnionBest(handle, request, frontierK: 64, bm25ListCap: 64).fetched
+        let fetched = try await kit.planAndFetchUnionBest(
+            handle, request, frontierK: 64, bm25ListCap: 64, now: Date(timeIntervalSince1970: 1_800_000_000)).fetched
         #expect(fetched.reads.denseNearestReads == 0)
         #expect(fetched.denseDiscriminationFactor == 1)
     }

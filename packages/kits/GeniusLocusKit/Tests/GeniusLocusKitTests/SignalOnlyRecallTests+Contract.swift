@@ -68,7 +68,7 @@ extension SignalOnlyRecallTests {
         for key in ["\(f.model).binary", "\(f.excluded_model).float", "\(f.excluded_model).binary", "graph", "arctic", "span-rows", "minilm-score"] {
             #expect(seed.calls.count(key) == f.expected.excluded_provider_calls, "excluded stage \(key) ran")
         }
-        let control = try await seed.kit.recall(seed.handle, ordinaryRerank(seed))
+        let control = try await seed.kit.recall(seed.handle, ordinaryRerank(seed), now: testSupportEstateInstant.addingTimeInterval(3_600))
         #expect(control.crossEncoder?.status == .applied)
         #expect(seed.calls.count("minilm-score") > 0, "registered scorer spy must be reachable by the positive control")
 #if DEBUG
@@ -92,7 +92,7 @@ extension SignalOnlyRecallTests {
         #expect(seed.calls.count("minilm-factory") == 0)
         #expect(seed.calls.count("minilm-score") == 0)
         #expect(await seed.kit.isPairScorerRegistered(for: seed.handle) == false)
-        let control = try await seed.kit.recall(seed.handle, ordinaryRerank(seed))
+        let control = try await seed.kit.recall(seed.handle, ordinaryRerank(seed), now: testSupportEstateInstant.addingTimeInterval(3_600))
         #expect(control.crossEncoder?.status == .applied)
         #expect(seed.calls.count("minilm-factory") == 1)
         #expect(seed.calls.count("minilm-score") > 0)
@@ -122,8 +122,8 @@ extension SignalOnlyRecallTests {
         let kit = GeniusLocusKit()
         let owner = OwnerCredentials(ownerIdentifier: "p01-generation-owner")
         let estateStorage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: estateStorage, owner: owner)
-        let handle = try await kit.open(storage: estateStorage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: estateStorage, owner: owner, now: now)
+        let handle = try await kit.open(storage: estateStorage, owner: owner, now: now)
         let corpus = try await attachedCorpus(
             kit, handle, models: [.randomIndexing(provider: RandomIndexingProvider())])
         var bodies: [String: String] = [:]

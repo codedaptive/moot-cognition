@@ -39,7 +39,7 @@ public extension GeniusLocusKit {
         // because the corpus adapter composes the BM25 document from it.
         // Every capture path (mode-aware, importers, seeding) funnels through
         // this verb, so this is the one door for the facts write.
-        await writeSSCFacts(handle: handle, drawer: drawer)
+        await writeSSCFacts(handle: handle, drawer: drawer, now: now)
         try await foldWingLexiconMutation(handle, previous: nil, current: drawer, now: now)
         return drawer
     }

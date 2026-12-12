@@ -54,8 +54,8 @@ struct EstateDreamingSinkTests {
         let owner = OwnerCredentials(ownerIdentifier: "dreaming-sink-test")
         let config = EstateConfiguration(estateID: UUID(), backend: .inMemory)
         let storage = InMemoryStorage(configuration: config)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: captureNow)
+        let handle = try await kit.open(storage: storage, owner: owner, now: captureNow)
         return (kit, handle)
     }
 
@@ -136,7 +136,10 @@ struct EstateDreamingSinkTests {
         let a = try await kit.capture(handle, captureFrame(content: "alpha"), now: captureNow).id
         try await EstateDreamingSink(handle: handle, kit: kit).propose(
             ProposeFrame(target: a, kind: .miningPattern, justification: "pattern"), now: testNow)
-        #expect(try await kit.recallProposals(handle).count == 1)
+        let proposals = try await kit.recallProposals(handle)
+        #expect(proposals.count == 1)
+        let proposal = try #require(proposals.first)
+        #expect(proposal.filedAt == testNow)
         #expect(try await kit.allTunnels(in: handle).isEmpty)
     }
 
@@ -176,11 +179,12 @@ struct EstateDreamingSinkTests {
                 filedAt: cycleInstant,
                 embeddingModelID: ""
             )
-            try await sink.recordCycleDiary(entry)
+            try await sink.recordCycleDiary(entry, now: cycleInstant)
             let entries = try await kit.readDiaryEntries(
                 in: handle,
                 agentName: "dreaming-daemon",
-                lastN: 10
+                lastN: 10,
+                now: cycleInstant
             )
             #expect(entries.count == 1)
             let stored = try #require(entries.first)
@@ -223,7 +227,7 @@ struct EstateDreamingSinkTests {
                 fallback: .failClosed,
                 origin: .external
             )
-            _ = try await kit.recall(handle, recallRequest)
+            _ = try await kit.recall(handle, recallRequest, now: captureNow)
 
             // Build the production adapter pair (reader drains the enqueued item).
             let reader = EstateDreamingReader(handle: handle, kit: kit)
@@ -253,7 +257,8 @@ struct EstateDreamingSinkTests {
             let diaryEntries = try await kit.readDiaryEntries(
                 in: handle,
                 agentName: "dreaming-daemon",
-                lastN: 10
+                lastN: 10,
+                now: testNow
             )
             #expect(diaryEntries.count == 1, "exactly one diary entry per cycle")
             #expect(diaryEntries[0].topic == "dreaming-cycle")

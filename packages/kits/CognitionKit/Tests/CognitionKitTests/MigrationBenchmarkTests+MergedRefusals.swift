@@ -15,6 +15,7 @@ import PersistenceKitSQLite
 import QueueKit
 import Synchronization
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 extension MigrationBenchmarkTests {
 
@@ -102,7 +103,7 @@ extension MigrationBenchmarkTests {
             #expect(merged.status == .merged)
 
             await #expect {
-                _ = try await recipe.confirmDiscard(branchIDs: [merged.branchID], reads: ledger.reads)
+                _ = try await recipe.confirmDiscard(branchIDs: [merged.branchID], reads: ledger.reads, now: confirmationNow)
             } throws: { error in
                 guard case RecipeError.userConfirmationRequired(let action) = error else { return false }
                 return action == "discard branch \(merged.branchID.uuidString.lowercased()) in terminal status merged"

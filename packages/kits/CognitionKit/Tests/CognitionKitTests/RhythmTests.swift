@@ -6,6 +6,7 @@ import NeuronKit
 import PersistenceKit
 import PersistenceKitInMemory
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 /// RhythmTests — fingerprint bit-activity periodicity recipe (Lens 2,
 /// Prediction+Time).

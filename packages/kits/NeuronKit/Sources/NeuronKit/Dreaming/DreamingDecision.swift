@@ -1,7 +1,7 @@
 // DreamingDecision.swift
 //
 // The DETERMINISTIC DECISION CORE of the dreaming daemon's seven-step
-// tick (NEURONKIT_SPEC § 3.1 steps 3–6), factored out of `DreamingDaemon`
+// tick (steps 3–6; NEURONKIT_SPEC § 12.5), factored out of `DreamingDaemon`
 // so it is a pure function of pre-gathered inputs — no actor, no seam I/O,
 // no clock, no `Date()`. Conformance-gated against shared fixtures.
 //

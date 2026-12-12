@@ -65,7 +65,7 @@ fn a_manifest_row_alone_is_not_read() {
     estate.set_meta("modes_config", r#"{"coaching_calls":3,"sticky_enabled":false}"#).unwrap();
     estate.set_meta("feature_preference.lattice-score", r#"{"enabled":false,"task_id":"lattice-score"}"#).unwrap();
     assert_eq!(kit.provisioned_preference(&handle, EstatePreferenceKey::Consolidation).unwrap(), EstatePreferenceValue::On);
-    assert_eq!(kit.provisioned_recall_route_preferences(&handle)["cross_encoder_routing"], true);
+    assert!(kit.provisioned_recall_route_preferences(&handle)["cross_encoder_routing"]);
     assert_eq!(kit.stored_fact_confidence_floor(&handle).unwrap(), None);
     assert_eq!(kit.provisioned_modes_config(&handle).unwrap(), ModesManifest::default());
     assert!(kit.feature_preference(&handle, "lattice-score").unwrap().enabled);

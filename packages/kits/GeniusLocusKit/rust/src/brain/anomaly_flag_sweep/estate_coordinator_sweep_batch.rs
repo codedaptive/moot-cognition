@@ -9,7 +9,7 @@ use crate::{coordinator::{EstateCoordinator, GeniusLocusKitError}, handle::Estat
 
 impl EstateCoordinator {
     /// Mark one container dirty directly — the write-path half of the
-    /// incremental sweep, called from `reanchor` for both the container a
+    /// incremental sweep, called from `reanchor_at` for both the container a
     /// drawer left and the one it joined (the outgoing container is
     /// visible only at the call site, before the move, because the row
     /// keeps no prior parent and the audit event's anchors carry the UDC

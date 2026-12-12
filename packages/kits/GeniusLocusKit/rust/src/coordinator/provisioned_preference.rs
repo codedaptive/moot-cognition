@@ -23,7 +23,7 @@ impl EstateCoordinator {
             .ok()
             .flatten()
             .and_then(|s| EstatePreferenceValue::from_str(&s))
-            .and_then(|v| if key.allowed_values().contains(&v) { Some(v) } else { None })
+            .filter(|&v| key.allowed_values().contains(&v))
             .unwrap_or_else(|| key.default_value()))
     }
 }

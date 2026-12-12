@@ -2,7 +2,7 @@
 # Publish Report
 
 Venue: `moot-cognition`
-Source commit: `6dac17f03e3e033884300a31343af7db37e3df74`
+Source commit: `8c2f79240631437d40050dd0a45a9443931aba5c`
 
 ## Loaded Packages
 
@@ -130,10 +130,10 @@ Removed internal/process comment lines:
 - `packages/kits/GeniusLocusKit/Tests/GeniusLocusKitTests/ConflictTunnelLifecycleTests+CeilingAndReplacement.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Tests/GeniusLocusKitTests/CrossEncoderReportSummaryLineTests.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Tests/GeniusLocusKitTests/DeltaReindexTests.swift`: 7 line(s)
-- `packages/kits/GeniusLocusKit/Tests/GeniusLocusKitTests/DreamingQueueTests.swift`: 4 line(s)
+- `packages/kits/GeniusLocusKit/Tests/GeniusLocusKitTests/DreamingQueueTests+StreamAndPayload.swift`: 2 line(s)
+- `packages/kits/GeniusLocusKit/Tests/GeniusLocusKitTests/DreamingQueueTests.swift`: 3 line(s)
 - `packages/kits/GeniusLocusKit/Tests/GeniusLocusKitTests/EstateCatalogTests+Scopes.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Tests/GeniusLocusKitTests/EstateCloseCompletenessTests.swift`: 1 line(s)
-- `packages/kits/GeniusLocusKit/Tests/GeniusLocusKitTests/FactExtractionDutyTests+SourceWork.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Tests/GeniusLocusKitTests/FrameFaithfulRecallDropTests.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Tests/GeniusLocusKitTests/MatrixTierTests+Incremental.swift`: 2 line(s)
 - `packages/kits/GeniusLocusKit/Tests/GeniusLocusKitTests/MatrixTierTests.swift`: 1 line(s)
@@ -141,10 +141,12 @@ Removed internal/process comment lines:
 - `packages/kits/GeniusLocusKit/Tests/GeniusLocusKitTests/RecallDirectorDenseSignalTests.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Tests/GeniusLocusKitTests/ReviewQueueRankingTests.swift`: 3 line(s)
 - `packages/kits/GeniusLocusKit/Tests/GeniusLocusKitTests/ScoreOrderingTests+SubjectOrdering.swift`: 1 line(s)
+- `packages/kits/GeniusLocusKit/Tests/GeniusLocusKitTests/SignalQueueSharedBackendTests+K327Sweep.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Tests/GeniusLocusKitTests/SignalQueueSharedBackendTests.swift`: 3 line(s)
 - `packages/kits/GeniusLocusKit/Tests/GeniusLocusKitTests/TestScratch.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Tests/GeniusLocusKitTests/UnifiedAuditLogIntegrationTests.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Tests/GeniusLocusKitTests/UnifiedAuditLogTests+RejectedEntries.swift`: 1 line(s)
+- `packages/kits/GeniusLocusKit/Tests/GeniusLocusKitTests/openDreamingQueue.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Tests/Integration/GeniusLocusKitIntegrationTests/DelayedObserverStorage.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Tests/Integration/GeniusLocusKitIntegrationTests/DerivationObserverFailureTests+Retraction.swift`: 3 line(s)
 - `packages/kits/GeniusLocusKit/Tests/Integration/GeniusLocusKitIntegrationTests/DerivationObserverFailureTests.swift`: 1 line(s)
@@ -155,6 +157,7 @@ Removed internal/process comment lines:
 - `packages/kits/GeniusLocusKit/Tests/Integration/GeniusLocusKitIntegrationTests/DerivedObserverOrderTests.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Tests/Integration/GeniusLocusKitIntegrationTests/DrainCheckpointTestsSupport.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Tests/Integration/GeniusLocusKitIntegrationTests/EncodeDrainNearRealtimeTests.swift`: 1 line(s)
+- `packages/kits/GeniusLocusKit/Tests/Integration/GeniusLocusKitIntegrationTests/FactExtractionDutyTests+SourceWork.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Tests/Integration/GeniusLocusKitIntegrationTests/FirstChange.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Tests/Integration/GeniusLocusKitIntegrationTests/ObserverDeliveryGate.swift`: 2 line(s)
 - `packages/kits/GeniusLocusKit/Tests/Integration/GeniusLocusKitIntegrationTests/TestScratch.swift`: 1 line(s)
@@ -170,7 +173,7 @@ Removed internal/process comment lines:
 - `packages/kits/GeniusLocusKit/rust/src/brain/duty_queue.rs`: 2 line(s)
 - `packages/kits/GeniusLocusKit/rust/src/brain/duty_queue/duty_kind.rs`: 2 line(s)
 - `packages/kits/GeniusLocusKit/rust/src/brain/duty_queue/estate_coordinator_claim_duty_jobs.rs`: 1 line(s)
-- `packages/kits/GeniusLocusKit/rust/src/brain/duty_queue/estate_coordinator_drain_duty_body.rs`: 2 line(s)
+- `packages/kits/GeniusLocusKit/rust/src/brain/duty_queue/estate_coordinator_drain_duty_body.rs`: 1 line(s)
 - `packages/kits/GeniusLocusKit/rust/src/brain/duty_queue/estate_coordinator_enqueue_duty.rs`: 1 line(s)
 - `packages/kits/GeniusLocusKit/rust/src/brain/fact_extraction_workflow/checkpoint_ids.rs`: 2 line(s)
 - `packages/kits/GeniusLocusKit/rust/src/brain/review_queue.rs`: 1 line(s)
@@ -188,7 +191,6 @@ Removed internal/process comment lines:
 - `packages/kits/GeniusLocusKit/rust/src/coordinator/hunt_bm25.rs`: 1 line(s)
 - `packages/kits/GeniusLocusKit/rust/src/coordinator/recall.rs`: 2 line(s)
 - `packages/kits/GeniusLocusKit/rust/src/coordinator/recall_scored_locus_only.rs`: 1 line(s)
-- `packages/kits/GeniusLocusKit/rust/src/coordinator/recall_scored_locus_ranked.rs`: 1 line(s)
 - `packages/kits/GeniusLocusKit/rust/src/coordinator/recall_tunnels.rs`: 1 line(s)
 - `packages/kits/GeniusLocusKit/rust/src/coordinator/reclaim_stale_duty_jobs.rs`: 3 line(s)
 - `packages/kits/GeniusLocusKit/rust/src/coordinator/rollup_rooms_coalesced.rs`: 2 line(s)
@@ -243,7 +245,7 @@ Removed internal/process comment lines:
 - `packages/kits/GeniusLocusKit/rust/tests/matrix_parity/rebuild_temporal.rs`: 1 line(s)
 - `packages/kits/GeniusLocusKit/rust/tests/matrix_parity/temporal_filters.rs`: 1 line(s)
 - `packages/kits/GeniusLocusKit/rust/tests/matrix_parity/temporal_incremental.rs`: 2 line(s)
-- `packages/kits/GeniusLocusKit/rust/tests/migration_parity.rs`: 5 line(s)
+- `packages/kits/GeniusLocusKit/rust/tests/migration_parity.rs`: 6 line(s)
 - `packages/kits/GeniusLocusKit/rust/tests/modes_manifest_tests.rs`: 1 line(s)
 - `packages/kits/GeniusLocusKit/rust/tests/non_drawer_recall_parity.rs`: 1 line(s)
 - `packages/kits/GeniusLocusKit/rust/tests/non_drawer_recall_parity/proposals.rs`: 1 line(s)
@@ -252,9 +254,7 @@ Removed internal/process comment lines:
 - `packages/kits/GeniusLocusKit/rust/tests/provision_lifecycle_parity/serve_path_wing_seeding.rs`: 3 line(s)
 - `packages/kits/GeniusLocusKit/rust/tests/provision_lifecycle_parity/support.rs`: 1 line(s)
 - `packages/kits/GeniusLocusKit/rust/tests/rag_wiring_parity/corpus_lane.rs`: 1 line(s)
-- `packages/kits/GeniusLocusKit/rust/tests/recall_scored_parity.rs`: 1 line(s)
 - `packages/kits/GeniusLocusKit/rust/tests/recall_scored_parity/dense_lane_status_failures.rs`: 1 line(s)
-- `packages/kits/GeniusLocusKit/rust/tests/recall_scored_parity/forced_stage_failures.rs`: 1 line(s)
 - `packages/kits/GeniusLocusKit/rust/tests/recall_scored_parity/no_degraded_stages.rs`: 1 line(s)
 - `packages/kits/GeniusLocusKit/rust/tests/recall_scored_parity/type_shape_raw_values.rs`: 2 line(s)
 - `packages/kits/GeniusLocusKit/rust/tests/recall_scored_parity/type_shape_structs.rs`: 1 line(s)
@@ -274,10 +274,10 @@ Removed internal/process comment lines:
 - `packages/kits/GeniusLocusKit/rust/tests/standing_signals_parity/support.rs`: 2 line(s)
 - `packages/kits/GeniusLocusKit/rust/tests/standing_signals_parity/vector_similarity.rs`: 3 line(s)
 - `packages/kits/GeniusLocusKit/rust/tests/t5_encode_settled_parity.rs`: 1 line(s)
+- `packages/kits/GeniusLocusKit/rust/tests/verb_dispatch_error_display_tests.rs`: 1 line(s)
 - `packages/kits/NeuronKit/Package.swift`: 1 line(s)
 - `packages/kits/NeuronKit/Sources/NeuronKit/ContextDocument.swift`: 1 line(s)
 - `packages/kits/NeuronKit/Sources/NeuronKit/ContextSynthesisEngine+Insights.swift`: 1 line(s)
-- `packages/kits/NeuronKit/Sources/NeuronKit/Dreaming/EstateDreamingSink.swift`: 1 line(s)
 - `packages/kits/NeuronKit/Sources/NeuronKit/Governor/AutonomicGovernor+GovernorReport.swift`: 2 line(s)
 - `packages/kits/NeuronKit/Sources/NeuronKit/HybridRecall.swift`: 1 line(s)
 - `packages/kits/NeuronKit/Sources/NeuronKit/HybridRecallFromSource.swift`: 1 line(s)
@@ -295,6 +295,7 @@ Removed internal/process comment lines:
 - `packages/kits/NeuronKit/rust/src/autonomic_governor/governor_report.rs`: 2 line(s)
 - `packages/kits/NeuronKit/rust/src/autonomic_governor/preference_duty.rs`: 1 line(s)
 - `packages/kits/NeuronKit/rust/src/context_synthesizer/make_key_insights.rs`: 1 line(s)
+- `packages/kits/NeuronKit/rust/src/dreaming_cycle/dreaming_policy_load_error.rs`: 1 line(s)
 - `packages/kits/NeuronKit/rust/src/topology_analysis/graph_topology.rs`: 1 line(s)
 - `packages/kits/NeuronKit/rust/tests/governor_gc_sweep_tests.rs`: 2 line(s)
 

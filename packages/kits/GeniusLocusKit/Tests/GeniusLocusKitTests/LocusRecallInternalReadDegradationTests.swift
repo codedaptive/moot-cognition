@@ -48,7 +48,7 @@ struct LocusRecallInternalReadDegradationTests {
     func locusOnlyLiveRowsFailed() async throws {
         let (kit, handle, _) = try await openFullyWiredEstate(ownerSuffix: "li-lo")
         try await armLocusFault(kit, handle, .liveRows)
-        let result = try await kit.recall(handle, locusOnlyRequest())
+        let result = try await kit.recall(handle, locusOnlyRequest(), now: testSupportEstateInstant)
         #expect(result.degradedStages.contains("locus.liveRows.readFailed"),
             "a failed locus read must surface its stage; got \(result.degradedStages)")
         #expect(result.hits.isEmpty,
@@ -59,7 +59,7 @@ struct LocusRecallInternalReadDegradationTests {
     func locusOnlyBitmapEvalFailed() async throws {
         let (kit, handle, _) = try await openFullyWiredEstate(ownerSuffix: "li-be")
         try await armLocusFault(kit, handle, .bitmapEval)
-        let result = try await kit.recall(handle, locusOnlyRequest())
+        let result = try await kit.recall(handle, locusOnlyRequest(), now: testSupportEstateInstant)
         #expect(result.degradedStages.contains("locus.bitmapEval.failed"),
             "got \(result.degradedStages)")
     }
@@ -68,7 +68,7 @@ struct LocusRecallInternalReadDegradationTests {
     func hybridLiveRowsFailed() async throws {
         let (kit, handle, _) = try await openFullyWiredEstate(ownerSuffix: "li-hy")
         try await armLocusFault(kit, handle, .liveRows)
-        let result = try await kit.recall(handle, hybridRequest())
+        let result = try await kit.recall(handle, hybridRequest(), now: testSupportEstateInstant)
         #expect(result.degradedStages.contains("locus.liveRows.readFailed"),
             "hybrid must surface the locus read failure; got \(result.degradedStages)")
     }
@@ -80,7 +80,7 @@ struct LocusRecallInternalReadDegradationTests {
     func unionBestLiveRowsFailed() async throws {
         let (kit, handle, _) = try await openFullyWiredEstate(ownerSuffix: "li-ub")
         try await armLocusFault(kit, handle, .liveRows)
-        let result = try await kit.recall(handle, unionBestRequest(queryText: nil))
+        let result = try await kit.recall(handle, unionBestRequest(queryText: nil), now: testSupportEstateInstant)
         #expect(result.degradedStages.contains("locus.liveRows.readFailed"),
             "unionBest must surface the locus read failure; got \(result.degradedStages)")
     }
@@ -91,11 +91,11 @@ struct LocusRecallInternalReadDegradationTests {
     func unionBestQuestionReadsNoFrameScan() async throws {
         let (kit, handle, _) = try await openFullyWiredEstate(ownerSuffix: "li-ub-q")
         try await armLocusFault(kit, handle, .liveRows)
-        let question = try await kit.recall(handle, unionBestRequest())
+        let question = try await kit.recall(handle, unionBestRequest(), now: testSupportEstateInstant)
         #expect(!question.degradedStages.contains { $0.hasPrefix("locus.") },
             "a question reads no frame scan; got \(question.degradedStages)")
         #expect(!question.hits.isEmpty, "the question is answered by its own lanes")
-        let browse = try await kit.recall(handle, unionBestRequest(queryText: nil))
+        let browse = try await kit.recall(handle, unionBestRequest(queryText: nil), now: testSupportEstateInstant)
         #expect(browse.degradedStages.contains("locus.liveRows.readFailed"),
             "the fault was not consumed by the question; got \(browse.degradedStages)")
     }
@@ -105,7 +105,7 @@ struct LocusRecallInternalReadDegradationTests {
         // Fully-wired estate, no fault armed. A query that matches nothing in the
         // locus lane must NOT record any locus.* stage — empty is not failure.
         let (kit, handle, _) = try await openFullyWiredEstate(ownerSuffix: "li-empty")
-        let result = try await kit.recall(handle, locusOnlyRequest())
+        let result = try await kit.recall(handle, locusOnlyRequest(), now: testSupportEstateInstant)
         let locusStages = result.degradedStages.filter { $0.hasPrefix("locus.") }
         #expect(locusStages.isEmpty,
             "a genuine recall (empty or not) must record no locus.* failure stage; got \(result.degradedStages)")

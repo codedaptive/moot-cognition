@@ -86,7 +86,7 @@ fn retirement_outside_the_verb_is_swept_by_the_duty() {
     assert_eq!(coord.estate_for(&h).unwrap().count_retired_fact_vector_holders().unwrap(), 1);
     coord.duty_batch_ran(&h, DutyKind::SpanEncode);
     assert!(
-        coord.duty_debt(&h, DutyKind::SpanEncode).expect("duty debt") >= 1,
+        coord.duty_debt_at(&h, DutyKind::SpanEncode, NOW).expect("duty debt") >= 1,
         "a retired holder is span-encode duty debt, so the duty is queued to sweep it"
     );
 

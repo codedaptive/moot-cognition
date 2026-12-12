@@ -13,7 +13,7 @@ import PersistenceKitInMemory
 /// audit entry's custody token. A grant with a column that does not decode is
 /// therefore still revoked, and its audit entry names the grant id with the
 /// custody token `unreadable`. A second revoke keeps the first instant and
-/// writes no second audit entry. Rust twin: `coordinator::tests::revoke_first_*`.
+/// writes no second audit entry. Rust twin: `coordinator::tests::revoke_grant_tests::revoke_first_*`.
 @Suite("Grant revoke writes before it reads")
 struct GrantRevokeFirstTests {
 
@@ -30,8 +30,8 @@ struct GrantRevokeFirstTests {
         let owner = OwnerCredentials(ownerIdentifier: "owner-revoke-first")
         let storage = InMemoryStorage(
             configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner, federate: true)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
+        let handle = try await kit.open(storage: storage, owner: owner, federate: true, now: fixedReferenceTime)
         let result = try await kit.issueGrant(handle, GrantOptions(
             granteeEstateID: UUID(), scope: .wholeEstate,
             custodyMode: .mediated, lifetime: .permanent), now: issuedAt)
@@ -121,10 +121,11 @@ struct GrantRevokeFirstTests {
         let owner = OwnerCredentials(ownerIdentifier: "owner-revoke-race")
         let inner = InMemoryStorage(
             configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: inner, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: inner, owner: owner, now: fixedReferenceTime)
         let rendezvous = CountRendezvous(parties: 2)
         let handle = try await kit.open(
-            storage: RendezvousCountStorage(inner: inner, rendezvous: rendezvous), owner: owner, federate: true)
+            storage: RendezvousCountStorage(inner: inner, rendezvous: rendezvous), owner: owner, federate: true,
+            now: fixedReferenceTime)
         let grant = try await kit.issueGrant(handle, GrantOptions(
             granteeEstateID: UUID(), scope: .wholeEstate,
             custodyMode: .mediated, lifetime: .permanent), now: issuedAt).grant

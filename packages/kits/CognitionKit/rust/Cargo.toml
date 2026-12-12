@@ -4,7 +4,7 @@ autotests = false
 name = "cognition-kit"
 version = "0.1.0"
 edition = "2021"
-rust-version = "1.75"
+rust-version = "1.95"
 description = "CognitionKit's Rust port: behaviour recipes sequencing NeuronKit reasoning and GeniusLocusKit estate operations, with a catalog, capability gate, errors, and dataset utilities. Swift is the lead port."
 license = "MIT OR Apache-2.0"
 publish = false
@@ -17,7 +17,7 @@ path = "src/lib.rs"
 # shape can be serialized across ports. Runtime dependencies include both
 # in-tree crates and external crates.
 [dependencies]
-context-distill-lib = { package = "context-distill-lib", git = "https://github.com/codedaptive/moot-core", tag = "v1.1.8" }
+context-distill-lib = { package = "context-distill-lib", git = "https://github.com/codedaptive/moot-core", tag = "v1.1.9" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { workspace = true }
 # The live recipe execution sequences GLK COW branch verbs + NeuronKit's
@@ -26,41 +26,43 @@ serde_json = { workspace = true }
 # depend on CognitionKit.
 genius-locus-kit = { path = "../../GeniusLocusKit/rust" }
 neuron-kit = { path = "../../NeuronKit/rust" }
-locus-kit = { package = "locus-kit", git = "https://github.com/codedaptive/moot-memory", tag = "v1.1.8" }
+locus-kit = { package = "locus-kit", git = "https://github.com/codedaptive/moot-memory", tag = "v1.1.9" }
 # IntellectusLib provides recipe-run telemetry.
-intellectus-lib = { package = "intellectus-lib", git = "https://github.com/codedaptive/moot-core", tag = "v1.1.8" }
+intellectus-lib = { package = "intellectus-lib", git = "https://github.com/codedaptive/moot-core", tag = "v1.1.9" }
 # SubstrateML provides the ARM engine (mine_association_rules, MiningThresholds)
 # consumed by association_rules_recipe.rs.
-substrate-ml = { package = "substrate-ml", git = "https://github.com/codedaptive/moot-core", tag = "v1.1.8" }
+substrate-ml = { package = "substrate-ml", git = "https://github.com/codedaptive/moot-core", tag = "v1.1.9" }
 # The gated promotion (confirm_migration_promotion) parses the report's
 # estate-free String branch ids back to the typed BranchId to drive
 # neuron_kit::branch_ops::promote_branch over the coordinator's retained branch registry.
 uuid = { version = "1", features = ["v4"] }
 # FeelsLike maps drawer ids to partial_state_recall's RowId(u128).
-substrate-types = { package = "substrate-types", git = "https://github.com/codedaptive/moot-core", tag = "v1.1.8" }
+substrate-types = { package = "substrate-types", git = "https://github.com/codedaptive/moot-core", tag = "v1.1.9" }
 
 [dev-dependencies]
-# The scoped-recall gate (tests/scoped_recall/) builds a corpus with a
+# The scoped-recall gate (tests/integration/scoped_recall/) builds a corpus with a
 # zero-vector provider so the lexical lanes are the signal under test, the
 # way GeniusLocusKit's scoped-lane gates do; in-repo kits only.
-corpus-kit = { package = "corpus-kit", git = "https://github.com/codedaptive/moot-memory", tag = "v1.1.8" }
-engram-lib = { package = "engram-lib", git = "https://github.com/codedaptive/moot-core", tag = "v1.1.8" }
+corpus-kit = { package = "corpus-kit", git = "https://github.com/codedaptive/moot-memory", tag = "v1.1.9" }
+engram-lib = { package = "engram-lib", git = "https://github.com/codedaptive/moot-core", tag = "v1.1.9" }
 # test-support: the scoped- and composed-recall gates construct VectorStore
 # directly, which SynapseKit gates behind this feature.
-synapsekit = { package = "synapsekit", git = "https://github.com/codedaptive/moot-memory", tag = "v1.1.8", features = ["test-support"] }
-model-runtime-kit = { package = "model-runtime-kit", git = "https://github.com/codedaptive/moot-system", tag = "v1.1.8" }
-model-runtime-kit-providers = { package = "model-runtime-kit-providers", git = "https://github.com/codedaptive/moot-system", tag = "v1.1.8" }
-candle-core = "=0.9.2"
+synapsekit = { package = "synapsekit", git = "https://github.com/codedaptive/moot-memory", tag = "v1.1.9", features = ["test-support"] }
+model-runtime-kit = { package = "model-runtime-kit", git = "https://github.com/codedaptive/moot-system", tag = "v1.1.9" }
+model-runtime-kit-providers = { package = "model-runtime-kit-providers", git = "https://github.com/codedaptive/moot-system", tag = "v1.1.9" }
+candle-core = "=0.11.1"
 tokenizers = { version = "=0.21.4", default-features = false, features = ["onig"] }
 sha2 = "0.10"
 # Test-only: building a parent estate to derive branches from.
-persistence-kit = { package = "persistence-kit", git = "https://github.com/codedaptive/moot-system", tag = "v1.1.8" }
+persistence-kit = { package = "persistence-kit", git = "https://github.com/codedaptive/moot-system", tag = "v1.1.9" }
 # The composed-recall gate (tests/composed_recall/support/seed.rs) seeds the GeniusLocusKit
-# composed-recall fixture estate exactly as GLK's own verb tests do: BM25 over
-# a RandomIndexing corpus, and the supersede transition through the store's
-# RowVerb; in-repo crates only.
-corpus-kit-providers = { package = "corpus-kit-providers", git = "https://github.com/codedaptive/moot-memory", tag = "v1.1.8" }
-substrate-lib = { package = "substrate-lib", git = "https://github.com/codedaptive/moot-core", tag = "v1.1.8" }
+# composed-recall fixture estate like GLK's own verb tests (a BM25 source over
+# an attached corpus, and the supersede transition through the store's
+# RowVerb); this seed attaches a RandomIndexing corpus where GLK's attach a
+# Deterministic one, and stores drawer instants in epoch milliseconds as
+# LocusKit does; in-repo crates only.
+corpus-kit-providers = { package = "corpus-kit-providers", git = "https://github.com/codedaptive/moot-memory", tag = "v1.1.9" }
+substrate-lib = { package = "substrate-lib", git = "https://github.com/codedaptive/moot-core", tag = "v1.1.9" }
 
 [[test]]
 name = "main"

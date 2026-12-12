@@ -27,7 +27,7 @@ extension GLKTelemetrySuite {
 
                 let kit = GeniusLocusKit()
                 let storage = makeStorage()
-                let handle = try await kit.open(storage: storage, owner: testOwner)
+                let handle = try await kit.open(storage: storage, owner: testOwner, now: testSupportEstateInstant)
                 try await kit.close(handle)
 
                 // Now try to use the stale handle — close() on an already-closed

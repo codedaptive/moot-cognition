@@ -1,7 +1,5 @@
 import Foundation
-import MootProductIdentity
 import IntellectusLib
-import OSLog
 import CryptoKit
 import CorpusKit
 import EngramLib
@@ -47,7 +45,7 @@ public extension GeniusLocusKit {
     func glkDeriveBranch(name: String, from handle: EstateHandle, now: Date) async throws -> any BranchHandle {
         try checkActiveBranchQuota()
         let parentEstate = try estate(for: handle)
-        let snapshotRows = try await recallRows(from: parentEstate)
+        let snapshotRows = try await recallRows(from: parentEstate, now: now)
         let branch = try await EstateBranch(
             name: name,
             parentEstate: parentEstate,
@@ -56,7 +54,7 @@ public extension GeniusLocusKit {
             now: now
         )
         branches[branch.branchID] = branch
-        Self.verbLog.debug("glkDeriveBranch '\(name, privacy: .public)' from estate \(handle.estateUUID, privacy: .public)")
+        GLKLog.kit.debug("glkDeriveBranch '\(name, privacy: .public)' from estate \(handle.estateUUID, privacy: .public)")
         return branch
     }
 
@@ -83,7 +81,7 @@ public extension GeniusLocusKit {
         guard branches[concreteBranch.branchID] != nil else {
             throw GeniusLocusKitError.branchNotTracked(branchID: concreteBranch.branchID)
         }
-        let snapshotRows = try await recallRows(from: concreteBranch.branchEstate)
+        let snapshotRows = try await recallRows(from: concreteBranch.branchEstate, now: now)
         let branch = try await EstateBranch(
             name: name,
             parentEstate: concreteBranch.branchEstate,
@@ -92,13 +90,14 @@ public extension GeniusLocusKit {
             now: now
         )
         branches[branch.branchID] = branch
-        Self.verbLog.debug("glkDeriveBranch '\(name, privacy: .public)' from branch '\(parentBranch.name, privacy: .public)'")
+        GLKLog.kit.debug("glkDeriveBranch '\(name, privacy: .public)' from branch '\(parentBranch.name, privacy: .public)'")
         return branch
     }
 
     /// Drain all unconfirmed rows from a LocusKit estate into an array.
     /// Used by `glkDeriveBranch` to snapshot the parent or parent-branch
-    /// estate at derivation time.
+    /// estate at derivation time; `now` is the derive verb's instant, the
+    /// one the branch files its snapshot at.
     ///
     /// `.full` hydration is required because the snapshot rows are immediately
     /// re-captured into the branch estate via `Estate.capture`, which requires
@@ -106,13 +105,13 @@ public extension GeniusLocusKit {
     /// (no blob reads), so a `.structured` snapshot would fail the capture
     /// guard. This is an internal, bounded read: the rows are not returned to
     /// callers, so loading blobs here is O(estate) and intentional.
-    private func recallRows(from estate: LocusKit.Estate) async throws -> [Drawer] {
+    private func recallRows(from estate: LocusKit.Estate, now: Date) async throws -> [Drawer] {
         let frame = RecallFrame(
             filterChain: [.unconfirmed],
             hydrationLevel: .full,
             ordering: .byEventTimeDesc
         )
-        let stream = await estate.recall(frame)
+        let stream = await estate.recall(frame, now: now)
         var rows: [Drawer] = []
         for await page in stream {
             rows.append(contentsOf: page.rows)

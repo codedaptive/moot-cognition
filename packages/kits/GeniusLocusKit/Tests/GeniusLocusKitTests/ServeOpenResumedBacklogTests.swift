@@ -106,7 +106,7 @@ struct ServeOpenResumedBacklogTests {
             )
             let handle = try await kit.provision(
                 newDatabase: newDatabase, storage: storage, owner: owner, params: params,
-                embeddingModels: [.deterministic])
+                embeddingModels: [.deterministic], now: fixedReferenceTime)
 
             for body in bodies {
                 let drawer = try await kit.capture(handle, captureFrame(body), mode: .regular, now: Self.writeInstant)
@@ -143,7 +143,7 @@ struct ServeOpenResumedBacklogTests {
             estateID: UUID(), backend: .sqlite(url: url)))
         let handle2 = try await kit2.open(
             storage: storage2, owner: owner,
-            identityKeyStore: InMemoryEstateIdentityKeyStore())
+            identityKeyStore: InMemoryEstateIdentityKeyStore(), now: Self.writeInstant)
         try await kit2.wireGLKSubstores(
             for: handle2, backingStorage: storage2,
             embeddingModels: [.deterministic], now: Self.writeInstant)

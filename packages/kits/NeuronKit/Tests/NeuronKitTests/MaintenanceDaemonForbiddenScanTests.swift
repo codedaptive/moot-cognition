@@ -4,7 +4,7 @@
 // (secret sensitivity AND public exportability): the predicate over raw
 // adjective bitmaps, and the cycle's one discipline-violation proposal per
 // drawer with B-4 dedup on the next cycle. Uses `FakeMaintenanceReader`,
-// `maintenanceT0` and `cleanAuditLog` from MaintenanceDaemonTests.swift.
+// `RecordingSink`, `maintenanceT0` and `cleanAuditLog` from MaintenanceDaemonTests.swift.
 
 import Testing
 import Foundation
@@ -12,14 +12,6 @@ import EideticLib
 import SubstrateTypes
 import GeniusLocusKit
 @testable import NeuronKit
-
-/// Records the proposals the daemon files; every other write is accepted.
-private actor ProposalRecorder: MaintenanceProposalSink {
-    private(set) var proposals: [ProposeFrame] = []
-    func propose(_ frame: ProposeFrame, now: Date) async throws { proposals.append(frame) }
-    func recordCycleDiary(_ entry: DiaryEntry) async throws {}
-    func updateEnrichmentStatus(rowID: RowID, newProvenance: Int64, now: Date) async throws {}
-}
 
 /// Adjective bitmap with state at bits 0–5, sensitivity at 6–11 and
 /// exportability at 12–17 (cookbook §2.3); raws may be undeclared.
@@ -50,6 +42,25 @@ struct MaintenanceDaemonForbiddenScanTests {
         #expect(MaintenanceDaemon.isForbiddenCombination(drawer(id: "d", adjectiveBitmap: bitmap)) == expected)
     }
 
+    @Test("The I-3 scan reaches a drawer outside the capped active read")
+    func forbiddenScanReachesBeyondCappedRead() async throws {
+        try await withSharedIntellectusLock {
+            let sink = RecordingSink()
+            let d = MaintenanceDaemon(
+                reader: FakeMaintenanceReader(active: [], allActive: [
+                    drawer(id: "d-1", adjectiveBitmap: adjective(sensitivity: 48, exportability: 32))
+                ], auditLog: cleanAuditLog()),
+                sink: sink, policyStore: InMemoryMaintenancePolicyStore(),
+                performanceHealthDuty: nil,
+                anchorLookup: { _ in Anchor(code: "", wikidataQID: nil, confidence: 0, dataVersion: "test") })
+            _ = try await d.triggerMaintenanceCycle(now: maintenanceT0, categories: .tombstone)
+            let filed = await sink.proposals
+            #expect(filed.count == 1)
+            #expect(filed.first?.target == "d-1")
+            #expect(filed.first?.kind == .disciplineViolation)
+        }
+    }
+
     @Test("A cycle outside decay files one discipline violation per forbidden drawer, once (B-4)",
           arguments: [
               (adjective(state: 0, sensitivity: 48, exportability: 32), ["d-1"]),  // active
@@ -58,7 +69,7 @@ struct MaintenanceDaemonForbiddenScanTests {
           ])
     func forbiddenScanProposesOnce(bitmap: Int64, expectedTargets: [String]) async throws {
         try await withSharedIntellectusLock {
-            let sink = ProposalRecorder()
+            let sink = RecordingSink()
             let d = MaintenanceDaemon(
                 reader: FakeMaintenanceReader(
                     active: [drawer(id: "d-1", adjectiveBitmap: bitmap)], auditLog: cleanAuditLog()),

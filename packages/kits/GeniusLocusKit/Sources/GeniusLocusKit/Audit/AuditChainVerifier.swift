@@ -17,7 +17,7 @@
 //      well-formed log; the explicit check is a defensive guard that
 //      documents the invariant and catches a future ordering bug at
 //
-// Output is an AuditChainReport per NEURONKIT_SPEC §3.5 / invariant
+// Output is an AuditChainReport per NEURONKIT_SPEC § 9 C-4 / invariant
 // C-12: on the first violation, `valid == false` and `firstBrokenAt`
 // is the offending entry's HLC timestamp.
 

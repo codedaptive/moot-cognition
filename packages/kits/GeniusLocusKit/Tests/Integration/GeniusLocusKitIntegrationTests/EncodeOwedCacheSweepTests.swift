@@ -32,7 +32,7 @@ struct EncodeOwedCacheSweepTests {
             syncMode: .none, lifetime: .ephemeral)
         let handle = try await kit.provision(
             newDatabase: try await newEstateDatabase(storage),
-            storage: storage, owner: owner, params: params, embeddingModels: [.deterministic])
+            storage: storage, owner: owner, params: params, embeddingModels: [.deterministic], now: Self.captureNow)
         let frames = (0..<4).map { i in
             CaptureFrame(
                 content: "Owed cache drawer number \(i) about niobium alloys.", channel: .typed,
@@ -46,7 +46,7 @@ struct EncodeOwedCacheSweepTests {
     }
 
     private func lane(_ kit: GeniusLocusKit, _ handle: EstateHandle) async throws -> DrainStatus {
-        let statuses = try await kit.drainStatuses(handle)
+        let statuses = try await kit.drainStatuses(handle, now: Self.captureNow)
         return try #require(statuses.first { $0.name == DrainStatus.corpusEncodeName })
     }
 
@@ -69,7 +69,7 @@ struct EncodeOwedCacheSweepTests {
 
         let after = try await lane(kit, handle)
         #expect(after.pending == 0)
-        #expect(DrainStatus.encodeSettled(try await kit.drainStatuses(handle)))
+        #expect(DrainStatus.encodeSettled(try await kit.drainStatuses(handle, now: Self.captureNow)))
         let indexed = try await corpus.indexedSourceIDs()
         let blocked = try await corpus.ingestBlockedOwed()
         #expect(indexed.intersection(owedIDs).count + blocked == 4)

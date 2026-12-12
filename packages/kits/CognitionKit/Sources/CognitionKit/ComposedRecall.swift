@@ -109,7 +109,7 @@ public struct ComposedRecall: Recipe {
                     estate, units: units, query: config.query, aggregate: config.select.aggregate)
             case .fact:
                 scored = try await kit.scoreUnitsFact(
-                    estate, units: units, query: config.query, aggregate: config.select.aggregate)
+                    estate, units: units, query: config.query, aggregate: config.select.aggregate, now: input.now)
             }
             if let scored { units = scored } else { absent.append(signal) }
         }

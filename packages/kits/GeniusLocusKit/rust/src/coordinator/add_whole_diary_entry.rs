@@ -1,6 +1,8 @@
-//! `EstateCoordinator::add_whole_diary_entry`: store a caller-built diary
-//! entry as given. Twin of Swift `GeniusLocusKit.addDiaryEntry(in:_:)`
-//! (Brain/GeniusLocusKit+addDiaryEntry.swift).
+//! `EstateCoordinator::add_whole_diary_entry(handle, entry)`: store a
+//! caller-built diary entry as given. It takes no instant: the Rust
+//! coordinator builds its stores at open, so no clock seed is needed. Rust
+//! counterpart of Swift `GeniusLocusKit.addDiaryEntry(in:_:now:)`
+//! (Brain/GeniusLocusKit+addDiaryEntry.swift), which takes an instant.
 
 use locus_kit::diary_entry::DiaryEntry;
 

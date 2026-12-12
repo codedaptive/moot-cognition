@@ -74,7 +74,7 @@ fn owed_facts_stop_after_fatal_batch() {
 #[test]
 fn deferred_facts_stop_after_fatal_batch() {
     let (mut coord, handle) = open_estate();
-    coord.begin_deferred_fact_vectors(&handle);
+    coord.begin_deferred_fact_vectors(&handle).unwrap();
     file_facts(&coord, &handle, 3);
     let encoder = ScriptedSpanEncoder::failing(EncoderError::ModelDead("broken".into()));
     let calls = encoder.calls();

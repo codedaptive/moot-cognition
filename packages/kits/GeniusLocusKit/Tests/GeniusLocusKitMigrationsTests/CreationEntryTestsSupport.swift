@@ -26,10 +26,10 @@ extension CreationEntryTests {
     var layoutAfterTheStore: [String] { Array(currentLayout.dropFirst()) }
 
     func open(_ storage: any Storage) async throws -> (GeniusLocusKit, EstateHandle) {
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: now)
         let kit = GeniusLocusKit()
         let handle = try await kit.open(storage: storage, owner: owner,
-                                        identityKeyStore: InMemoryEstateIdentityKeyStore())
+                                        identityKeyStore: InMemoryEstateIdentityKeyStore(), now: now)
         return (kit, handle)
     }
 

@@ -1,6 +1,6 @@
 import Foundation
 import LocusKit
-@testable import SynapseKit
+import SynapseKit
 import SubstrateML
 import SubstrateTypes
 import GeniusLocusKit

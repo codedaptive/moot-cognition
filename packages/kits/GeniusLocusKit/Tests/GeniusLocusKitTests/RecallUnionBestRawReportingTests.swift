@@ -43,8 +43,8 @@ struct RecallUnionBestRawReportingTests {
         let owner = OwnerCredentials(ownerIdentifier: ownerID)
         let config = EstateConfiguration(estateID: UUID(), backend: .inMemory)
         let storage = InMemoryStorage(configuration: config)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: Self.t0)
+        let handle = try await kit.open(storage: storage, owner: owner, now: Self.t0)
         return (kit, handle)
     }
 
@@ -69,7 +69,7 @@ struct RecallUnionBestRawReportingTests {
         )
     }
 
-    private func unionBestRequest(scoring: GLKRecallScoring, query: String? = nil) -> GLKRecallRequest {
+    private func rawReportingUnionBestRequest(scoring: GLKRecallScoring, query: String? = nil) -> GLKRecallRequest {
         GLKRecallRequest(
             frame: activeFrame(),
             mode: .unionBest,
@@ -133,8 +133,8 @@ struct RecallUnionBestRawReportingTests {
         let middle = try await captureDrawer(content: "report-2-middle", kit: kit, handle: handle, now: Self.t0.addingTimeInterval(1))
         let newest = try await captureDrawer(content: "report-3-newest", kit: kit, handle: handle, now: Self.t0.addingTimeInterval(2))
 
-        let raw = try await kit.recall(handle, unionBestRequest(scoring: .raw))
-        let rrf = try await kit.recall(handle, unionBestRequest(scoring: .rrf))
+        let raw = try await kit.recall(handle, rawReportingUnionBestRequest(scoring: .raw), now: Self.t0.addingTimeInterval(3_600))
+        let rrf = try await kit.recall(handle, rawReportingUnionBestRequest(scoring: .rrf), now: Self.t0.addingTimeInterval(3_600))
 
         for (label, result) in [("raw", raw), ("rrf", rrf)] {
             #expect(result.hits.count == 3, "\(label): all three drawers must surface (got \(result.hits.count))")
@@ -158,8 +158,8 @@ struct RecallUnionBestRawReportingTests {
     func rawAndRrfReportTheSameNormalisedColumnsOnTextQuery() async throws {
         let (kit, handle, query) = try await openTextEstate()
 
-        let raw = try await kit.recall(handle, unionBestRequest(scoring: .raw, query: query))
-        let rrf = try await kit.recall(handle, unionBestRequest(scoring: .rrf, query: query))
+        let raw = try await kit.recall(handle, rawReportingUnionBestRequest(scoring: .raw, query: query), now: Self.t0.addingTimeInterval(3_600))
+        let rrf = try await kit.recall(handle, rawReportingUnionBestRequest(scoring: .rrf, query: query), now: Self.t0.addingTimeInterval(3_600))
 
         #expect(raw.hits.count == Self.textDrawerCount, "every drawer matches the query (got \(raw.hits.count))")
         #expect(raw.hits.contains { $0.score.bm25 > 0 },

@@ -8,8 +8,6 @@ import LocusKit
 import NeuronKit
 
 extension TemporalRecall {
-    /// Runs temporal recall through the supplied reads; the public entry passes
-    /// the GeniusLocusKit actor. Parameters, result and errors as the public entry.
     static func run(
         reads: some RecipeEstateReads,
         handle: EstateHandle,
@@ -20,12 +18,11 @@ extension TemporalRecall {
         mode: TemporalWindowMode = .loose,
         from: String? = nil,
         to: String? = nil,
-        grab: TemporalGrab = .pool
+        grab: TemporalGrab = .pool,
+        now: Date
     ) async throws -> TemporalRecallOutcome {
         let poolSize = max(pool, limit)
 
-        // b. GLK FETCH — same shape as PreciseRecall's coarse grab
-        //    (body-free, high-recall .raw lane, trace budget = caller limit).
         let frame = LocusKit.RecallFrame(
             filterChain: [filter],
             hydrationLevel: .bitmapOnly,
@@ -40,27 +37,16 @@ extension TemporalRecall {
             queryText: query,
             traceLimit: limit,
             origin: .internal,
-            // The door this recipe serves: the trace rows and the signal log file name carry it.
             door: "recall_temporal",
-            // Sub-span scoring is an additive-cost stage this caller does not
-            // request; every caller names the switch (ruling 2026-09-07).
             subSpanScoring: .off)
-        let result = try await reads.recall(handle, request)
-        // Room display names for the pooled hits' parent nodes, so each
-        // candidate's room is the display name, not the raw node id. A
-        // resolver failure propagates, as in PreciseRecall.
+        let result = try await reads.recall(handle, request, now: now)
         let nodeNames = try await RoomNameResolution.resolve(
             kit: reads, handle: handle, parentNodeIds: result.hits.map { $0.drawer?.parentNodeId })
         let candidates = result.hits.enumerated().map { index, hit in
             NeuronKit.ReductionCandidate.from(hit: hit, coarseRank: index, nodeNames: nodeNames)
         }
-        // Span hits by id: the pool's hits, then the dated grab's below; the
-        // first hit per id with a span wins (spanless and drawer-less hits are
-        // skipped), so a pool hit with no span takes the dated hit's span.
         var spanHits = RoomNameResolution.spanHitsByID(result.hits)
 
-        // a. WINDOW RESOLUTION (explicit wins; month-only expands against the
-        //    pool's own event-time years).
         var windows: [QueryDateWindow] = []
         var source = "none"
         if from != nil || to != nil {
@@ -91,18 +77,9 @@ extension TemporalRecall {
         if windows.isEmpty && mode == .tight {
             throw TemporalRecallError.tightModeRequiresWindow
         }
-        // Date-seeking query: it asks for a date and states none ("When did X
-        // happen?"). No window can apply, because the date is the answer. Loose
-        // mode ranks rows with a real event date (backfilled eventTime, != filedAt)
-        // first, and the caller reads the date off event_time.
         let dateSeeking = windows.isEmpty && isDateSeekingQuery(query)
         if dateSeeking { source = "date-seeking" }
 
-        // c'. DATED GRAB (ruling Q1: second arm) — when a window resolved,
-        //     fetch drawers BY DATE from the store (eventAfter/eventBefore,
-        //     window pre-padded to the ±10 cap so the sliding expansion below
-        //     has material) and union them into the pool. Evidence no lexical
-        //     lane surfaces stays reachable this way.
         var candidatePool = candidates
         if grab == .dated && !windows.isEmpty {
             let windowFilters: [LocusKit.Filter] = windows.compactMap { w in
@@ -129,7 +106,7 @@ extension TemporalRecall {
                     origin: .internal,
                     door: "recall_temporal",
                     subSpanScoring: .off)
-                let datedResult = try await reads.recall(handle, datedRequest)
+                let datedResult = try await reads.recall(handle, datedRequest, now: now)
                 // The dated hits' parent nodes, resolved the same way as the pool's.
                 let datedNodeNames = try await RoomNameResolution.resolve(
                     kit: reads, handle: handle,

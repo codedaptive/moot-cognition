@@ -15,7 +15,7 @@ pub(in crate::coordinator) fn assemble(root_id: &str, wings: Vec<AssemblerWing>)
         for room in wing.rooms {
             let room_tally = room.chests.iter().fold(room.direct, |sum, chest| sum.add(chest.tally));
             let mut room_node = node(&room.id, &wing.id, EstateTreeNodeKind::Room, room_tally, Some(room.name));
-            room_node.direct_drawers = (room.direct.live > 0).then(|| EstateTreeDrawerGroup {
+            room_node.direct_drawers = (room.direct.live > 0).then_some(EstateTreeDrawerGroup {
                 live_drawer_count: room.direct.live,
                 is_hidden: room.direct.visible == 0,
             });

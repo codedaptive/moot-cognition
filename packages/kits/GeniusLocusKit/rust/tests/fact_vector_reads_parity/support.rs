@@ -7,7 +7,9 @@ use serde::Deserialize;
 
 use super::run::run;
 
-pub(super) const NOW: i64 = 1_790_000_000;
+/// The fixture's one instant, epoch milliseconds: the Swift twin's
+/// `Date(timeIntervalSince1970: 1_790_000_000)` (FactVectorReadsCrossPortFixtureTests).
+pub(super) const NOW: i64 = 1_790_000_000_000;
 
 #[derive(Deserialize)]
 pub(super) struct Row {

@@ -48,7 +48,7 @@ public extension GeniusLocusKit {
                 handle, batchLimit: dutyLimits(for: handle).subjectBackfillBatch, now: now)
             return (report.written, report)
         case .factsBackfill:
-            return (try await DutyBatchStep.factsBackfill.run { try await backfillSSCFacts(handle: handle) }, nil)
+            return (try await DutyBatchStep.factsBackfill.run { try await backfillSSCFacts(handle: handle, now: now) }, nil)
         case .factExtraction:
             return (try await runFactExtractionBatch(
                 handle, limit: dutyLimits(for: handle).factExtractionBatch, now: now).completedSources, nil)

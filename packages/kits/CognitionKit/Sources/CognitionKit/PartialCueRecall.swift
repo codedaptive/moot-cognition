@@ -21,27 +21,31 @@ public enum PartialCueRecall {
     /// the anchor) by partial-cue similarity to `anchorID` under `mode`,
     /// top `k`. Throws `AnchorNotInRecalledSetError` if `anchorID` is
     /// not in the recalled set. Read-only; a recall failure propagates.
+    ///
+    /// `now` is the caller's instant: every GLK recall the recipe makes runs
+    /// at it; GLK uses it for the lanes, the fetch window and the trace stamps.
     public static func run(
         kit: GeniusLocusKit,
         handle: EstateHandle,
         frame: LocusKit.RecallFrame,
         anchorID: String,
         mode: CueMode,
-        k: Int
+        k: Int,
+        now: Date
     ) async throws -> [CueMatch] {
-        try await run(reads: kit, handle: handle, frame: frame, anchorID: anchorID, mode: mode, k: k)
+        try await run(reads: kit, handle: handle, frame: frame, anchorID: anchorID, mode: mode, k: k, now: now)
     }
 
-    /// Rank recalled drawers by partial-cue similarity through the supplied reads.
     static func run(
         reads: some RecipeEstateReads,
         handle: EstateHandle,
         frame: LocusKit.RecallFrame,
         anchorID: String,
         mode: CueMode,
-        k: Int
+        k: Int,
+        now: Date
     ) async throws -> [CueMatch] {
-        let drawers = try await reads.recall(handle, frame)
+        let drawers = try await reads.recall(handle, frame, now: now)
 
         // Fingerprint families seeded by the estate uuid so the four
         // blocks are computed consistently for every drawer in this call.

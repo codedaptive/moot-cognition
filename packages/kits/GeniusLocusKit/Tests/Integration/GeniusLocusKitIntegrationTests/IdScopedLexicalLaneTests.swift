@@ -50,8 +50,8 @@ struct IdScopedLexicalLaneTests {
         await kit.setLexicalDepthForTests(10)
         let owner = OwnerCredentials(ownerIdentifier: "id-scope-owner")
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: t0)
+        let handle = try await kit.open(storage: storage, owner: owner, now: t0)
         let corpus = try await attachedCorpus(kit, handle, models: [.lsa(provider: FlatProvider())])
 
         func frame(_ content: String) -> CaptureFrame {
@@ -73,26 +73,24 @@ struct IdScopedLexicalLaneTests {
         let query = "plans travel"
         // The lexical read itself takes the lowered depth: 11 rows match, 10 are read.
         let fetched = try await kit.planAndFetchUnionBest(
-            handle, request(query, ids: nil), frontierK: 64, bm25ListCap: 64).fetched
+            handle, request(query, ids: nil), frontierK: 64, bm25ListCap: 64, now: Date(timeIntervalSince1970: 1_800_000_000)).fetched
         #expect(fetched.lexicalRankByID.count == 10, "\(fetched.lexicalRankByID.count)")
-        let unscoped = try await kit.recall(handle, request(query, ids: nil))
+        let unscoped = try await kit.recall(handle, request(query, ids: nil), now: Date(timeIntervalSince1970: 1_800_000_000))
         #expect(!unscoped.hits.contains { $0.id == weak.id },
                 "unscoped recall is not expected to surface the weak drawer")
-        // The same recall is served from the fetch cache (no lexical read); at depth 11 (the
-        // depth plus one) its key differs, so the lane is read again; the depth is then restored.
-        _ = try await kit.recall(handle, request(query, ids: nil))
+        _ = try await kit.recall(handle, request(query, ids: nil), now: Date(timeIntervalSince1970: 1_800_000_000))
         let warm = try #require(await kit.lastRecallReadCounts[handle])
         #expect(warm.lexicalReads == 0, "the same recall at the same depth is served from the fetch cache (got \(warm))")
         await kit.setLexicalDepthForTests(11)
-        _ = try await kit.recall(handle, request(query, ids: nil))
+        _ = try await kit.recall(handle, request(query, ids: nil), now: Date(timeIntervalSince1970: 1_800_000_000))
         let deeper = try #require(await kit.lastRecallReadCounts[handle])
         #expect(deeper.lexicalReads == 1, "a recall at another lexical depth reads the lane again (got \(deeper))")
         await kit.setLexicalDepthForTests(10)
-        let scoped = try await kit.recall(handle, request(query, ids: [weak.id]))
+        let scoped = try await kit.recall(handle, request(query, ids: [weak.id]), now: Date(timeIntervalSince1970: 1_800_000_000))
         #expect(scoped.hits.count == 1, "the scope holds exactly one drawer")
         #expect(scoped.hits.first?.id == weak.id, "the scoped drawer must be found under its id scope")
         let three: Set<String> = Set(strong.prefix(3).map(\.id))
-        let scopedStrong = try await kit.recall(handle, request(query, ids: three))
+        let scopedStrong = try await kit.recall(handle, request(query, ids: three), now: Date(timeIntervalSince1970: 1_800_000_000))
         #expect(Set(scopedStrong.hits.map(\.id)) == three, "only the scoped strong rows return")
         #expect(!scopedStrong.hits.contains { $0.id == weak.id })
     }

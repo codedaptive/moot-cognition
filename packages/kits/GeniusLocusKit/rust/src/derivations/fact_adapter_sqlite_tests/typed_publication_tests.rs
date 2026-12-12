@@ -23,11 +23,11 @@ fn sqlite_typed_publication_refuses_an_unaccepted_cited_receipt() {
     let mut citing=TypedFactProgress {covered_ranges:vec![SourceByteRange::new(0,text.len() as i64)],..Default::default()};
     citing.qualified_excluded_shapes.insert("ab".repeat(32),vec![FactShapeCatalog::SHAPES[0].id.to_string()]);
     assert!(citing.coverage().reason.is_some());
-    assert!(FactDerivationAdapter::publish_typed(&estate_id,&source,"controlled-typed",&spec,None,&[],&citing,a.estate_for(&ah).unwrap(),&derivations,NOW).is_err(),
+    assert!(FactDerivationAdapter::publish_typed_with_profile(&estate_id,&source,"controlled-typed",&spec,None,&[],&citing,a.estate_for(&ah).unwrap(),&derivations,NOW,None,None).is_err(),
         "a result citing a receipt not accepted here is refused");
     assert!(derivations.accepted(&work).unwrap().is_none(),"nothing invalid is published");
     let plain=TypedFactProgress {covered_ranges:vec![SourceByteRange::new(0,text.len() as i64)],..Default::default()};
-    FactDerivationAdapter::publish_typed(&estate_id,&source,"controlled-typed",&spec,None,&[],&plain,a.estate_for(&ah).unwrap(),&derivations,NOW+1).unwrap();
+    FactDerivationAdapter::publish_typed_with_profile(&estate_id,&source,"controlled-typed",&spec,None,&[],&plain,a.estate_for(&ah).unwrap(),&derivations,NOW+1,None,None).unwrap();
     assert_eq!(derivations.accepted(&work).unwrap().unwrap().outcome,DerivationOutcome::CompleteEmpty,
         "the same coverage without the citation publishes");
 }
@@ -44,7 +44,7 @@ fn sqlite_typed_publication_admits_a_state_change_during_inference() {
     let root=ScratchDir::new("typed-fact-sqlite");
     let (a,ah,astore,storage)=peer(&root.join("producer.sqlite"));
     let source=a.capture(&ah,CaptureFrame::new(TEXT,CaptureChannel::Typed,"typed-fixture",LatticeAnchor::udc("500"),"test","test-v1"),NOW).unwrap();
-    a.mutate(&ah,&source.id,MutationKind::Confirm,None).unwrap();
+    a.mutate_at(&ah,&source.id,MutationKind::Confirm,None,NOW).unwrap();
     let source=astore.get_drawer(&source.id).unwrap().unwrap();assert_ne!(source.provenance,0);
     let spec=FactExtractorModelSpec {provider_id:"controlled".into(),model_id:"typed".into(),model_version:"1".into(),schema_version:"canonical-facts-v1".into(),extractor_kind:FactExtractorKind::SpecializedModel,maximum_input_characters:1024,maximum_facts_per_source:8};
     FactExtractorModelStore::new(storage.clone()).upsert_preserving_completed(&FactExtractorModelRow::new("controlled-typed".into(),spec.provider_id.clone(),spec.model_id.clone(),spec.model_version.clone(),spec.schema_version.clone(),"specializedModel".into(),1024,8,true),true).unwrap();
@@ -60,9 +60,9 @@ fn sqlite_typed_publication_admits_a_state_change_during_inference() {
         fact.source_digest=DerivationIdentity::content_digest(TEXT);fact.extractor_provider_id=spec.provider_id.clone();fact.extractor_model_id=spec.model_id.clone();fact.extractor_model_version=spec.model_version.clone();fact.extraction_schema_version=spec.schema_version.clone();facts.push(fact);
     }
     let estate_id=uuid::Uuid::from_bytes(ah.estate_uuid).to_string();let derivations=DerivationStore::new(storage.clone());
-    a.mutate(&ah,&source.id,MutationKind::Contest,None).unwrap();
+    a.mutate_at(&ah,&source.id,MutationKind::Contest,None,NOW).unwrap();
     assert_eq!(astore.get_drawer(&source.id).unwrap().unwrap().state(),locus_kit::adjectives::State::Contested);
-    assert_eq!(FactDerivationAdapter::publish_typed(&estate_id,&source,"controlled-typed",&spec,None,&facts,&progress,a.estate_for(&ah).unwrap(),&derivations,NOW).unwrap(),Some(2));
+    assert_eq!(FactDerivationAdapter::publish_typed_with_profile(&estate_id,&source,"controlled-typed",&spec,None,&facts,&progress,a.estate_for(&ah).unwrap(),&derivations,NOW,None,None).unwrap(),Some(2));
     assert_eq!(unaccepted_fact_results(&storage,&source.id),0,"the declined attempt's staged result is discarded once the re-stage publishes");
     let stored=astore.kg_facts_for_drawer(&source.id).unwrap();assert_eq!(stored.len(),2);
     let current=astore.get_drawer(&source.id).unwrap().unwrap();
@@ -105,7 +105,7 @@ fn sqlite_typed_artifact_metadata_acceptance_and_historical_source() {
     let root=ScratchDir::new("typed-fact-sqlite");
     let (a,ah,astore,storage)=peer(&root.join("producer.sqlite"));
     let source=a.capture(&ah,CaptureFrame::new(TEXT,CaptureChannel::Typed,"typed-fixture",LatticeAnchor::udc("500"),"test","test-v1"),NOW).unwrap();
-    a.mutate(&ah,&source.id,MutationKind::Confirm,None).unwrap();
+    a.mutate_at(&ah,&source.id,MutationKind::Confirm,None,NOW).unwrap();
     let source=astore.get_drawer(&source.id).unwrap().unwrap();assert_ne!(source.provenance,0);
     let spec=FactExtractorModelSpec {provider_id:"controlled".into(),model_id:"typed".into(),model_version:"1".into(),schema_version:"canonical-facts-v1".into(),extractor_kind:FactExtractorKind::SpecializedModel,maximum_input_characters:1024,maximum_facts_per_source:8};
     FactExtractorModelStore::new(storage.clone()).upsert_preserving_completed(&FactExtractorModelRow::new("controlled-typed".into(),spec.provider_id.clone(),spec.model_id.clone(),spec.model_version.clone(),spec.schema_version.clone(),"specializedModel".into(),1024,8,true),true).unwrap();
@@ -121,16 +121,16 @@ fn sqlite_typed_artifact_metadata_acceptance_and_historical_source() {
         fact.source_digest=DerivationIdentity::content_digest(TEXT);fact.extractor_provider_id=spec.provider_id.clone();fact.extractor_model_id=spec.model_id.clone();fact.extractor_model_version=spec.model_version.clone();fact.extraction_schema_version=spec.schema_version.clone();facts.push(fact);
     }
     let estate_id=uuid::Uuid::from_bytes(ah.estate_uuid).to_string();let derivations=DerivationStore::new(storage.clone());
-    a.mutate(&ah,&source.id,MutationKind::CorrectTrust(locus_kit::adjectives::Trust::Derived),None).unwrap();
-    assert!(FactDerivationAdapter::publish_typed(&estate_id,&source,"controlled-typed",&spec,None,&facts,&progress,a.estate_for(&ah).unwrap(),&derivations,NOW).is_err(),"metadata race must not accept an artifact with stale access policy");
+    a.mutate_at(&ah,&source.id,MutationKind::CorrectTrust(locus_kit::adjectives::Trust::Derived),None,NOW).unwrap();
+    assert!(FactDerivationAdapter::publish_typed_with_profile(&estate_id,&source,"controlled-typed",&spec,None,&facts,&progress,a.estate_for(&ah).unwrap(),&derivations,NOW,None,None).is_err(),"metadata race must not accept an artifact with stale access policy");
     assert!(astore.kg_facts_for_drawer(&source.id).unwrap().is_empty());
     let source=astore.get_drawer(&source.id).unwrap().unwrap();
     let work=FactDerivationAdapter::typed_work_key(&estate_id,&source);
     let mut partial=progress.clone();partial.covered_ranges.clear();partial.candidates.truncate(1);
-    assert_eq!(FactDerivationAdapter::publish_typed(&estate_id,&source,"controlled-typed",&spec,None,&facts[..1],&partial,a.estate_for(&ah).unwrap(),&derivations,NOW).unwrap(),Some(1));
+    assert_eq!(FactDerivationAdapter::publish_typed_with_profile(&estate_id,&source,"controlled-typed",&spec,None,&facts[..1],&partial,a.estate_for(&ah).unwrap(),&derivations,NOW,None,None).unwrap(),Some(1));
     let earlier=derivations.accepted(&work).unwrap().unwrap();
     partial.candidates=progress.candidates.clone();
-    assert_eq!(FactDerivationAdapter::publish_typed(&estate_id,&source,"controlled-typed",&spec,None,&facts,&partial,a.estate_for(&ah).unwrap(),&derivations,NOW+1).unwrap(),Some(1));
+    assert_eq!(FactDerivationAdapter::publish_typed_with_profile(&estate_id,&source,"controlled-typed",&spec,None,&facts,&partial,a.estate_for(&ah).unwrap(),&derivations,NOW+1,None,None).unwrap(),Some(1));
     let larger=derivations.accepted(&work).unwrap().unwrap();
     assert_eq!(larger.outcome,DerivationOutcome::Partial);
     let policy=DerivationAcceptancePolicy::new(&work.task_id,&work.semantic_recipe_id,&work.catalog_id,&work.target_policy_revision,BTreeMap::from([(larger.quality_profile_id.clone(),1)]));
@@ -144,7 +144,7 @@ fn sqlite_typed_artifact_metadata_acceptance_and_historical_source() {
         "a late smaller partial receipt must not hide the accumulated facts");
     assert_eq!(derivations.accepted(&work).unwrap().unwrap().result_id,larger.result_id);
     assert_eq!(a.query_facts(&ah,&query(&source.id),None).unwrap().facts.len(),2);
-    assert_eq!(FactDerivationAdapter::publish_typed(&estate_id,&source,"controlled-typed",&spec,None,&facts,&progress,a.estate_for(&ah).unwrap(),&derivations,NOW+2).unwrap(),Some(0));
+    assert_eq!(FactDerivationAdapter::publish_typed_with_profile(&estate_id,&source,"controlled-typed",&spec,None,&facts,&progress,a.estate_for(&ah).unwrap(),&derivations,NOW+2,None,None).unwrap(),Some(0));
     let result=derivations.accepted(&work).unwrap().unwrap();
     let stored=astore.kg_facts_for_drawer(&source.id).unwrap();assert_eq!(stored.len(),2);
     assert!(stored.iter().all(|f|f.provenance_bitmap==source.provenance));
@@ -174,7 +174,7 @@ fn sqlite_typed_artifact_metadata_acceptance_and_historical_source() {
     assert_eq!(b.accept_transferred_derivation(&bh,&result.result_id,&policies,NOW).unwrap(),DerivationDisposition::Accepted);
     assert_eq!(b.query_facts(&bh,&query(&source.id),None).unwrap().facts.len(),2);
     assert!(b.registered_fact_extractor(&bh).is_none());
-    b.mutate(&bh,&source.id,MutationKind::Supersede,None).unwrap();
+    b.mutate_at(&bh,&source.id,MutationKind::Supersede,None,NOW).unwrap();
     let page=b.query_facts(&bh,&query(&source.id),None).unwrap();assert_eq!(page.facts.len(),2);
     assert!(page.facts.iter().all(|f|f.source.current_state==FactSourceState::Superseded));
     b.close(&bh).unwrap();drop(b);drop(bstore);drop(backing);

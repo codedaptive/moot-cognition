@@ -56,7 +56,7 @@ struct DeclaredStateSweepConsolidationTests {
             params: EstateProvisionParams(
                 estateName: name, kind: .glk, zoomWindowLow: 1, zoomWindowHigh: 10,
                 frameworkProfile: "KnowledgeWork", syncMode: .none, lifetime: .ephemeral),
-            embeddingModels: [.deterministic])
+            embeddingModels: [.deterministic], now: Self.captureNow)
         return (kit, handle)
     }
 
@@ -90,9 +90,8 @@ struct DeclaredStateSweepConsolidationTests {
             handle: handle, distillFn: GeniusLocusKit.defaultDistillFn, now: aged)
         try #require(produced == 1, "the fixture consolidates exactly the similar cluster")
 
-        // The vague item the first sweep created. Its raw is the one under test.
         let recalled = try await kit.recall(handle, RecallFrame(
-            filterChain: [], hydrationLevel: .full, ordering: .byEventTimeDesc))
+            filterChain: [], hydrationLevel: .full, ordering: .byEventTimeDesc), now: aged)
         let vagueItem = try #require(recalled.first(where: { $0.isVague }))
         let registered = await kit.storages[handle]
         let storage = try #require(registered)

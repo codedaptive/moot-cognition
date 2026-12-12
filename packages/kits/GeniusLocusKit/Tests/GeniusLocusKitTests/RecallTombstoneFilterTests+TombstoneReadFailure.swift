@@ -30,12 +30,13 @@ extension RecallTombstoneFilterTests {
         cell.arm(StorageError.backendUnavailable(reason: "INJECTED_FAULT"))
 
         let request = recallRequest(fallback: .allowDegraded)
-        let result = try await kit.recall(handle, request)
+        let result = try await kit.recall(handle, request, now: now.addingTimeInterval(3_600))
         #expect(!result.hits.contains { $0.id == removed.id },
                 "the tombstoned drawer is not served when the tombstone read fails")
         #expect(result.degradedStages.contains("corpus.tombstones"),
                 "the failed read is named in the degraded stages (got \(result.degradedStages))")
-        let (_, fetched) = try await kit.planAndFetchUnionBest(handle, request, frontierK: 64, bm25ListCap: 64)
+        let (_, fetched) = try await kit.planAndFetchUnionBest(
+            handle, request, frontierK: 64, bm25ListCap: 64, now: now)
         #expect(fetched.transientFailure, "the failed tombstone read marks the fetch as a transient failure")
     }
 
@@ -47,7 +48,7 @@ extension RecallTombstoneFilterTests {
         defer { Task { try? await kit.close(handle) } }
         let anchor = try await kit.capture(handle, frame("zyzzyva failure anchor drawer"), mode: .impatient, now: now)
         let target = try await kit.capture(handle, frame("graph failure target drawer"), mode: .impatient, now: now)
-        let store = try await kit.ensureKGStore(for: handle)
+        let store = try await kit.ensureKGStore(for: handle, now: now)
         _ = try await store.addTunnel(Tunnel(
             id: "failure-link", sourceWing: "tombstone-filter", sourceRoom: "tombstone-filter",
             sourceDrawerId: anchor.id, targetWing: "tombstone-filter", targetRoom: "tombstone-filter",
@@ -57,12 +58,13 @@ extension RecallTombstoneFilterTests {
         cell.arm(StorageError.backendUnavailable(reason: "INJECTED_FAULT"))
 
         let request = recallRequest(query: "zyzzyva", fallback: .allowDegraded)
-        let result = try await kit.recall(handle, request)
+        let result = try await kit.recall(handle, request, now: now.addingTimeInterval(3_600))
         #expect(!result.hits.contains { $0.id == target.id },
                 "the tombstoned graph target is not served when the tombstone read fails")
         #expect(result.degradedStages.contains("corpus.tombstones"),
                 "the failed read is named in the degraded stages (got \(result.degradedStages))")
-        let (_, fetched) = try await kit.planAndFetchUnionBest(handle, request, frontierK: 64, bm25ListCap: 64)
+        let (_, fetched) = try await kit.planAndFetchUnionBest(
+            handle, request, frontierK: 64, bm25ListCap: 64, now: now)
         #expect(fetched.transientFailure, "the failed tombstone read marks the fetch as a transient failure")
     }
 
@@ -80,14 +82,15 @@ extension RecallTombstoneFilterTests {
         cell.arm(StorageError.backendUnavailable(reason: "INJECTED_FAULT"))
 
         let request = recallRequest(query: "zyzzyva", fallback: .allowDegraded)
-        let result = try await kit.recall(handle, request)
+        let result = try await kit.recall(handle, request, now: now.addingTimeInterval(3_600))
         #expect(!result.hits.contains { $0.id == victim.id },
                 "the tombstoned drawer is not served when the tombstone read fails")
         #expect(result.degradedStages.filter { $0 == "corpus.tombstones" }.count == 1,
                 "the failed read is named once in the degraded stages (got \(result.degradedStages))")
         #expect(!result.degradedStages.contains("vectorHamming.findNearest"),
                 "a failed tombstone read is not named as a vector failure (got \(result.degradedStages))")
-        let (_, fetched) = try await kit.planAndFetchUnionBest(handle, request, frontierK: 64, bm25ListCap: 64)
+        let (_, fetched) = try await kit.planAndFetchUnionBest(
+            handle, request, frontierK: 64, bm25ListCap: 64, now: now)
         #expect(fetched.transientFailure, "the failed tombstone read marks the fetch as a transient failure")
     }
 
@@ -105,7 +108,7 @@ extension RecallTombstoneFilterTests {
         let cell = await registerFaultingIndexState(kit, handle: handle, storage: storage)
         cell.arm(StorageError.backendUnavailable(reason: "INJECTED_FAULT"))
 
-        let result = try await kit.recall(handle, request(mode, query: "zyzzyva", fallback: .allowDegraded))
+        let result = try await kit.recall(handle, request(mode, query: "zyzzyva", fallback: .allowDegraded), now: now.addingTimeInterval(3_600))
         #expect(!result.hits.contains { $0.id == victim.id },
                 "\(mode): the tombstoned drawer is not served when the tombstone read fails (got \(result.degradedStages))")
         #expect(result.degradedStages.filter { $0 == "corpus.tombstones" }.count == 1,
@@ -129,7 +132,7 @@ extension RecallTombstoneFilterTests {
             _ = try await kit.capture(handle, frame("zyzzyva query kept drawer"), mode: .impatient, now: now)
             await kit._inject(vectorHammingError: GeniusLocusKitError.recallLaneUnavailable(.corpus))
 
-            let result = try await kit.recall(handle, request(mode, query: "zyzzyva", fallback: .allowDegraded))
+            let result = try await kit.recall(handle, request(mode, query: "zyzzyva", fallback: .allowDegraded), now: now.addingTimeInterval(3_600))
             #expect(result.degradedStages.contains("vectorHamming.findNearest"),
                     "\(mode): a non-tombstone Hamming failure is named as the vector stage (got \(result.degradedStages))")
             #expect(!result.degradedStages.contains("corpus.tombstones"),
@@ -164,7 +167,7 @@ extension RecallTombstoneFilterTests {
             await kit._inject(vectorHammingError: GeniusLocusKitError.recallLaneUnavailable(.corpus))
 
             let request = recallRequest(query: "Recap the Geneva Conference outcomes", fallback: .allowDegraded)
-            let result = try await kit.recall(handle, request)
+            let result = try await kit.recall(handle, request, now: now.addingTimeInterval(3_600))
             #expect(!result.hits.contains { $0.id == victim },
                     "the tombstoned drawer is not served when the fingerprint lane's tombstone read fails")
             #expect(result.degradedStages.contains("vectorHamming.findNearest"),
@@ -202,7 +205,7 @@ extension RecallTombstoneFilterTests {
             await kit._inject(vectorHammingError: GeniusLocusKitError.recallLaneUnavailable(.corpus))
 
             let result = try await kit.recall(
-                handle, request(mode, query: "Recap the Geneva Conference outcomes", fallback: .allowDegraded))
+                handle, request(mode, query: "Recap the Geneva Conference outcomes", fallback: .allowDegraded), now: now.addingTimeInterval(3_600))
             #expect(!result.hits.contains { $0.id == victim },
                     "\(mode): the tombstoned drawer is not served when the fingerprint lane's tombstone read fails (got \(result.degradedStages))")
             #expect(result.degradedStages.contains("vectorHamming.findNearest"),
@@ -226,7 +229,7 @@ extension RecallTombstoneFilterTests {
         let cell = await registerFaultingIndexState(kit, handle: handle, storage: storage)
         cell.arm(StorageError.backendUnavailable(reason: "INJECTED_FAULT"))
 
-        let result = try await kit.recall(handle, request(mode, fallback: .allowDegraded))
+        let result = try await kit.recall(handle, request(mode, fallback: .allowDegraded), now: now.addingTimeInterval(3_600))
         #expect(result.hits.isEmpty,
                 "\(mode): a failed tombstone read empties the lane (got \(result.hits.map(\.id)))")
         #expect(result.degradedStages.filter { $0 == "corpus.tombstones" }.count == 1,

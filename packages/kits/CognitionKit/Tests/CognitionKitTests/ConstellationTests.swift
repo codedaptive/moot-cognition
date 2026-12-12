@@ -4,6 +4,7 @@ import GeniusLocusKit
 import LocusKit
 import NeuronKit
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 /// Constellation — structure lens (category 1). Reads a wing's
 /// drawer-to-drawer tunnel graph and recovers its emergent communities by

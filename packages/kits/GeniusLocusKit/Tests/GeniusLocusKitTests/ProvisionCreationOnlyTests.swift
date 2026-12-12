@@ -1,7 +1,7 @@
 // ProvisionCreationOnlyTests.swift
 //
 // Provisioning is creation only (S-234 R-3, S-195, S-213). Entry point:
-// `GeniusLocusKit.provision(newDatabase:storage:corpusStorage:owner:params:)`,
+// `GeniusLocusKit.provision(newDatabase:storage:corpusStorage:owner:params:now:)`,
 // which takes the classifier's token for its source, and for a new distinct
 // backing store, and checks them before `Estate.create`. SQLite tokens are
 // read from the path before the storage is built; InMemory tokens from the
@@ -122,7 +122,7 @@ struct ProvisionCreationOnlyTests {
         let (backing, backingToken) = try await newDatabase(sqlite: sqlite)
         _ = try await kit.provision(newDatabase: sourceToken, storage: source,
                                     corpusStorage: EstateBackingStorage(storage: backing, newDatabase: backingToken),
-                                    owner: owner, params: params, embeddingModels: [.deterministic])
+                                    owner: owner, params: params, embeddingModels: [.deterministic], now: fixedReferenceTime)
         #expect(try await stamp(of: source) == .current, "source stamp")
         #expect(try await stamp(of: backing) == .current, "backing stamp")
     }
@@ -131,7 +131,7 @@ struct ProvisionCreationOnlyTests {
     func initializedUnstampedSourceIsRefused(sqlite: Bool) async throws {
         let url = sqliteURL()
         let source: any Storage = sqlite ? try sqliteStorage(at: url) : storage()
-        _ = try await LocusKit.Estate.create(storage: source, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: source, owner: owner, now: fixedReferenceTime)
         if sqlite {
             #expect(try EstateDatabaseClassifier.sqliteFile(at: url) == nil, "an initialized file is not new")
             #expect(try await EstateDatabaseClassifier.classifyExistingSQLite(storage: source) == .migrationRequired)
@@ -147,7 +147,7 @@ struct ProvisionCreationOnlyTests {
         let (_, otherToken) = try await newDatabase(sqlite: sqlite)
         await expectRefused(exactly: "the new-database token was minted for another database") {
             try await kit.provision(newDatabase: otherToken, storage: source, owner: owner, params: params,
-                                    embeddingModels: [.deterministic])
+                                    embeddingModels: [.deterministic], now: fixedReferenceTime)
         }
         #expect(try await stamp(of: source) == nil, "no stamp was written")
         #expect(try await source.schemaLedgerVersion(for: "GLKEstateFormat") == .absent, "nothing was written to the source")
@@ -159,12 +159,12 @@ struct ProvisionCreationOnlyTests {
         let kit = GeniusLocusKit()
         let (source, sourceToken) = try await newDatabase(sqlite: sqlite)
         let backing: any Storage = sqlite ? try sqliteStorage(at: sqliteURL()) : storage()
-        _ = try await LocusKit.Estate.create(storage: backing, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: backing, owner: owner, now: fixedReferenceTime)
         let backingManifest = try await manifestRows(backing)
         await expectRefused(exactly: "backing database is neither new nor current: migrationRequired") {
             try await kit.provision(newDatabase: sourceToken, storage: source,
                                     corpusStorage: EstateBackingStorage(storage: backing, newDatabase: nil),
-                                    owner: owner, params: params, embeddingModels: [.deterministic])
+                                    owner: owner, params: params, embeddingModels: [.deterministic], now: fixedReferenceTime)
         }
         #expect(try await stamp(of: source) == nil, "no source stamp was written")
         #expect(try await stamp(of: backing) == nil, "no backing stamp was written")
@@ -181,12 +181,12 @@ struct ProvisionCreationOnlyTests {
         let (source, token) = try await newDatabase(sqlite: sqlite)
         let first = GeniusLocusKit()
         _ = try await first.provision(newDatabase: token, storage: source, owner: owner, params: params,
-                                      embeddingModels: [.deterministic])
+                                      embeddingModels: [.deterministic], now: fixedReferenceTime)
         let manifest = try await manifestRows(source)
         let second = GeniusLocusKit()
         await expectRefused(naming: "source database is not new: stamped") {
             try await second.provision(newDatabase: token, storage: source, owner: owner, params: params,
-                                       embeddingModels: [.deterministic])
+                                       embeddingModels: [.deterministic], now: fixedReferenceTime)
         }
         #expect(await second.handles.isEmpty, "no estate was admitted")
         #expect(try await manifestRows(source) == manifest, "the manifest is unchanged")

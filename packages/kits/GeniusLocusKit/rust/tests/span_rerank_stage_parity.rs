@@ -133,7 +133,7 @@ fn no_encoder_skips_the_column_and_the_column_is_scored_logged_and_fused_into_no
     // row the keywords did not put first.
     let candidate = before.hits[1..].iter().find(|hit| {
         hit.sources.contains(&genius_locus_kit::recall::RecallEvidencePath::CorpusBm25)
-            && before.lane_ranks.get(&hit.id).and_then(|m| m.get("bm25")).map_or(false, |r| *r > 1 && *r <= 30)
+            && before.lane_ranks.get(&hit.id).and_then(|m| m.get("bm25")).is_some_and(|r| *r > 1 && *r <= 30)
     }).expect("a lexical candidate inside the head");
     let target = candidate.id.clone();
     let bm25_rank = before.lane_ranks.get(&target).and_then(|m| m.get("bm25")).copied().expect("bm25 rank");

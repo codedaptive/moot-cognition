@@ -30,7 +30,9 @@ use super::retrain_basis_duty_run::RetrainBasisDutyRun;
 /// Each progress report the body passes to its callback is recorded under a
 /// short lock. Afterwards every claimed job completes, as done when the body
 /// returned `Ok`; an `Ok(completed)` is recorded with `record_retrain_outcome`
-/// (an error records nothing, as in `reindex_corpus`); and
+/// (an error records nothing, as in `reindex_corpus`; a handle no longer
+/// open records no outcome and changes no census, and only the entry census
+/// cursor is dropped); and
 /// `basis_retrain_ended` runs on every exit once the retrain began. If the
 /// lock is poisoned after the retrain, only `basis_retrain_ended` runs.
 ///
@@ -84,6 +86,8 @@ where
     // The token names this open of the estate: a close (and reopen)
     // during the retrain makes this close a no-op.
     guard.close_derived_rebuild_span(handle, span);
+    // On a handle no longer open this records nothing and changes no census;
+    // it still drops the entry cursor `basis_retrain_began` kept.
     if let Ok(completed) = outcome {
         guard.record_retrain_outcome(handle, completed);
     }

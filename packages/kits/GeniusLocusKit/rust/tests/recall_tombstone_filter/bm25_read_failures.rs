@@ -49,7 +49,8 @@ fn bm25_tombstone_read_failure_fails_score_units_bm25() {
         tombstoned_pair("quokka burrow target row", "quokka burrow live twin row");
     let units = vec![ComposedUnit::new(vec![ComposedRow {
         id: twin,
-        event_time: NOW,
+        // ComposedRow.event_time is epoch seconds.
+        event_time: NOW / 1000,
         wing: String::new(),
         room: String::new(),
     }])];

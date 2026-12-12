@@ -1,7 +1,7 @@
 // ExternalEntry.swift
 //
 // The external reference corpus the migration benchmark scores a branch
-// against (NEURONKIT_SPEC § 4.7). A corpus is any enumerable reference
+// against (NEURONKIT_SPEC § 5 B-7). A corpus is any enumerable reference
 // set flattened to a list of id/content/tags entries.
 //
 // Corpus construction paths (data-movement privacy tiers):

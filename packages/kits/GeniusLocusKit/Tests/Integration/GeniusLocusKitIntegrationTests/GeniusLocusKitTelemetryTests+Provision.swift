@@ -31,7 +31,7 @@ extension GLKTelemetrySuite {
                     newDatabase: try await newEstateDatabase(storage),
                     storage: storage,
                     owner: testOwner,
-                    params: locusOnlyParams()
+                    params: locusOnlyParams(), now: testSupportEstateInstant
                 )
 
                 let provisions = provisionMetrics(in: sink, for: handle)
@@ -62,7 +62,7 @@ extension GLKTelemetrySuite {
                     newDatabase: try await newEstateDatabase(storage),
                     storage: storage,
                     owner: testOwner,
-                    params: glkParams()
+                    params: glkParams(), now: testSupportEstateInstant
                 )
 
                 let provisions = provisionMetrics(in: sink, for: handle)
@@ -92,13 +92,13 @@ extension GLKTelemetrySuite {
                     newDatabase: try await newEstateDatabase(storageA),
                     storage: storageA,
                     owner: testOwner,
-                    params: locusOnlyParams(name: "EstateA")
+                    params: locusOnlyParams(name: "EstateA"), now: testSupportEstateInstant
                 )
                 let handleB = try await kit.provision(
                     newDatabase: try await newEstateDatabase(storageB),
                     storage: storageB,
                     owner: testOwner,
-                    params: locusOnlyParams(name: "EstateB")
+                    params: locusOnlyParams(name: "EstateB"), now: testSupportEstateInstant
                 )
 
                 #expect(provisionMetrics(in: sink, for: handleA).count == 1,

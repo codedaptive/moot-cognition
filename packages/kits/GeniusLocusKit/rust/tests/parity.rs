@@ -163,9 +163,9 @@ const FAN_OUT_NOW: i64 = 1_700_000_100;
 /// Capture one tagged drawer into `handle` and return its id.
 fn capture_one(coord: &EstateCoordinator, handle: &EstateHandle, tag: &str) -> String {
     let frame = CaptureFrame::new(
-        &format!("content-{tag}"),
+        format!("content-{tag}"),
         CaptureChannel::Typed,
-        &format!("room-{tag}"),
+        format!("room-{tag}"),
         LatticeAnchor::udc("004"),
         "test",
         "minilm-v6",

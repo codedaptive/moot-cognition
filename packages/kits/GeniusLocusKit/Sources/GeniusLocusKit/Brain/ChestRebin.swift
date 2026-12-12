@@ -17,8 +17,6 @@
 import EngramLib
 import Foundation
 import LocusKit
-import MootProductIdentity
-import OSLog
 import QueueKit
 
 public extension GeniusLocusKit {
@@ -58,7 +56,7 @@ public extension GeniusLocusKit {
             rebinned += 1
         }
         if rebinned > 0 {
-            Logger(subsystem: MootProductIdentity.Logging.subsystem, category: "GeniusLocusKit")
+            GLKLog.kit
                 .debug("chestRebinBatch: \(rebinned, privacy: .public) room(s) re-binned")
         }
         return rebinned

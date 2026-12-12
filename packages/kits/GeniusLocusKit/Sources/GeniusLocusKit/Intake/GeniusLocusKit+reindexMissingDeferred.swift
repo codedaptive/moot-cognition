@@ -1,9 +1,7 @@
 import CorpusKit
 import EideticLib
 import Foundation
-import MootProductIdentity
 import LocusKit
-import OSLog
 import SubstrateML
 
 public extension GeniusLocusKit {
@@ -53,7 +51,7 @@ public extension GeniusLocusKit {
         // (`missingDrawerChanges`), counting only.
         let pending = try await missingDrawerChanges(corpus: corpus, estate: estate, among: among, now: now).changes.count
         if pending == 0 {
-            Self.intakeLog.info(
+            GLKLog.kit.info(
                 "reindexMissingDeferred: nothing to index for estate \(handle.estateUUID, privacy: .public) — no backfill scheduled")
             payOwedFactVectorsDetached(handle, now: now)
             return 0
@@ -67,10 +65,10 @@ public extension GeniusLocusKit {
                 // worker, or left to `mootx01 drain` / `moot_reindex` on a
                 // stdio serve, which does only what it is asked.
                 let n = try await reindexMissing(handle: handle, now: now, retrainTail: false, among: among)
-                Self.intakeLog.info(
+                GLKLog.kit.info(
                     "reindexMissingDeferred: background backfill complete — \(n, privacy: .public) drawers to full coverage for estate \(handle.estateUUID, privacy: .public)")
             } catch {
-                Self.intakeLog.error(
+                GLKLog.kit.error(
                     "reindexMissingDeferred: background backfill failed for estate \(handle.estateUUID, privacy: .public): \(error, privacy: .public)")
             }
             // The span token belongs to this open of the estate: when the

@@ -46,23 +46,27 @@ public enum LatentThemesLens {
     /// Recall via `frame`, then factor the recalled set's metadata
     /// field-value co-occurrence into `k` soft latent themes. Read-only;
     /// a recall failure propagates.
+    ///
+    /// `now` is the caller's instant: every GLK recall the recipe makes runs
+    /// at it; GLK uses it for the lanes, the fetch window and the trace stamps.
     public static func run(
         kit: GeniusLocusKit,
         handle: EstateHandle,
         frame: LocusKit.RecallFrame,
-        k: Int
+        k: Int,
+        now: Date
     ) async throws -> LatentThemes {
-        try await run(reads: kit, handle: handle, frame: frame, k: k)
+        try await run(reads: kit, handle: handle, frame: frame, k: k, now: now)
     }
 
-    /// Factor recalled metadata co-occurrence into latent themes through the supplied reads.
     static func run(
         reads: some RecipeEstateReads,
         handle: EstateHandle,
         frame: LocusKit.RecallFrame,
-        k: Int
+        k: Int,
+        now: Date
     ) async throws -> LatentThemes {
-        let drawers = try await reads.recall(handle, frame)
+        let drawers = try await reads.recall(handle, frame, now: now)
 
         var labels = Set<String>()
         // Canonical (a < b) pair -> co-occurrence weight.

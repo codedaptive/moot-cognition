@@ -7,6 +7,7 @@
 import Foundation
 import GeniusLocusKit
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 extension RecallRoomDisplayNameTests {
 

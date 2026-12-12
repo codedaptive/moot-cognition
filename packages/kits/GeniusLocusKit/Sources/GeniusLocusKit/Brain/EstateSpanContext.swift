@@ -13,8 +13,8 @@ import SynapseKit
 /// by id, filtered in storage). Walking every active drawer and testing the
 /// bit here instead re-read every drawer already encoded on every batch.
 ///
-/// `setSpanIndexed`: calls `estate.setSpanIndexed(drawerId:)`, which sets
-/// bit 27 on the row.
+/// `setSpanIndexed`: calls `estate.setSpanIndexed(drawerId:now:)`, which sets
+/// bit 27 on the row and stamps the write with the duty's `now`.
 internal struct EstateSpanContext: SpanEncodeEstateContext {
     let estate: LocusKit.Estate
 
@@ -28,7 +28,7 @@ internal struct EstateSpanContext: SpanEncodeEstateContext {
         // `EncoderModelStore.activate` (contract sheet §5); the duty never
         // clears it itself.
         guard indexed else { return }
-        _ = try await estate.setSpanIndexed(drawerId: drawerID)
+        _ = try await estate.setSpanIndexed(drawerId: drawerID, now: now)
     }
 
     func liveSpanEncodeContent(drawerID: String) async throws -> String? {

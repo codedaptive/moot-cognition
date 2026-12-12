@@ -114,7 +114,7 @@ impl TypedFactProgress {
             let range=SourceByteRange::new(chunk.span.start_utf8_byte as i64,chunk.span.end_utf8_byte as i64);
             if !ranges.contains(&range) {ranges.push(range);}
             let previous=self.qualified_excluded_shapes.entry(key.into()).or_default();
-            let union:std::collections::BTreeSet<_>=previous.iter().cloned().chain(excluded.into_iter()).collect();
+            let union:std::collections::BTreeSet<_>=previous.iter().cloned().chain(excluded).collect();
             *previous=union.into_iter().collect();
         } }
         Ok(())

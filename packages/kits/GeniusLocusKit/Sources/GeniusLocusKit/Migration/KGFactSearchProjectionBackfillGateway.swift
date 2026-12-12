@@ -19,10 +19,14 @@ public enum KGFactSearchProjectionBackfillGateway {
     /// Run the search-projection backfill against `storage`, with the
     /// FactExtractionKit projection builder and version injected.
     ///
-    /// - Parameter storage: The estate's storage backend, already keyed.
+    /// - Parameters:
+    ///   - storage: The estate's storage backend, already keyed.
+    ///   - now: The instant the backfill's store open runs at: it stamps a
+    ///     fresh estate's manifest.
     /// - Returns: Scanned and updated counts for the upgrade transcript.
     public static func run(
-        storage: any Storage
+        storage: any Storage,
+        now: Date
     ) async throws -> KGFactSearchProjectionBackfillReport {
         try await KGFactSearchProjectionBackfill.run(
             storage: storage,
@@ -35,7 +39,8 @@ public enum KGFactSearchProjectionBackfillGateway {
                     aliases: []
                 )
             },
-            projectionVersion: FactSearchProjection.version
+            projectionVersion: FactSearchProjection.version,
+            now: now
         )
     }
 }

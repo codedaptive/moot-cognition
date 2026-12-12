@@ -1,7 +1,5 @@
 import Foundation
-import MootProductIdentity
 import IntellectusLib
-import OSLog
 import CryptoKit
 import CorpusKit
 import EngramLib
@@ -39,7 +37,7 @@ public extension GeniusLocusKit {
         reason: String? = nil,
         now: Date
     ) async throws {
-        let store = try await ensureKGStore(for: handle)
+        let store = try await ensureKGStore(for: handle, now: now)
 
         // Sensitivity ceiling: refuse .restricted/.secret targets
         // by producing the same error the absent-fact path produces through
@@ -78,7 +76,7 @@ public extension GeniusLocusKit {
             do {
                 try await deleteFactVectors(handle, store: vectorStore, factID: rowID)
             } catch {
-                Self.verbLog.warning(
+                GLKLog.kit.warning(
                     "retireKGFact: span vector delete for fact \(rowID, privacy: .public) failed (\(error, privacy: .public)) — the span-encode duty's retired-fact sweep retries")
             }
         }

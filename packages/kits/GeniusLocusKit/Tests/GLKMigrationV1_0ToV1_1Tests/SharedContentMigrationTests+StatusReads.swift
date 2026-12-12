@@ -29,10 +29,10 @@ extension SharedContentMigrationTests {
         let owner = OwnerCredentials(ownerIdentifier: "scm-owner")
         let (storage, url) = try scratchStorage()
         defer { try? FileManager.default.removeItem(at: url) }
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: now)
         let handle = try await kit.open(
             storage: storage, owner: owner,
-            identityKeyStore: InMemoryEstateIdentityKeyStore())
+            identityKeyStore: InMemoryEstateIdentityKeyStore(), now: now)
 
         // Precondition: the open path did not create the record table.
         await #expect(throws: (any Error).self) {

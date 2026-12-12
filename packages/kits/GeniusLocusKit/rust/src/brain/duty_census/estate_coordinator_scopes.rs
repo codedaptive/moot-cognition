@@ -8,10 +8,12 @@ use crate::EstateHandle;
 impl EstateCoordinator {
     /// Keep `scopes` as the work list behind a fresh count of `kind` and
     /// clear its refusals: the estate may have changed what a refused scope
-    /// holds. Called by the count itself.
+    /// holds. Called by the count itself. A handle that is not open gets no
+    /// census.
     pub(crate) fn retain_owed_scopes(&self, handle: &EstateHandle, kind: DutyKind, scopes: Vec<String>) {
+        if self.estate_for(handle).is_err() { return; }
         let mut map = self.duty_census.borrow_mut();
-        let census = map.entry(handle.clone()).or_default();
+        let census = map.entry(*handle).or_default();
         census.owed_scopes.insert(kind, scopes);
         census.refused_scopes.remove(&kind);
     }
@@ -31,10 +33,12 @@ impl EstateCoordinator {
 
     /// `scope` no longer owes `kind` (its batch built it, or it was found
     /// settled): it leaves the work list and the count drops with it, so
-    /// the drain's "remaining" needs no recount of every other scope.
+    /// the drain's "remaining" needs no recount of every other scope. A handle
+    /// that is not open gets no census.
     pub(crate) fn duty_scope_paid(&self, handle: &EstateHandle, kind: DutyKind, scope: &str) {
+        if self.estate_for(handle).is_err() { return; }
         let mut map = self.duty_census.borrow_mut();
-        let census = map.entry(handle.clone()).or_default();
+        let census = map.entry(*handle).or_default();
         if let Some(scopes) = census.owed_scopes.get_mut(&kind) {
             scopes.retain(|owed| owed != scope);
             let remaining = scopes.len();
@@ -43,9 +47,11 @@ impl EstateCoordinator {
     }
 
     /// `scope`'s build of `kind` was refused: it stays owed and counted, and
-    /// the batch does not attempt it again until the duty is counted fresh.
+    /// the batch does not attempt it again until the duty is counted fresh. A
+    /// handle that is not open gets no census.
     pub(crate) fn duty_scope_refused(&self, handle: &EstateHandle, kind: DutyKind, scope: &str) {
-        self.duty_census.borrow_mut().entry(handle.clone()).or_default()
+        if self.estate_for(handle).is_err() { return; }
+        self.duty_census.borrow_mut().entry(*handle).or_default()
             .refused_scopes.entry(kind).or_default().insert(scope.to_string());
     }
 }

@@ -10,6 +10,7 @@ import Testing
 import LocusKit
 import NeuronKit
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 @Suite("GLKRecallRecorder")
 struct GLKRecallRecorder {
@@ -38,7 +39,7 @@ struct GLKRecallRecorder {
                 let contents = plan.estateOf.flatMap { shared in
                     RecordingPlan.snapshots.first { $0.snapshot == shared }?.contents } ?? plan.contents
                 let log = SnapshotLog(.init(name: plan.snapshot, contents: contents, ids: ids))
-                let reads = await log.forwardingReads(kit: kit)
+                let reads = try await log.forwardingReads(kit: kit)
                 var outputs: [RunOutput] = []
                 for run in plan.runs {
                     outputs.append(try await RecordingPlan.execute(run, reads: reads, handle: handle))

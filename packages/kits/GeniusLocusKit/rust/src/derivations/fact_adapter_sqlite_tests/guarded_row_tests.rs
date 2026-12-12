@@ -13,7 +13,7 @@ fn sqlite_untyped_contest_during_inference_stages_the_guarded_row() {
     let root=ScratchDir::new("untyped-contest");
     let (a,ah,astore,storage)=peer(&root.join("producer.sqlite"));
     let id=a.capture(&ah,CaptureFrame::new(BIRTHDAYS[0].0,CaptureChannel::Typed,"facts",LatticeAnchor::udc("000"),"test","test-v1"),NOW).unwrap().id;
-    a.mutate(&ah,&id,MutationKind::Confirm,None).unwrap();
+    a.mutate_at(&ah,&id,MutationKind::Confirm,None,NOW).unwrap();
     let coordinator=std::sync::Arc::new(std::sync::Mutex::new(a));
     let extractor=std::sync::Arc::new(RegradingExtractor::new(&coordinator,&ah,&id,vec![MutationKind::Contest]));
     coordinator.lock().unwrap().activate_fact_extractor(extractor,"untyped-contest",&ah).unwrap();
@@ -88,7 +88,7 @@ fn sqlite_guarded_row_retry_checks_the_re_read_against_the_inference_snapshot() 
     let source=capture(BIRTHDAYS[0].0);let mut attempts=0;
     let outcome=FactDerivationAdapter::publishing_against_guarded_row(estate,&derivations,&source,None,|_,verdict| {
         attempts+=1;
-        a.mutate(&ah,&source.id,MutationKind::CorrectSensitivity(locus_kit::adjectives::AdjectiveSensitivity::Elevated),None).unwrap();
+        a.mutate_at(&ah,&source.id,MutationKind::CorrectSensitivity(locus_kit::adjectives::AdjectiveSensitivity::Elevated),None,NOW).unwrap();
         declined(verdict,GuardVerdict::StateMoved)
     });
     assert_eq!((outcome,attempts),(Err(FactDerivationAdapter::SOURCE_CHANGED_DURING_EXTRACTION.into()),1));
@@ -114,7 +114,7 @@ fn sqlite_guarded_row_retry_checks_the_re_read_against_the_inference_snapshot() 
     let source=capture("Max's birthday is April 9th.");let mut seen=vec![];
     let outcome=FactDerivationAdapter::publishing_against_guarded_row(estate,&derivations,&source,None,|current,verdict| {
         seen.push(current.state());
-        if seen.len()==1 { a.mutate(&ah,&source.id,MutationKind::Contest,None).unwrap(); return declined(verdict,GuardVerdict::StateMoved); }
+        if seen.len()==1 { a.mutate_at(&ah,&source.id,MutationKind::Contest,None,NOW).unwrap(); return declined(verdict,GuardVerdict::StateMoved); }
         Ok(Some(7))
     });
     assert_eq!(outcome,Ok(Some(7)));

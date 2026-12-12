@@ -4,9 +4,7 @@
 // Part of the estate lifecycle; the design contract is in EstateLifecycle.swift.
 
 import Foundation
-import MootProductIdentity
 import IntellectusLib
-import OSLog
 import CorpusKit
 import CorpusKitProviders
 import LocusKit
@@ -21,6 +19,11 @@ public extension GeniusLocusKit {
     /// This disposes of no key and rewrites no canonical row (R-217). The
     /// elevated `mootx01 db delete` owns permanent retirement: it removes the
     /// estate's files and keys under R-13, R-33 and R-217.
+    ///
+    /// A handle whose `close` is running at entry is refused with
+    /// `.estateNotOpen` before any step: that close owns the teardown. A close
+    /// (or a close and reopen) of the handle admitted during step 1 is refused
+    /// before step 2, so no vector is torn down for a closing or closed estate.
     ///
     /// Teardown sequence:
     ///   1. Calls `Corpus.destroyRecallIndex()` on the registered corpus (if any).
@@ -41,8 +44,10 @@ public extension GeniusLocusKit {
     ///   3. Calls `close(_:)`, which drops every per-estate registry entry and
     ///      closes the storage GLK retained for the handle, releasing the SQLite
     ///      connection. It flushes nothing: `LocusKit.Estate.close()` is a no-op.
-    ///      If the handle is already closed (`.estateNotOpen`), this step is
-    ///      skipped.
+    ///      If the handle was already closed or never opened at entry, this
+    ///      step is skipped. If it was open at entry and another call closed
+    ///      it (or is closing or reopened it) during steps 1–2, destroy throws
+    ///      `.estateNotOpen` rather than report it destroyed.
     ///
     /// Attached CorpusKit has no content or passage table. This call destroys
     /// only its derived recall state; canonical Drawer content remains under
@@ -54,12 +59,21 @@ public extension GeniusLocusKit {
     ///     retained for `handle`, whatever instance is passed here.
     ///   - corpusStorage: Not read, for the same reason as `storage`.
     ///   - handle: The estate handle to destroy.
-    /// - Throws: Any error from `close(_:)` or sub-store teardown.
+    /// - Throws: `.estateNotOpen` if a `close` of the handle is running at
+    ///   entry, or if a handle open at entry was closed, is closing or was
+    ///   reopened by another call during steps 1–2; otherwise any error from
+    ///   `close(_:)` or sub-store teardown.
     func destroy(
         storage: any Storage,
         corpusStorage: (any Storage)? = nil,
         handle: EstateHandle
     ) async throws {
+        if closingHandles.contains(handle) {
+            throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID)
+        }
+        // Nil when the handle is not open at entry; steps 2 and 3 check the
+        // handle is still this open after step 1's await.
+        let generation = derivedRebuildGenerations[handle]
         // Capture the registered corpus and vector store BEFORE close() drops them
         // from the registries.
         let corpus = corpusKits[handle]
@@ -77,13 +91,13 @@ public extension GeniusLocusKit {
         if let corpus = corpus {
             do {
                 try await corpus.destroyRecallIndex()
-                Self.lifecycleLog.info(
+                GLKLog.kit.info(
                     "destroy: Corpus recall index cleared for \(handle.estateUUID, privacy: .public)"
                 )
             } catch {
                 // Rethrown: destroy stops here, so VectorStore teardown and close()
                 // do not run for this call.
-                Self.lifecycleLog.error(
+                GLKLog.kit.error(
                     "destroy: Corpus recall index teardown failed for \(handle.estateUUID, privacy: .public): \(error, privacy: .public)"
                 )
                 throw GeniusLocusKitError.underlyingEstateFailure(
@@ -95,13 +109,18 @@ public extension GeniusLocusKit {
         // Step 2: Destroy the vectors in the registered VectorStore. For a GLK
         // estate this is the Corpus's shared store (see wireSubstores).
         if let vectorStore = vectorStore {
+            // A close (or a close and reopen) admitted during step 1 leaves
+            // these vectors to that close; none is torn down here.
+            guard isStillOpen(handle, since: generation) else {
+                throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID)
+            }
             do {
                 try await vectorStore.destroyAllVectors()
-                Self.lifecycleLog.info(
+                GLKLog.kit.info(
                     "destroy: VectorStore cleared for \(handle.estateUUID, privacy: .public)"
                 )
             } catch {
-                Self.lifecycleLog.error(
+                GLKLog.kit.error(
                     "destroy: VectorStore teardown failed for \(handle.estateUUID, privacy: .public): \(error, privacy: .public)"
                 )
                 throw GeniusLocusKitError.underlyingEstateFailure(
@@ -116,10 +135,15 @@ public extension GeniusLocusKit {
         // retained for the handle, releasing the SQLite connection. It flushes
         // nothing: LocusKit.Estate.close() is a no-op.
         // Sub-store teardown (steps 1–2) must complete before this call.
-        if registry[handle] != nil {
+        // A handle closed or never opened at entry (no generation) skips the
+        // close; one open at entry that another call closed, is closing or
+        // reopened during steps 1–2 is refused rather than reported destroyed.
+        if isStillOpen(handle, since: generation) {
             try await close(handle)
+        } else if generation != nil {
+            throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID)
         }
 
-        Self.lifecycleLog.info("destroyed estate \(handle.estateUUID, privacy: .public)")
+        GLKLog.kit.info("destroyed estate \(handle.estateUUID, privacy: .public)")
     }
 }

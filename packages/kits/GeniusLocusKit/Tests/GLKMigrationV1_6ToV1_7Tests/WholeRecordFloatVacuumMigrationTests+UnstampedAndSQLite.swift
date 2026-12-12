@@ -24,10 +24,10 @@ extension WholeRecordFloatVacuumMigrationTests {
     @Test
     func unstampedEstateIsRefusedWithoutRunningTheCapsule() async throws {
         let storage = inMemory()
-        _ = try await LocusKit.Estate.create(storage: storage, owner: testOwner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: testOwner, now: testNow)
         let kit = GeniusLocusKit()
         let handle = try await kit.open(
-            storage: storage, owner: testOwner, identityKeyStore: InMemoryEstateIdentityKeyStore())
+            storage: storage, owner: testOwner, identityKeyStore: InMemoryEstateIdentityKeyStore(), now: testNow)
         await #expect(throws: GLKMigrationCatalogError.migrationRequired) {
             try await GLKMigrationCatalog.prepare(kit: kit, handle: handle, now: testNow, offlineUpgrade: true)
         }

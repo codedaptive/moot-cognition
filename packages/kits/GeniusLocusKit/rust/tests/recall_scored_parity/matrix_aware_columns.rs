@@ -148,7 +148,7 @@ fn f4_union_best_matrix_aware_dense_column_consumed() {
 /// skipped (columns remain zero through normalizeFinals → 0.0 as absent signal).
 #[test]
 fn f5_no_tier_matrix_columns_zero_on_all_hits() {
-    let (mut coord, h) = open_one();
+    let (coord, h) = open_one();
 
     coord.capture(&h, cap_frame("protein folding alpha helix beta sheet", "biochem"), NOW).unwrap();
     coord.capture(&h, cap_frame("dna replication transcription translation", "biochem"), NOW + 1).unwrap();

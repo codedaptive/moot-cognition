@@ -38,7 +38,7 @@ public extension GeniusLocusKit {
     ) async throws -> MeetingDecisionCaptureReport {
         let extraction = MeetingDecisionExtractor.extract(
             transcript: transcript, registry: registry)
-        let store = try await ensureKGStore(for: handle)
+        let store = try await ensureKGStore(for: handle, now: now)
 
         var filed: [String] = []
         var skipped: [String] = []

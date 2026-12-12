@@ -6,8 +6,8 @@ import LocusKit
 import QueueKit
 
 /// Dreaming substrate reads — the three estate-handle-scoped reads the
-/// dreaming daemon's substrate reader seam performs (NEURONKIT_SPEC § 3.1
-/// steps 1, 2, 5). They follow the same B-1 pattern as `recallTunnels`:
+/// dreaming daemon's substrate reader seam performs (NEURONKIT_SPEC § 4 B-1).
+/// They follow the same B-1 pattern as `recallTunnels`:
 /// GLK resolves the handle, delegates to LocusKit.Estate, returns the
 /// result. NeuronKit's `EstateDreamingReader` calls these through the
 /// public GeniusLocusKit surface rather than reaching LocusKit directly.

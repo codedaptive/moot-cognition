@@ -16,8 +16,9 @@ public enum ThemeWeather {
 
     /// Per-room momentum (heating positive, cooling negative), hottest
     /// first (ties by ascending room name). `halfLifeSeconds` sets how
-    /// fast attention decays with age; `now` anchors the decay so the
-    /// result is a deterministic function of the inputs. Read-only; a
+    /// fast attention decays with age; `now` anchors the decay and is the
+    /// instant the GLK recall runs at, so the result is a deterministic
+    /// function of the inputs. Read-only; a
     /// recall failure propagates.
     public static func run(
         kit: GeniusLocusKit,
@@ -37,7 +38,7 @@ public enum ThemeWeather {
         halfLifeSeconds: Double,
         now: Date
     ) async throws -> [CategoryMomentum] {
-        let drawers = try await reads.recall(handle, frame)
+        let drawers = try await reads.recall(handle, frame, now: now)
 
         var raw: [String: Double] = [:]
         var weighted: [String: Double] = [:]

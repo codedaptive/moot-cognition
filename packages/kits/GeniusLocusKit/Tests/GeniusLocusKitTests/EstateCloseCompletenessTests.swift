@@ -73,7 +73,7 @@ struct EstateCloseCompletenessTests {
         let storage = InMemoryStorage(configuration: EstateConfiguration(
             estateID: UUID(), backend: .inMemory))
         let creds = OwnerCredentials(ownerIdentifier: owner)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: creds)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: creds, now: t0)
         return (kit, storage, creds)
     }
 
@@ -82,7 +82,7 @@ struct EstateCloseCompletenessTests {
     ) async throws -> EstateHandle {
         try await kit.open(
             storage: storage, owner: creds,
-            identityKeyStore: InMemoryEstateIdentityKeyStore())
+            identityKeyStore: InMemoryEstateIdentityKeyStore(), now: t0)
     }
 
     private func seedDebt(
@@ -135,7 +135,7 @@ struct EstateCloseCompletenessTests {
 
         // And the drain lane is dark again — barrier safety: the benchmarker
         // gates unknown lanes, so a lane rendering as live is itself the damage.
-        let drains = try await kit.drainStatuses(reopened)
+        let drains = try await kit.drainStatuses(reopened, now: t0)
         #expect(!drains.contains { $0.name == DrainStatus.subjectBackfillName },
                 "subject_backfill lane must be dark on the reopened handle: \(drains)")
 
@@ -181,6 +181,9 @@ struct EstateCloseCompletenessTests {
         // without needing to manufacture real row debt first.
         await kit.configureDutyLimits(DutyLimits(factExtractionBatch: 4), for: handle)
         _ = try await kit.enqueueDuty(.retrainBasis, in: handle, now: t0)
+        #if MOOTX01_DEVELOPER
+        await kit.configureSignalLog(NSTemporaryDirectory() + UUID().uuidString, for: handle)
+        #endif
 
         let residentBefore = await kit.residentRegistries(for: handle)
         // The four cleared on close, plus the three `open` populates, plus
@@ -195,6 +198,10 @@ struct EstateCloseCompletenessTests {
             #expect(residentBefore.contains(expected), Comment(rawValue: message))
         }
 
+        #if MOOTX01_DEVELOPER
+        #expect(residentBefore.contains("signalLogByHandle"))
+        #endif
+
         try await kit.close(handle)
 
         let residentAfter = await kit.residentRegistries(for: handle)
@@ -203,8 +210,9 @@ struct EstateCloseCompletenessTests {
             for the handle: \(residentAfter).
             Handles are equal across reopens, so anything left here resolves on the \
             NEXT open of this estate as state the caller never registered. Clear it \
-            in BOTH close paths in EstateCoordinator.swift, teardown-ordered if the \
-            value owns a worker, a lease, or a connection.
+            in BOTH paths of close(_:) in GeniusLocusKit+close.swift (the one where \
+            the estate flush throws and the one where it succeeds), teardown-ordered \
+            if the value owns a worker, a lease, or a connection.
             """
         #expect(residentAfter.isEmpty, Comment(rawValue: leakMessage))
     }

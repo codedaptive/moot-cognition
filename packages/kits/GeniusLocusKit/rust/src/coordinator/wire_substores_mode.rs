@@ -31,29 +31,14 @@ impl EstateCoordinator {
             // registers it, so the engine's reads of the attached profile and
             // the vectors are declared on this instance. `open_existing`
             // refuses a ledger other than that declaration's version and a
-            // missing table or column. Format 1.14 (LocusKit v21, before the
-            // ADR-037 template mask) and format 1.15 (GeniusLocusKitDerivations
-            // v1, before the quality rank) each have their own declaration; the
-            // selection is Swift's, step for step.
-            let current = crate::hydration::composite_schema();
-            let stored = backing_storage.current_schema_version_for(&current.kit_id).map_err(|e| {
+            // missing table or column; `frozen_composite_schema` picks it.
+            let kit_id = crate::hydration::composite_schema().kit_id;
+            let stored = backing_storage.current_schema_version_for(&kit_id).map_err(|e| {
                 GeniusLocusKitError::UnderlyingEstateFailure {
                     reason: format!("GLK composite schema read failed: {e:?}"),
                 }
             })?;
-            let pre_template_mask = crate::hydration::pre_template_mask_composite_schema();
-            let pre_quality_rank = crate::hydration::pre_quality_rank_composite_schema();
-            let schema = if stored < crate::hydration::pre_p06_composite_schema().version {
-                crate::hydration::pre_p03_composite_schema()
-            } else if stored < pre_template_mask.version {
-                crate::hydration::pre_p06_composite_schema()
-            } else if stored < pre_quality_rank.version {
-                pre_template_mask
-            } else if stored < current.version {
-                pre_quality_rank
-            } else {
-                current
-            };
+            let schema = crate::hydration::frozen_composite_schema(stored);
             backing_storage.open_existing(&schema).map_err(|e| {
                 GeniusLocusKitError::UnderlyingEstateFailure {
                     reason: format!("frozen GLK composite open failed: {e:?}"),

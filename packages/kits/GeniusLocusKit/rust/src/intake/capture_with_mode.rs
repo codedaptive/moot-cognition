@@ -110,7 +110,7 @@ impl EstateCoordinator {
                 // entry, rather than via the Corpus drain worker's on_encoded
                 // callback.
                 if let Ok(estate) = self.estate_for(handle) {
-                    let _ = estate.rollup_rooms_for_drawers(&[drawer.id.clone()]);
+                    let _ = estate.rollup_rooms_for_drawers(std::slice::from_ref(&drawer.id));
                 }
                 crate::brain::fingerprint_lane::write_structural_fingerprint(
                     self.vector_store_for(handle).as_ref(),

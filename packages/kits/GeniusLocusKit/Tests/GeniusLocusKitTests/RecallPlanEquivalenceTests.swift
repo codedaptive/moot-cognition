@@ -80,8 +80,8 @@ struct RecallPlanEquivalenceTests {
         let kit = GeniusLocusKit()
         let credentials = OwnerCredentials(ownerIdentifier: owner)
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: credentials)
-        return (kit, try await kit.open(storage: storage, owner: credentials))
+        _ = try await LocusKit.Estate.create(storage: storage, owner: credentials, now: Self.t0)
+        return (kit, try await kit.open(storage: storage, owner: credentials, now: Self.t0))
     }
 
     func frame(_ content: String, room: String) -> CaptureFrame {
@@ -226,12 +226,12 @@ struct RecallPlanEquivalenceTests {
         #if MOOTX01_DEVELOPER
         if log { await kit.configureSignalLog(coldLog, runID: "eq", for: handle) }
         #endif
-        let cold = try await kit.recall(handle, request)
+        let cold = try await kit.recall(handle, request, now: Self.t0.addingTimeInterval(1_000))
         let coldReads = await kit.lastRecallReadCounts[handle]
         #if MOOTX01_DEVELOPER
         if log { await kit.configureSignalLog(servedLog, runID: "eq", for: handle) }
         #endif
-        let served = try await kit.recall(handle, request)
+        let served = try await kit.recall(handle, request, now: Self.t0.addingTimeInterval(1_000))
         let servedReads = await kit.lastRecallReadCounts[handle]
         #if MOOTX01_DEVELOPER
         if log { await kit.configureSignalLog(nil, for: handle) }

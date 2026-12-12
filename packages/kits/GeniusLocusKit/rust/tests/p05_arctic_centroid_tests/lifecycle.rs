@@ -10,8 +10,8 @@ use super::support::{add_encoded_drawers, environment, NOW};
 
 #[test]
 fn source_rewrite_expunge_rebin_and_unpublished_shadow_preserve_only_current_sibling_evidence() {
-    let (fixture, mut coordinator, handle, vectors, captured, _) = environment();
-    let build = coordinator.rebuild_container_centroids(&handle, NOW, 10_000)
+    let (fixture, coordinator, handle, vectors, captured, _) = environment();
+    let build = coordinator.rebuild_container_centroids(&handle, NOW / 1000, 10_000)
         .expect("initial centroid checkpoint");
     let query = |coordinator: &EstateCoordinator| coordinator.query_container_signal(&handle,
         &fixture.query, &Filter::All(vec![]), 16, None).expect("public Q04 read");
@@ -23,13 +23,13 @@ fn source_rewrite_expunge_rebin_and_unpublished_shadow_preserve_only_current_sib
 
     // Simulate a completed shadow write with no serving-checkpoint CAS.
     vectors.upsert_container_vector(&recovery.id, &build.model_id, build.span_generation,
-        "unpublished-shadow", "1.0", &[0.0, 1.0], NOW + 1).expect("write shadow kind-3 row");
+        "unpublished-shadow", "1.0", &[0.0, 1.0], NOW + 1_000).expect("write shadow kind-3 row");
     let after_shadow = query(&coordinator);
     let still_recovery = after_shadow.items.iter().find(|item| item.id == recovery.id).unwrap();
     assert_eq!(still_recovery.score, recovery.score);
     assert_eq!(still_recovery.container, recovery.container,
         "an unpublished shadow vector cannot move the serving checkpoint");
-    assert!(coordinator.rebuild_container_centroids(&handle, NOW + 1, 1).is_err(),
+    assert!(coordinator.rebuild_container_centroids(&handle, NOW / 1000 + 1, 1).is_err(),
         "an over-budget rebuild fails before checkpoint publication");
     let after_failed_build = query(&coordinator);
     let preserved = after_failed_build.items.iter().find(|item| item.id == recovery.id).unwrap();
@@ -37,7 +37,7 @@ fn source_rewrite_expunge_rebin_and_unpublished_shadow_preserve_only_current_sib
         "a failed rebuild leaves the prior serving checkpoint readable");
 
     let compiler_id = captured.get("compiler-build").unwrap();
-    coordinator.expunge(&handle, compiler_id, "P05 centroid lifecycle", true, NOW + 2, locus_kit::adjectives::AdjectiveSensitivity::Elevated, false)
+    coordinator.expunge(&handle, compiler_id, "P05 centroid lifecycle", true, NOW + 2_000, locus_kit::adjectives::AdjectiveSensitivity::Elevated, false)
         .expect("expunge one operations member");
     let after_expunge = query(&coordinator);
     assert!(!after_expunge.items.iter().any(|item| item.id == operations.id && item.container.as_ref().is_some_and(|c| c.distinct_source_count == 4)),
@@ -45,7 +45,7 @@ fn source_rewrite_expunge_rebin_and_unpublished_shadow_preserve_only_current_sib
     assert!(after_expunge.items.iter().any(|item| item.id == recovery.id
         && item.container.as_ref().is_some_and(|meta| meta.distinct_source_count == 3)),
         "the unaffected recovery sibling remains admitted");
-    coordinator.rebuild_container_centroids(&handle, NOW + 2, 10_000)
+    coordinator.rebuild_container_centroids(&handle, NOW / 1000 + 2, 10_000)
         .expect("republish changed operations fold");
     let after_expunge_rebuild = query(&coordinator);
     assert!(after_expunge_rebuild.items.iter().any(|item| item.id == operations.id
@@ -53,7 +53,7 @@ fn source_rewrite_expunge_rebin_and_unpublished_shadow_preserve_only_current_sib
             meta.distinct_source_count == 3 && meta.span_count == 4)),
         "the operations room is republished from its three live sources");
 
-    coordinator.estate_for(&handle).expect("Locus estate").rebin_room("engineering", "recovery", (NOW + 3) * 1000)
+    coordinator.estate_for(&handle).expect("Locus estate").rebin_room("engineering", "recovery", NOW + 3_000)
         .expect("re-bin recovery room");
     let after_rebin = query(&coordinator);
     assert!(!after_rebin.items.iter().any(|item| item.id == recovery.id),
@@ -71,13 +71,13 @@ fn source_rewrite_expunge_rebin_and_unpublished_shadow_preserve_only_current_sib
     rewrite.wing = Some("engineering".into());
     rewrite.sensitivity = AdjectiveSensitivity::Normal;
     rewrite.lineage_id = Some(Uuid::parse_str(&worker.id).expect("rewrite lineage"));
-    coordinator.capture(&handle, rewrite, NOW + 4).expect("rewrite source in same lineage");
+    coordinator.capture(&handle, rewrite, NOW + 4_000).expect("rewrite source in same lineage");
     let arctic = coordinator.query_arctic_signal(&handle, &fixture.query,
         &Filter::All(vec![]), 16, None).expect("public Q01 after rewrite");
     assert!(!arctic.items.iter().any(|item| item.id.as_str() == worker_id.as_str()
         || item.content.contains("lease watcher")), "old spans cannot return superseded source evidence");
 
-    let rebuilt = coordinator.rebuild_container_centroids(&handle, NOW + 5, 10_000)
+    let rebuilt = coordinator.rebuild_container_centroids(&handle, NOW / 1000 + 5, 10_000)
         .expect("rebuild after source and node changes");
     assert!(rebuilt.retired + rebuilt.withheld >= 1, "changed and undersized containers are retired or withheld");
     let final_read = query(&coordinator);
@@ -100,29 +100,29 @@ fn committed_mutation_survives_lost_centroid_races() {
     use locus_kit::frames::MutationKind;
     let (fixture, coordinator, handle, vectors, _, _) = environment();
     let ids = add_encoded_drawers(&coordinator, &handle, &vectors, "race-room", 3, "r", &fixture.model_version);
-    coordinator.fold_freshly_encoded_container_centroid_sources(&handle, &ids, NOW * 1000).unwrap();
-    coordinator.settle_container_centroids(&handle, NOW * 1000).unwrap();
+    coordinator.fold_freshly_encoded_container_centroid_sources(&handle, &ids, NOW).unwrap();
+    coordinator.settle_container_centroids(&handle, NOW).unwrap();
     assert!(!coordinator.container_centroids_owed(&handle).unwrap());
     let state = |id: &str| coordinator.estate_for(&handle).unwrap().drawer_by_id(id).unwrap().unwrap().state();
 
     // One lost race: the retry re-reads and folds, and the contest reports success.
     coordinator.force_centroid_commit_losses_for_tests(1);
-    coordinator.mutate(&handle, &ids[0], MutationKind::Contest, None)
+    coordinator.mutate_at(&handle, &ids[0], MutationKind::Contest, None, NOW)
         .expect("a contest whose first centroid fold lost a race still succeeds");
     assert_eq!(state(&ids[0]), State::Contested);
-    coordinator.settle_container_centroids(&handle, NOW * 1000).unwrap();
+    coordinator.settle_container_centroids(&handle, NOW).unwrap();
     assert!(!coordinator.container_centroids_owed(&handle).unwrap());
 
     // Every attempt loses: the resolve still reports success, the state changed, and the
     // durable repair marker leaves the estate owed a centroid rebuild.
     coordinator.force_centroid_commit_losses_for_tests(EstateCoordinator::DERIVED_CENTROID_FOLD_ATTEMPTS);
-    coordinator.mutate(&handle, &ids[0], MutationKind::Resolve, None)
+    coordinator.mutate_at(&handle, &ids[0], MutationKind::Resolve, None, NOW)
         .expect("a committed resolve is not reported as failed when every centroid fold loses");
     assert_eq!(state(&ids[0]), State::Active);
     assert!(coordinator.container_centroids_owed(&handle).unwrap(), "the drawer is owed a fold");
     // Exactly DERIVED_CENTROID_FOLD_ATTEMPTS attempts consumed the forced losses: the next fold commits.
-    coordinator.fold_container_centroid_sources(&handle, &ids[..1], NOW * 1000)
+    coordinator.fold_container_centroid_sources(&handle, &ids[..1], NOW)
         .expect("no forced loss is left over");
-    coordinator.settle_container_centroids(&handle, NOW * 1000).unwrap();
+    coordinator.settle_container_centroids(&handle, NOW).unwrap();
     assert!(!coordinator.container_centroids_owed(&handle).unwrap(), "the rebuild settles the debt");
 }

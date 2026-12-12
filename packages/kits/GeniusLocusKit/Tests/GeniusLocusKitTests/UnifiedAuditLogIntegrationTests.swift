@@ -5,7 +5,7 @@
 // storage audit log (`storage.auditLog.iterate` with an HLC cursor) and
 // bridges each substrate AuditEvent into UnifiedAuditEntry values through
 // AuditBridge; the `verifyAuditChain` verb / AuditChainVerifier integrity
-// check (NEURONKIT_SPEC §3.5 / invariant C-12); and the four federation
+// check (NEURONKIT_SPEC § 9 C-4 / invariant C-12); and the four federation
 // verb cases on UnifiedAuditVerb.
 //
 // Tests 1–2 drive a live composed estate: capture files a drawer and
@@ -50,8 +50,8 @@ struct UnifiedAuditLogIntegrationTests {
         let kit = GeniusLocusKit()
         let owner = OwnerCredentials(ownerIdentifier: "owner-glk03")
         let storage = makeStorage()
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: Self.captureNow)
+        let handle = try await kit.open(storage: storage, owner: owner, now: Self.captureNow)
         return (kit, handle)
     }
 
@@ -108,7 +108,7 @@ struct UnifiedAuditLogIntegrationTests {
     func feedAuditLogBridgesRows() async throws {
         let (kit, handle) = try await openOneEstate()
         let stored = try await kit.capture(handle, captureFrame(content: "bridge target"), now: Self.captureNow)
-        try await kit.withdraw(handle, WithdrawFrame(rowID: stored.id, reason: "glk03"))
+        try await kit.withdraw(handle, WithdrawFrame(rowID: stored.id, reason: "glk03"), now: Self.captureNow)
 
         // auditLog(for:) reads the audit events from storage on each call.
         let log = try await kit.auditLog(for: handle)
@@ -125,7 +125,7 @@ struct UnifiedAuditLogIntegrationTests {
     func verifyCleanChain() async throws {
         let (kit, handle) = try await openOneEstate()
         let stored = try await kit.capture(handle, captureFrame(content: "clean chain"), now: Self.captureNow)
-        try await kit.withdraw(handle, WithdrawFrame(rowID: stored.id, reason: "glk03"))
+        try await kit.withdraw(handle, WithdrawFrame(rowID: stored.id, reason: "glk03"), now: Self.captureNow)
 
         let report = try await kit.verifyAuditChain(handle)
         #expect(report.valid, "an uncorrupted chain is valid")

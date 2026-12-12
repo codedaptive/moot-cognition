@@ -3,9 +3,7 @@
 import CorpusKit
 import EideticLib
 import Foundation
-import MootProductIdentity
 import LocusKit
-import OSLog
 import SubstrateML
 
 public extension GeniusLocusKit {
@@ -175,9 +173,9 @@ public extension GeniusLocusKit {
         }
         for (drawer, value) in zip(drawers, facts) where !drawer.content.isEmpty {
             do {
-                _ = try await estateObj.setSSCFacts(value, for: drawer.id)
+                _ = try await estateObj.setSSCFacts(value, for: drawer.id, now: now)
             } catch {
-                Self.intakeLog.warning("ssc_facts write failed for imported drawer \(drawer.id, privacy: .public): \(error, privacy: .public)")
+                GLKLog.kit.warning("ssc_facts write failed for imported drawer \(drawer.id, privacy: .public): \(error, privacy: .public)")
             }
         }
         for drawer in drawers {

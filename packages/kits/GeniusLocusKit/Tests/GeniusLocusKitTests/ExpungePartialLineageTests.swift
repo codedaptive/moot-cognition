@@ -55,7 +55,7 @@ struct ExpungePartialLineageTests {
         let handle = try await kit.provision(
             newDatabase: try await newEstateDatabase(storage),
             storage: storage, owner: owner, params: params,
-            embeddingModels: [.deterministic])
+            embeddingModels: [.deterministic], now: fixedReferenceTime)
         return (kit, handle)
     }
 
@@ -84,8 +84,8 @@ struct ExpungePartialLineageTests {
             captureFrame(content: "accepted ruthenium ledger entry kept verbatim for audit"),
             mode: .impatient, now: Self.writeInstant)
         // S-1: an accepted row's trust is canonical, derived or proposed (raw 3 to 5).
-        try await kit.mutate(handle, MutateFrame(rowID: d1.id, kind: .correctTrust(.canonical)))
-        try await kit.mutate(handle, MutateFrame(rowID: d1.id, kind: .accept))
+        try await kit.mutate(handle, MutateFrame(rowID: d1.id, kind: .correctTrust(.canonical)), now: Self.writeInstant)
+        try await kit.mutate(handle, MutateFrame(rowID: d1.id, kind: .accept), now: Self.writeInstant)
 
         var d2Frame = captureFrame(
             content: "active ruthenium draft note superseding nothing yet")
@@ -132,7 +132,7 @@ struct ExpungePartialLineageTests {
         // P3 — the verb returns the refusal to the caller instead of
         // summarising the partial expunge as a plain success.
         let outcome = try await kit.expunge(handle, ExpungeFrame(
-            rowID: d2.id, reason: "partial lineage expunge probe", confirmation: true))
+            rowID: d2.id, reason: "partial lineage expunge probe", confirmation: true), now: Self.writeInstant)
         #expect(outcome.refusedSiblingIDs == [d1.id],
                 "the verb must name exactly the refused accepted sibling; got \(outcome.refusedSiblingIDs)")
 
@@ -174,7 +174,7 @@ struct ExpungePartialLineageTests {
         let v2 = try await kit.capture(handle, v2Frame, mode: .impatient, now: Self.writeInstant)
 
         let outcome = try await kit.expunge(handle, ExpungeFrame(
-            rowID: v2.id, reason: "full lineage expunge control", confirmation: true))
+            rowID: v2.id, reason: "full lineage expunge control", confirmation: true), now: Self.writeInstant)
         #expect(outcome.refusedSiblingIDs.isEmpty,
                 "a lineage with no accepted members must report no refusals")
 

@@ -64,7 +64,7 @@ struct CompositeSchemaSignatureTests {
         let preP06 = GeniusLocusKitSchema.preP06EstateSchemaDeclaration.version
         let fcv = FactCanonicalValueStore.schemaDeclaration.version
 
-        #expect(GeniusLocusKitSchema.preP14EstateSchemaDeclaration.version - preP11 == fcv + (locus - 22))
+        #expect(GeniusLocusKitSchema.preP14EstateSchemaDeclaration.version - preP11 == fcv)
         #expect(preP11 - preP06 == WingLexiconStore.payloadSchemaDeclaration.version)
         #expect(preP06 - GeniusLocusKitSchema.preP03EstateSchemaDeclaration.version == 1 + FactDerivationBindingStore.schemaDeclaration.version)
         #expect(preP11 == GeniusLocusKitSchema.version - (locus - 20)

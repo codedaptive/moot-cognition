@@ -5,8 +5,6 @@
 
 import Foundation
 import LocusKit
-import MootProductIdentity
-import OSLog
 import PersistenceKit
 import PersistenceKitInMemory
 import PersistenceKitSQLite
@@ -61,12 +59,12 @@ extension FlatLayoutMigration {
         }
         let flatDatabase = flatURL(EstateCatalogNames.database, in: configurationDirectory)
         if fileManager.fileExists(atPath: record.databaseURL.path) {
-            logger.error("flat estate at \(flatDatabase.path, privacy: .public) and catalog estate at \(record.databaseURL.path, privacy: .public) both exist; refusing")
+            GLKLog.kit.error("flat estate at \(flatDatabase.path, privacy: .public) and catalog estate at \(record.databaseURL.path, privacy: .public) both exist; refusing")
             return .refused(flat: flatDatabase, catalog: record.databaseURL)
         }
         try fileManager.createDirectory(at: record.directory, withIntermediateDirectories: true)
         if try relocateKey(flatDatabase, record.databaseURL) {
-            logger.info("estate key moved to the account of \(record.databaseURL.path, privacy: .public)")
+            GLKLog.kit.info("estate key moved to the account of \(record.databaseURL.path, privacy: .public)")
         }
         var moved: [String] = []
         for name in moveOrder {
@@ -81,7 +79,7 @@ extension FlatLayoutMigration {
             }
             moved.append(name)
         }
-        logger.info("flat estate moved into \(record.directory.path, privacy: .public): \(moved.joined(separator: ", "), privacy: .public)")
+        GLKLog.kit.info("flat estate moved into \(record.directory.path, privacy: .public): \(moved.joined(separator: ", "), privacy: .public)")
         return .moved(files: moved)
     }
 

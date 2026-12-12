@@ -8,7 +8,7 @@ import SubstrateTypes
 extension GeniusLocusKit {
     /// Current-source accepted fact result; unresolved legacy work returns nil.
     public func acceptedFactDerivation(_ handle: EstateHandle, sourceID: String) async throws -> DerivationResult? {
-        guard let storage = storages[handle],
+        guard registry[handle] != nil, let storage = storages[handle],
               let source = try await estate(for: handle).getDrawers(ids: [sourceID]).first,
               source.isFactExtractionSource else { return nil }
         guard try await FactDerivationBindingStore.hasProtocolSchema(storage: storage,

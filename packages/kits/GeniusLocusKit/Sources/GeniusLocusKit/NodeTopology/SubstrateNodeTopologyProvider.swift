@@ -18,11 +18,7 @@
 // estate→wing→room), so the walk is bounded and fast.
 
 import Foundation
-import MootProductIdentity
 import LocusKit
-import OSLog
-
-private let log = Logger(subsystem: MootProductIdentity.Logging.subsystem, category: "GeniusLocusKit.SubstrateNodeTopologyProvider")
 
 /// Adapter wrapping LocusKit's NodeStore to satisfy GLK's
 /// GLKNodeTopologyProvider protocol, converting String↔UUID at the
@@ -56,7 +52,7 @@ public final class SubstrateNodeTopologyProvider: GLKNodeTopologyProvider, @unch
     /// non-throwing). Logs errors and returns nil on failure.
     public func parentID(of nodeID: String) async -> String? {
         guard let uuid = UUID(uuidString: nodeID) else {
-            log.warning("parentID: invalid UUID string '\(nodeID, privacy: .public)'")
+            GLKLog.substrateNodeTopologyProvider.warning("parentID: invalid UUID string '\(nodeID, privacy: .public)'")
             return nil
         }
         do {
@@ -65,7 +61,7 @@ public final class SubstrateNodeTopologyProvider: GLKNodeTopologyProvider, @unch
             }
             return node.parentId?.uuidString
         } catch {
-            log.error("parentID failed for \(nodeID, privacy: .public): \(error, privacy: .public)")
+            GLKLog.substrateNodeTopologyProvider.error("parentID failed for \(nodeID, privacy: .public): \(error, privacy: .public)")
             return nil
         }
     }
@@ -76,14 +72,14 @@ public final class SubstrateNodeTopologyProvider: GLKNodeTopologyProvider, @unch
     /// or on any error.
     public func childIDs(of nodeID: String) async -> [String] {
         guard let uuid = UUID(uuidString: nodeID) else {
-            log.warning("childIDs: invalid UUID string '\(nodeID, privacy: .public)'")
+            GLKLog.substrateNodeTopologyProvider.warning("childIDs: invalid UUID string '\(nodeID, privacy: .public)'")
             return []
         }
         do {
             let children = try await nodeStore.childNodes(parentId: uuid)
             return children.map { $0.id.uuidString }
         } catch {
-            log.error("childIDs failed for \(nodeID, privacy: .public): \(error, privacy: .public)")
+            GLKLog.substrateNodeTopologyProvider.error("childIDs failed for \(nodeID, privacy: .public): \(error, privacy: .public)")
             return []
         }
     }
@@ -104,7 +100,7 @@ public final class SubstrateNodeTopologyProvider: GLKNodeTopologyProvider, @unch
             let scopeSet = Set(scope)
             return allEdges.filter { scopeSet.contains($0.parent) && scopeSet.contains($0.child) }
         } catch {
-            log.error("treeEdges failed: \(error, privacy: .public)")
+            GLKLog.substrateNodeTopologyProvider.error("treeEdges failed: \(error, privacy: .public)")
             return []
         }
     }

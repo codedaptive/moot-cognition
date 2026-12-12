@@ -19,6 +19,7 @@ import PersistenceKitInMemory
 @testable import LocusKit
 @testable import SynapseKit
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 @Suite("ConnectedRecallTests")
 struct ConnectedRecallTests {
@@ -57,8 +58,8 @@ struct ConnectedRecallTests {
         let kit = GeniusLocusKit()
         let owner = OwnerCredentials(ownerIdentifier: "connected-empty-wing")
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-        let estate = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        let estate = try await LocusKit.Estate.create(storage: storage, owner: owner, now: Self.liveTime)
+        let handle = try await kit.open(storage: storage, owner: owner, now: Self.liveTime)
         let corpus = try await CorpusContentEngine(
             storage: storage,
             configuration: CorpusContentConfiguration(mode: .attached, indexUnit: .wholeContent),
@@ -97,14 +98,11 @@ struct ConnectedRecallTests {
                 sourceWing: Self.wing, sourceRoom: "ledger", targetWing: Self.wing, targetRoom: "hall",
                 label: "relates", addedBy: "tester", sourceDrawerId: anchor.id,
                 targetDrawerId: tunnelTarget.id, kind: .references), now: Self.liveTime)
-            _ = try await f.kit.associate(f.handle, .init(a: anchor.id, b: associationTarget.id, weight: 1))
+            _ = try await f.kit.associate(f.handle, .init(a: anchor.id, b: associationTarget.id, weight: 1), now: Self.liveTime)
 
-            // Rust returns the same rows: A/both/ledger, W1/anchor/hall and
-            // W2/walk/archive. W1 and W2 tie at 1/62 and are ordered by id.
-            // Rust skips the empty-wing tunnel read; both ports read the association.
             let matches = try await ConnectedRecall.run(
                 kit: f.kit, handle: f.handle, query: Self.liveQuery, wing: "",
-                filter: .unconfirmed, limit: 10)
+                filter: .unconfirmed, limit: 10, now: Self.liveTime)
             // The tunnel target reaches the result as an ANCHOR row: GLK's scored
             // recall proposes a hit's tunnel neighbours, whatever wing the recipe
             // passes. The empty-wing tunnel read finds no rows (capture refuses an
@@ -156,7 +154,7 @@ struct ConnectedRecallTests {
 
         let matches = try await ConnectedRecall.run(
             reads: reads, handle: makeTestHandle(), query: "ledger", wing: Self.wing,
-            filter: .unconfirmed, limit: 4)
+            filter: .unconfirmed, limit: 4, now: Self.liveTime)
 
         #expect(matches.map(\.id) == [Self.anchorA.id, Self.fillers[0].id, Self.walkOnlyW.id, Self.fillers[1].id])
         #expect(matches.map(\.source) == ["both", "anchor", "walk", "anchor"])

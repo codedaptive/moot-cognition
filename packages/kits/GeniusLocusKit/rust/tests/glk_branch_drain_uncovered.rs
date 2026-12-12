@@ -130,7 +130,7 @@ fn merge_drawers_stamps_merged_rows_with_given_now() {
     let (mut coord, h) = open_one();
     let bid = coord.glk_derive_branch("merge-time", &h, NOW_MS).unwrap();
     let row_id = capture_on_branch(&coord, bid, "merged-row");
-    let report = coord.glk_merge_drawers(&[row_id.clone()], bid, &h, LATER_MS).unwrap();
+    let report = coord.glk_merge_drawers(std::slice::from_ref(&row_id), bid, &h, LATER_MS).unwrap();
     assert_eq!(report.merged, vec![row_id]);
 
     let rows = parent_rows(&coord, &h, LATER_MS);

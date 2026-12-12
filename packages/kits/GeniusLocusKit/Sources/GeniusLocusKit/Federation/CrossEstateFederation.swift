@@ -1,8 +1,6 @@
 // Over 150 lines: federatedRecall(_:from:requestedBy:now:) is one function; splitting its body would be a logic change.
 import CryptoKit
 import Foundation
-import MootProductIdentity
-import OSLog
 import LocusKit
 
 /// Grant-gated cross-estate federated read on `GeniusLocusKit`.
@@ -60,10 +58,6 @@ import LocusKit
 /// refuses the read. The debit is persisted atomically with the read so
 /// concurrent reads cannot double-spend below zero.
 public extension GeniusLocusKit {
-
-    private static var federationLog: Logger {
-        Logger(subsystem: MootProductIdentity.Logging.subsystem, category: "GeniusLocusKit")
-    }
 
     /// Read content from `source` on behalf of `requester`, gated by the
     /// source estate's grant store.
@@ -136,9 +130,8 @@ public extension GeniusLocusKit {
     ///   - source: the estate whose content is being read (the grantor).
     ///   - requester: the estate requesting the read (must be the
     ///     grantee named on an active source grant).
-    ///   - now: evaluation instant for grant expiry and vault checks,
-    ///     supplied so the gate is deterministic and testable. Defaults
-    ///     to the call-site time.
+    ///   - now: evaluation instant for grant expiry, vault checks and the
+    ///     source estate's recall, supplied so the gate is deterministic and testable.
     /// - Returns: the source estate's drawers and the authorizing grant.
     /// - Throws: `.estateNotOpen` for a stale handle;
     ///   `.crossEstateReadRefused` when the grant gate refuses.
@@ -146,7 +139,7 @@ public extension GeniusLocusKit {
         _ frame: RecallFrame,
         from source: EstateHandle,
         requestedBy requester: EstateHandle,
-        now: Date = Date()
+        now: Date
     ) async throws -> FederatedRecallResult {
         // 1. Resolve both handles. Resolving the requester too (not just
         // the source) keeps the gate fail-closed: a read on behalf of a
@@ -210,7 +203,7 @@ public extension GeniusLocusKit {
         // grants carry no cross-estate exposure. A non-empty signature that fails
         // verification against the granter's registered key is always rejected.
         if authorizingGrant.signature.isEmpty {
-            Self.federationLog.warning("""
+            GLKLog.kit.warning("""
                 federation-auth: grant \(authorizingGrant.id) carries no signature \
                 — legacy pre-signing grant; allowed on local I-13 path \
                 (no cross-estate exposure)
@@ -238,7 +231,7 @@ public extension GeniusLocusKit {
             guard let publicKey = try? Curve25519.Signing.PublicKey(
                 rawRepresentation: granterPublicKey
             ), publicKey.isValidSignature(authorizingGrant.signature, for: payload) else {
-                Self.federationLog.error("""
+                GLKLog.kit.error("""
                     federation-auth: grant \(authorizingGrant.id) signature \
                     verification failed against granter \(source.estateUUID) \
                     registered identity key — rejected
@@ -366,7 +359,7 @@ public extension GeniusLocusKit {
         // The read runs against the source estate alone, so only the source's
         // rows are returned; the requester's own content is never included.
         var drawers: [Drawer] = []
-        let stream = await sourceEstate.recall(frame)
+        let stream = await sourceEstate.recall(frame, now: now)
         for await page in stream {
             drawers.append(contentsOf: page.rows)
         }
@@ -461,9 +454,9 @@ public extension GeniusLocusKit {
             authorizedCandidates = authorizedCandidates.filter { $0.id == uuid.uuidString }
         }
         let withheldBySensitivity = await sensitivityWithheldCount(
-            for: frame, handle: source, candidates: authorizedCandidates)
+            for: frame, handle: source, candidates: authorizedCandidates, now: now)
 
-        Self.federationLog.debug(
+        GLKLog.kit.debug(
             "federatedRecall source=\(source.estateUUID, privacy: .public) requester=\(requester.estateUUID, privacy: .public) grant=\(authorizingGrant.id, privacy: .public) rows=\(drawers.count, privacy: .public)"
         )
         return FederatedRecallResult(

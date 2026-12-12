@@ -2,8 +2,6 @@ import CorpusKit
 import CorpusKitWholeRecordDense
 import EngramLib
 import Foundation
-import MootProductIdentity
-import OSLog
 import LocusKit
 import SubstrateML
 import SynapseKit
@@ -43,6 +41,7 @@ public extension GeniusLocusKit {
         hammingByID: [String: Int],
         level: LocusKit.HydrationLevel,
         handle: EstateHandle,
+        now: Date,
         degradedStages: inout [String]
     ) async -> [RecallHit] {
         // Bulk-load the fused candidate drawers by id once, frame-filtered, and
@@ -70,13 +69,13 @@ public extension GeniusLocusKit {
             loadedIDs = filtered.loadedIDs
         case .failure(let error):
             // corpusOnly frontier load DEGRADED — BM25/vector results unavailable.
-            Self.recallLog.error(
+            GLKLog.kit.error(
                 "RecallDirector corpusOnly: corpusOnly.getDrawers degraded: \(error, privacy: .public)")
             glkEmit(
                 name: GLKMetricName.corpusOnlyGetDrawersDegraded,
                 value: 1.0,
                 tags: ["estate_id": handle.estateUUID.uuidString],
-                now: Date()
+                now: now
             )
             degradedStages.append("corpusOnly.getDrawers")
             drawerIndex = [:]

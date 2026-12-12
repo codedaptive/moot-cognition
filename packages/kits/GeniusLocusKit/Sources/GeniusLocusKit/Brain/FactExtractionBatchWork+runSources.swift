@@ -42,10 +42,10 @@ extension FactExtractionBatchWork {
         var completed = 0, filed = 0, rejected = 0, skipped = 0, failed = 0
         var chunks = 0, deferred = 0, inapplicable = 0, rejectedSources = 0, refusedSources = 0
         var advanced = traversedForward
-        let started = ProcessInfo.processInfo.systemUptime
-        for drawer in drawers {
+        let instant = now
+        for (index, drawer) in drawers.enumerated() {
             try Task.checkCancellation()
-            let instant = now.addingTimeInterval(ProcessInfo.processInfo.systemUptime - started)
+            let sequence = Int32(clamping: index)
             let epoch = instant.timeIntervalSince1970
             let epochMillis = EpochMillis.from(instant)
             let upgrade = upgrades[drawer.id]
@@ -74,7 +74,7 @@ extension FactExtractionBatchWork {
             // the upgrade path above.
             if upgrade == nil, !drawer.areFactsExtracted, await peerResultSettles(drawer) {
                 if try await store.markFactExtractionSettled(
-                    sourceID: drawer.id, expectedContent: drawer.content, recipeID: recipeID) == 1 {
+                    sourceID: drawer.id, expectedContent: drawer.content, recipeID: recipeID, now: instant) == 1 {
                     advanced = true
                 }
                 skipped += 1; continue
@@ -172,7 +172,7 @@ extension FactExtractionBatchWork {
                 // Idempotent: 0 when the bit is already set.
                 if upgrade == nil && state.outcome == .rejected && !drawer.areFactsExtracted {
                     if try await store.markFactExtractionRejected(
-                        sourceID: drawer.id, expectedContent: drawer.content, recipeID: recipeID) == 1 {
+                        sourceID: drawer.id, expectedContent: drawer.content, recipeID: recipeID, now: instant) == 1 {
                         advanced = true
                     }
                 }
@@ -191,7 +191,7 @@ extension FactExtractionBatchWork {
                     state.reason = choice.reason
                     _ = try await checkpoints.compareAndSwap(id: id, stream: stream,
                         expected: previous, payload: try JSONEncoder().encode(state),
-                        stamp: HLC(physicalTime: workerNow, logicalCount: 0, nodeID: 0))
+                        stamp: HLC(physicalTime: workerNow, logicalCount: sequence, nodeID: 0))
                     deferred += 1; continue
                 }
             }
@@ -199,12 +199,12 @@ extension FactExtractionBatchWork {
             guard admission.runnable else {
                 state.reason = admission.reason
                 _ = try await checkpoints.compareAndSwap(id: id, stream: stream, expected: previous,
-                    payload: JSONEncoder().encode(state), stamp: HLC(physicalTime: epochMillis, logicalCount: 0, nodeID: 0))
+                    payload: JSONEncoder().encode(state), stamp: HLC(physicalTime: epochMillis, logicalCount: sequence, nodeID: 0))
                 deferred += 1; continue
             }
             state.leaseToken = UUID().uuidString.lowercased()
             state.leaseUntil = epoch + Double(sourceLeaseSeconds)
-            let stamp = HLC(physicalTime: epochMillis, logicalCount: 0, nodeID: 0)
+            let stamp = HLC(physicalTime: epochMillis, logicalCount: sequence, nodeID: 0)
             let claim = try JSONEncoder().encode(state)
             guard try await checkpoints.compareAndSwap(id: id, stream: stream,
                 expected: previous, payload: claim, stamp: stamp) else { skipped += 1; continue }
@@ -366,7 +366,7 @@ extension FactExtractionBatchWork {
                 // together and the row leaves the debt. The reason stays in
                 // the checkpoint row as the analysis corpus.
                 _ = try await store.markFactExtractionRejected(
-                    sourceID: drawer.id, expectedContent: drawer.content, recipeID: recipeID)
+                    sourceID: drawer.id, expectedContent: drawer.content, recipeID: recipeID, now: instant)
             }
             if state.readyToPublish && state.outcome == .partial {
                 if let upgrade, try await revalidateUpgrade(upgrade) == nil { deferred += 1; continue }

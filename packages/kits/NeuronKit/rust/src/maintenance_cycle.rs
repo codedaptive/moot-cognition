@@ -1,5 +1,5 @@
-//! The maintenance daemon's per-cycle ORCHESTRATION (NEURONKIT_SPEC § 3.2
-//! and § 3.5 steps 0-6) over seam traits. Where `maintenance_decision`
+//! The maintenance daemon's per-cycle ORCHESTRATION (NEURONKIT_SPEC § 4 I-3,
+//! § 5 B-4a, § 9 C-4; steps 0-6) over seam traits. Where `maintenance_decision`
 //! owns the DECISIONS (key formats, scan order, thresholds, B-4 dedup),
 //! this module owns the SEQUENCE: read the gathered scan inputs from the
 //! reader seam, delegate to `maintenance_decision::decide`, emit one
@@ -23,7 +23,7 @@
 //! Determinism: no clock, no RNG. The daemon carries `cycle_count`; all
 //! time-derived inputs (ages, the audit verdict) arrive through the seam.
 //
-// Over 150 lines only because the inline test module stays in the root so test IDs hold (S-540); the code above the tests is 69 lines.
+// Over 150 lines only because the inline test module stays in the root so test IDs hold (S-540); the code above the tests is 75 lines, not counting the 4 test-only import lines.
 
 mod node_invariant_row;
 mod propose_frame_out;
@@ -51,6 +51,8 @@ mod maintenance_categories;
 mod maintenance_categories_impl;
 #[cfg(test)]
 mod refused_proposal_tests;
+#[cfg(test)]
+mod forbidden_scan_tests;
 
 pub use node_invariant_row::NodeInvariantRow;
 pub use propose_frame_out::ProposeFrameOut;
@@ -131,7 +133,7 @@ mod tests {
         }
     }
 
-    fn full_scan() -> MaintenanceScan {
+    pub(super) fn full_scan() -> MaintenanceScan {
         MaintenanceScan {
             audit: Some(AuditVerdict {
                 valid: true,
@@ -306,50 +308,6 @@ node-invariant-violations 0"
         assert!(sink.diaries[1].entry.starts_with("maintenance cycle 2:"));
         assert!(sink.diaries[1].entry.contains("proposed 0, suppressed 3"));
         assert!(sink.diaries[1].entry.contains("qid-retried 0, qid-resolved 0, qid-proposed 0, qid-pending 0, node-invariant-violations 0"));
-    }
-
-    // MC-4: the I-3 forbidden-combination scan runs on every call, whatever
-    // the categories select. A tombstone-only cycle (decay unselected, so the
-    // old active row stays out) files exactly one disciplineViolation
-    // proposal for the forbidden drawer; a second cycle over the same scan
-    // files nothing new and counts it suppressed (B-4). A scan with no
-    // forbidden ids files no disciplineViolation proposal.
-    #[test]
-    fn mc4_forbidden_combination_scanned_on_every_call() {
-        let scan = MaintenanceScan {
-            forbidden_drawer_ids: vec!["d-forbidden".to_string()],
-            aged_active: vec![aged("d-old", 3_000_000.0)],
-            ..MaintenanceScan::default()
-        };
-        let reader = FakeReader { scan };
-        let mut sink = RecordingSink::default();
-        let mut d = MaintenanceDaemon::new(MaintenancePolicy::default());
-
-        let first = d
-            .run_cycle_scoped(1_000_000.0, &reader, &mut sink, MaintenanceCategories::TOMBSTONE)
-            .expect("scoped maintenance cycle");
-        let filed: Vec<(&str, &str)> = first
-            .proposals_emitted
-            .iter()
-            .map(|f| (f.kind.as_str(), f.target.as_str()))
-            .collect();
-        assert_eq!(filed, vec![("disciplineViolation", "d-forbidden")]);
-
-        let second = d
-            .run_cycle_scoped(1_300_000.0, &reader, &mut sink, MaintenanceCategories::TOMBSTONE)
-            .expect("scoped maintenance cycle");
-        assert!(second.proposals_emitted.is_empty(), "already-proposed violation not filed again");
-        assert_eq!(second.suppressed_duplicates, 1);
-
-        let clean = FakeReader { scan: full_scan() };
-        let mut clean_sink = RecordingSink::default();
-        MaintenanceDaemon::new(MaintenancePolicy::default())
-            .run_cycle_scoped(1_000_000.0, &clean, &mut clean_sink, MaintenanceCategories::ALL)
-            .expect("scoped maintenance cycle");
-        assert!(
-            clean_sink.proposals.iter().all(|f| f.kind != "disciplineViolation"),
-            "no forbidden ids, no discipline violation"
-        );
     }
 
     // MPS-1: InMemoryMaintenancePolicyStore starts empty; save then load

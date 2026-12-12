@@ -38,7 +38,7 @@ struct RetrainSpanTests {
         let handle = try await kit.provision(
             newDatabase: try await newEstateDatabase(storage),
             storage: storage, owner: owner, params: params,
-            embeddingModels: [.deterministic])
+            embeddingModels: [.deterministic], now: fixedReferenceTime)
         return (kit, handle)
     }
 
@@ -145,16 +145,18 @@ struct RetrainSpanTests {
         let kit = GeniusLocusKit()
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
         let owner = OwnerCredentials(ownerIdentifier: "owner-retrain-span-stale")
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: Self.captureNow)
         let handle = try await kit.open(
-            storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore())
+            storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore(),
+            now: Self.captureNow)
         // A background run (the drawer backfill of `reindexMissingDeferred`)
         // opens its span, and the estate closes while it runs.
         let stale = await kit.openDerivedRebuildSpan(handle)
         try await kit.close(handle)
 
         let reopened = try await kit.open(
-            storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore())
+            storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore(),
+            now: Self.captureNow)
         #expect(reopened == handle, "precondition: handles are equal across reopens")
         let current = await kit.openDerivedRebuildSpan(reopened)
         #expect(current != stale, "precondition: the reopened estate's span carries a new generation")
@@ -179,9 +181,10 @@ struct RetrainSpanTests {
         let kit = GeniusLocusKit()
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
         let owner = OwnerCredentials(ownerIdentifier: "owner-retrain-span-closed-open")
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: Self.captureNow)
         let handle = try await kit.open(
-            storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore())
+            storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore(),
+            now: Self.captureNow)
         try await kit.close(handle)
 
         // A run that reached its span after the close (the no-Corpus exit of
@@ -191,7 +194,8 @@ struct RetrainSpanTests {
                 "no span opens on a handle that is not open")
 
         let reopened = try await kit.open(
-            storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore())
+            storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore(),
+            now: Self.captureNow)
         #expect(reopened == handle, "precondition: handles are equal across reopens")
         let current = await kit.openDerivedRebuildSpan(reopened)
 

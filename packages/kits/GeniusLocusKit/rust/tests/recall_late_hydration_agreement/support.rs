@@ -44,7 +44,7 @@ pub(super) fn labelled(result: &GLKRecallResult, ids: &[String]) -> Vec<(String,
     let label: HashMap<&String, String> = ids.iter().enumerate().map(|(i, id)| (id, format!("d{i}"))).collect();
     result.hits.iter().map(|hit| (
         label.get(&hit.id).cloned().unwrap_or_else(|| "unlabelled".into()),
-        hit.drawer.as_ref().map_or(false, |d| !d.content.is_empty()),
+        hit.drawer.as_ref().is_some_and(|d| !d.content.is_empty()),
     )).collect()
 }
 

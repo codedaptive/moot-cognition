@@ -13,7 +13,7 @@ import PersistenceKitInMemory
 /// new verb calls and race against `close`.
 ///
 /// The gate is enforced by `requireMounted(_:verb:)` in `GeniusLocusKit+VerbSurface.swift` and
-/// by an identical check at the top of `RecallDirector.recall(_:_:)` (the direct
+/// by an identical check at the top of `RecallDirector.recall(_:_:now:)` (the direct
 /// `GLKRecallRequest` path used by AriaMcpKit).
 ///
 /// Design note on test structure: `requireMounted` fires BEFORE any row look-up,
@@ -39,8 +39,8 @@ struct QuiescedVerbGateTests {
         let kit = GeniusLocusKit()
         let owner = OwnerCredentials(ownerIdentifier: "secfix-test")
         let storage = makeStorage()
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: Self.captureNow)
+        let handle = try await kit.open(storage: storage, owner: owner, now: Self.captureNow)
         return (kit, handle)
     }
 
@@ -100,10 +100,9 @@ struct QuiescedVerbGateTests {
         let (kit, handle) = try await openKit()
         try await kit.quiesce(handle)
 
-        // requireMounted fires before the estate lookup or row scan.
         let frame = RecallFrame(filterChain: [])
         await expectQuiescedError(from: handle) {
-            _ = try await kit.recall(handle, frame)
+            _ = try await kit.recall(handle, frame, now: Self.captureNow)
         }
     }
 
@@ -112,14 +111,12 @@ struct QuiescedVerbGateTests {
         let (kit, handle) = try await openKit()
         try await kit.quiesce(handle)
 
-        // AriaMcpKit calls `kit.recall(handle, request)` directly, bypassing the
-        // RecallFrame shim. The RecallDirector check covers this path.
         let request = GLKRecallRequest(
             frame: RecallFrame(filterChain: []),
             mode: .hybrid, scoring: .matrixAware, limit: 1, fallback: .failClosed,
             origin: .internal)
         await expectQuiescedError(from: handle) {
-            _ = try await kit.recall(handle, request)
+            _ = try await kit.recall(handle, request, now: Self.captureNow)
         }
     }
 
@@ -131,7 +128,7 @@ struct QuiescedVerbGateTests {
         // requireMounted fires before any row look-up; the rowID may be synthetic.
         let frame = MutateFrame(rowID: UUID().uuidString, kind: .confirm, payload: nil)
         await expectQuiescedError(from: handle) {
-            try await kit.mutate(handle, frame)
+            try await kit.mutate(handle, frame, now: Self.captureNow)
         }
     }
 
@@ -142,7 +139,7 @@ struct QuiescedVerbGateTests {
 
         let frame = WithdrawFrame(rowID: UUID().uuidString, reason: "secfix-test")
         await expectQuiescedError(from: handle) {
-            try await kit.withdraw(handle, frame)
+            try await kit.withdraw(handle, frame, now: Self.captureNow)
         }
     }
 
@@ -155,7 +152,7 @@ struct QuiescedVerbGateTests {
         // so even confirmation:false should produce estateQuiesced not expungeNotConfirmed.
         let frame = ExpungeFrame(rowID: UUID().uuidString, reason: "secfix-test", confirmation: true)
         await expectQuiescedError(from: handle) {
-            _ = try await kit.expunge(handle, frame)
+            _ = try await kit.expunge(handle, frame, now: Self.captureNow)
         }
     }
 
@@ -167,7 +164,7 @@ struct QuiescedVerbGateTests {
         // requireMounted is before the guard toRoom/toWing/toLattice check.
         let frame = ReanchorFrame(rowID: UUID().uuidString, toRoom: "new-room")
         await expectQuiescedError(from: handle) {
-            try await kit.reanchor(handle, frame)
+            try await kit.reanchor(handle, frame, now: Self.captureNow)
         }
     }
 
@@ -181,13 +178,12 @@ struct QuiescedVerbGateTests {
             kind: .user,
             handle: "https://example.com",
             latticeAnchor: .udc("000"),
-            firstSeen: Date(),
+            firstSeen: Self.captureNow,
             addedBy: "secfix-test"
         )
-        // requireMounted fires before the estate (and its storage) is touched.
         let frame = LearnFrame(source: entry, handle: "https://example.com/doc")
         await expectQuiescedError(from: handle) {
-            _ = try await kit.learn(handle, frame)
+            _ = try await kit.learn(handle, frame, now: Self.captureNow)
         }
     }
 
@@ -198,7 +194,7 @@ struct QuiescedVerbGateTests {
 
         let frame = ProposeFrame(target: UUID().uuidString, kind: .amend, justification: nil)
         await expectQuiescedError(from: handle) {
-            _ = try await kit.propose(handle, frame)
+            _ = try await kit.propose(handle, frame, now: Self.captureNow)
         }
     }
 
@@ -220,7 +216,7 @@ struct QuiescedVerbGateTests {
         let a = d1.id
         let b = d2.id
         await expectQuiescedError(from: handle) {
-            _ = try await kit.associate(handle, .init(a: a, b: b, weight: 1.0))
+            _ = try await kit.associate(handle, .init(a: a, b: b, weight: 1.0), now: Self.captureNow)
         }
     }
 

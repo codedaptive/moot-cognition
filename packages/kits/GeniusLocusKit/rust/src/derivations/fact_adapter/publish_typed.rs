@@ -1,5 +1,4 @@
-//! `FactDerivationAdapter` typed publication: `publish_typed`, `publish_typed_with_profile` and
-//! one attempt.
+//! `FactDerivationAdapter` typed publication: `publish_typed_with_profile` and one attempt.
 
 use fact_extraction_kit::FactExtractorModelSpec;
 use locus_kit::{drawer::Drawer, estate::Estate, kg_fact::KGFact};
@@ -13,9 +12,6 @@ use super::guard_trace::{GuardTrace, GuardVerdict};
 use super::{FactDerivationAdapter, TypedFactProgress};
 
 impl FactDerivationAdapter {
-    pub(crate) fn publish_typed(estate_id: &str, source: &Drawer, recipe_id: &str,
-        spec: &FactExtractorModelSpec, library: Option<&fact_extraction_kit::FactTemplateLibrary>, facts: &[KGFact], progress: &TypedFactProgress,
-        store: &Estate, derivations: &DerivationStore, now: i64) -> Result<Option<usize>, String> { Self::publish_typed_with_profile(estate_id,source,recipe_id,spec,library,facts,progress,store,derivations,now,None,None) }
     /// Publishes typed facts for one source; same guarded-row staging,
     /// refusal and discard reporting as `publish_with_profile`.
     #[allow(clippy::too_many_arguments)]

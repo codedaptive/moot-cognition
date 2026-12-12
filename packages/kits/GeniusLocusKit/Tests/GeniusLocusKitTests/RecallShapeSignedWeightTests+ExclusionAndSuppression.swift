@@ -22,10 +22,10 @@ extension RecallShapeSignedWeightTests {
         let (kit, handle, _) = try await openEstateWithDrawers(
             contents, owner: "backcompat-owner")
 
-        let nilResult = try await kit.recall(handle, hybridRequest(query: "mango fruit recall"))
+        let nilResult = try await kit.recall(handle, hybridRequest(query: "mango fruit recall"), now: testSupportEstateInstant)
         let onesShape = RecallShape(laneWeights: ["locus": 1.0, "bm25": 1.0, "hamming": 1.0])
         let onesResult = try await kit.recall(
-            handle, hybridRequest(query: "mango fruit recall", shape: onesShape))
+            handle, hybridRequest(query: "mango fruit recall", shape: onesShape), now: testSupportEstateInstant)
 
         let nilIDs = nilResult.hits.map(\.id)
         let onesIDs = onesResult.hits.map(\.id)
@@ -49,14 +49,13 @@ extension RecallShapeSignedWeightTests {
         let (kit, handle, _) = try await openEstateWithDrawers(
             contents, owner: "exclusion-owner")
 
-        // Baseline: all three lanes vote.
-        let full = try await kit.recall(handle, hybridRequest(query: "mango fruit recall"))
+        let full = try await kit.recall(handle, hybridRequest(query: "mango fruit recall"), now: testSupportEstateInstant)
         // Exclude bm25 (weight 0). The fused result must differ from full whenever
         // bm25 changed any ranking, and must never include an id whose only source
         // was bm25.
         let exclude = RecallShape(laneWeights: ["bm25": 0.0])
         let excluded = try await kit.recall(
-            handle, hybridRequest(query: "mango fruit recall", shape: exclude))
+            handle, hybridRequest(query: "mango fruit recall", shape: exclude), now: testSupportEstateInstant)
 
         // Every excluded-result hit must still be reachable via locus or hamming
         // (i.e. carry a non-bm25 evidence source) — bm25-only candidates dropped.
@@ -91,10 +90,10 @@ extension RecallShapeSignedWeightTests {
 
         // Query strongly aligned with drawer 0's keywords so bm25 ranks it high.
         let query = "apple mango banana fruit"
-        let neutral = try await kit.recall(handle, hybridRequest(query: query))
+        let neutral = try await kit.recall(handle, hybridRequest(query: query), now: testSupportEstateInstant)
         let suppress = RecallShape(laneWeights: ["bm25": -1.0])
         let suppressed = try await kit.recall(
-            handle, hybridRequest(query: query, shape: suppress))
+            handle, hybridRequest(query: query, shape: suppress), now: testSupportEstateInstant)
 
         let target = ids[0]
         let neutralRank = neutral.hits.firstIndex { $0.id == target }
@@ -124,9 +123,9 @@ extension RecallShapeSignedWeightTests {
             contents, owner: "distinct-owner")
         let query = "apple mango banana fruit"
         let excluded = try await kit.recall(
-            handle, hybridRequest(query: query, shape: RecallShape(laneWeights: ["bm25": 0.0])))
+            handle, hybridRequest(query: query, shape: RecallShape(laneWeights: ["bm25": 0.0])), now: testSupportEstateInstant)
         let suppressed = try await kit.recall(
-            handle, hybridRequest(query: query, shape: RecallShape(laneWeights: ["bm25": -1.0])))
+            handle, hybridRequest(query: query, shape: RecallShape(laneWeights: ["bm25": -1.0])), now: testSupportEstateInstant)
 
         // The two shaped fusions must not be identical in ordering AND scores —
         // subtracting mass (suppression) is a different operation from dropping

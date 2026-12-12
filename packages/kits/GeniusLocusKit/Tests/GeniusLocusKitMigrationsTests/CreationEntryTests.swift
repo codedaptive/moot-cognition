@@ -65,7 +65,7 @@ struct CreationEntryTests {
     func initializedSQLiteWithoutStampIsRefused() async throws {
         let url = scratchURL("creation-initialized")
         let first = try SQLiteStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .sqlite(url: url, busyTimeout: 5.0)))
-        _ = try await LocusKit.Estate.create(storage: first, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: first, owner: owner, now: now)
         await first.close()
         let (token, kit, handle, storage) = try await sqliteEstate(at: url)
         #expect(token == nil, "an initialized file is not new")

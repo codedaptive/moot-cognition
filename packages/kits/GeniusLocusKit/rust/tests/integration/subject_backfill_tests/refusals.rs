@@ -75,11 +75,11 @@ fn a_refusal_marks_the_drawer_and_the_sweep_moves_on() {
     assert_eq!(estate.count_subject_refused("refusing-v1").unwrap(), 2);
     // The duty census counts the sweep's own debt, so the drain does not stop on refused rows
     // (refused rows are not counted as remaining subject debt).
-    assert_eq!(coord.duty_debt(&handle, genius_locus_kit::brain::duty_queue::DutyKind::SubjectBackfill).unwrap(), 0);
+    assert_eq!(coord.duty_debt_at(&handle, genius_locus_kit::brain::duty_queue::DutyKind::SubjectBackfill, NOW + 1).unwrap(), 0);
     // Another producer still sees those two rows as debt.
     assert_eq!(estate.count_subject_debt_for_producer(&[], Some("other-v1")).unwrap(), 2);
     // The lane reports the refusals and the second sweep enumerates none of them.
-    let lanes = coord.drain_statuses(&handle).unwrap();
+    let lanes = coord.drain_statuses_at(&handle, NOW + 1).unwrap();
     let lane = lanes.iter().find(|l| l.name == DrainStatus::SUBJECT_BACKFILL_NAME).expect("lane");
     assert_eq!(lane.pending, 0);
     assert_eq!(lane.detail.as_deref(), Some("pipeline: refusing-v1, refused: 2"));

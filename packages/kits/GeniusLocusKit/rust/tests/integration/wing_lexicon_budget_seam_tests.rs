@@ -46,7 +46,7 @@ fn env() -> Env {
 fn file(env: &mut Env, wing: &str, count: usize) -> Vec<String> {
     let frames = (0..count).map(|i| {
         let mut frame = CaptureFrame::new(
-            &format!("{wing} note {i} about the harbour ferry timetable"),
+            format!("{wing} note {i} about the harbour ferry timetable"),
             CaptureChannel::Typed, "notes", LatticeAnchor::udc("100"),
             "wing-lexicon-budget", "deterministic",
         );
@@ -85,11 +85,11 @@ fn lowered_budget_is_shared_by_tail_census_drain_and_reads() {
     assert_eq!(report.lexicon_wings, vec![fits.clone()]);
     assert!(!report.completed);
 
-    assert_eq!(env.coordinator.duty_debt(&env.handle, DutyKind::WingLexicon).unwrap(), 1);
+    assert_eq!(env.coordinator.duty_debt_at(&env.handle, DutyKind::WingLexicon, NOW).unwrap(), 1);
     assert!(env.coordinator.enqueue_duty(&env.handle, DutyKind::WingLexicon, NOW).unwrap());
     let drain = env.coordinator.drain_duty(&env.handle, DutyKind::WingLexicon, NOW).unwrap();
     assert_eq!(drain.units_paid, 0);
-    assert_eq!(env.coordinator.duty_debt(&env.handle, DutyKind::WingLexicon).unwrap(), 1);
+    assert_eq!(env.coordinator.duty_debt_at(&env.handle, DutyKind::WingLexicon, NOW).unwrap(), 1);
 
     let over_read = env.coordinator.query_wing_lexicon(&env.handle, &over, "note", 8).unwrap();
     assert_eq!(over_read.read_receipt.availability, "missing");

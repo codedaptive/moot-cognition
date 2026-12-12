@@ -26,7 +26,7 @@ import PersistenceKitInMemory
 /// `GeniusLocusKit.swift`): this file, GeniusLocusKit+open.swift and
 /// GeniusLocusKit+close.swift own the coordinator surface while the actor
 /// type and registry stay in their own file. The extensions reach the
-/// actor's internal `registry` property.
+/// actor's package-level `registry` property.
 public extension GeniusLocusKit {
 
     // MARK: - estate(for:)
@@ -34,11 +34,11 @@ public extension GeniusLocusKit {
     /// Resolve the live `LocusKit.Estate` actor inside the composition layer.
     ///
     /// GLK's implementation uses this routing helper behind its public verbs.
-    /// Consumers outside the module address an estate through those verbs and
+    /// Consumers outside the package address an estate through those verbs and
     /// handle-scoped reads; they cannot obtain the underlying estate actor.
     ///
     /// - Throws: `.estateNotOpen` if the handle is not in the registry.
-    internal func estate(for handle: EstateHandle) throws -> LocusKit.Estate {
+    package func estate(for handle: EstateHandle) throws -> LocusKit.Estate {
         guard let estate = registry[handle] else {
             throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID)
         }

@@ -85,7 +85,8 @@ public enum WalkRecall {
     ///   - filter: the recall filter chain entry (e.g. `.unconfirmed`).
     ///   - limit:  how many ranked matches to return.
     ///   - now:    caller-supplied timestamp, forwarded to Stage 1's
-    ///             ShapedRecall/hybridRecall telemetry. The recipe never
+    ///             ShapedRecall/hybridRecall telemetry and to Stage 2's
+    ///             PreciseRecall, whose GLK recall runs at it. The recipe never
     ///             reads the clock.
     /// - Returns: `WalkRecallOutcome` with the results and which stage ran.
     public static func run(

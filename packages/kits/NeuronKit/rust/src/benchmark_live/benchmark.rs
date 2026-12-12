@@ -17,7 +17,7 @@ use super::BenchmarkReport;
 /// caller should keep query frames index-aligned with `expected_ids` (one
 /// frame per corpus entry).
 ///
-/// READ-ONLY: issues only `branch.recall_with(_)`; no estate write verbs.
+/// READ-ONLY: issues only `branch.recall_with(_, now)`; no estate write verbs.
 pub fn benchmark(
     branch: &EstateBranch,
     expected_ids: &[String],

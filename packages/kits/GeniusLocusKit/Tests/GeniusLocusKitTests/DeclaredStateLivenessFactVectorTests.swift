@@ -66,7 +66,7 @@ struct DeclaredStateSweepFactVectorTests {
                 estateName: "Declared State Fact Vector Estate", kind: .glk,
                 zoomWindowLow: 1, zoomWindowHigh: 10,
                 frameworkProfile: "KnowledgeWork", syncMode: .none),
-            embeddingModels: [.deterministic])
+            embeddingModels: [.deterministic], now: fixedReferenceTime)
         let store = try #require(await kit.vectorStores[handle])
         await kit.registerSpanEncoder(SweepSpanEncoder(), for: handle)
         return (kit, handle, store)
@@ -97,7 +97,7 @@ struct DeclaredStateSweepFactVectorTests {
     /// accessor and the vector store the duty uses.
     private func vectorState(_ kit: GeniusLocusKit, _ handle: EstateHandle, _ store: VectorStore,
                              _ id: String) async throws -> (bit14: Bool, rows: Int) {
-        let fact = try #require(try await kit.ensureKGStore(for: handle).getKGFact(id: id))
+        let fact = try #require(try await kit.ensureKGStore(for: handle, now: now).getKGFact(id: id))
         let rows = (try await store.spanVectors(itemIDs: [id], modelID: Self.encoderModelID))[id] ?? []
         return (fact.isFactVectorsIndexed, rows.count)
     }
@@ -116,12 +116,12 @@ struct DeclaredStateSweepFactVectorTests {
         let activeID = try #require(ids[0])
         let before = try await vectorState(kit, handle, store, activeID)
         #expect(before.bit14 && before.rows > 0, "precondition: raw 0 is filed with its vectors")
-        await kit.reclaimIfRetiredAfterWrite(handle, store: store, factID: activeID)
+        await kit.reclaimIfRetiredAfterWrite(handle, store: store, factID: activeID, now: now)
         let activeAfter = try await vectorState(kit, handle, store, activeID)
         #expect(activeAfter.bit14 && activeAfter.rows > 0, "raw 0 is live: its vectors stay")
 
         let retiredID = try #require(ids[16])
-        await kit.reclaimIfRetiredAfterWrite(handle, store: store, factID: retiredID)
+        await kit.reclaimIfRetiredAfterWrite(handle, store: store, factID: retiredID, now: now)
         let retiredAfter = try await vectorState(kit, handle, store, retiredID)
         #expect(retiredAfter.bit14 == false && retiredAfter.rows == 0, "raw 16 is retired: its vectors are reclaimed")
     }
@@ -143,7 +143,7 @@ struct DeclaredStateSweepFactVectorTests {
         var rowsGone = Set<Int>()
         for raw in 0..<64 {
             let id = try #require(ids[raw])
-            await kit.reclaimIfRetiredAfterWrite(handle, store: store, factID: id)
+            await kit.reclaimIfRetiredAfterWrite(handle, store: store, factID: id, now: now)
             let state = try await vectorState(kit, handle, store, id)
             if state.bit14 == false { cleared.insert(raw) }
             if state.rows == 0 { rowsGone.insert(raw) }

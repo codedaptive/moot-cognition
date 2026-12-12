@@ -20,12 +20,12 @@ extension GrantWireFormMigrationTests {
         let requesterURL = directory.appendingPathComponent("requester.sqlite")
         let sourceKeys = InMemoryEstateIdentityKeyStore()
         let requesterStorage = try sqlite(requesterURL)
-        _ = try await LocusKit.Estate.create(storage: requesterStorage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: requesterStorage, owner: owner, now: now)
         let requester = try await kit.open(storage: requesterStorage, owner: owner,
-                                           identityKeyStore: InMemoryEstateIdentityKeyStore(), federate: true)
+                                           identityKeyStore: InMemoryEstateIdentityKeyStore(), federate: true, now: now)
         let sourceStorage = try sqlite(sourceURL)
-        _ = try await LocusKit.Estate.create(storage: sourceStorage, owner: owner)
-        var source = try await kit.open(storage: sourceStorage, owner: owner, identityKeyStore: sourceKeys, federate: true)
+        _ = try await LocusKit.Estate.create(storage: sourceStorage, owner: owner, now: now)
+        var source = try await kit.open(storage: sourceStorage, owner: owner, identityKeyStore: sourceKeys, federate: true, now: now)
 
         // Issued between milliseconds with an `until` deadline between
         // milliseconds, then left in the pre-1.17 Swift form on a 1.16 estate.
@@ -48,7 +48,7 @@ extension GrantWireFormMigrationTests {
         await raw.close()
 
         let reopened = try sqlite(sourceURL)
-        source = try await kit.open(storage: reopened, owner: owner, identityKeyStore: sourceKeys, federate: true)
+        source = try await kit.open(storage: reopened, owner: owner, identityKeyStore: sourceKeys, federate: true, now: issueNow)
         // Federation reads the grant back from the source's store and verifies
         // its signature against the granter's key (CrossEstateFederation 4.5).
         let result = try await kit.federatedRecall(RecallFrame(filterChain: [.unconfirmed]), from: source,

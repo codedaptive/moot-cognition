@@ -165,7 +165,7 @@ struct KGFactSearchProjectionBackfillGatewayTests {
 
         // 4. Run the gateway. It injects the real FactSearchProjection.build and
         //    FactSearchProjection.version — not a test double and not a string literal.
-        let report = try await KGFactSearchProjectionBackfillGateway.run(storage: storage)
+        let report = try await KGFactSearchProjectionBackfillGateway.run(storage: storage, now: fixedReferenceTime)
         #expect(report.scanned == 1, "gateway must scan the one unprojected fact")
         #expect(report.updated == 1, "gateway must update the one unprojected fact")
 

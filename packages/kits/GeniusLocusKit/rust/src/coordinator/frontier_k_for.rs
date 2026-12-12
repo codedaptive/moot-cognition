@@ -10,12 +10,10 @@ impl EstateCoordinator {
     /// `[FRONTIER_K_FLOOR, FRONTIER_K_CEILING]`, so no caller can request an
     /// unbounded scan.
     pub(crate) fn frontier_k_for(request: &GLKRecallRequest) -> usize {
-        let computed_frontier_k = request.limit.saturating_mul(4).max(64).min(256);
+        let computed_frontier_k = request.limit.saturating_mul(4).clamp(64, 256);
         if let Some(req_override) = request.frontier_k {
             // Per-call override wins; clamp to the engine envelope.
-            req_override
-                .min(RecallShape::FRONTIER_K_CEILING)
-                .max(RecallShape::FRONTIER_K_FLOOR)
+            req_override.clamp(RecallShape::FRONTIER_K_FLOOR, RecallShape::FRONTIER_K_CEILING)
         } else {
             request
                 .recall_shape

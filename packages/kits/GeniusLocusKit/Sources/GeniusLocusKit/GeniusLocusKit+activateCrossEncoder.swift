@@ -6,8 +6,6 @@ import Foundation
 import CorpusKit
 import CorpusKitProviders
 import LocusKit
-import MootProductIdentity
-import OSLog
 
 extension GeniusLocusKit {
 
@@ -37,7 +35,7 @@ extension GeniusLocusKit {
             pairScorers[handle] = .off(reason: CrossEncoderStage.Reason.modelUnavailable)
         }
         if let line = crossEncoderLaneLine(for: handle) {
-            Self.crossEncoderLog.notice("\(line, privacy: .public)")
+            GLKLog.kit.notice("\(line, privacy: .public)")
         }
 #endif
     }

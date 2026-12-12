@@ -11,6 +11,16 @@ import GeniusLocusKitTestSupport
 
 extension SubjectBackfillWaitTests {
 
+    @Test("a subject backfill sweep refuses a closed handle")
+    func closedHandleRefusesSubjectBackfillSweep() async throws {
+        let (kit, handle, _, _, _) = try await openEstate()
+        try await kit.close(handle)
+        await #expect(throws: GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID)) {
+            _ = try await kit.subjectBackfillSweep(handle, now: Self.now)
+        }
+        #expect(await kit.dutyCensusByHandle[handle] == nil)
+    }
+
     @Test func aSweepPastTheWaitClearsTheBlockedReasonEvenWithNoDebt() async throws {
         let (kit, handle, estate, _, _) = try await openEstate()
         try await seedDebt(kit, handle)
@@ -19,7 +29,7 @@ extension SubjectBackfillWaitTests {
         await #expect(throws: SubjectProducerError.unavailable(reason: "rate limited")) {
             try await kit.subjectBackfillSweep(handle, now: Self.now)
         }
-        let blocked = try await kit.drainStatuses(handle).first { $0.name == DrainStatus.subjectBackfillName }
+        let blocked = try await kit.drainStatuses(handle, now: Self.now).first { $0.name == DrainStatus.subjectBackfillName }
         #expect(blocked?.detail == "pipeline: wait-v1, refused: 0; blocked reason: rate limited")
         let drawer = try #require(try await estate.allDrawers().first)
         _ = try await estate.setSubjectRepresentation(drawerId: drawer.id, subject: "A debt row awaiting a subject.",
@@ -28,7 +38,7 @@ extension SubjectBackfillWaitTests {
         #expect(report.written == 0 && report.refused == 0 && report.skippedInadmissible == 0)
         #expect(report.remainingDebt == 0)
         #expect(await producer.callCount() == 1)
-        let cleared = try await kit.drainStatuses(handle).first { $0.name == DrainStatus.subjectBackfillName }
+        let cleared = try await kit.drainStatuses(handle, now: Self.now.addingTimeInterval(300)).first { $0.name == DrainStatus.subjectBackfillName }
         #expect(cleared?.detail == "pipeline: wait-v1, refused: 0")
         try await kit.close(handle)
     }
@@ -58,7 +68,7 @@ extension SubjectBackfillWaitTests {
             try await kit.subjectBackfillSweep(handle, now: Self.now)
         }
         try await kit.close(handle)
-        let reopened = try await kit.open(storage: storage, owner: creds, identityKeyStore: InMemoryEstateIdentityKeyStore())
+        let reopened = try await kit.open(storage: storage, owner: creds, identityKeyStore: InMemoryEstateIdentityKeyStore(), now: Self.now)
         try await kit.registerSubjectProducer(producer, for: reopened)
         await #expect(throws: SubjectProducerError.unavailable(reason: "rate limited")) {
             try await kit.subjectBackfillSweep(reopened, now: Self.now.addingTimeInterval(1))

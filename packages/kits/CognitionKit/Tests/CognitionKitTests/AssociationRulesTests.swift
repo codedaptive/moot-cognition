@@ -12,6 +12,7 @@ import LocusKit
 import NeuronKit
 import SubstrateML
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 @Suite("AssociationRulesTests")
 struct AssociationRulesTests {
@@ -25,11 +26,16 @@ struct AssociationRulesTests {
         let fake = RecipeEstateReadsFake(recallFrame: { _, _ in [] })
         let input = AssociationRules.Input(
             frame: LocusKit.RecallFrame(filterChain: [.unconfirmed]),
-            thresholds: .init(minSupport: 0.0, minConfidence: 0.0))
+            thresholds: .init(minSupport: 0.0, minConfidence: 0.0),
+            now: Date(timeIntervalSince1970: 1_700_000_000))
         let out = try await AssociationRules().run(
             input: input, estate: handle, reads: fake)
         #expect(out.rules.isEmpty)
         #expect(out.drawerCount == 0)
+        // The input's instant reaches the recall: the fake's now-form call line.
+        let recalls = await fake.calls.filter { $0.hasPrefix("recall(frame):") }
+        #expect(recalls.count == 1)
+        #expect(recalls.allSatisfy { $0.hasSuffix(" now: 1700000000.0") })
     }
 
     // CK-AR-2: two rooms captured together repeatedly produce a rule.
@@ -50,7 +56,8 @@ struct AssociationRulesTests {
 
         let input = AssociationRules.Input(
             frame: LocusKit.RecallFrame(filterChain: [.unconfirmed]),
-            thresholds: .init(minSupport: 0.2, minConfidence: 0.5))
+            thresholds: .init(minSupport: 0.2, minConfidence: 0.5),
+            now: Date(timeIntervalSince1970: 1_700_000_000))
         let out = try await AssociationRules().run(
             input: input, estate: handle, reads: fake)
 
@@ -91,7 +98,8 @@ struct AssociationRulesTests {
 
         let input = AssociationRules.Input(
             frame: LocusKit.RecallFrame(filterChain: [.unconfirmed]),
-            thresholds: .init(minSupport: 0.0, minConfidence: 0.0))
+            thresholds: .init(minSupport: 0.0, minConfidence: 0.0),
+            now: Date(timeIntervalSince1970: 1_700_000_000))
         let first = try await AssociationRules().run(input: input, estate: handle, reads: fake)
         let second = try await AssociationRules().run(input: input, estate: handle, reads: fake)
 

@@ -48,7 +48,7 @@ impl DreamStateEstate {
             format!("dream-state-trace-{index}"), id, "2023-11-14T22:13:20.000Z",
             None, RecallTraceItem::FLAG_USED,
         )).collect();
-        self.coordinator.insert_recall_traces(&self.handle, &traces).expect("seed used traces");
+        self.coordinator.insert_recall_traces_at(&self.handle, &traces, NOW_MILLIS).expect("seed used traces");
         let stored = self.coordinator.recent_recall_traces(
             &self.handle, "2023-11-14T22:13:20.000Z", "2023-11-14T22:13:20.000Z",
         ).expect("stored traces");

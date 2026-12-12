@@ -195,12 +195,13 @@ struct GovernorGCSweepTests {
                 estateID: UUID(),
                 backend: .sqlite(url: dir.appendingPathComponent("estate.sqlite"))))
             let owner = OwnerCredentials(ownerIdentifier: "governor-gc-k327-owner")
-            _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
+            _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: gcSweepK327Now)
             let kit = GeniusLocusKit()
             let handle = try await kit.open(
                 storage: storage,
                 owner: owner,
-                identityKeyStore: InMemoryEstateIdentityKeyStore())
+                identityKeyStore: InMemoryEstateIdentityKeyStore(),
+                now: gcSweepK327Now)
 
             // Registering a signal mints the estate's scheduler, which creates the
             // queue.sqlite sibling and the signals lane. The sweep acts only on a lane

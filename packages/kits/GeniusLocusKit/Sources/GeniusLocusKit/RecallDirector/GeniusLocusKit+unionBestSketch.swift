@@ -2,8 +2,6 @@ import CorpusKit
 import CorpusKitWholeRecordDense
 import EngramLib
 import Foundation
-import MootProductIdentity
-import OSLog
 import LocusKit
 import SubstrateML
 import SynapseKit
@@ -32,10 +30,13 @@ public extension GeniusLocusKit {
     /// may be registered without a corpus) and the lattice anchor, derived
     /// once here (single derivation point). Empty text or a zero fingerprint
     /// stores nil, so the lanes that read them skip.
-    internal func unionBestSketch(request: GLKRecallRequest, handle: EstateHandle) async -> (RecallQuerySketch, [String]) {
+    internal func unionBestSketch(
+        request: GLKRecallRequest, handle: EstateHandle, now: Date
+    ) async -> (RecallQuerySketch, [String]) {
         var stages: [String] = []
         if let corpus = corpusKits[handle] {
-            let sketch = await compileSketch(from: request, corpus: corpus, handle: handle, degradedStages: &stages)
+            let sketch = await compileSketch(
+                from: request, corpus: corpus, handle: handle, now: now, degradedStages: &stages)
             return (sketch, stages)
         }
         let text = request.queryText.flatMap { $0.isEmpty ? nil : $0 }
@@ -60,6 +61,7 @@ public extension GeniusLocusKit {
         from request: GLKRecallRequest,
         corpus: CorpusContentEngine,
         handle: EstateHandle,
+        now: Date,
         degradedStages: inout [String]
     ) async -> RecallQuerySketch {
         let text = request.queryText
@@ -70,13 +72,13 @@ public extension GeniusLocusKit {
             _testForceEmbedError = nil
             if let forcedError = forcedEmbedError {
                 // Embedding DEGRADED via test seam — Lane A will be dark.
-                Self.recallLog.error(
+                GLKLog.kit.error(
                     "RecallDirector compileSketch: corpus.embed degraded (forced): \(forcedError, privacy: .public)")
                 glkEmit(
                     name: GLKMetricName.corpusEmbedDegraded,
                     value: 1.0,
                     tags: ["estate_id": handle.estateUUID.uuidString, "lane": "embed"],
-                    now: Date()
+                    now: now
                 )
                 degradedStages.append("corpus.embed")
             } else {
@@ -85,13 +87,13 @@ public extension GeniusLocusKit {
                 } catch {
                     // Embedding DEGRADED — Lane A will be dark for this query.
                     // The query continues on BM25/locus signals.
-                    Self.recallLog.error(
+                    GLKLog.kit.error(
                         "RecallDirector compileSketch: corpus.embed degraded: \(error, privacy: .public)")
                     glkEmit(
                         name: GLKMetricName.corpusEmbedDegraded,
                         value: 1.0,
                         tags: ["estate_id": handle.estateUUID.uuidString, "lane": "embed"],
-                        now: Date()
+                        now: now
                     )
                     degradedStages.append("corpus.embed")
                 }

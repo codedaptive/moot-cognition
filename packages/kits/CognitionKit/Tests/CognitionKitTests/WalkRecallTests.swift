@@ -24,6 +24,7 @@ import Foundation
 import GeniusLocusKit
 import LocusKit
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 @Suite("WalkRecallTests")
 struct WalkRecallTests {
@@ -188,7 +189,7 @@ struct WalkRecallTests {
             query: query, filter: .unconfirmed, limit: 3, now: now)
         let stage2 = try await PreciseRecall.run(
             reads: reads, handle: handle, query: query, filter: .unconfirmed, limit: 3,
-            pool: PreciseRecall.defaultPool, composition: WalkRecall.stage2Composition)
+            pool: PreciseRecall.defaultPool, composition: WalkRecall.stage2Composition, now: now)
 
         #expect(outcome.stage == .stage2PreciseHamming)
         #expect(outcome.stoppedEarly == false)

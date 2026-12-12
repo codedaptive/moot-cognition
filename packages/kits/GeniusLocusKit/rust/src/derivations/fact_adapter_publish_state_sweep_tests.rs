@@ -1,7 +1,7 @@
 //! Publish-guard state sweeps (spotlight-parse-defects-2, G9 typed and untyped sites).
 //! Over 150 lines: the tests of the publish-guard state sweeps of the typed and untyped publish; the conversion splits a test file only past 300 lines.
 //!
-//! `FactDerivationAdapter::publish_typed` and `FactDerivationAdapter::publish` carry typed
+//! `FactDerivationAdapter::publish_typed_with_profile` and `FactDerivationAdapter::publish` carry typed
 //! Cluster-A-or-superseded checks in their commit callbacks.
 //! The publication also checks the source row against `fact_extraction_source_predicate`
 //! (LocusKit fact_extraction_source.rs, used by `publish_extracted_facts_with_derivation`),
@@ -98,8 +98,8 @@ impl SweepEstate {
         // Full coverage of the source with no candidates: a complete-empty typed result.
         let progress = TypedFactProgress { covered_ranges: vec![SourceByteRange::new(0, source.content.len() as i64)], ..Default::default() };
         let derivations = DerivationStore::new(self.storage.clone());
-        FactDerivationAdapter::publish_typed(&self.estate_id(), &source, RECIPE, &self.spec,
-            None, &[], &progress, self.coordinator.estate_for(&self.handle).unwrap(), &derivations, 1001)
+        FactDerivationAdapter::publish_typed_with_profile(&self.estate_id(), &source, RECIPE, &self.spec,
+            None, &[], &progress, self.coordinator.estate_for(&self.handle).unwrap(), &derivations, 1001, None, None)
     }
 
     /// Publishes a new source at state `raw` with one untyped fact that quotes the whole

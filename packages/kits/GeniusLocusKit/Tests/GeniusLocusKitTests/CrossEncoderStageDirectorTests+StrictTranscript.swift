@@ -25,7 +25,7 @@ extension CrossEncoderStageDirectorTests {
             legacyTranscriptContent: true
         )
         try await kit.provisionCrossEncoderLimits(pool: 8, head: 4, spans: 1, for: handle)
-        let result = try await kit.recall(handle, request(directive: .strictTranscript()))
+        let result = try await kit.recall(handle, request(directive: .strictTranscript()), now: Self.t0.addingTimeInterval(3_600))
         let report = try #require(result.crossEncoder)
         let outcome = try #require(result.strictTranscriptRerank)
         #expect(report.status == .degraded)

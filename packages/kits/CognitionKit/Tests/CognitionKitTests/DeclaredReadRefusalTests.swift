@@ -26,6 +26,7 @@ import PersistenceKitInMemory
 @testable import LocusKit
 @testable import SynapseKit
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 // MARK: - Tests
 
@@ -64,8 +65,8 @@ struct DeclaredReadRefusalTests {
         let owner = OwnerCredentials(ownerIdentifier: "declared-read-refusal")
         let storage = InMemoryStorage(
             configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-        let estate = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: wrap(storage), owner: owner)
+        let estate = try await LocusKit.Estate.create(storage: storage, owner: owner, now: Self.seedTime)
+        let handle = try await kit.open(storage: wrap(storage), owner: owner, now: Self.seedTime)
         // The corpus and its source estate sit on the bare storage, so the
         // fault counts only GLK's reads through the wrapper.
         let corpus = try await CorpusContentEngine(
@@ -117,15 +118,10 @@ struct DeclaredReadRefusalTests {
             let fault = WalkHydrationFault()
             let f = try await seedWalkOnly { WalkHydrationFaultingStorage(wrapping: $0, fault: fault) }
 
-            // The injected error reaches the caller unchanged: the row store's
-            // throw passes LocusKit's `DrawerStore.getDrawers`,
-            // `Estate.getDrawers(ids:matchingFrame:hydrationLevel:)`, GLK
-            // `hydrate(_:ids:matchingFrame:)` and ConnectedRecall, none of which
-            // catches or remaps it.
             await #expect(throws: WalkHydrationFault.error) {
                 _ = try await ConnectedRecall.run(
                     kit: f.kit, handle: f.handle, query: Self.query, wing: Self.wing,
-                    filter: .unconfirmed, limit: 10)
+                    filter: .unconfirmed, limit: 10, now: Self.seedTime)
             }
             // The fault fired exactly once, at the walk hydration, so a throw
             // (or a missing one) is about that read and no other.
@@ -139,11 +135,9 @@ struct DeclaredReadRefusalTests {
         try await withSharedCognitionLock {
             let f = try await seedWalkOnly { $0 }
 
-            // The filter admits the anchor and the bridge and excludes the
-            // walk-only target, which the walk still reaches through the tunnels.
             let matches = try await ConnectedRecall.run(
                 kit: f.kit, handle: f.handle, query: Self.query, wing: Self.wing,
-                filter: .all([.unconfirmed, .idIn([f.anchor.id, f.bridge.id])]), limit: 10)
+                filter: .all([.unconfirmed, .idIn([f.anchor.id, f.bridge.id])]), limit: 10, now: Self.seedTime)
 
             #expect(matches.contains(where: { $0.id == f.anchor.id }),
                     "precondition: the anchor is admitted")

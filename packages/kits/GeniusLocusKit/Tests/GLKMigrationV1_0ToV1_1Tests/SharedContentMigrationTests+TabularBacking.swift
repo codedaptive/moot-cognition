@@ -52,7 +52,7 @@ extension SharedContentMigrationTests {
             datasetId: datasetID, columns: summaries, rowCount: 2,
             sourceDescription: "migration preservation fixture", room: "datasets",
             addedBy: "SharedContentMigrationTests",
-            latticeAnchor: LatticeAnchor(udcCode: "004"))
+            latticeAnchor: LatticeAnchor(udcCode: "004"), now: now)
         let order = [OrderClause(
             column: Column(table: "", name: "id"), direction: .ascending)]
         let rowsBefore = try await datasetStore.queryRows(

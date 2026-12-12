@@ -29,6 +29,7 @@ import Foundation
 @testable import GeniusLocusKit
 import LocusKit
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 // MARK: - The recording
 

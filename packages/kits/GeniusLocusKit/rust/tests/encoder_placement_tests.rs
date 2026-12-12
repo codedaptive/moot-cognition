@@ -224,7 +224,7 @@ fn the_span_encode_drain_names_the_bulk_lanes_unit() {
     }));
     coordinator.set_encoder_compute_units(EncoderComputeUnits { compute: PlacementUnit::NeuralEngine, bulk: PlacementUnit::Gpu });
     coordinator.register_span_encoder(&handle, Arc::new(ReportedSpanEncoder(spec(), Some(ComputePlacement::on(PlacementUnit::NeuralEngine, "test")))));
-    let detail = |coordinator: &EstateCoordinator| coordinator.drain_statuses(&handle).unwrap().into_iter()
+    let detail = |coordinator: &EstateCoordinator| coordinator.drain_statuses_at(&handle, 1_800_000_000).unwrap().into_iter()
         .find(|s| s.name == DrainStatus::SPAN_ENCODE_NAME).and_then(|s| s.detail);
     assert_eq!(detail(&coordinator), Some(format!("model: {MODEL_ID} on gpu (bulk lane, not loaded)")));
     coordinator.span_encoder_for_lane(&handle, EncoderLane::Bulk).unwrap();

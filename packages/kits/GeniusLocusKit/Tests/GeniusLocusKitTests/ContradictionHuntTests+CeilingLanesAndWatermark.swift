@@ -60,8 +60,8 @@ extension ContradictionHuntTests {
         let owner = OwnerCredentials(ownerIdentifier: "hunt-tests-bare")
         let storage = InMemoryStorage(configuration: EstateConfiguration(
             estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let bareHandle = try await bare.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: Self.t0)
+        let bareHandle = try await bare.open(storage: storage, owner: owner, now: Self.t0)
         let bareReport = try await bare.huntContradictions(in: bareHandle, now: Self.t0)
         #expect(!bareReport.vectorStoreAvailable)
     }
@@ -77,8 +77,8 @@ extension ContradictionHuntTests {
         let owner = OwnerCredentials(ownerIdentifier: "hunt-tests-corpus")
         let storage = InMemoryStorage(configuration: EstateConfiguration(
             estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: Self.t0)
+        let handle = try await kit.open(storage: storage, owner: owner, now: Self.t0)
 
         // Token-bag provider: sums a per-token deterministic vector, so
         // sentences sharing most tokens land near each other in engram
@@ -138,8 +138,8 @@ extension ContradictionHuntTests {
         let owner = OwnerCredentials(ownerIdentifier: "hunt-tests-chest-lane")
         let storage = InMemoryStorage(configuration: EstateConfiguration(
             estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: Self.t0)
+        let handle = try await kit.open(storage: storage, owner: owner, now: Self.t0)
         let corpus = try await attachedCorpus(kit, handle, models: [.deterministic])
         try await kit.registerCorpus(corpus, for: handle)
         await kit.registerVectorStore(corpus.sharedVectorStore, for: handle)

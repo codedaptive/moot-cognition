@@ -14,7 +14,7 @@ use super::{NodeInvariantRow, QidPendingRow};
 pub struct MaintenanceScan {
     /// The audit verdict when the chain was checked this cycle, else `None`.
     pub audit: Option<AuditVerdict>,
-    /// Active drawers (all of Cluster A, accepted included) failing
+    /// Every live Cluster-A drawer in the estate (accepted included) failing
     /// invariant I-3 (secret AND public).
     pub forbidden_drawer_ids: Vec<String>,
     /// `(id, age_seconds)` for the decay scan: live Cluster-A drawers other

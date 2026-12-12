@@ -25,15 +25,19 @@ extension GeniusLocusKit {
 
     /// Return the estate's grant store and scope vault, building them on
     /// first use over the estate's retained storage. The `GrantStore`
-    /// init declares the `grants` table in that storage.
+    /// init declares the `grants` table in that storage. A handle not in the
+    /// estate registry, or closed (or closed and reopened) while the store is
+    /// built, throws `GeniusLocusKitError.estateNotOpen` and caches nothing.
     func ensureGrantSurface(for handle: EstateHandle) async throws -> (GrantStore, ScopeKeyVault) {
         if let store = grantStores[handle], let vault = scopeVaults[handle] {
             return (store, vault)
         }
-        guard let storage = storages[handle] else {
+        let storage = try openStorage(handle)
+        let openGeneration = derivedRebuildGenerations[handle] // read before any await
+        let store = try await GrantStore(storage: storage)
+        guard isStillOpen(handle, since: openGeneration) else {
             throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID)
         }
-        let store = try await GrantStore(storage: storage)
         let vault = ScopeKeyVault()
         grantStores[handle] = store
         scopeVaults[handle] = vault
@@ -99,9 +103,8 @@ extension GeniusLocusKit {
         handle: EstateHandle,
         now: Date
     ) async throws {
-        guard let storage = storages[handle] else {
-            throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID)
-        }
+        let storage = try openStorage(handle)
+        let openGeneration = derivedRebuildGenerations[handle] // read before any await
         // The stamp comes from the estate's one audit-log generator (SUBSTRATETYPES_SPEC I-28).
         let hlc = try await drawEstateAuditStamp(try estate(for: handle), nowMillis: EpochMillis.from(now))
         let (beforeKind, beforePayload) = SyntheticAuditValueCodec.encode(before)
@@ -118,6 +121,11 @@ extension GeniusLocusKit {
             actor: "grant-audit",
             reason: custodyToken
         )
+        // A close, or a close and reopen, during the stamp draw: append
+        // nothing to the earlier open's audit log.
+        guard isStillOpen(handle, since: openGeneration) else {
+            throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID)
+        }
         try await storage.auditLog.append(event)
     }
 }

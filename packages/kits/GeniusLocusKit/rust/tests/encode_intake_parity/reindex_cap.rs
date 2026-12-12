@@ -59,7 +59,7 @@ fn reindex_missing_result_never_exceeds_cap() {
     );
     // Non-trivial: at least 1 job must be returned (proves cap did not suppress below-threshold work).
     assert!(
-        jobs.len() >= 1,
+        !jobs.is_empty(),
         "collect_reindex_jobs must return at least the 5 legacy drawers; got {}",
         jobs.len()
     );

@@ -8,7 +8,9 @@ import LocusKit
 
 extension ScopedRecall {
     /// Runs scoped recall through the supplied reads; the public entry passes
-    /// the GeniusLocusKit actor.
+    /// the GeniusLocusKit actor. The cue recall, the fact-match read and the
+    /// question search all run at `now` (see the public `run` for what
+    /// GeniusLocusKit does with it).
     static func run(
         reads: some RecipeEstateReads,
         handle: EstateHandle,
@@ -19,7 +21,8 @@ extension ScopedRecall {
         limit: Int,
         scopeHits: Int = defaultScopeHits,
         seedFacts: Int = defaultSeedFacts,
-        factMatches: Int = defaultFactMatches
+        factMatches: Int = defaultFactMatches,
+        now: Date
     ) async throws -> [ScopedMatch] {
         let safeLimit = max(1, limit)
         let safeScopeHits = max(1, scopeHits)
@@ -28,11 +31,13 @@ extension ScopedRecall {
         let base: LocusKit.Filter = wing.isEmpty ? filter : .all([filter, .inWing(wing)])
 
         // 1a. CUE HITS: the corpus lanes only (BM25 and vector), raw order,
-        //     body-free. The scope needs ids, not bodies. Not unionBest. Its
-        //     locus lane admits every drawer the frame allows, newest first,
-        //     which would make the scope the estate's recent history rather
-        //     than the cue's matches. A drawer enters the scope by matching the
-        //     cue's text or by being tunnelled to one that does.
+        //     body-free. The scope needs ids, not bodies. Not unionBest, and
+        //     failClosed rather than allowDegraded: GLK's locus lane admits
+        //     every drawer the frame allows, newest first, which would make the
+        //     scope the estate's recent history rather than the cue's matches.
+        //     An estate with no Corpus throws the corpus lane unavailable,
+        //     which reads as no cue hits; the facts, fact sources and tunnels
+        //     below still seed the scope. Every other error is rethrown.
         let cueFrame = LocusKit.RecallFrame(
             filterChain: [base], hydrationLevel: .bitmapOnly, limit: safeScopeHits,
             ordering: .byEventTimeDesc)
@@ -41,7 +46,7 @@ extension ScopedRecall {
             mode: .corpusOnly,
             scoring: .raw,
             limit: safeScopeHits,
-            fallback: .allowDegraded,
+            fallback: .failClosed,
             queryText: cue,
             origin: .internal,
             // The door this recipe serves. The trace rows and the developer
@@ -50,10 +55,15 @@ extension ScopedRecall {
             // Sub-span scoring is an additive-cost stage this caller does not
             // request. Every caller names the switch.
             subSpanScoring: .off)
-        let cueResult = try await reads.recall(handle, cueRequest)
+        let cueHits: [RecallHit]
+        do {
+            cueHits = try await reads.recall(handle, cueRequest, now: now).hits
+        } catch GeniusLocusKitError.recallLaneUnavailable(.corpus) {
+            cueHits = []
+        }
         var hitIDs: [String] = []
         var seen: Set<String> = []
-        for hit in cueResult.hits where seen.insert(hit.id.lowercased()).inserted {
+        for hit in cueHits where seen.insert(hit.id.lowercased()).inserted {
             hitIDs.append(hit.id)
         }
 
@@ -92,7 +102,8 @@ extension ScopedRecall {
         //       cards that say what the fact says without being its source and
         //       without sharing the cue's words. No score floor. The question
         //       search decides what ranks.
-        let stated = try await reads.memoriesForFacts(handle, factIDs: seedFactIDs, limit: safeFactMatches)
+        let stated = try await reads.memoriesForFacts(
+            handle, factIDs: seedFactIDs, limit: safeFactMatches, now: now)
         var factMatchIDs: [String] = []
         for factID in seedFactIDs {
             for match in stated[factID] ?? []
@@ -152,7 +163,7 @@ extension ScopedRecall {
             origin: .internal,
             door: "recall_scoped",
             subSpanScoring: .off)
-        let result = try await reads.recall(handle, searchRequest)
+        let result = try await reads.recall(handle, searchRequest, now: now)
         // The room is the parent node's display name, "" when unknown.
         let nodeNames = try await RoomNameResolution.resolve(
             kit: reads, handle: handle, parentNodeIds: result.hits.map { $0.drawer?.parentNodeId })

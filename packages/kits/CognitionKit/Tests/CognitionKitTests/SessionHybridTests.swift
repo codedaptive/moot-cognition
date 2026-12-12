@@ -31,6 +31,7 @@ import GeniusLocusKit
 import LocusKit
 import NeuronKit
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 /// Fixed capture instant keeps fixture filing times deterministic.
 private let sessionHybridCaptureNow = Date(timeIntervalSince1970: 1_800_000_000)

@@ -95,13 +95,13 @@ extension SharedContentMigrationTests {
         let kit = GeniusLocusKit()
         let owner = OwnerCredentials(ownerIdentifier: "scm-owner")
         let (storage, url) = try scratchStorage(at: existing)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: now)
         // In-memory identity key store: keep this file-backed estate's signing
         // key out of the Keychain (test-loop key-residue fix). File deletion does
         // not dispose Keychain items, so the default store would orphan one entry.
         let handle = try await kit.open(
             storage: storage, owner: owner,
-            identityKeyStore: InMemoryEstateIdentityKeyStore())
+            identityKeyStore: InMemoryEstateIdentityKeyStore(), now: now)
 
         var drawerIDs: [String] = []
         for content in drawerContents {

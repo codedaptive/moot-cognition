@@ -134,7 +134,7 @@ pub(crate) fn open_fixture_estate(
         // same text, so both ports clear the facts the capture writes and
         // index the body alone.
         let drawer = coord.capture(&h, frame, ts).expect("capture");
-        coord.estate_for(&h).expect("estate").set_ssc_facts(&drawer.id, None).expect("clear ssc facts");
+        coord.estate_for(&h).expect("estate").set_ssc_facts_at(&drawer.id, None, ts).expect("clear ssc facts");
         assert!(corpus.index_content(&drawer.id, ts).expect("corpus index"), "captured drawer {} must index", drawer.id);
         let engram = corpus.embed(body).expect("embed");
         vector_store

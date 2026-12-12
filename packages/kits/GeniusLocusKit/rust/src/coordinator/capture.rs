@@ -10,8 +10,9 @@ impl EstateCoordinator {
     ///
     /// Supply `now` as epoch milliseconds narrowed from seconds with
     /// `substrate_types::epoch_millis::epoch_millis_from_secs` (round to nearest).
-    /// The duty queue's `duty_debt` uses that rule for the census cursor; the first
-    /// census of an open sets it to the last instant of the preceding millisecond.
+    /// A caller that reads the duty census (`duty_debt_at`) from a seconds clock
+    /// narrows its instant by the same rule; the first census of an open sets the
+    /// census cursor to the last instant of the preceding millisecond.
     /// The store seeds the capture's audit HLC with `now`; its clock can retain a
     /// later physical time or advance the logical count. Truncating instead (with
     /// `as_millis()` or `(secs * 1000.0) as i64`) can place the audit event at or
@@ -33,7 +34,7 @@ impl EstateCoordinator {
         // because the corpus adapter composes the BM25 document from it.
         // Every capture path (mode-aware, importers, seeding) funnels through
         // this verb, so this is the one door for the facts write.
-        crate::intake::write_ssc_facts(estate, &drawer);
+        crate::intake::write_ssc_facts(estate, &drawer, now);
         self.fold_wing_lexicon_mutation(handle, None, Some(&drawer), now)
             .map_err(|e| VerbError::UnderlyingEstateFailure { verb: "capture".into(), reason: format!("{e:?}") })?;
         Ok(drawer)

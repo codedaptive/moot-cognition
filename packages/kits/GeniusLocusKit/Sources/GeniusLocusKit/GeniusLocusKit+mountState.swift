@@ -20,12 +20,16 @@ public extension GeniusLocusKit {
     ///
     /// Returns `.mounted` for a freshly opened or provisioned estate, `.quiesced`
     /// after `quiesce(_:)`, `.draining` during a `drain(_:)` call, and nil for a
-    /// handle that is not in the registry (stale or never issued).
+    /// handle with no mount state (closed, or never issued). It reads
+    /// `mountStates`, not the registry: `close` drops the registry entry first,
+    /// so during a close this answers `.draining` for a handle that is no
+    /// longer open.
     ///
     /// The admin plane reads this to drive the Estates view lifecycle badges.
     ///
     /// - Parameter handle: The estate handle to query.
-    /// - Returns: The current `EstateMountState`, or nil if the handle is not open.
+    /// - Returns: The current `EstateMountState`, or nil if the handle has no
+    ///   mount state (`.draining` mid-close, though the handle is not open).
     func mountState(for handle: EstateHandle) -> EstateMountState? {
         mountStates[handle]
     }

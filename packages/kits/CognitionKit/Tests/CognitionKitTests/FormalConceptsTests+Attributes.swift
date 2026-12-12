@@ -12,6 +12,7 @@ import SubstrateML
 import PersistenceKit
 import PersistenceKitInMemory
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 extension FormalConceptsTests {
 
@@ -35,7 +36,8 @@ extension FormalConceptsTests {
 
         let input = FormalConcepts.Input(
             frame: LocusKit.RecallFrame(filterChain: [.unconfirmed]),
-            miner: .init(minSupport: 2, maxIntentSize: 8, maxConcepts: 16))
+            miner: .init(minSupport: 2, maxIntentSize: 8, maxConcepts: 16),
+            now: Date(timeIntervalSince1970: 1_700_000_000))
         let out = try await FormalConcepts().run(input: input, estate: handle, reads: fake)
 
         // The concept spanning both drawers carries the shared spine.
@@ -111,7 +113,8 @@ extension FormalConceptsTests {
                 input: .init(
                     frame: LocusKit.RecallFrame(
                         filterChain: [.unconfirmed, .sensitivityAtMost(ceiling)]),
-                    miner: .init(minSupport: 1, maxIntentSize: 8, maxConcepts: 16)),
+                    miner: .init(minSupport: 1, maxIntentSize: 8, maxConcepts: 16),
+                    now: Date(timeIntervalSince1970: 1_700_000_000)),
                 estate: handle, reads: fake)
         }
         let low = try await run(.normal)
@@ -135,7 +138,8 @@ extension FormalConceptsTests {
 
         let input = FormalConcepts.Input(
             frame: LocusKit.RecallFrame(filterChain: [.unconfirmed]),
-            miner: .init(minSupport: 1, maxIntentSize: 8, maxConcepts: 16))
+            miner: .init(minSupport: 1, maxIntentSize: 8, maxConcepts: 16),
+            now: Date(timeIntervalSince1970: 1_700_000_000))
         let out = try await FormalConcepts().run(input: input, estate: handle, reads: fake)
 
         let allAttrs = Set(out.concepts.flatMap { $0.intent })

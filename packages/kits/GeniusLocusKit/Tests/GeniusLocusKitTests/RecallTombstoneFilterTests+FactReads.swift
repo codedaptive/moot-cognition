@@ -60,7 +60,7 @@ extension RecallTombstoneFilterTests {
         for body in ["the falcon deadline is march", "the falcon deploy target is staging"] {
             let drawer = try await kit.capture(handle, frame(body), now: now.addingTimeInterval(TimeInterval(drawers.count)))
             // Memory reads consider only span-indexed drawers (bit 27).
-            _ = try await estate.setSpanIndexed(drawerId: drawer.id)
+            _ = try await estate.setSpanIndexed(drawerId: drawer.id, now: now)
             try await vectors.writeSpanVectors(
                 itemID: drawer.id, modelID: "tombstone-fact-v1", modelVersion: "1.0",
                 spans: unitSpans(contentVersion: SpanContentVersion.fnv1a64(body), count: 1),
@@ -96,7 +96,7 @@ extension RecallTombstoneFilterTests {
         let env = try await provisionFactEstate()
         defer { Task { try? await env.kit.close(env.handle) } }
         for fact in env.facts {
-            let before = try await env.kit.memoriesForFact(env.handle, factID: fact, limit: 10)
+            let before = try await env.kit.memoriesForFact(env.handle, factID: fact, limit: 10, now: now)
             #expect(before.contains { $0.drawerID == env.victim },
                     "precondition: the victim states \(fact) while live")
         }
@@ -104,7 +104,7 @@ extension RecallTombstoneFilterTests {
         try await tombstone(env.victim, storage: env.storage)
         await env.kit.bumpRecallGeneration(env.handle)
         for fact in env.facts {
-            let after = try await env.kit.memoriesForFact(env.handle, factID: fact, limit: 10)
+            let after = try await env.kit.memoriesForFact(env.handle, factID: fact, limit: 10, now: now)
             #expect(!after.contains { $0.drawerID == env.victim },
                     "a tombstoned drawer is no memory of \(fact)")
             #expect(after.contains { $0.drawerID == env.live },
@@ -117,7 +117,7 @@ extension RecallTombstoneFilterTests {
     @Test func memoriesForFactsDropsTombstonedDrawer() async throws {
         let env = try await provisionFactEstate()
         defer { Task { try? await env.kit.close(env.handle) } }
-        let before = try await env.kit.memoriesForFacts(env.handle, factIDs: env.facts, limit: 10)
+        let before = try await env.kit.memoriesForFacts(env.handle, factIDs: env.facts, limit: 10, now: now)
         for fact in env.facts {
             #expect(before[fact]?.contains { $0.drawerID == env.victim } == true,
                     "precondition: the victim states \(fact) while live")
@@ -125,7 +125,7 @@ extension RecallTombstoneFilterTests {
 
         try await tombstone(env.victim, storage: env.storage)
         await env.kit.bumpRecallGeneration(env.handle)
-        let after = try await env.kit.memoriesForFacts(env.handle, factIDs: env.facts, limit: 10)
+        let after = try await env.kit.memoriesForFacts(env.handle, factIDs: env.facts, limit: 10, now: now)
         for fact in env.facts {
             #expect(after[fact]?.contains { $0.drawerID == env.victim } != true,
                     "a tombstoned drawer is no memory of \(fact) in the batch read")
@@ -139,12 +139,12 @@ extension RecallTombstoneFilterTests {
     @Test func factsForMemoryOfTombstonedDrawerIsEmpty() async throws {
         let env = try await provisionFactEstate()
         defer { Task { try? await env.kit.close(env.handle) } }
-        let before = try await env.kit.factsForMemory(env.handle, drawerID: env.victim, limit: 10)
+        let before = try await env.kit.factsForMemory(env.handle, drawerID: env.victim, limit: 10, now: now)
         #expect(!before.isEmpty, "precondition: the victim has facts while live")
 
         try await tombstone(env.victim, storage: env.storage)
         await env.kit.bumpRecallGeneration(env.handle)
-        let after = try await env.kit.factsForMemory(env.handle, drawerID: env.victim, limit: 10)
+        let after = try await env.kit.factsForMemory(env.handle, drawerID: env.victim, limit: 10, now: now)
         #expect(after.isEmpty, "a tombstoned drawer probes no facts")
     }
 }

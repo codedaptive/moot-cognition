@@ -39,7 +39,9 @@ private let pinnedEstateText = "6BA7B810-9DAD-11D1-80B4-00C04FD430C8"
 private actor DreamingAdapterWrites {
     nonisolated let estateUUID: UUID
     private(set) var proposals: [Proposal] = []
+    private(set) var proposeInstants: [Date] = []
     private(set) var diaryEntries: [DiaryEntry] = []
+    private(set) var diaryInstants: [Date] = []
     private(set) var dreamedCandidates: [DreamedTunnelCandidate] = []
 
     init(estateUUID: UUID) {
@@ -49,8 +51,8 @@ private actor DreamingAdapterWrites {
     nonisolated func makeSink() -> EstateDreamingSink {
         EstateDreamingSink(
             estateUUID: estateUUID,
-            propose: { await self.storeProposal($0) },
-            addDiaryEntry: { await self.storeDiaryEntry($0) },
+            propose: { frame, now in await self.storeProposal(frame, now: now) },
+            addDiaryEntry: { entry, now in await self.storeDiaryEntry(entry, now: now) },
             pruneRecallTraces: { _ in 0 },
             retireTunnel: { _, _, _ in },
             writeDreamedTunnels: { candidates, _, _, _ in await self.storeDreamedCandidates(candidates) },
@@ -64,7 +66,8 @@ private actor DreamingAdapterWrites {
         return DreamedTunnelReport(outcomes: [])
     }
 
-    private func storeProposal(_ frame: ProposeFrame) -> Proposal {
+    private func storeProposal(_ frame: ProposeFrame, now: Date) -> Proposal {
+        proposeInstants.append(now)
         let stored = Proposal(
             id: "stored-proposal-\(proposals.count + 1)",
             targetRowID: frame.target,
@@ -76,7 +79,8 @@ private actor DreamingAdapterWrites {
         return stored
     }
 
-    private func storeDiaryEntry(_ entry: DiaryEntry) {
+    private func storeDiaryEntry(_ entry: DiaryEntry, now: Date) {
+        diaryInstants.append(now)
         diaryEntries.append(entry)
     }
 }
@@ -100,10 +104,11 @@ struct EstateDreamingSinkTests {
             topic: "dreaming-cycle",
             wing: "wing_dreaming-daemon",
             room: "diary",
-            filedAt: testNow,
+            filedAt: Date(timeIntervalSince1970: 900_000),
             embeddingModelID: ""
         )
-        try await sink.recordCycleDiary(entry)
+        try await sink.recordCycleDiary(entry, now: testNow)
+        #expect(await writes.diaryInstants == [Date(timeIntervalSince1970: 1_000_000)])
         let entries = await writes.diaryEntries
         #expect(entries.count == 1)
         let stored = try #require(entries.first)
@@ -179,7 +184,7 @@ struct EstateDreamingSinkTests {
             kind: .miningPattern,
             justification: "s2 think-event timestamp"
         )
-        let fixedNow = Date(timeIntervalSince1970: 1_700_000_000)
+        let fixedNow = Date(timeIntervalSince1970: 1_700_000_123)
         let capturingSink = CapturingSink()
 
         try await withIntellectusLock {
@@ -188,6 +193,7 @@ struct EstateDreamingSinkTests {
             defer { resetIntellectus() }
 
             try await sink.propose(frame, now: fixedNow)
+            #expect(await writes.proposeInstants == [Date(timeIntervalSince1970: 1_700_000_123)])
 
             let events = capturingSink.samples.filter {
                 guard case let .event(_, _, _, estate, _) = $0 else { return false }

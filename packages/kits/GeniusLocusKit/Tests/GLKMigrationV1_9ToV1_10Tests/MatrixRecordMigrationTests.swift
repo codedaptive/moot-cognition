@@ -16,11 +16,11 @@ struct MatrixOfflineMigrationTests {
         defer { try? FileManager.default.removeItem(at: folder) }
         let storage = try SQLiteStorage(configuration: EstateConfiguration(estateID: UUID(),
             backend: .sqlite(url: folder.appendingPathComponent("estate.sqlite"), busyTimeout: 5)))
-        let estate = try await LocusKit.Estate.create(storage: storage, owner: .init(ownerIdentifier: "test"))
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let estate = try await LocusKit.Estate.create(storage: storage, owner: .init(ownerIdentifier: "test"), now: now)
         // The UUID is owned by the persisted manifest, not the configuration.
         let manifest = try await estate.manifest
         let id = try #require(UUID(uuidString: manifest.estateUUID))
-        let now = Date(timeIntervalSince1970: 1_700_000_000)
         let format = EstateFormatStore(storage: storage)
         try await format.stamp(.v1_9, now: now)
         try await storage.migrate(to: MatrixRecordMigration.legacySchema)
@@ -76,10 +76,10 @@ struct MatrixOfflineMigrationTests {
         defer { try? FileManager.default.removeItem(at: folder) }
         let storage = try SQLiteStorage(configuration: EstateConfiguration(estateID: UUID(),
             backend: .sqlite(url: folder.appendingPathComponent("estate.sqlite"), busyTimeout: 5)))
-        let estate = try await LocusKit.Estate.create(storage: storage, owner: .init(ownerIdentifier: "test"))
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let estate = try await LocusKit.Estate.create(storage: storage, owner: .init(ownerIdentifier: "test"), now: now)
         let manifest = try await estate.manifest
         let id = try #require(UUID(uuidString: manifest.estateUUID))
-        let now = Date(timeIntervalSince1970: 1_700_000_000)
         let format = EstateFormatStore(storage: storage)
         try await format.stamp(.v1_9, now: now)
 

@@ -23,8 +23,8 @@ extension RecordingPlan {
         let kit = GeniusLocusKit()
         let owner = OwnerCredentials(ownerIdentifier: "precise-recall-test")
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-        let estate = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        let estate = try await LocusKit.Estate.create(storage: storage, owner: owner, now: preciseNow)
+        let handle = try await kit.open(storage: storage, owner: owner, now: preciseNow)
         let corpus = try await CorpusContentEngine(
             storage: storage,
             configuration: CorpusContentConfiguration(mode: .attached, indexUnit: .wholeContent),

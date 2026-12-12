@@ -27,10 +27,10 @@ fn transferred_classifier_suggestion_is_reviewable_without_scorer_and_does_not_c
                 DerivationDisposition::Accepted, "the result's source id finds the row held in the other spelling");
             continue;
         }
-        assert!(b.coordinator.review_lattice_scores(&b.handle, &[source_id.clone()], &catalog, &policy).unwrap().is_empty());
+        assert!(b.coordinator.review_lattice_scores(&b.handle, std::slice::from_ref(&source_id), &catalog, &policy).unwrap().is_empty());
         assert_eq!(b.coordinator.accept_transferred_derivation(&b.handle, &result_id, &policies,NOW).unwrap(),
             DerivationDisposition::Accepted);
-        let suggestions = b.coordinator.review_lattice_scores(&b.handle, &[source_id.clone()], &catalog, &policy).unwrap();
+        let suggestions = b.coordinator.review_lattice_scores(&b.handle, std::slice::from_ref(&source_id), &catalog, &policy).unwrap();
         assert_eq!(suggestions.len(), 1);
         assert_eq!(suggestions[0].suggested_code, fixture()["suggestedCode"].as_str().unwrap());
         assert_eq!(b.store.get_drawer(&source_id).unwrap().unwrap().udc_code, fixture()["currentCode"].as_str().unwrap());

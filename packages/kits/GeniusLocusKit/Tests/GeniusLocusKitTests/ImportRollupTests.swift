@@ -40,7 +40,7 @@ struct ImportRollupTests {
             storage: storage, owner: OwnerCredentials(ownerIdentifier: "import-rollup-tests"),
             params: EstateProvisionParams(estateName: "Import Rollup Estate", kind: .glk,
                 zoomWindowLow: 1, zoomWindowHigh: 10, frameworkProfile: "KnowledgeWork", syncMode: .none, lifetime: .ephemeral),
-            embeddingModels: [.deterministic])
+            embeddingModels: [.deterministic], now: Self.captureNow)
         defer { Task { try? await kit.close(handle) } }
         func frames(_ room: String, _ count: Int) -> [CaptureFrame] {
             (0..<count).map { i in

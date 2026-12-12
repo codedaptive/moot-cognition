@@ -70,12 +70,16 @@ extension GeniusLocusKit {
         handle: EstateHandle,
         now: Date
     ) async throws {
+        // The registry is the open check: a stale or mid-close handle throws
+        // `estateNotOpen`. Only an open handle without retained storage
+        // reaches the storage refusal.
+        let estate = try estate(for: handle)
         guard let storage = storages[handle] else {
             throw GeniusLocusKitError.underlyingEstateFailure(
                 reason: "no durable storage for the sensitivity audit row"
             )
         }
-        let estate = try estate(for: handle)
+        let openGeneration = derivedRebuildGenerations[handle] // read before any await
         // The stamp comes from the estate's one audit-log generator (SUBSTRATETYPES_SPEC I-28).
         let hlc = try await drawEstateAuditStamp(estate, nowMillis: EpochMillis.from(now))
         let (beforeKind, beforePayload) = SyntheticAuditValueCodec.encode(before)
@@ -92,6 +96,11 @@ extension GeniusLocusKit {
             actor: "sensitivity-audit",
             reason: fieldPath
         )
+        // A close, or a close and reopen, during the stamp draw: append
+        // nothing to the earlier open's audit log.
+        guard isStillOpen(handle, since: openGeneration) else {
+            throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID)
+        }
         try await storage.auditLog.append(event)
     }
 }

@@ -103,8 +103,8 @@ struct RecallShapeAntiSimilarTests {
         let owner = OwnerCredentials(ownerIdentifier: ownerID)
         let storage = InMemoryStorage(
             configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: Self.t0)
+        let handle = try await kit.open(storage: storage, owner: owner, now: Self.t0)
 
         // MONOTONIC cosine spread: a drawer's direction is [cos θ, sin θ, 0…] with
         // θ proportional to its WORD count (WordCountAngleProvider). The query has

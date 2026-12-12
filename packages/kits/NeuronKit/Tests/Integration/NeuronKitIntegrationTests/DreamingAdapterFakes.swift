@@ -16,8 +16,8 @@ actor DreamingAdapterWrites {
     nonisolated func makeSink() -> EstateDreamingSink {
         EstateDreamingSink(
             estateUUID: estateUUID,
-            propose: { await self.storeProposal($0) },
-            addDiaryEntry: { await self.storeDiaryEntry($0) },
+            propose: { frame, _ in await self.storeProposal(frame) },
+            addDiaryEntry: { entry, _ in await self.storeDiaryEntry(entry) },
             pruneRecallTraces: { _ in 0 },
             retireTunnel: { _, _, _ in },
             writeDreamedTunnels: { candidates, _, _, _ in await self.storeDreamedCandidates(candidates) },

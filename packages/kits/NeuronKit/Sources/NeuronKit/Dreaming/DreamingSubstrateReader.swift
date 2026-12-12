@@ -7,15 +7,15 @@ import GeniusLocusKit
 import IntellectusLib
 import SubstrateTypes
 
-/// Read surface the dreaming daemon mines (NEURONKIT_SPEC § 3.1 tick
-/// steps 1–2 and 5). Dependency seam; `EstateDreamingReader` is the
+/// Read surface the dreaming daemon mines (tick steps 1–2 and 5;
+/// NEURONKIT_SPEC § 12.2, § 12.3, § 12.5). Dependency seam; `EstateDreamingReader` is the
 /// production adapter that binds each method to the corresponding GLK
 /// estate read. All three reads are pure inputs — the daemon mutates
 /// nothing through this protocol.
 public protocol DreamingSubstrateReader: Sendable {
 
     /// Recall-trace rows in the recent reward window. The daemon derives
-    /// reward from each via the `RewardSource` seam (step 1b). `since`
+    /// reward from each via the `RewardSource` seam. `since`
     /// and `now` bound the window; the adapter filters by `recalledAt`.
     func recentRecallTraces(since: Date, now: Date) async throws -> [RecallTraceItem]
 

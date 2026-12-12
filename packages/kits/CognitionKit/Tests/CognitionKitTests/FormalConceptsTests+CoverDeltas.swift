@@ -12,6 +12,7 @@ import SubstrateML
 import PersistenceKit
 import PersistenceKitInMemory
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 extension FormalConceptsTests {
 
@@ -23,7 +24,8 @@ extension FormalConceptsTests {
         let fake = RecipeEstateReadsFake(recallFrame: { _, _ in [] })
         let input = FormalConcepts.Input(
             frame: LocusKit.RecallFrame(filterChain: [.unconfirmed]),
-            miner: .init(minSupport: 1, maxIntentSize: 8, maxConcepts: 8))
+            miner: .init(minSupport: 1, maxIntentSize: 8, maxConcepts: 8),
+            now: Date(timeIntervalSince1970: 1_700_000_000))
         let out = try await FormalConcepts().run(input: input, estate: handle, reads: fake)
         // No drawers → no concepts → no cover deltas.
         #expect(out.coverDeltas.coverDeltas.isEmpty)
@@ -43,12 +45,14 @@ extension FormalConceptsTests {
         let singleInput = FormalConcepts.Input(
             frame: LocusKit.RecallFrame(filterChain: [.unconfirmed]),
             miner: BoundedConceptMiner(
-                minSupport: 2, maxIntentSize: 8, maxConcepts: 16))
+                minSupport: 2, maxIntentSize: 8, maxConcepts: 16),
+            now: Date(timeIntervalSince1970: 1_700_000_000))
         let multiInput = FormalConcepts.Input(
             frame: LocusKit.RecallFrame(filterChain: [.unconfirmed]),
             miner: BoundedConceptMiner(
                 minSupport: 2, maxIntentSize: 8, maxConcepts: 16,
-                seedMode: .multi))
+                seedMode: .multi),
+            now: Date(timeIntervalSince1970: 1_700_000_000))
 
         let singleOut = try await FormalConcepts().run(
             input: singleInput, estate: handle, reads: fake)
@@ -82,7 +86,8 @@ extension FormalConceptsTests {
             miner: BoundedConceptMiner(
                 minSupport: 1, maxIntentSize: 8, maxConcepts: 500),
             maxImplications: 50,
-            maxPremiseSize: 4)
+            maxPremiseSize: 4,
+            now: Date(timeIntervalSince1970: 1_700_000_000))
 
         let out = try await FormalConcepts().run(
             input: input, estate: handle, reads: fake)

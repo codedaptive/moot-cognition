@@ -1,3 +1,4 @@
+import Foundation
 import GeniusLocusKit
 import LocusKit
 import NeuronKit
@@ -11,10 +12,13 @@ public struct TranscriptRecall: Recipe {
     public struct Input: Sendable {
         public let query: String
         public let filter: LocusKit.Filter
+        public let now: Date
 
-        public init(query: String, filter: LocusKit.Filter) {
+        /// An input whose recall runs at `now`, the caller's instant.
+        public init(query: String, filter: LocusKit.Filter, now: Date) {
             self.query = query
             self.filter = filter
+            self.now = now
         }
     }
 
@@ -49,7 +53,7 @@ public struct TranscriptRecall: Recipe {
         try verifyCapabilities(required: requiredCapabilities)
         let request = ShapedRecall.balancedTranscriptRequest(
             query: input.query, filter: input.filter)
-        let result = try await reads.recall(estate, request)
+        let result = try await reads.recall(estate, request, now: input.now)
         guard let outcome = result.strictTranscriptRerank else {
             throw Error.missingStrictOutcome
         }

@@ -46,10 +46,9 @@ pub(super) fn structural_refusal(bytes: &[u8], positions: &[Position]) -> Option
             }
             open @ (b'{' | b'[') => {
                 // `expecting_value` is reset below, for this container's own slots.
-                if expecting_value {
-                    if matches!(value_kind(&stack, positions), Some(Kind::Identifier | Kind::Integer | Kind::Text | Kind::Number)) {
-                        return Some("holds a container where an identifier, an integer, text or a number is declared".into());
-                    }
+                if expecting_value
+                    && matches!(value_kind(&stack, positions), Some(Kind::Identifier | Kind::Integer | Kind::Text | Kind::Number)) {
+                    return Some("holds a container where an identifier, an integer, text or a number is declared".into());
                 }
                 let is_object = open == b'{';
                 // This container's path has `depth` steps; its last step is

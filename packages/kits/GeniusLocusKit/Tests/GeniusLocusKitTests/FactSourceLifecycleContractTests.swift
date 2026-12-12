@@ -31,9 +31,9 @@ struct FactSourceLifecycleContractTests {
         let storage = InMemoryStorage(configuration: .init(estateID: UUID(), backend: .inMemory))
         let owner = OwnerCredentials(ownerIdentifier: "step4-contract")
         let newDatabase = try await newEstateDatabase(storage)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: now)
         let handle = try await kit.open(storage: storage, owner: owner,
-            identityKeyStore: InMemoryEstateIdentityKeyStore())
+            identityKeyStore: InMemoryEstateIdentityKeyStore(), now: now)
         _ = try await GLKMigrationCatalog.createCurrentLayout(kit: kit, handle: handle, newDatabase: newDatabase, now: now)
         try await kit.permitFactExtractionForTesting(for: handle, now: now)
         return (kit, handle)
@@ -79,7 +79,7 @@ struct FactSourceLifecycleContractTests {
         let calls = ContractCalls()
         let extractor = ClosureFactExtractor(spec: model) { request in
             await calls.record()
-            try await kit.mutate(handle, .init(rowID: source.id, kind: .supersede))
+            try await kit.mutate(handle, .init(rowID: source.id, kind: .supersede), now: now)
             return .init(sourceDigest: request.sourceDigest, providerID: model.providerID, modelID: model.modelID,
                 modelVersion: model.modelVersion, schemaVersion: model.schemaVersion,
                 candidates: [.init(subject: "Jack", predicate: "works at", object: "Acme",
@@ -100,7 +100,7 @@ struct FactSourceLifecycleContractTests {
     @Test func supersededNonemptySourceOwesDebtAndBatchSettlesIt() async throws {
         let (kit, handle) = try await open()
         let source = try await capture(kit, handle, "Jack works at Acme.")
-        try await kit.mutate(handle, .init(rowID: source.id, kind: .supersede))
+        try await kit.mutate(handle, .init(rowID: source.id, kind: .supersede), now: now)
         _ = try await kit.activateFactExtractor(extractor(), recipeID: "v1", for: handle)
         #expect(try await kit.factExtractionWorkStatus(handle, now: now).runnable == 1)
         #expect(try await kit.runFactExtractionBatch(handle, now: now).factsFiled == 1)
@@ -112,7 +112,7 @@ struct FactSourceLifecycleContractTests {
         let (kit, handle) = try await open()
         let empty = try await capture(kit, handle, "Hello.")
         let bad = try await capture(kit, handle, "Bad output fixture.")
-        for source in [empty, bad] { try await kit.mutate(handle, .init(rowID: source.id, kind: .supersede)) }
+        for source in [empty, bad] { try await kit.mutate(handle, .init(rowID: source.id, kind: .supersede), now: now) }
         _ = try await kit.activateFactExtractor(extractor(), recipeID: "v1", for: handle)
         let batch = try await kit.runFactExtractionBatch(handle, now: now)
         #expect(batch.completedSources == 1 && batch.failedSources == 1)
@@ -128,7 +128,7 @@ struct FactSourceLifecycleContractTests {
     @Test func supersededDebtReopensOnRecipeChange() async throws {
         let (kit, handle) = try await open()
         let source = try await capture(kit, handle, "Hello.")
-        try await kit.mutate(handle, .init(rowID: source.id, kind: .supersede))
+        try await kit.mutate(handle, .init(rowID: source.id, kind: .supersede), now: now)
         let worker = extractor()
         _ = try await kit.activateFactExtractor(worker, recipeID: "v1", for: handle)
         #expect(try await kit.runFactExtractionBatch(handle, now: now).completedSources == 1)
@@ -140,11 +140,11 @@ struct FactSourceLifecycleContractTests {
     @Test func supersededBatchAndCensusExcludeWithdrawnAndExpungedSources() async throws {
         let (kit, handle) = try await open()
         let live = try await capture(kit, handle, "Jack works at Acme.")
-        try await kit.mutate(handle, .init(rowID: live.id, kind: .supersede))
+        try await kit.mutate(handle, .init(rowID: live.id, kind: .supersede), now: now)
         let withdrawn = try await capture(kit, handle, "Jack works at Withdrawn.")
         let deleted = try await capture(kit, handle, "Jack works at Deleted.")
-        try await kit.withdraw(handle, .init(rowID: withdrawn.id, reason: "test"))
-        _ = try await kit.expunge(handle, .init(rowID: deleted.id, reason: "test", confirmation: true))
+        try await kit.withdraw(handle, .init(rowID: withdrawn.id, reason: "test"), now: now)
+        _ = try await kit.expunge(handle, .init(rowID: deleted.id, reason: "test", confirmation: true), now: now)
         _ = try await kit.activateFactExtractor(extractor(), recipeID: "v1", for: handle)
         let before = try await kit.factExtractionWorkStatus(handle, now: now)
         let batch = try await kit.runFactExtractionBatch(handle, now: now)

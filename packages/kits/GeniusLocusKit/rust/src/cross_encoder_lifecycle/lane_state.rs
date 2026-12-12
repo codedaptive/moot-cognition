@@ -17,9 +17,11 @@ impl EstateCoordinator {
     /// has run (or the build cannot load one).
     pub fn cross_encoder_lane_state(&self, handle: &EstateHandle) -> Option<CrossEncoderLaneState> {
         self.pair_scorers.borrow().get(handle).map(|lane| match lane {
+            #[cfg(feature = "cross-encoder")]
             CrossEncoderLane::Off { .. } => CrossEncoderLaneState::Off,
             CrossEncoderLane::Idle { .. } | CrossEncoderLane::Resident { .. } => CrossEncoderLaneState::On,
-            CrossEncoderLane::Retrying { .. } => CrossEncoderLaneState::TemporarilyUnavailable,
+            #[cfg(feature = "cross-encoder")]
+            CrossEncoderLane::Retrying { .. } =>CrossEncoderLaneState::TemporarilyUnavailable,
         })
     }
 }

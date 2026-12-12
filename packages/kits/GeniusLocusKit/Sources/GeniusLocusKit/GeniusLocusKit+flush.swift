@@ -4,14 +4,10 @@
 // is described in GeniusLocusKit+openInMemory.swift.
 
 import Foundation
-import MootProductIdentity
-import OSLog
 import LocusKit
 import PersistenceKit
 import PersistenceKitReplication
 import SubstrateTypes
-
-private let log = Logger(subsystem: MootProductIdentity.Logging.subsystem, category: "GeniusLocusKit")
 
 public extension GeniusLocusKit {
 
@@ -49,7 +45,7 @@ public extension GeniusLocusKit {
         try await durable.open(schema: schema)
 
         let cursor = try await StorageReplicator.flush(from: inMemory, into: durable, schema: schema)
-        log.info("flush: rows=\(cursor.rowsWritten) auditEvents=\(cursor.auditEventsWritten)")
+        GLKLog.kit.info("flush: rows=\(cursor.rowsWritten) auditEvents=\(cursor.auditEventsWritten)")
         return cursor
     }
 }

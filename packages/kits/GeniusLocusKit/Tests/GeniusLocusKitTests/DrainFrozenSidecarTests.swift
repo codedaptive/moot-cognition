@@ -18,10 +18,10 @@ struct DrainFrozenSidecarTests {
             estateID: UUID(),
             backend: .sqlite(url: directory.appendingPathComponent("estate.sqlite")),
             encryptionConfig: .plaintext))
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: Self.now)
         let kit = GeniusLocusKit()
         let handle = try await kit.open(storage: storage, owner: owner,
-                                       identityKeyStore: InMemoryEstateIdentityKeyStore(), frozen: frozen)
+                                       identityKeyStore: InMemoryEstateIdentityKeyStore(), frozen: frozen, now: Self.now)
         return (kit, handle)
     }
 

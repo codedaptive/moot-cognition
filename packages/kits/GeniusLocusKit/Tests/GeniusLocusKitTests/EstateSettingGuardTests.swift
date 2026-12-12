@@ -76,8 +76,8 @@ struct EstateSettingGuardTests {
         let kit = GeniusLocusKit()
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
         let owner = OwnerCredentials(ownerIdentifier: "meta")
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
-        let handle = try await kit.open(storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore())
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
+        let handle = try await kit.open(storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore(), now: fixedReferenceTime)
         for key in ["consolidation", "feature_preference.lattice-score", "modes_config"] {
             await #expect(throws: GeniusLocusKitError.self) { try await kit.setMeta(in: handle, key: key, value: "off") }
             #expect(try await kit.estate(for: handle).meta(key: key) == nil)
@@ -92,7 +92,7 @@ struct EstateSettingGuardTests {
         let url = directory.appendingPathComponent("estate.sqlite")
         let config = EstateConfiguration(estateID: UUID(), backend: .sqlite(url: url))
         let storage = try SQLiteStorage(configuration: config)
-        let estate = try await LocusKit.Estate.create(storage: storage, owner: OwnerCredentials(ownerIdentifier: "fail"))
+        let estate = try await LocusKit.Estate.create(storage: storage, owner: OwnerCredentials(ownerIdentifier: "fail"), now: fixedReferenceTime)
         try await estate.setMeta(key: "consolidation", value: "off")
         try await estate.setMeta(key: "fact_confidence_floor", value: "0.4")
         try await EstatePreferenceTable(storage: storage).ensure()
@@ -138,7 +138,7 @@ struct EstateSettingGuardTests {
     @Test("a table row whose value does not read as text is kept, not written over")
     func unreadableRowIsHeld() async throws {
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-        let estate = try await LocusKit.Estate.create(storage: storage, owner: OwnerCredentials(ownerIdentifier: "blob"))
+        let estate = try await LocusKit.Estate.create(storage: storage, owner: OwnerCredentials(ownerIdentifier: "blob"), now: fixedReferenceTime)
         try await estate.setMeta(key: "consolidation", value: "off")
         let table = EstatePreferenceTable(storage: storage)
         try await table.ensure()

@@ -10,7 +10,7 @@ impl EstateCoordinator {
     /// `AuditChainVerifier::verify` on it WITHOUT mutating the coordinator's
     /// stored log. The maintenance reader holds the coordinator by shared
     /// reference, so it uses this `&self` path. The audit-integrity monitor
-    /// (NEURONKIT_SPEC § 3.5) consumes the report.
+    /// (NEURONKIT_SPEC § 9 C-4) consumes the report.
     pub fn verify_audit_chain(
         &self,
         handle: &EstateHandle,

@@ -47,7 +47,7 @@ struct ScaleQualificationTests {
         let kit = GeniusLocusKit()
         let owner = OwnerCredentials(ownerIdentifier: ownerID)
         let tOpen = Date()
-        let handle = try await kit.open(storage: storage, owner: owner)
+        let handle = try await kit.open(storage: storage, owner: owner, now: now)
         q("open_secs", String(format: "%.2f", Date().timeIntervalSince(tOpen)))
 
         // Migration (idempotent + resumable).

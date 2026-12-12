@@ -14,6 +14,10 @@ import LocusKit
 /// instead of a back-reference, which lets the scheduler exist as a
 /// standalone actor.
 public protocol SignalDispatcher: Sendable {
-    func dispatchPropose(handle: EstateHandle, frame: ProposeFrame) async throws
-    func dispatchAssociate(handle: EstateHandle, frame: AssociateFrame) async throws
+    /// Route a propose emission. `now` is the drain's instant
+    /// (`drainAll(now:)`); it stamps the proposal's `filedAt`.
+    func dispatchPropose(handle: EstateHandle, frame: ProposeFrame, now: Date) async throws
+    /// Route an associate emission. `now` is the drain's instant
+    /// (`drainAll(now:)`); it stamps the association's `filedAt`.
+    func dispatchAssociate(handle: EstateHandle, frame: AssociateFrame, now: Date) async throws
 }

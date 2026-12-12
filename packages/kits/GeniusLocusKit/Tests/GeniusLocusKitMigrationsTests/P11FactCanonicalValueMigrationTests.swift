@@ -21,10 +21,10 @@ struct FactCanonicalValueMigrationTests {
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
         let owner = OwnerCredentials(ownerIdentifier: "p11-fresh-format")
         let newDatabase = try await newEstateDatabase(storage)
-        _ = try await Estate.create(storage: storage, owner: owner)
+        _ = try await Estate.create(storage: storage, owner: owner, now: now)
         let kit = GeniusLocusKit()
         let handle = try await kit.open(storage: storage, owner: owner,
-            identityKeyStore: InMemoryEstateIdentityKeyStore())
+            identityKeyStore: InMemoryEstateIdentityKeyStore(), now: now)
 
         let prepared = try await GLKMigrationCatalog.createCurrentLayout(kit: kit, handle: handle, newDatabase: newDatabase, now: now)
         #expect(prepared.format == .current && !prepared.migrated)
@@ -37,7 +37,7 @@ struct FactCanonicalValueMigrationTests {
     func upgradePreservesPriorDataAndIsIdempotent() async throws {
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
         let owner = OwnerCredentials(ownerIdentifier: "p11-upgrade-format")
-        let estate = try await Estate.create(storage: storage, owner: owner)
+        let estate = try await Estate.create(storage: storage, owner: owner, now: now)
         // The frozen 1.12 declaration excludes the 1.13 canonical-value table.
         // Like the production capsule, the helper omits every LocusKit-owned
         // table already installed by Estate.create and uses the derivation
@@ -48,7 +48,7 @@ struct FactCanonicalValueMigrationTests {
             addedBy: "p11-tests", embeddingModelID: "deterministic"), now: now)
         let fact = KGFact(id: "p11-preupgrade-fact", subject: "Dublin", predicate: "capital-of",
             object: "Ireland", sourceDrawerID: drawer.id, addedBy: "human", filedAt: now)
-        try await DrawerStore(storage: storage).addKGFact(fact)
+        try await DrawerStore(storage: storage, now: now).addKGFact(fact)
         try await EstateFormatStore(storage: storage).stamp(.v1_12, now: now)
         #expect(!(await tableExists("kg_fact_canonical_values", storage: storage)))
 
@@ -67,8 +67,8 @@ struct FactCanonicalValueMigrationTests {
         try await FactCanonicalValueMigration.run(storage: storage, now: now)
         #expect(try await EstateFormatStore(storage: storage).readIfPresent() == .v1_13)
         #expect(await tableExists("kg_fact_canonical_values", storage: storage))
-        #expect(try await DrawerStore(storage: storage).getDrawer(id: drawer.id)?.content == "P11 retained source text")
-        #expect(try await DrawerStore(storage: storage).allKGFacts().contains { $0.id == fact.id })
+        #expect(try await DrawerStore(storage: storage, now: now).getDrawer(id: drawer.id)?.content == "P11 retained source text")
+        #expect(try await DrawerStore(storage: storage, now: now).allKGFacts().contains { $0.id == fact.id })
         #expect(try await storage.rowStore.count(table: "derivation_results", where: nil) == 1)
         #expect(try await storage.rowStore.count(table: "corpus_wing_lexicon_payload", where: nil) == 1)
 

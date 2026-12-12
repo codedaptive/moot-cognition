@@ -26,16 +26,16 @@ impl EstateCoordinator {
         if let Some(catalog) = qualifier.template_catalog_id() {
             crate::derivations::require_ascii_setting(catalog, "templateCatalogId")?;
         }
-        let previous_qualifier=self.fact_qualifiers.insert(handle.clone(), qualifier);
-        let previous_policy=self.fact_qualification_policies.insert(handle.clone(), policy);
+        let previous_qualifier=self.fact_qualifiers.insert(*handle, qualifier);
+        let previous_policy=self.fact_qualification_policies.insert(*handle, policy);
         let previous_language=self.fact_qualification_languages.get(handle).cloned();
-        if let Some(language) = language_hint { self.fact_qualification_languages.insert(handle.clone(), language); }
+        if let Some(language) = language_hint { self.fact_qualification_languages.insert(*handle, language); }
         else { self.fact_qualification_languages.remove(handle); }
         if let (Some(extractor),Some(recipe)) = (self.fact_extractors.get(handle).cloned(),self.fact_extractor_recipe_ids.get(handle).cloned()) {
             if let Err(error)=self.activate_fact_extractor(extractor,&recipe,handle) {
-                match previous_qualifier { Some(value)=>{self.fact_qualifiers.insert(handle.clone(),value);},None=>{self.fact_qualifiers.remove(handle);} }
-                match previous_policy { Some(value)=>{self.fact_qualification_policies.insert(handle.clone(),value);},None=>{self.fact_qualification_policies.remove(handle);} }
-                match previous_language { Some(value)=>{self.fact_qualification_languages.insert(handle.clone(),value);},None=>{self.fact_qualification_languages.remove(handle);} }
+                match previous_qualifier { Some(value)=>{self.fact_qualifiers.insert(*handle,value);},None=>{self.fact_qualifiers.remove(handle);} }
+                match previous_policy { Some(value)=>{self.fact_qualification_policies.insert(*handle,value);},None=>{self.fact_qualification_policies.remove(handle);} }
+                match previous_language { Some(value)=>{self.fact_qualification_languages.insert(*handle,value);},None=>{self.fact_qualification_languages.remove(handle);} }
                 return Err(error);
             }
         }

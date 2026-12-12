@@ -4,14 +4,10 @@
 // the hydrate sequence is described in GeniusLocusKit+openInMemory.swift.
 
 import Foundation
-import MootProductIdentity
-import OSLog
 import LocusKit
 import PersistenceKit
 import PersistenceKitReplication
 import SubstrateTypes
-
-private let log = Logger(subsystem: MootProductIdentity.Logging.subsystem, category: "GeniusLocusKit")
 
 public extension GeniusLocusKit {
 
@@ -105,7 +101,7 @@ public extension GeniusLocusKit {
                     _ = try await requestMatrixRefresh(handle, now: now, frozen: frozen)
                     tier = try await worker.wait()
                 } catch {
-                    // Close retires the worker before removing the registry entry, so
+                    // Close removes the registry entry before retiring the worker, so
                     // a request or wait refused by a closed, replaced or unregistered
                     // worker is a stale-handle refusal; any other error propagates.
                     let closed = await worker.isClosed()
@@ -118,8 +114,10 @@ public extension GeniusLocusKit {
                 guard registry[handle] != nil, !closed, matrixRefreshWorkers[handle] === worker else {
                     throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID)
                 }
-                // Worker retirement wins over draining: close marks draining before
-                // registry removal, while a live draining estate is quiesced.
+                // Worker retirement wins over draining: close removes the registry
+                // entry, then sets draining, before any await, so the registry check
+                // above refuses a closing handle first; the draining check here is
+                // for a live drain.
                 if mountStates[handle] == .quiesced || mountStates[handle] == .draining {
                     throw GeniusLocusKitError.estateQuiesced(estateUUID: handle.estateUUID)
                 }
@@ -134,7 +132,7 @@ public extension GeniusLocusKit {
         if !frozen, !matrixFrozenHandles.contains(handle), let vectors = vectorStores[handle] {
             do { try await vectors.flush() }
             catch {
-                log.error("matrix refresh: vector sidecar flush failed: \(error.localizedDescription, privacy: .public)")
+                GLKLog.kit.error("matrix refresh: vector sidecar flush failed: \(error.localizedDescription, privacy: .public)")
             }
         }
     }

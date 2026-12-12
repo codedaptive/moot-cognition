@@ -50,21 +50,25 @@ public enum MindOverlapLens {
     /// estate independently, reduces each to a DP summary under a shared
     /// family + seed, and compares only the summaries. Either estate
     /// empty ⇒ overlap 0. Read-only; a recall failure propagates.
+    ///
+    /// `now` is the caller's instant: every GLK recall the recipe makes runs
+    /// at it; GLK uses it for the lanes, the fetch window and the trace stamps.
     public static func run(
         kit: GeniusLocusKit,
         handleA: EstateHandle,
         handleB: EstateHandle,
-        frame: LocusKit.RecallFrame
+        frame: LocusKit.RecallFrame,
+        now: Date
     ) async throws -> MindOverlap {
-        try await run(reads: kit, handleA: handleA, handleB: handleB, frame: frame)
+        try await run(reads: kit, handleA: handleA, handleB: handleB, frame: frame, now: now)
     }
 
-    /// Compare privacy-preserving summaries of two estates through the supplied reads.
     static func run(
         reads: some RecipeEstateReads,
         handleA: EstateHandle,
         handleB: EstateHandle,
-        frame: LocusKit.RecallFrame
+        frame: LocusKit.RecallFrame,
+        now: Date
     ) async throws -> MindOverlap {
         // Shared family key and DP seed from both estate UUIDs (symmetric), so
         // both sides fingerprint into the same space and add comparable noise.
@@ -73,7 +77,7 @@ public enum MindOverlapLens {
         let families = EstateFingerprintFamilies(estateUUID: sharedKey)
 
         func summarize(_ handle: EstateHandle) async throws -> (Fingerprint256, Int) {
-            let drawers = try await reads.recall(handle, frame)
+            let drawers = try await reads.recall(handle, frame, now: now)
             let fingerprints = drawers.map { families.fingerprint(of: $0) }
             let summary = NeuronKit.dpSummary(
                 fingerprints: fingerprints, epsilon: epsilon, delta: delta,

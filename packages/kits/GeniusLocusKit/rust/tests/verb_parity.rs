@@ -22,7 +22,8 @@ use locus_kit::{
     estate_types::OwnerCredentials,
 };
 
-const NOW: i64 = 1_700_000_000;
+// Epoch milliseconds: 2026-01-01T00:00:00Z, the Swift twins' writeInstant.
+const NOW: i64 = 1_767_225_600_000;
 
 #[test]
 fn verb_surface_surfaces_discipline_violation_typed() {
@@ -32,7 +33,7 @@ fn verb_surface_surfaces_discipline_violation_typed() {
         frames::{CaptureFrame, MutationKind},
     };
 
-    let (mut coord, handle) = open_one();
+    let (coord, handle) = open_one();
     let drawer = coord.capture(
         &handle,
         CaptureFrame::new(
@@ -42,7 +43,7 @@ fn verb_surface_surfaces_discipline_violation_typed() {
         NOW,
     ).expect("capture active drawer");
 
-    let error = coord.mutate(&handle, &drawer.id, MutationKind::Revive, None)
+    let error = coord.mutate_at(&handle, &drawer.id, MutationKind::Revive, None, NOW)
         .expect_err("reviving an active drawer must be refused");
     assert_eq!(error, VerbDispatchError::Verb(VerbError::DisciplineViolation {
         verb: "mutate".to_string(),
@@ -210,12 +211,30 @@ fn propose_with_missing_target_produces_underlying_failure() {
         kind: ProposalKind::Amend,
         justification: None,
     };
-    match coord.propose(&h, frame, 1_700_000_000).unwrap_err() {
+    match coord.propose(&h, frame, NOW).unwrap_err() {
         VerbDispatchError::Verb(VerbError::UnderlyingEstateFailure { verb, .. }) => {
             assert_eq!(verb, "propose")
         }
         other => panic!("expected UnderlyingEstateFailure('propose'), got {:?}", other),
     }
+}
+
+/// Mirrors `VerbSurfaceTests.associateFilesAtCallerInstant`.
+#[test]
+fn associate_files_at_caller_instant() {
+    use locus_kit::{drawer_operational::CaptureChannel, estate_types::LatticeAnchor, frames::CaptureFrame};
+
+    let (coord, h) = open_one();
+    let a = coord.capture(&h, CaptureFrame::new(
+        "associate a", CaptureChannel::Typed, "test-room", LatticeAnchor::udc("0"), "test-agent", "test-embed-v1",
+    ), NOW).unwrap();
+    let b = coord.capture(&h, CaptureFrame::new(
+        "associate b", CaptureChannel::Typed, "test-room", LatticeAnchor::udc("0"), "test-agent", "test-embed-v1",
+    ), NOW).unwrap();
+    let association = coord.associate(&h, AssociateFrame { a: a.id, b: b.id, weight: 0.5 }, 1_767_312_000_000).unwrap();
+    assert_eq!(association.filed_at, 1_767_312_000_000);
+    let stored = coord.recall_associations(&h).unwrap();
+    assert_eq!(stored.iter().map(|a| a.filed_at).collect::<Vec<_>>(), vec![1_767_312_000_000]);
 }
 
 /// `associate` is now live — missing endpoint rows produce
@@ -229,7 +248,7 @@ fn associate_with_missing_endpoints_produces_underlying_failure() {
         b: "missing-b".into(),
         weight: 0.5,
     };
-    match coord.associate(&h, frame, 1_700_000_000).unwrap_err() {
+    match coord.associate(&h, frame, NOW).unwrap_err() {
         VerbDispatchError::Verb(VerbError::UnderlyingEstateFailure { verb, .. }) => {
             assert_eq!(verb, "associate")
         }
@@ -252,7 +271,7 @@ fn propose_on_closed_handle_raises_estate_not_open() {
         justification: None,
     };
     assert_eq!(
-        coord.propose(&h, frame, 1_700_000_000).unwrap_err(),
+        coord.propose(&h, frame, NOW).unwrap_err(),
         VerbDispatchError::EstateNotOpen {
             estate_uuid: h.estate_uuid
         }
@@ -271,7 +290,7 @@ fn associate_on_closed_handle_raises_estate_not_open() {
         weight: 0.5,
     };
     assert_eq!(
-        coord.associate(&h, frame, 1_700_000_000).unwrap_err(),
+        coord.associate(&h, frame, NOW).unwrap_err(),
         VerbDispatchError::EstateNotOpen {
             estate_uuid: h.estate_uuid
         }

@@ -44,9 +44,9 @@ struct DatasetSignatureTests {
         let config = EstateConfiguration(estateID: UUID(), backend: .inMemory)
         let storage = InMemoryStorage(configuration: config)
         let owner = OwnerCredentials(ownerIdentifier: "dataset-sig-tests")
-        let estate = try await LocusKit.Estate.create(storage: storage, owner: owner)
+        let estate = try await LocusKit.Estate.create(storage: storage, owner: owner, now: fixedReferenceTime)
         let kit = GeniusLocusKit()
-        let handle = try await kit.open(storage: storage, owner: owner)
+        let handle = try await kit.open(storage: storage, owner: owner, now: fixedReferenceTime)
         let datasetStore = storage.datasetStore
         try await datasetStore.createDataset(id: datasetId, schema: schema, indexes: [])
         let drawer = try await estate.captureDatasetHandle(
@@ -56,7 +56,8 @@ struct DatasetSignatureTests {
             sourceDescription: "sig-test fixture",
             room: "sig-test-room",
             addedBy: "DatasetSignatureTests",
-            latticeAnchor: LatticeAnchor(udcCode: "004")
+            latticeAnchor: LatticeAnchor(udcCode: "004"),
+            now: Date(timeIntervalSince1970: 1_700_000_060)
         )
         return (kit, handle, drawer, datasetStore)
     }

@@ -1,7 +1,5 @@
 import Foundation
-import MootProductIdentity
 import IntellectusLib
-import OSLog
 import CorpusKit
 import CorpusKitProviders
 import LocusKit
@@ -14,8 +12,7 @@ import SynapseKit
 // The GLK-owned estate creation path (`provision`) and the coordinated
 // lifecycle verbs (`quiesce`, `drain`, `destroy`, `mountState`), each in its
 // own `GeniusLocusKit+<verb>.swift` beside the wiring seams (`seedDefaultWings`,
-// `wireSubstores`, `wireGLKSubstores`). This file holds this overview and the
-// lifecycle logger they share.
+// `wireSubstores`, `wireGLKSubstores`). This file holds this overview.
 //
 // Design contract:
 //   - `provision` is the GLK-owned create + open + wire path. It calls
@@ -36,10 +33,3 @@ import SynapseKit
 //
 // "Never an orphan DB": GLK provisions every sub-store it wires; destroy tears
 // them all down so no backing data persists after a destroy call.
-
-public extension GeniusLocusKit {
-
-    internal static var lifecycleLog: Logger {
-        Logger(subsystem: MootProductIdentity.Logging.subsystem, category: "GeniusLocusKit")
-    }
-}

@@ -11,7 +11,10 @@ use locus_kit::estate_types::{LatticeAnchor, OwnerCredentials};
 use locus_kit::filter::{Filter, HydrationLevel, Ordering};
 use locus_kit::frames::CaptureFrame;
 
+// NOW is the fixture instant the anticipate fixtures capture and recall at.
 pub(super) const NOW: i64 = 1_700_000_000;
+// NOW_MS is the same instant in epoch milliseconds, the unit `mutate_at` takes.
+pub(super) const NOW_MS: i64 = NOW * 1_000;
 
 pub(super) fn coord_with_parent() -> (EstateCoordinator, EstateHandle) {
     let mut coord = EstateCoordinator::new();

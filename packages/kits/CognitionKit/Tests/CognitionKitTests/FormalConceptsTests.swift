@@ -13,6 +13,7 @@ import SubstrateML
 import PersistenceKit
 import PersistenceKitInMemory
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 @Suite("FormalConceptsTests")
 struct FormalConceptsTests {
@@ -26,11 +27,16 @@ struct FormalConceptsTests {
         let fake = RecipeEstateReadsFake(recallFrame: { _, _ in [] })
         let input = FormalConcepts.Input(
             frame: LocusKit.RecallFrame(filterChain: [.unconfirmed]),
-            miner: .init(minSupport: 1, maxIntentSize: 8, maxConcepts: 8))
+            miner: .init(minSupport: 1, maxIntentSize: 8, maxConcepts: 8),
+            now: Date(timeIntervalSince1970: 1_700_000_000))
         let out = try await FormalConcepts().run(
             input: input, estate: handle, reads: fake)
         #expect(out.concepts.isEmpty)
         #expect(out.drawerCount == 0)
+        // The input's instant reaches the recall: the fake's now-form call line.
+        let recalls = await fake.calls.filter { $0.hasPrefix("recall(frame):") }
+        #expect(recalls.count == 1)
+        #expect(recalls.allSatisfy { $0.hasSuffix(" now: 1700000000.0") })
     }
 
     // CK-FA-2: two disjoint cohorts produce two concepts.
@@ -51,7 +57,8 @@ struct FormalConceptsTests {
 
         let input = FormalConcepts.Input(
             frame: LocusKit.RecallFrame(filterChain: [.unconfirmed]),
-            miner: .init(minSupport: 2, maxIntentSize: 8, maxConcepts: 10))
+            miner: .init(minSupport: 2, maxIntentSize: 8, maxConcepts: 10),
+            now: Date(timeIntervalSince1970: 1_700_000_000))
         let out = try await FormalConcepts().run(
             input: input, estate: handle, reads: fake)
 
@@ -74,7 +81,8 @@ struct FormalConceptsTests {
 
         let input = FormalConcepts.Input(
             frame: LocusKit.RecallFrame(filterChain: [.unconfirmed]),
-            miner: .init(minSupport: 1, maxIntentSize: 8, maxConcepts: 8))
+            miner: .init(minSupport: 1, maxIntentSize: 8, maxConcepts: 8),
+            now: Date(timeIntervalSince1970: 1_700_000_000))
         let out = try await FormalConcepts().run(
             input: input, estate: handle, reads: fake)
 
@@ -111,7 +119,8 @@ struct FormalConceptsTests {
 
         let input = FormalConcepts.Input(
             frame: LocusKit.RecallFrame(filterChain: [.unconfirmed]),
-            miner: .init(minSupport: 1, maxIntentSize: 8, maxConcepts: 10))
+            miner: .init(minSupport: 1, maxIntentSize: 8, maxConcepts: 10),
+            now: Date(timeIntervalSince1970: 1_700_000_000))
         let first = try await FormalConcepts().run(input: input, estate: handle, reads: fake)
         let second = try await FormalConcepts().run(input: input, estate: handle, reads: fake)
 

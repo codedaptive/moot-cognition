@@ -39,13 +39,13 @@ extension RecallPlanEquivalenceTests {
             let fixture = try await fourDrawer()
             // A tournament rating on one drawer: the `weighted` formula reads it.
             let estate = try await fixture.kit.estate(for: fixture.handle)
-            let probe = try await fixture.kit.recall(fixture.handle, request(fixture, scoring: .raw, hydration: .structured, formula: .raw))
+            let probe = try await fixture.kit.recall(fixture.handle, request(fixture, scoring: .raw, hydration: .structured, formula: .raw), now: Self.t0.addingTimeInterval(1_000))
             let rated = try #require(probe.hits.last?.id)
             try await estate.upsertRecallRatings([RecallRating(drawerID: rated, rating: 5, contests: 1, updatedAt: Self.t0)])
             func ranks(selecting formula: RecallFormula) async throws -> [String: [String: Int]] {
                 let path = logPath("technique-\(formula.rawValue)")
                 await fixture.kit.configureSignalLog(path, runID: "eq", for: fixture.handle)
-                _ = try await fixture.kit.recall(fixture.handle, request(fixture, scoring: .raw, hydration: .structured, formula: formula))
+                _ = try await fixture.kit.recall(fixture.handle, request(fixture, scoring: .raw, hydration: .structured, formula: formula), now: Self.t0.addingTimeInterval(1_000))
                 await fixture.kit.configureSignalLog(nil, for: fixture.handle)
                 var byID: [String: [String: Int]] = [:]
                 for line in try String(contentsOfFile: path, encoding: .utf8).split(separator: "\n") where !line.hasPrefix("{\"kind\":") {
@@ -83,17 +83,17 @@ extension RecallPlanEquivalenceTests {
             // The routed second call: same question, another door, within the
             // window. It reads no lane and no pool, and returns a cold call's order.
             let shaped = request(fixture, scoring: .raw, hydration: .structured, formula: .raw, door: "recall_shaped")
-            let warmResult = try await kit.recall(handle, shaped)
+            let warmResult = try await kit.recall(handle, shaped, now: Self.t0.addingTimeInterval(1_000))
             let warm = try #require(await kit.lastRecallReadCounts[handle])
             #expect(warm.poolLoads == 0 && warm.lexicalReads == 0 && warm.denseNearestReads == 0,
                     "the second call reads no lane and no pool (got \(warm))")
             await kit.bumpRecallGeneration(handle)
-            let coldResult = try await kit.recall(handle, shaped)
+            let coldResult = try await kit.recall(handle, shaped, now: Self.t0.addingTimeInterval(1_000))
             #expect(warmResult.hits.map(\.id) == coldResult.hits.map(\.id), "the shared pool returns a cold call's order")
             #expect(warmResult.hits.map(\.explanation) == coldResult.hits.map(\.explanation))
             // A capture between two calls invalidates the shared pool.
             _ = try await kit.capture(handle, frame("doc4 queryword omega", room: "eq-room"), now: Self.t0.addingTimeInterval(5))
-            _ = try await kit.recall(handle, shaped)
+            _ = try await kit.recall(handle, shaped, now: Self.t0.addingTimeInterval(1_000))
             let afterCapture = try #require(await kit.lastRecallReadCounts[handle])
             #expect(afterCapture.poolLoads == 1, "a write between two calls makes the next one read")
         }

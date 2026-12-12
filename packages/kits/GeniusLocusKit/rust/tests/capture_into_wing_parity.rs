@@ -35,7 +35,7 @@ fn open_one() -> (EstateCoordinator, EstateHandle) {
 /// node-tree lookup (node-tree integrity: Drawer no longer has wing/room fields).
 fn resolve_wing(coord: &EstateCoordinator, handle: &EstateHandle, drawer: &Drawer) -> String {
     let names = coord
-        .try_resolve_drawer_node_names(handle, &[drawer.parent_node_id.clone()])
+        .try_resolve_drawer_node_names(handle, std::slice::from_ref(&drawer.parent_node_id))
         .expect("resolve node names");
     names.get(&drawer.parent_node_id)
         .map(|(wing, _room)| wing.clone())

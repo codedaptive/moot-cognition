@@ -5,8 +5,9 @@
 use super::MaintenancePolicy;
 
 impl Default for MaintenancePolicy {
-    /// Spec defaults (NEURONKIT_SPEC § 3.2):
-    /// 300_000 / 300_000 / 30d / 7d / 0.25.
+    /// Default policy (300_000 / 300_000 / 30d / 7d / 0.25). NEURONKIT_SPEC
+    /// § 5 B-4a names the checks and thresholds; the default values are this
+    /// type's own.
     fn default() -> Self {
         Self {
             tick_interval_ms: 300_000,

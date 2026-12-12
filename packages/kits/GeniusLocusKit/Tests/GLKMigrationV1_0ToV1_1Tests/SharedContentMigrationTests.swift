@@ -75,13 +75,13 @@ struct SharedContentMigrationTests {
         let owner = OwnerCredentials(ownerIdentifier: "scm-fresh")
         let (storage, url) = try scratchStorage()
         defer { try? FileManager.default.removeItem(at: url) }
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner)
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: now)
         // In-memory identity key store: keep this file-backed estate's signing
         // key out of the Keychain (test-loop key-residue fix). File deletion does
         // not dispose Keychain items, so the default store would orphan one entry.
         let handle = try await kit.open(
             storage: storage, owner: owner,
-            identityKeyStore: InMemoryEstateIdentityKeyStore())
+            identityKeyStore: InMemoryEstateIdentityKeyStore(), now: now)
 
         let report = try await kit.runSharedContentMigration(handle: handle, now: now)
         #expect(report.state == .complete)

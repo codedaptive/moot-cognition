@@ -16,10 +16,11 @@
 // loading it (ruling 2026-09-04: upgrade never creates content; seeding
 // belongs to provision and serve). The activation retries the span-encode
 // duty and the fact-vector pass make never seed. The upgrade backfill also
-// seeds through `seedDefaultEncoderModel(in:)`, keeping one construction
-// seeds through `seedDefaultEncoderModel(in:)`, keeping one construction
-// site for the seed row in GeniusLocusKit+DefaultEncoderRow.swift. Consumers: the GLK activation path
-// (at open) and the `mootx01 upgrade` backfill (also behind
+// seeds, through `seedDefaultEncoderModel(in:)`, and the activation through
+// `seedDefaultEncoderModelIfAbsent(for:)`; both build the row with
+// `defaultEncoderModelRow(isActive:)`, keeping one construction site for the
+// seed row in GeniusLocusKit+DefaultEncoderRow.swift. Consumers: the GLK
+// activation path (at open) and the `mootx01 upgrade` backfill (also behind
 // `--backfill-only`).
 //
 // One encoder, no substitute (ruling 2026-09-28): the span encoder is built
@@ -52,8 +53,6 @@
 // and the lane-off log.
 
 import Foundation
-import MootProductIdentity
-import OSLog
 import CorpusKit
 import LocusKit
 import CorpusKitProviders
@@ -74,13 +73,14 @@ public extension GeniusLocusKit {
     /// registered, which read the record as it stands.
     ///
     /// Lane off: when the registry holds no active row, or the record
-    /// cannot be read (including a handle whose storage is gone), no encoder
+    /// cannot be read (including a handle no longer in the registry), no encoder
     /// is registered and nothing is encoded under any model. Only one encoder
     /// is ever on and there is no substitute for the recorded one. For an
     /// open handle the lane-off line is written once per open
     /// (`encoderLaneOffLogged`, cleared on close) and the drain status
-    /// reports the lane as off; a handle whose storage is gone is not
-    /// recorded, so the once-set never holds a closed handle.
+    /// reports the lane as off; a handle no longer in the registry (closed
+    /// or mid-close) is not recorded, so the once-set never holds a closed
+    /// handle.
     ///
     /// Dead lane: while the lane is off for this open (`DeadSpanEncoderLane`
     /// registered) this returns at once, with no record read, no directory
@@ -100,18 +100,19 @@ public extension GeniusLocusKit {
     /// pass retry activation every cycle while no encoder is registered, and
     /// each retry that finds no record lands here. Cleared on close.
     ///
-    /// Records only a handle whose storage is still registered. An
-    /// activation suspends in the registry read, and `close` can run to
-    /// completion during that suspension. `close` removes the handle from
-    /// this set and drops `storages[handle]` in one synchronous stretch, with
-    /// no suspension point between the two, so this check guarantees: once
-    /// `close` has passed that stretch the handle is never recorded again,
-    /// and a handle recorded before it is removed by it. The once-set never
+    /// Records only while `openGeneration`, read by the caller before its
+    /// encoder-record read, is still the handle's open (`isStillOpen`). An
+    /// activation suspends in that read, and `close`, or a close and reopen,
+    /// can run during the suspension. `close` drops the registry entry before
+    /// it removes the handle from this set (an await lies between the two),
+    /// so this check guarantees: once `close` has dropped the registry entry
+    /// a read begun before it records nothing, for that open or a later one,
+    /// and a handle recorded before that is removed by it. The once-set never
     /// holds a handle whose close has finished.
-    internal func logEncoderLaneOff(_ handle: EstateHandle, reason: String) {
-        guard storages[handle] != nil else { return }
+    internal func logEncoderLaneOff(_ handle: EstateHandle, since openGeneration: UInt64?, reason: String) {
+        guard isStillOpen(handle, since: openGeneration) else { return }
         guard encoderLaneOffLogged.insert(handle).inserted else { return }
-        Self.encoderLog.warning(
+        GLKLog.kit.warning(
             "encoder: lane off, \(reason, privacy: .public); no span encoder registered and nothing encoded (estate: \(handle.estateUUID, privacy: .public))"
         )
     }

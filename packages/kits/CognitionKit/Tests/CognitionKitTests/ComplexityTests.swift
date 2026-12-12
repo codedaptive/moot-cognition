@@ -6,6 +6,7 @@ import NeuronKit
 import PersistenceKit
 import PersistenceKitInMemory
 @testable import CognitionKit
+import CognitionKitTestSupport
 
 /// ComplexityTests — Shannon entropy recipe (Lens 4, Topics).
 /// Verifies the recipe result equals the lens result on the same shaped

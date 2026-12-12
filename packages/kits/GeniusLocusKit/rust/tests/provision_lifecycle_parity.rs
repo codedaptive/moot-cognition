@@ -1,4 +1,9 @@
-// provision_lifecycle_parity.rs — Rust parity of Swift EstateProvisionLifecycleTests.swift.
+// provision_lifecycle_parity.rs — Rust parity of the Swift provision-lifecycle suites:
+// EstateProvisionLifecycleTests.swift (T1–T3), EstateProvisionIdempotentTests.swift,
+// EstateMountStateTests.swift, EstateDestroyTests.swift, EstateProvisionErrorTests.swift,
+// EstateProvisionSeparateStorageTests.swift, EstateProvisionSQLiteTests.swift,
+// DefaultWingSeedingTests.swift, ServePathWingSeedingTests.swift and
+// EstateDestroyCanonicalContentTests.swift.
 //
 // These tests prove Rust `provision` wires VectorStore + Corpus by kind,
 // as Swift does, rather than leaving it to the caller.
