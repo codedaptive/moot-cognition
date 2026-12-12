@@ -16,7 +16,7 @@ path = "src/lib.rs"
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = { workspace = true }
-eidetic-lib = { package = "eidetic-lib", git = "https://github.com/codedaptive/moot-semantics", tag = "v1.1.9" }
+eidetic-lib = { package = "eidetic-lib", git = "https://github.com/codedaptive/moot-semantics", tag = "v1.1.0" }
 # ContextDistillLib supplies ReferenceExpansionLimits, the render bounds that
 # distill_cluster takes from its caller and passes to the SubstrateML pipeline.
 # SubstrateML does not re-export the type, so NeuronKit depends on the library

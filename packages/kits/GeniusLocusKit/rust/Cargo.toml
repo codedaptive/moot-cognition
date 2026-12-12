@@ -59,7 +59,7 @@ test-features = ["test-seams", "developer"]
 # lattice anchor through eidetic_lib::lookup_no_record_with_kind, which never
 # records novel tokens.
 # Per in-repository dependency direction (Rust no-inversion rule).
-eidetic-lib = { package = "eidetic-lib", git = "https://github.com/codedaptive/moot-semantics", tag = "v1.1.9" }
+eidetic-lib = { package = "eidetic-lib", git = "https://github.com/codedaptive/moot-semantics", tag = "v1.1.0" }
 # MootProductIdentity: the product's identity strings spelled once. The estate
 # catalog takes the configuration directory and every on-disk name from it, as
 # the Swift catalog imports MootProductIdentity. Foundation lib, no kit deps;
