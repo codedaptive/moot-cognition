@@ -86,7 +86,7 @@ substrate-lib = { package = "substrate-lib", git = "https://github.com/codedapti
 # (cookbook §6.4). Mirrors the Swift dependency, for hourly temporal-matrix
 # scheduling. Layering: GeniusLocusKit
 # (composition) → SubstrateML (algorithms) does NOT invert.
-substrate-ml = { package = "substrate-ml", git = "https://github.com/codedaptive/moot-core", tag = "v1.1.9" }
+substrate-ml = { package = "substrate-ml", git = "https://github.com/codedaptive/moot-core", tag = "v1.1.0" }
 # The coordinator, handle, and lattice-overlap fan-out logic remain pure
 # Rust; LocusKit-equivalent recall is mocked through a trait in those
 # surfaces. The COW branch surface (src/branches), by contrast, wires the

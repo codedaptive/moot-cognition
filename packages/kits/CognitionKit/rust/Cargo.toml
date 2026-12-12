@@ -31,7 +31,7 @@ locus-kit = { package = "locus-kit", git = "https://github.com/codedaptive/moot-
 intellectus-lib = { package = "intellectus-lib", git = "https://github.com/codedaptive/moot-core", tag = "v1.1.9" }
 # SubstrateML provides the ARM engine (mine_association_rules, MiningThresholds)
 # consumed by association_rules_recipe.rs.
-substrate-ml = { package = "substrate-ml", git = "https://github.com/codedaptive/moot-core", tag = "v1.1.9" }
+substrate-ml = { package = "substrate-ml", git = "https://github.com/codedaptive/moot-core", tag = "v1.1.0" }
 # The gated promotion (confirm_migration_promotion) parses the report's
 # estate-free String branch ids back to the typed BranchId to drive
 # neuron_kit::branch_ops::promote_branch over the coordinator's retained branch registry.
