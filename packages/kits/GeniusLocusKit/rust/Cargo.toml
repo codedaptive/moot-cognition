@@ -215,7 +215,7 @@ cross-encoder = ["corpus-kit-providers/onnx", "corpus-kit-providers/candle"]
 harness-keyfile = []
 
 [dev-dependencies]
-fact-extraction-kit-providers = { package = "fact-extraction-kit-providers", git = "https://github.com/codedaptive/moot-memory", tag = "v1.1.9" }
+fact-extraction-kit-providers = { package = "fact-extraction-kit-providers", git = "https://github.com/codedaptive/moot-memory", tag = "v1.1.0" }
 # rusqlite, dev-only: supplies the Connection and OpenFlags types to this crate's
 # #[cfg(test)] code and integration tests (src/derivation_sync_storage/skip_corrupt_forward_tests.rs,
 # tests/estate_setting_tests/failures.rs,
