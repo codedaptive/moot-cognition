@@ -200,7 +200,7 @@ cross-encoder = ["corpus-kit-providers/onnx"]
 harness-keyfile = []
 
 [dev-dependencies]
-fact-extraction-kit-providers = { package = "fact-extraction-kit-providers", git = "https://github.com/codedaptive/moot-memory", tag = "v1.2.0" }
+fact-extraction-kit-providers = { package = "fact-extraction-kit-providers", git = "https://github.com/codedaptive/moot-memory", tag = "v1.1.9" }
 # Twin of the Swift test target's PersistenceKitSchemaMigrations import. Duty-failure
 # fixtures drop a stored table through a fixture kit's admitted 1 -> 2 hop using
 # migrate_schema and mint_schema_upgrade_admission (the only admission constructor).
