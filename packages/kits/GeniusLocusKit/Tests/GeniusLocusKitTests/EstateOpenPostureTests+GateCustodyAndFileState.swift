@@ -18,7 +18,22 @@ import EstateEncryption   // the R-93 guard's MigrationError, and the harness ke
 
 extension EstateOpenPostureTests {
 
-    // MARK: - The manifest gate
+    @Test(arguments: [EstateManifest.Encryption.encrypted, .plaintext, nil] as [EstateManifest.Encryption?])
+    func resolveReturnsRecordDeclaration(_ declaration: EstateManifest.Encryption?) throws {
+        let custody = InMemoryEstateKeyCustody()
+        let directory = try makeTempDirectory()
+        defer { cleanup(directory) }
+        let record = registeredRecord(in: directory)
+        try FileManager.default.createDirectory(at: record.directory, withIntermediateDirectories: true)
+        if declaration == .encrypted {
+            _ = try EstateOpenPosture.provideKey(databaseURL: record.databaseURL, manifest: nil, custody: custody)
+            try ciphertextBytes(seed: 53).write(to: record.databaseURL)
+        } else {
+            try plaintextAsideBytes().write(to: record.databaseURL)
+        }
+        if let declaration { try writeDeclaration(declaration, for: record) }
+        #expect(try EstateOpenPosture.resolve(for: record, custody: custody).declaration == declaration)
+    }
 
     @Test("A refused manifest refuses the open with the catalog's error; an absent one does not")
     func refusedManifestRefusesTheOpen() throws {

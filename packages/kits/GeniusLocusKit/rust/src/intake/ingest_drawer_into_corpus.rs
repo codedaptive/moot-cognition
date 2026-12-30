@@ -31,7 +31,7 @@ impl EstateCoordinator {
         // it under its own Drawer ID (identity is direct — no chunk lane).
         corpus
             .index_content(&drawer.id, drawer.filed_at)
-            .map_err(|e| verb_fail(format!("corpus index_content failed: {e:?}")))?;
+            .map_err(|e| verb_fail("capture", format!("corpus index_content failed: {e}")))?;
         Ok(())
     }
 }

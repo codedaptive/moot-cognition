@@ -20,7 +20,7 @@ impl EstateCoordinator {
         if let Some(source) = &source {
             let found = crate::estate_format::EstateFormatStore::new(Arc::clone(source))
                 .read_if_present()
-                .map_err(|error| refuse(format!("source database could not be classified: {error:?}")))?;
+                .map_err(|error| refuse(format!("source database could not be classified: {error}")))?;
             if let Some(found) = found {
                 return Err(refuse(format!("source database is not new: stamped {found}")));
             }
@@ -32,7 +32,7 @@ impl EstateCoordinator {
             )
         })?;
         if !new_database.is_for(source.as_ref()).map_err(|error| {
-            refuse(format!("source database cannot be matched to the new-database token: {error:?}"))
+            refuse(format!("source database cannot be matched to the new-database token: {error}"))
         })? {
             return Err(refuse("the new-database token was minted for another database".to_string()));
         }
@@ -62,18 +62,18 @@ impl EstateCoordinator {
                 Ok(EstateDatabaseState::New(_)) => Ok(true),
                 Ok(EstateDatabaseState::Stamped(found))
                     if found == crate::estate_format::EstateFormatVersion::CURRENT => Ok(false),
-                Ok(other) => Err(refuse(format!("backing database is neither new nor current: {other:?}"))),
-                Err(error) => Err(refuse(format!("backing database could not be classified: {error:?}"))),
+                Ok(other) => Err(refuse(format!("backing database is neither new nor current: {other}"))),
+                Err(error) => Err(refuse(format!("backing database could not be classified: {error}"))),
             };
         };
         let found = crate::estate_format::EstateFormatStore::new(Arc::clone(backing))
             .read_if_present()
-            .map_err(|error| refuse(format!("backing database could not be classified: {error:?}")))?;
+            .map_err(|error| refuse(format!("backing database could not be classified: {error}")))?;
         if let Some(found) = found {
             return Err(refuse(format!("backing database is not new: stamped {found}")));
         }
         if !new_database.is_for(backing.as_ref()).map_err(|error| {
-            refuse(format!("backing database cannot be matched to the new-database token: {error:?}"))
+            refuse(format!("backing database cannot be matched to the new-database token: {error}"))
         })? {
             return Err(refuse("the backing new-database token was minted for another database".to_string()));
         }

@@ -161,7 +161,7 @@ struct ProvisionCreationOnlyTests {
         let backing: any Storage = sqlite ? try sqliteStorage(at: sqliteURL()) : storage()
         _ = try await LocusKit.Estate.create(storage: backing, owner: owner, now: fixedReferenceTime)
         let backingManifest = try await manifestRows(backing)
-        await expectRefused(exactly: "backing database is neither new nor current: migrationRequired") {
+        await expectRefused(exactly: "backing database is neither new nor current: estate format stamp missing; run mootx01 upgrade") {
             try await kit.provision(newDatabase: sourceToken, storage: source,
                                     corpusStorage: EstateBackingStorage(storage: backing, newDatabase: nil),
                                     owner: owner, params: params, embeddingModels: [.deterministic], now: fixedReferenceTime)

@@ -39,8 +39,14 @@ impl Storage for RendezvousCountStorage {
     fn open_existing(&self, schema: &persistence_kit::schema::SchemaDeclaration) -> persistence_kit::error::StorageResult<()> {
         self.inner.open_existing(schema)
     }
+    fn open_existing_for_upgrade(&self, schema: &persistence_kit::schema::SchemaDeclaration) -> persistence_kit::error::StorageResult<()> {
+        self.inner.open_existing_for_upgrade(schema)
+    }
     fn table_exists(&self, name: &str) -> persistence_kit::error::StorageResult<bool> {
         self.inner.table_exists(name)
+    }
+    fn has_no_tables(&self) -> persistence_kit::error::StorageResult<bool> {
+        self.inner.has_no_tables()
     }
     fn schema_ledger_version_for(
         &self,

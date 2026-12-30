@@ -2,7 +2,7 @@
 
 /// The estate settings: the user-owned preferences that each have their own
 /// setter, stored as table rows under the key the setter names (the same key
-/// string the estate manifest holds them under, so a value copies across unchanged):
+/// string the estate manifest holds them under):
 ///
 /// - the nine [`EstatePreferenceKey`](crate::estate_preference::EstatePreferenceKey)
 ///   switches (`provision_preference`);

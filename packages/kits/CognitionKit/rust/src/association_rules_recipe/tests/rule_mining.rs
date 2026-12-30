@@ -1,3 +1,4 @@
+// codechi:test rit
 // AssociationRules rule mining over an estate: an empty estate, co-occurring
 // labels producing rules, and determinism.
 use crate::association_rules_recipe::run_association_rules;

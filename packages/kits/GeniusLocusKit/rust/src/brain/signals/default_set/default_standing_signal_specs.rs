@@ -17,7 +17,7 @@ use crate::brain::signals::{
 ///
 /// `vector_store` and `model_id` are forwarded to
 /// `VectorSimilaritySignal::spec` so the signal can query real row
-/// embeddings on each five-minute fire. `corpus` is the estate's Corpus,
+/// embeddings on each fire. `corpus` is the estate's Corpus,
 /// when registered (`EstateCoordinator::corpus_for`); it enables the signal's
 /// corpus lane (drawer-keyed rows under the corpus's own model ID).
 /// `index_state` is that Corpus's index state
@@ -47,7 +47,7 @@ use crate::brain::signals::{
 /// preference is `Off`.
 ///
 /// `fold_cycle`, `training_cycle` and `tournament_cycle` are the
-/// adaptive-recall trio: the hourly T-population fold (signal 7), the hourly
+/// adaptive-recall trio: the T-population fold (signal 7), the
 /// training-daemon tick (signal 9) and the daily end-of-day tournament
 /// (`EstateCoordinator::end_of_day_tournament`, which folds the day's recall
 /// traces into `recall_ratings`). Gated together on the `adaptive_recall`
@@ -153,15 +153,14 @@ pub fn default_standing_signal_specs(
         // registration is inert; hosts with a runtime register the live spec.
         fact_extraction_spec,
     ]);
-    // ContradictionSweepSignal: hourly tiered conflict-tunnel proposer
+    // ContradictionSweepSignal: tiered conflict-tunnel proposer
     // (EstateCoordinator::propose_conflict_tunnels). Preference-gated like
     // consolidation: pushed only when the host passes a live cycle.
     if let Some(f) = contradiction_sweep_cycle {
         specs.push(ContradictionSweepSignal::spec(Arc::new(move || f())));
     }
     // Maintenance family: each signal runs one category of the NeuronKit
-    // maintenance engine on its own cadence (tombstone hourly, decay daily,
-    // by-reference weekly). Preference-gated on `maintenance`: the host
+    // maintenance engine on its own cadence. Preference-gated on `maintenance`: the host
     // passes live cycles over the governor's engine only when the preference
     // is not `Off`; with `None` nothing is registered.
     if let Some(f) = maintenance_cycle {
@@ -173,9 +172,9 @@ pub fn default_standing_signal_specs(
     if let Some(f) = by_reference_cycle {
         specs.push(ByReferenceValiditySignal::spec(Arc::new(move || f())));
     }
-    // Adaptive-recall trio: signal 7 (hourly T-population fold over the
+    // Adaptive-recall trio: signal 7 (T-population fold over the
     // audit tail, `EstateCoordinator::run_temporal_causality_fold`),
-    // signal 9 (hourly training-daemon tick,
+    // signal 9 (training-daemon tick,
     // `EstateCoordinator::run_training_tick`; the daemon's threshold gate
     // keeps the tick dormant below the transition threshold) and the daily
     // end-of-day tournament (`EstateCoordinator::end_of_day_tournament`,

@@ -18,7 +18,7 @@ impl EstateCoordinator {
 
         let estate = self.estate_for_verb(handle)?;
         let remap_err = |e: locus_kit::error::LocusKitError| {
-            VerbDispatchError::from(remap("conflict_projection_sweep", "", e))
+            VerbDispatchError::from(remap("conflictProjectionSweep", "", e))
         };
         let facts = estate.all_kg_facts().map_err(remap_err)?;
 

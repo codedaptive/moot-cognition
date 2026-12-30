@@ -1,3 +1,4 @@
+// codechi:test rit
 // G7: the identity-refresh branch admits exactly Cluster A held rows.
 // Past 150 lines: G7's three tests and the 64-line refresh fixture only they use.
 

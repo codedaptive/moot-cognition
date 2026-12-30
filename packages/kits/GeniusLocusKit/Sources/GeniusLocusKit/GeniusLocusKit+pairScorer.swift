@@ -94,21 +94,10 @@ extension GeniusLocusKit {
             )
             return .loaded(scorer: scorer, coldLoad: true)
         }
-        // The test seam is synchronous, so the slot read above and the write
-        // below have no suspension point between them.
-        if let seam = testPairScorerMaker {
-            do {
-                return loaded(try seam(profile, directory), unit: "test seam")
-            } catch {
-                return failed(error)
-            }
-        }
-        // Mark the slot before the first suspension so a concurrent rerank
-        // awaits this load instead of starting a second one.
+        let maker = pairScorerMaker, unit = encoderComputeUnits.unit(for: .recall), context = runtimeAccountingContext
         let task = Task {
-            try await PairScorerFactory.make(
-                profile: profile, modelDirectory: directory,
-                runtimeAccounting: runtimeAccountingContext, computeUnit: encoderComputeUnits.unit(for: .recall))
+            try await Self.makePairScorer(
+                profile: profile, unit: unit, directory: directory, maker: maker, runtimeAccounting: context)
         }
         pairScorers[handle] = .loading(task, directory: directory, failures: failuresSoFar)
         do {

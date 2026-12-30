@@ -5,6 +5,8 @@ use genius_locus_kit::EstateCoordinator;
 use locus_kit::adjectives::State;
 use locus_kit::drawer::Drawer;
 use locus_kit::filter::{Filter, HydrationLevel, Ordering, RecallFrame};
+use neuron_kit::preference_cap_records::preference_cap_records;
+use neuron_kit::preference_producer::PreferenceRecord;
 use neuron_kit::{learned_preference, representation_bias, CategoryBias};
 
 use crate::error::{RecipeRunError, SubstrateError};
@@ -95,34 +97,30 @@ pub fn run_bias(
     rooms.extend(active_by_room.keys().cloned());
     rooms.extend(confirmed_by_room.keys().cloned());
     rooms.extend(withdrawn_by_room.keys().cloned());
-    let mut records: Vec<(String, i64, i64)> = rooms
+    let records: Vec<PreferenceRecord> = rooms
         .into_iter()
         .map(|room| {
             let endorsements = confirmed_by_room.get(&room).copied().unwrap_or(0.0) as i64;
             let dismissals = withdrawn_by_room.get(&room).copied().unwrap_or(0.0) as i64;
-            (room, endorsements, dismissals)
+            PreferenceRecord {
+                label: room,
+                endorsements,
+                dismissals,
+            }
         })
         .collect();
-    // DoS guard: the distinct-room count is attacker-influenceable (rooms are
-    // set at capture time), and every room becomes a Bradley-Terry competitor
-    // in a dense O(n²) fit. Cap the record set at MAX_PREFERENCE_ROOMS, keeping
-    // the rooms with the most endorsements plus dismissals. The room name breaks
-    // ties, so the truncation is stable across runs.
-    if records.len() > neuron_kit::bias::MAX_PREFERENCE_ROOMS {
-        records.sort_by(|a, b| {
-            let sa = a.1.saturating_add(a.2);
-            let sb = b.1.saturating_add(b.2);
-            sb.cmp(&sa).then_with(|| a.0.cmp(&b.0))
-        });
-        records.truncate(neuron_kit::bias::MAX_PREFERENCE_ROOMS);
-    }
+    let capped = preference_cap_records(records);
+    let tuples: Vec<(String, i64, i64)> = capped
+        .into_iter()
+        .map(|r| (r.label, r.endorsements, r.dismissals))
+        .collect();
     // `now` is epoch milliseconds (the recall clock's unit), but NeuronKit's
     // `learned_preference` stamps its Bradley-Terry telemetry in epoch SECONDS.
     // Convert here, matching the Swift port's `Date.timeIntervalSince1970`.
     // Passing `now` unconverted would stamp the telemetry about 1000 times too
     // far in the future.
     let now_epoch_secs = now as f64 / 1000.0;
-    let learned = learned_preference(&records, now_epoch_secs)
+    let learned = learned_preference(&tuples, now_epoch_secs)
         .map_err(|e| SubstrateError::new("learned_preference", format!("{e:?}")))?;
 
     Ok(BiasReport {

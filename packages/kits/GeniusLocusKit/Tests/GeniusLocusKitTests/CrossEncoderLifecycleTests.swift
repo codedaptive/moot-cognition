@@ -126,10 +126,12 @@ struct CrossEncoderLifecycleTests {
         // 10 s start, 40 s cap: waits 10, 20, 40, 40.
         await kit.setCrossEncoderTimings(CrossEncoderTimings(
             idleUnloadSeconds: 1_000, retryStartSeconds: 10, retryCapSeconds: 40))
-        await kit.setTestPairScorerMaker { _, _ in
-            counter.lock.lock(); defer { counter.lock.unlock() }
-            counter.attempts += 1
-            if counter.healthy { return LoadedPairScorer() }
+        await kit.installPairScorerMaker { _, _, _ in
+            let healthy = counter.lock.withLock {
+                counter.attempts += 1
+                return counter.healthy
+            }
+            if healthy { return LoadedPairScorer() }
             throw SeamFailure()
         }
         // (clock, attempts after the call): a failure at 0 waits 10 s; the call at 9.999 is skipped;
@@ -166,7 +168,7 @@ struct CrossEncoderLifecycleTests {
         let handle = try await open(kit, "cross-idle")
         await kit.setCrossEncoderTimings(CrossEncoderTimings(
             idleUnloadSeconds: 100, retryStartSeconds: 10, retryCapSeconds: 40))
-        await kit.setTestPairScorerMaker { _, _ in
+        await kit.installPairScorerMaker { _, _, _ in
             loads.lock.withLock { loads.count += 1 }
             return LoadedPairScorer()
         }

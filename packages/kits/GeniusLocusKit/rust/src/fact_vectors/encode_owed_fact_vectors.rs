@@ -14,9 +14,7 @@ impl EstateCoordinator {
     /// encoder call. Each walk resumes after the last id of each page, so a
     /// holder whose delete fails or a fact whose encode fails does not hold
     /// back the ones behind it (it stays in its set for the duty).
-    /// Loads the span encoder when the estate is provisioned for one and
-    /// none is registered yet, as the duty does. No vector store, or no
-    /// encoder after that attempt: returns 0 and the facts stay owed. A
+    /// While the span-encode lane is off: 0 at once, no sweep, no read. A
     /// lane-fatal encode error turns the lane off and ends the walk
     /// (`encode_owed_fact_vector_page`); the facts not paid stay owed.
     ///
@@ -38,28 +36,22 @@ impl EstateCoordinator {
         now: i64,
     ) -> Result<usize, GeniusLocusKitError> {
         self.estate_for(handle)?;
-        self.prepare_fact_vector_pass(handle)?;
+        if self.span_encode_lane_off_reason(handle).is_some() {
+            return Ok(0);
+        }
         let mut sweep_cursor: Option<String> = None;
         while let Some(next) = self.sweep_retired_fact_vector_page(handle, sweep_cursor.as_deref())?.next_cursor {
             sweep_cursor = Some(next);
         }
         let mut encoded = 0usize;
         let mut cursor: Option<String> = None;
-        let pass = loop {
-            let page = match self.encode_owed_fact_vector_page(handle, cursor.as_deref(), now) {
-                Ok(page) => page,
-                Err(error) => break Err(error),
-            };
+        loop {
+            let page = self.encode_owed_fact_vector_page(handle, cursor.as_deref(), now)?;
             encoded += page.encoded;
             match page.next_cursor {
                 Some(next) => cursor = Some(next),
-                None => break Ok(encoded),
+                None => return Ok(encoded),
             }
-        };
-        // However the pass ends (done or a failed page), the bulk lanes' own
-        // span encoder (held only when the two compute units differ) is not
-        // kept idle.
-        self.release_bulk_span_encoder(handle);
-        pass
+        }
     }
 }

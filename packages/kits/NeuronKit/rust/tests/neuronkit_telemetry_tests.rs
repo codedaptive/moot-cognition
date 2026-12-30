@@ -1,3 +1,4 @@
+// codechi:test rit
 //! NeuronKit self-report telemetry integration tests.
 //!
 //! Sections:

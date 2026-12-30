@@ -113,10 +113,8 @@ pub(super) fn open() -> (
             100,
         )
         .expect("open");
-    // Core-only tests construct a fresh in-memory layout. The real migration
-    // admission path is exercised by rust-migrations/tests/p03_fact_duty_acceptance_tests.rs.
     let storage = DrawerStore::storage(store.as_ref()).expect("fresh storage");
-    storage.open(&genius_locus_kit::hydration::composite_schema()).unwrap();
+    genius_locus_kit::hydration::open_estate_layout(storage.as_ref()).unwrap();
     storage.open(&DerivationStore::schema_declaration()).unwrap();
     storage.open(&locus_kit::fact_derivation_binding::FactDerivationBindingStore::schema_declaration()).unwrap();
     coordinator.permit_fact_extraction_for_testing(&handle, NOW).unwrap();

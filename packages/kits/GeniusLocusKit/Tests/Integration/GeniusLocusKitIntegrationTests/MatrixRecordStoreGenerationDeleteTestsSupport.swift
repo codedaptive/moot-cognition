@@ -89,6 +89,7 @@ struct HookedStorage: Storage {
     var observer: any StorageObserver { inner.observer }
     func open(schema: SchemaDeclaration) async throws { try await inner.open(schema: schema) }
     func close() async { await inner.close() }
+    func hasNoTables() async throws -> Bool { try await inner.hasNoTables() }
     func transaction<T: Sendable>(isolation: IsolationLevel, _ block: @Sendable (any StorageTransaction) async throws -> T) async throws -> T {
         try await inner.transaction(isolation: isolation, block)
     }

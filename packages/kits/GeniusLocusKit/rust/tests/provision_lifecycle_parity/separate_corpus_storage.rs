@@ -1,3 +1,4 @@
+// codechi:test rit
 // Past 150 lines: its six separate-storage provision and destroy tests, kept together.
 
 use std::sync::Arc;

@@ -9,4 +9,6 @@ use serde::Serialize;
 pub enum EstateManifestEncryption {
     Encrypted,
     Plaintext,
+    /// Encryption off: the estate stores in clear and has no key.
+    Off,
 }

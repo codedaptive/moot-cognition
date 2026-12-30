@@ -6,12 +6,39 @@ import Foundation
 import LocusKit
 import PersistenceKit
 import PersistenceKitInMemory
+import QueueKit
 import SubstrateTypes
 import GeniusLocusKitTestSupport
 @testable import SubstrateML
 @testable import GeniusLocusKit
 
 extension AnomalyFlagSweepTests {
+    @Test
+    func anomalySweepScoreErrorLeavesScoredContainersOwed() async throws {
+        let (kit, handle) = try await openEstate()
+        let now = Date(timeIntervalSince1970: 1_750_000_000)
+        for room in ["failure-alpha", "failure-beta"] {
+            _ = try await kit.capture(handle, CaptureFrame(content: Self.cohortContents[0], channel: .typed,
+                room: room, latticeAnchor: .udc("000"), addedBy: "anomaly-sweep-tests",
+                embeddingModelID: Self.modelID), now: Self.captureNow)
+        }
+        let owed = try #require(await kit.anomalySweepOwedContainers(handle, now: now))
+        try #require(owed.count >= 2)
+        let checkpoints = try await kit.factCheckpoints(handle)
+        let id = GeniusLocusKit.anomalySweepRosterID(containerNodeId: owed[1].nodeId)
+        let prior = try await checkpoints.read(id: id, stream: GeniusLocusKit.anomalySweepStream)
+        try #require(try await checkpoints.compareAndSwap(id: id, stream: GeniusLocusKit.anomalySweepStream,
+            expected: prior, payload: Data("invalid-json".utf8), stamp: HLC(physicalTime: 0, logicalCount: 0, nodeID: 0)))
+        await #expect(throws: DecodingError.self) {
+            try await kit.runAnomalySweepBatch(handle, limit: 2, now: now)
+        }
+        #expect(try await checkpoints.read(id: id, stream: GeniusLocusKit.anomalySweepStream) == Data("invalid-json".utf8))
+        #expect(try await kit.readRoster(checkpoints, containerNodeId: owed[0].nodeId).1?.dirty == false)
+        let retained = try #require(await kit.anomalySweepOwedByHandle[handle]?.containers)
+        #expect(retained.contains(owed[0]))
+        try await kit.close(handle)
+    }
+
     // MARK: - Test 1: Sweep flags the outlier
 
     @Test("anomalyFlagSweep flags the cohesion outlier and leaves cohort members clear")
@@ -65,7 +92,7 @@ extension AnomalyFlagSweepTests {
         let outlier = try await captureInRoom(content: Self.outlierContent, kit: kit, handle: handle)
 
         // Never scored: the room is owed.
-        let owedBefore = try await kit.anomalySweepOwedContainers(handle, now: t0)
+        let owedBefore = try #require(await kit.anomalySweepOwedContainers(handle, now: t0))
         #expect(owedBefore.contains { $0.wing == Self.wing && $0.room == Self.room })
         #expect(try await kit.dutyDebt(.anomalySweep, in: handle, now: t0) == owedBefore.count)
 
@@ -82,7 +109,7 @@ extension AnomalyFlagSweepTests {
         // A write into the room after the scoring makes exactly that room owed again.
         _ = try await captureInRoom(content: Self.cohortContents[0], kit: kit, handle: handle,
                                     now: t0.addingTimeInterval(0.5))
-        let owedAfter = try await kit.anomalySweepOwedContainers(handle, now: t0.addingTimeInterval(1))
+        let owedAfter = try #require(await kit.anomalySweepOwedContainers(handle, now: t0.addingTimeInterval(1)))
         #expect(owedAfter.count == 1)
         #expect(owedAfter.first?.room == Self.room)
     }
@@ -100,7 +127,7 @@ extension AnomalyFlagSweepTests {
             }
         }
         let now = Date()
-        let owed = try await kit.anomalySweepOwedContainers(handle, now: now).count
+        let owed = try #require(await kit.anomalySweepOwedContainers(handle, now: now)).count
         #expect(owed >= rooms, "every never-scored room is owed: \(owed)")
         // The cursor starts at the head, the instant before the first read,
         // not at the last capture the history fold would have walked to.
@@ -151,7 +178,7 @@ extension AnomalyFlagSweepTests {
         // The read comes after the capture: a cursor started at its head
         // would sit past the capture's audit event.
         let now = Date().addingTimeInterval(1)
-        let owed = try await kit.anomalySweepOwedContainers(handle, now: now)
+        let owed = try #require(await kit.anomalySweepOwedContainers(handle, now: now))
         #expect(owed.contains { $0.room == Self.room }, "the room the capture touched is owed: \(owed)")
         while true {
             _ = try await kit.enqueueDuty(.anomalySweep, in: handle, now: now)
@@ -183,19 +210,19 @@ extension AnomalyFlagSweepTests {
         for room in ["alpha", "beta", "gamma"] {
             for content in Self.cohortContents.prefix(3) { try await capture(content, room: room, now: t0) }
         }
-        let first = try await kit.anomalySweepOwedContainers(handle, now: t0)
+        let first = try #require(await kit.anomalySweepOwedContainers(handle, now: t0))
         _ = try await kit.runAnomalySweepBatch(handle, limit: first.count, now: t0)
-        #expect(try await kit.anomalySweepOwedContainers(handle, now: t0).isEmpty)
+        #expect(try #require(await kit.anomalySweepOwedContainers(handle, now: t0)).isEmpty)
 
         // One write per room owes exactly the three containers.
         for room in ["alpha", "beta", "gamma"] { try await capture(Self.cohortContents[3], room: room, now: t0.addingTimeInterval(1)) }
-        let owed = try await kit.anomalySweepOwedContainers(handle, now: t0.addingTimeInterval(1))
+        let owed = try #require(await kit.anomalySweepOwedContainers(handle, now: t0.addingTimeInterval(1)))
         #expect(Set(owed.map(\.room)) == ["alpha", "beta", "gamma"] && owed.count == 3)
 
         // A batch of one scores the first owed container; the remainder
         // stays owed, in order, without another listing.
         #expect(try await kit.runAnomalySweepBatch(handle, limit: 1, now: t0.addingTimeInterval(1)) == 1)
-        let remaining = try await kit.anomalySweepOwedContainers(handle, now: t0.addingTimeInterval(1))
+        let remaining = try #require(await kit.anomalySweepOwedContainers(handle, now: t0.addingTimeInterval(1)))
         #expect(remaining == Array(owed.dropFirst()))
         #expect(try await kit.dutyDebt(.anomalySweep, in: handle, now: t0.addingTimeInterval(1)) == 2)
 
@@ -203,10 +230,10 @@ extension AnomalyFlagSweepTests {
         let scored = owed[0]
         try await capture(Self.cohortContents[4], room: scored.room, now: t0.addingTimeInterval(1.25))
         try await capture(Self.outlierContent, room: scored.room, now: t0.addingTimeInterval(1.5))
-        #expect(try await kit.anomalySweepOwedContainers(handle, now: t0.addingTimeInterval(2)) == Array(owed.dropFirst()) + [scored])
+        #expect(try #require(await kit.anomalySweepOwedContainers(handle, now: t0.addingTimeInterval(2))) == Array(owed.dropFirst()) + [scored])
 
         // Paying everything empties the set.
         #expect(try await kit.runAnomalySweepBatch(handle, limit: 8, now: t0.addingTimeInterval(2)) == 3)
-        #expect(try await kit.anomalySweepOwedContainers(handle, now: t0.addingTimeInterval(3)).isEmpty)
+        #expect(try #require(await kit.anomalySweepOwedContainers(handle, now: t0.addingTimeInterval(3))).isEmpty)
     }
 }

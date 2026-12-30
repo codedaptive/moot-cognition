@@ -1,3 +1,4 @@
+// codechi:test zit
 // ─── Live-closure injection parity tests ─────────────────────────────────────
 //
 // These tests run under --features test-seams to confirm that injecting live

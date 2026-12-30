@@ -1,3 +1,4 @@
+// codechi:test zit
 // (a) nil-shape back-compat, (b) exclusion, (c) suppression, and the
 // distinctness of exclusion and suppression on the hybrid lane.
 

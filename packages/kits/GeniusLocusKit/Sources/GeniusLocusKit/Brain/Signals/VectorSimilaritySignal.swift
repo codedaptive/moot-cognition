@@ -36,15 +36,10 @@ import CorpusKit
 /// verb boundary, which records the provenance bit `vector_similarity`
 /// per architecture spec §2.5 / cookbook §2.5 (provenance bitmap
 /// amendments — bit 3 vector_similarity).
-///
-/// Cadence: every five minutes — matches the cookbook §15.2 bucket-
-/// boundary work that the dreaming daemon's hot-path Rule 4 runs at,
-/// so vector similarity stays fresh on the same cadence as ambient
-/// fingerprint maintenance.
 public enum VectorSimilaritySignal {
 
-    /// Default cadence in seconds (300 = 5 minutes). Cookbook §15.2.
-    public static let defaultCadenceSeconds: TimeInterval = 300
+    /// Default cadence in seconds.
+    public static let defaultCadenceSeconds: TimeInterval = 3_600
 
     /// Stable name surfaced in `SignalReport.name`.
     public static let signalName = "vector-similarity"
@@ -56,7 +51,7 @@ public enum VectorSimilaritySignal {
     public static let defaultProximityThreshold: Int = 64
 
     /// Default number of item IDs sampled per pass from the VectorStore.
-    /// Bounded to keep each 5-minute fire O(N·K) in the number of
+    /// Bounded to keep each fire O(N·K) in the number of
     /// stored vectors rather than quadratic: 50 probes × 5 neighbours
     /// = 250 distance comparisons per pass. Callers that need a wider
     /// or narrower window pass an explicit `probeLimit` to `spec(...)`.
@@ -65,7 +60,7 @@ public enum VectorSimilaritySignal {
     /// Build the VectorSimilaritySignal spec for production use.
     ///
     /// The VectorStore is captured by the emit closure and queried via
-    /// `recentItemIDs` + `getVector` + `findNearest` on each five-minute
+    /// `recentItemIDs` + `getVector` + `findNearest` on each
     /// pass. When the store is empty (e.g. during tests that have not
     /// filed any vectors) the pass produces zero candidate pairs and
     /// emits only a summary diagnostic.
@@ -94,7 +89,7 @@ public enum VectorSimilaritySignal {
     ///     a persisted (non-tombstoned) association already exists between
     ///     the two drawer IDs in either direction.
     ///     When non-nil, the pass skips pairs that already have an edge,
-    ///     avoiding redundant frame emissions every 300 seconds. Correctness
+    ///     avoiding redundant frame emissions on every fire. Correctness
     ///     is preserved even when `nil` — the DB-level INSERT-OR-IGNORE in
     ///     `addAssociation` is the primary guard; this check reduces churn.
     public static func spec(

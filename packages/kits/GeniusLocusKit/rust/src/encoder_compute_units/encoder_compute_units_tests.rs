@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Tests of the encoder compute-unit settings read.
 
 use super::*;

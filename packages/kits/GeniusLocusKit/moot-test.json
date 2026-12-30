@@ -11,7 +11,7 @@
         "CrossEncoder"
       ],
       "group": "unit",
-      "filter": "CrossEncoderLifecycleTests|CrossEncoderStageDirectorTests|EncoderActivationPlacementTests|EncoderActivationEstateTests|SignalOnlyRecallTests"
+      "filter": "CrossEncoderLifecycleTests|CrossEncoderStageDirectorTests|EncoderActivationPlacementTests|EncoderActivationEstateTests|SignalOnlyRecallTests|EncoderMakerInstallTests"
     },
     {
       "traits": [

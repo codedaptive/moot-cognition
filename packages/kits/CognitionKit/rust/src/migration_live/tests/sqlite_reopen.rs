@@ -1,3 +1,4 @@
+// codechi:test rit
 //! CK-SQLITE-2: rows written by `run_migration_benchmark_sqlite` decode after the
 //! SQLite store is closed and reopened. The test is one long case, kept whole.
 

@@ -1,3 +1,4 @@
+// codechi:test rit
 // A shard merge through the wrapper over a SQLite estate copies the shard's
 // rows.
 

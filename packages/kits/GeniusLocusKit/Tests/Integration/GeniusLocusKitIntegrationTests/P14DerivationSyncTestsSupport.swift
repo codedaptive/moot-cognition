@@ -3,7 +3,7 @@ import ConvergenceKit
 import ConvergenceKitCloudKit
 import FactExtractionKit
 import Foundation
-import GeniusLocusKitMigrations
+import GeniusLocusKitSchemaMigrations
 import GeniusLocusKitTestSupport
 import LatticeLib
 import LocusKit
@@ -14,9 +14,6 @@ import Testing
 @testable import ConvergenceKitCloudKit
 @testable import ConvergenceKitCloudKitTestSupport
 @_spi(Testing) @testable import GeniusLocusKit
-
-// P14DerivationSyncTests support: the fixture file and the two-estate pair (Pair, pair()); the other helpers are
-// in P14DerivationSyncTestsSupport+<Part>.swift. Two lines past 150: pair() is one 88-line builder.
 
 struct P14Fixture: Decodable {
     let estateID: String
@@ -70,9 +67,16 @@ extension P14DerivationSyncTests {
         let sb = InMemoryStorage(configuration: .init(estateID: estateID, backend: .inMemory))
         let (a, ah) = try await open(sa, estateID: f.estateID)
         let (b, bh) = try await open(sb, estateID: f.estateID)
-        let source = try await a.capture(ah, CaptureFrame(content: qualifiedNegative ? "Hello there." : classifier ? f.classifierText : f.sourceText,
-            channel: .typed, room: "p14-transfer", latticeAnchor: LatticeAnchor(udcCode: classifier ? f.currentCode : "004"),
-            addedBy: "p14-human", embeddingModelID: "p14-fixture", eventTime: now), now: now)
+        let scratch = InMemoryStorage(configuration: .init(estateID: estateID, backend: .inMemory))
+        let (s, sh) = try await open(scratch, estateID: f.estateID)
+        let source = try await DrawerIDMint.withSequentialDrawerIDs {
+            for burn in 1...9 {
+                _ = try await s.capture(sh, CaptureFrame(content: "p14 burn \(burn)", channel: .typed, room: "p14-burn",
+                    latticeAnchor: LatticeAnchor(udcCode: "004"), addedBy: "p14-human", embeddingModelID: "p14-fixture"), now: now)
+            }
+            return try await a.capture(ah, CaptureFrame(content: qualifiedNegative
+            ? "Hello there." : classifier ? f.classifierText : f.sourceText, channel: .typed, room: "p14-transfer",
+            latticeAnchor: LatticeAnchor(udcCode: classifier ? f.currentCode : "004"), addedBy: "p14-human", embeddingModelID: "p14-fixture", eventTime: now), now: now) }
         let sourceID = source.id
         if acceptedSource {
             // An accepted source needs trust of canonical, derived or proposed (LocusKit S-1); facts filed from it
@@ -131,9 +135,11 @@ extension P14DerivationSyncTests {
         let producerStorage: any Storage = observerGate.map { gate -> any Storage in
             DelayedObserverStorage(wrapping: sa, gate: gate)
         } ?? sa
-        let boundaryA = DerivationSyncStorage(wrapping: SensitivityFilteredStorage(wrapping: producerStorage, ceiling: .elevated),
+        let instant = now
+        let boundaryA = DerivationSyncStorage(wrapping: SensitivityFilteredStorage(wrapping: producerStorage, ceiling: .elevated,
+                                                                                   now: { instant }),
                                               sourceAccess: { _, _ in true })
-        let boundaryB = DerivationSyncStorage(wrapping: SensitivityFilteredStorage(wrapping: sb, ceiling: .elevated),
+        let boundaryB = DerivationSyncStorage(wrapping: SensitivityFilteredStorage(wrapping: sb, ceiling: .elevated, now: { instant }),
                                               sourceAccess: { _, _ in true })
         var manifestA = manifest(), manifestB = manifest(hook: hook)
         manifestA.outboundAuthorizer = boundaryA; manifestB.outboundAuthorizer = boundaryB

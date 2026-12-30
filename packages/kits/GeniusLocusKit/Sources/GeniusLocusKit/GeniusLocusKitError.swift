@@ -161,4 +161,8 @@ public enum GeniusLocusKitError: Error, Sendable, Equatable, CustomStringConvert
     /// audit entry names its drawer, so an unparseable id cannot be recorded;
     /// nothing was written.
     case malformedDrawerID(drawerID: String)
+
+    /// `enqueueDuty` was given `.retrainBasis`, which only `enqueueRetrainBasis` queues, with
+    /// a reason. Nothing was queued.
+    case retrainBasisReasonRequired
 }

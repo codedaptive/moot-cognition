@@ -1,3 +1,4 @@
+// codechi:test rit
 // MARK: - G6: fact vector reclaim after inline write
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -88,7 +89,7 @@ fn g6_inline_fact_vectors_stay_indexed_exactly_for_cluster_a() {
 
 /// G6 duty twin: every fact starts with bit 14 set. The retired-fact sweep keeps
 /// bit 14 and span rows iff the fact's own state raw is Cluster A, clearing both
-/// for retired raws, through the public batch entry with no encoder.
+/// for retired raws, through the public batch entry.
 #[test]
 // slow: every declared state raw is filed and checked through the public fact-vector path so the observed set can equal Cluster A exactly.
 fn g6_duty_fact_vectors_retained_exactly_for_cluster_a() {
@@ -125,7 +126,7 @@ fn g6_duty_fact_vectors_retained_exactly_for_cluster_a() {
         if fact.is_fact_vectors_indexed() {
             indexed_before.insert(r);
         }
-        coord.run_span_encode_batch_with(&handle, None, &store, 64, NOW).expect("duty batch");
+        coord.run_span_encode_batch_with(&handle, Some(&StubEncoder::new()), &store, 64, NOW).expect("duty batch");
         let fact = estate
             .all_kg_facts_including_retired()
             .expect("kg facts after duty")

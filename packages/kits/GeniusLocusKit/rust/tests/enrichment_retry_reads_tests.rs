@@ -1,3 +1,4 @@
+// codechi:test rit
 use std::sync::Arc;
 
 use genius_locus_kit::{EstateCoordinator, VerbDispatchError, VerbError};
@@ -9,7 +10,7 @@ fn update_enrichment_status_writes_audited_retry() {
         let store = Arc::new(InMemoryDrawerStore::new(1_800_000_000_000, None).unwrap());
         let mut kit = EstateCoordinator::new();
         let handle = kit.open(store.clone() as Arc<dyn DrawerStore>, OwnerCredentials::new("retry"), 0, 100).unwrap();
-        store.storage().unwrap().open(&genius_locus_kit::hydration::composite_schema()).unwrap();
+        genius_locus_kit::hydration::open_estate_layout(store.storage().unwrap().as_ref()).unwrap();
         let frame = CaptureFrame::new("retry drawer", CaptureChannel::Typed, "retry", LatticeAnchor::udc("510.000"), "retry", "model");
         let drawer = kit.capture(&handle, frame, 1_800_000_000_000).unwrap();
         if quiesced { kit.quiesce(&handle).unwrap(); }

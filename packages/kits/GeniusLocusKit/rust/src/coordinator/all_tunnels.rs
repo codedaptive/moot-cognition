@@ -15,6 +15,6 @@ impl EstateCoordinator {
         handle: &EstateHandle,
     ) -> Result<Vec<locus_kit::tunnel::Tunnel>, VerbDispatchError> {
         let estate = self.estate_for_verb(handle)?;
-        estate.all_tunnels().map_err(|e| remap("all_tunnels", "", e).into())
+        estate.all_tunnels().map_err(|e| remap("allTunnels", "", e).into())
     }
 }

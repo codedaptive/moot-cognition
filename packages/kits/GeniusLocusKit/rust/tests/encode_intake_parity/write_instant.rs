@@ -1,3 +1,4 @@
+// codechi:test rit
 // Past 150 lines: its six tests prove the one write-instant stamp rule across each write path, kept
 // together.
 

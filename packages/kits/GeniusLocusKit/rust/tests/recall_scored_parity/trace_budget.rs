@@ -1,3 +1,4 @@
+// codechi:test rit
 // An internal scored recall writes no recall traces in any mode; an external
 // one writes them only through the central writer.
 
@@ -34,7 +35,7 @@ fn internal_scored_recall_never_inherits_inner_trace_budget() {
         assert_eq!(store.count_recall_traces().unwrap(), 0, "internal {mode:?}");
         request.origin = RecallOrigin::External;
         let result = coord.recall_scored(&handle, request, NOW + 2).unwrap();
-        assert_eq!(store.count_recall_traces().unwrap(), result.hits.len().min(10),
+        assert_eq!(coord.count_recall_traces(&handle).unwrap(), result.hits.len().min(10),
             "external traces come only from the central writer for {mode:?}");
     }
 }
@@ -43,7 +44,6 @@ fn internal_scored_recall_never_inherits_inner_trace_budget() {
 /// external recall stamps its trace rows with the instant the caller passed.
 #[test]
 fn external_recall_stamps_trace_rows_with_the_passed_instant() {
-    use locus_kit::drawer_store::DrawerStore;
     // 2024-03-05T06:26:40.250Z, the instant the Swift twin passes.
     const RECALL_AT: i64 = 1_709_620_000_250;
     let store = Arc::new(InMemoryDrawerStore::new(NOW, None).unwrap());
@@ -59,8 +59,8 @@ fn external_recall_stamps_trace_rows_with_the_passed_instant() {
     request.trace_limit = Some(10);
     request.origin = RecallOrigin::External;
     coord.recall_scored(&handle, request, RECALL_AT).unwrap();
-    let rows: Vec<_> = store
-        .recent_recall_traces("2024-03-05T06:26:40.000Z", "2024-03-05T06:26:41.000Z")
+    let rows: Vec<_> = coord
+        .recent_recall_traces(&handle, "2024-03-05T06:26:40.000Z", "2024-03-05T06:26:41.000Z")
         .unwrap()
         .into_iter()
         .filter(|row| row.target == drawer.id)

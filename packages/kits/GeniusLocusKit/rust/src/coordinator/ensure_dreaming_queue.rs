@@ -11,8 +11,10 @@ impl EstateCoordinator {
 
     /// Lazy-mount the per-estate dreaming queue and its HLC generator.
     ///
-    /// Called for explicit mounts, duties, checkpoints, and qualifying
-    /// external-origin scored recalls on non-frozen handles. Subsequent calls
+    /// Called for explicit mounts, duties, checkpoints, qualifying
+    /// external-origin scored recalls on non-frozen handles (their dreaming
+    /// item and trace job), and the recall-trace writer and readers' drain
+    /// (`write_recall_trace_jobs`). Subsequent calls
     /// are no-ops when the entry is already present in the map. A stale handle
     /// (closed or never opened: `estate_for` fails) returns before anything is
     /// built, so no entry is cached for it; callers that read the map find none.

@@ -30,8 +30,9 @@
 public enum EstatePreferenceKey: String, CaseIterable, Sendable {
     /// The estate's fact-extraction switch; off when absent. Seeded `"off"` on
     /// populated estates by the migration capsule (GENIUSLOCUSKIT_SPEC I-27).
-    /// The duty gate does not read it: the build runs no fact extraction
-    /// whatever it holds (`factExtractionPermitted(for:)`).
+    /// The fact-extraction gate does not read it, so a stored `"on"` never
+    /// opens it: the gate reads `feature_preference.fact-extraction`
+    /// (`factExtractionPermitted(for:)`).
     case factExtraction = "fact_extraction"
     /// Whether the consolidation daemon runs.
     case consolidation

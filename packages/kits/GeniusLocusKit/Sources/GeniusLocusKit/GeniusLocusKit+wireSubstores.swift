@@ -51,28 +51,15 @@ public extension GeniusLocusKit {
     ) async throws {
         switch kind {
         case .glk:
-            // Current-only GLK never detects or executes historical layouts.
-            // Upgrade-capable hosts run their optional migration catalog before
-            // calling this seam; an unstamped/older estate fails explicitly.
             try await EstateFormatStore(storage: backingStorage).requireCurrent()
-            // Apply the GLK composite schema so all component kit tables (LocusKit,
-            // SynapseKit, CorpusKit) are registered on backingStorage under the
-            // GeniusLocusKit composite kit ID. The plain `open(storage:owner:)` path
-            // applies only the LocusKit component schema — it never registers the
-            // composite — so opening the composite here ensures the version gate in
-            // the replication primitive sees the correct composite version for this
-            // estate. Idempotent: CREATE TABLE IF NOT EXISTS for all tables, plus a
-            // migration-version record for "GeniusLocusKit". This is the same
-            // composite open the hydrate launch path performs in
-            // open(inMemory:owner:hydrateFrom:now:).
-            if frozen {
-                // A frozen estate is opened read-only with the historical
-                // composite for its ledger version.
-                let stored = try await backingStorage.currentSchemaVersion(for: GeniusLocusKitSchema.kitID)
-                try await backingStorage.openExisting(
-                    schema: GeniusLocusKitSchema.frozenEstateSchemaDeclaration(storedVersion: stored))
+            if frozen,
+               let historical = GeniusLocusKitSchema.frozenEstateSchemaDeclaration(
+                   storedVersion: try await backingStorage.currentSchemaVersion(for: GeniusLocusKitSchema.kitID)) {
+                try await backingStorage.openExisting(schema: historical)
+            } else if try !Self.isSameInstance(backingStorage, openStorage(handle)) {
+                try await GeniusLocusKitSchema.openBackingLayout(on: backingStorage)
             } else {
-                try await backingStorage.open(schema: GeniusLocusKitSchema.estateSchemaDeclaration)
+                try await GeniusLocusKitSchema.openEstateLayout(on: backingStorage)
             }
             // Read the provisioned embedding_provider manifest key and augment the
             // ensemble with the matching float/dense provider. Absent key or unknown
@@ -82,18 +69,13 @@ public extension GeniusLocusKit {
             // available.
             let resolvedModels = await applyProvisionedEmbeddingProvider(
                 baseModels: embeddingModels, for: handle)
-            // Full composition: the attached-mode CorpusContentEngine (BM25 +
-            // internal vectors, Drawer-ID keyed) + Corpus's shared VectorStore
-            // (borrowed below; no second store is built over the vectors table).
-            // EVERY GLK Corpus is constructed attached + .wholeContent;
-            // registerCorpus refuses any other mode.
             let estateObj = try estate(for: handle)
             let corpus = try await CorpusContentEngine(
                 storage: backingStorage,
                 configuration: CorpusContentConfiguration(
                     mode: .attached, indexUnit: .wholeContent),
                 source: LocusDrawerCorpusContentSource(estate: estateObj),
-                models: resolvedModels, frozen: frozen)
+                models: resolvedModels, frozen: frozen, claimGate: frozen ? nil : foregroundGate)
             if !frozen { try await corpus.reconcileConfiguredProviders(now: now) }
             try await registerCorpus(corpus, for: handle)
             registerCorpusIndexState(CorpusIndexStateStore(storage: backingStorage), for: handle)
@@ -144,7 +126,7 @@ public extension GeniusLocusKit {
             if !frozen {
                 do { try await noteContainerCentroidsBornEmpty(handle, now: now) }
                 catch { GLKLog.kit.warning("born-empty centroid token not written: \(error, privacy: .public)") }
-                await wireCorpusRoomRollup(corpus, for: handle, now: now)
+                await wireCorpusRoomRollup(corpus, for: handle)
                 try await corpus.mountIngestQueue()
             }
             GLKLog.kit.info(
@@ -158,15 +140,13 @@ public extension GeniusLocusKit {
             // .glk case: absent key or unknown ID → caller-supplied ensemble unchanged.
             let resolvedModels = await applyProvisionedEmbeddingProvider(
                 baseModels: embeddingModels, for: handle)
-            // LocusKit core + the attached engine. No standalone VectorStore
-            // registration. Same attached + .wholeContent construction rule.
             let estateObj = try estate(for: handle)
             let corpus = try await CorpusContentEngine(
                 storage: backingStorage,
                 configuration: CorpusContentConfiguration(
                     mode: .attached, indexUnit: .wholeContent),
                 source: LocusDrawerCorpusContentSource(estate: estateObj),
-                models: resolvedModels, frozen: frozen)
+                models: resolvedModels, frozen: frozen, claimGate: frozen ? nil : foregroundGate)
             if !frozen { try await corpus.reconcileConfiguredProviders(now: now) }
             try await registerCorpus(corpus, for: handle)
             registerCorpusIndexState(CorpusIndexStateStore(storage: backingStorage), for: handle)
@@ -180,7 +160,7 @@ public extension GeniusLocusKit {
             // and a resumed serve-open backlog must never encode ahead of the
             // encode rider.
             if !frozen {
-                await wireCorpusRoomRollup(corpus, for: handle, now: now)
+                await wireCorpusRoomRollup(corpus, for: handle)
                 try await corpus.mountIngestQueue()
             }
             GLKLog.kit.info(

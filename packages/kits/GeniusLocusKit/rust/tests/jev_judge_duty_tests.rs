@@ -1,3 +1,4 @@
+// codechi:test rit
 //! The Jev judge's seam in the real fact duty: each
 //! source's request carries its drawer's posture (adjective sensitivity and
 //! exportability, capture-time sensitivity, vault-class bit 30), and a candidate the
@@ -32,7 +33,7 @@ fn open() -> (EstateCoordinator, EstateHandle, Arc<InMemoryDrawerStore>) {
     let handle = coordinator.open(Arc::clone(&store) as Arc<dyn DrawerStore>,
         OwnerCredentials::new("jev-duty"), 0, 100).unwrap();
     let storage = DrawerStore::storage(store.as_ref()).unwrap();
-    storage.open(&genius_locus_kit::hydration::composite_schema()).unwrap();
+    genius_locus_kit::hydration::open_estate_layout(storage.as_ref()).unwrap();
     storage.open(&DerivationStore::schema_declaration()).unwrap();
     storage.open(&locus_kit::fact_derivation_binding::FactDerivationBindingStore::schema_declaration()).unwrap();
     coordinator.permit_fact_extraction_for_testing(&handle, NOW).unwrap();
@@ -80,7 +81,7 @@ fn each_source_carries_its_posture_and_a_jev_decided_fact_is_stored_with_bit_16(
         ("addedBy".to_string(), TypedValue::Text("vault-author".into())),
         ("operationalBitmap".to_string(), bitmap)]);
     let synced_seam_id = capture(&coordinator, &handle, "Fay's birthday is June 20.", AdjectiveExportability::Public, Sensitivity::Normal);
-    locus_kit::inbound_sync::InboundSyncStorage::new(Arc::clone(&storage)).row_store().upsert_sync("drawers",
+    locus_kit::inbound_sync::InboundSyncStorage::new(Arc::clone(&storage), Arc::new(|| NOW)).row_store().upsert_sync("drawers",
         peer_row(&synced_seam_id, TypedValue::Bitmap(stored_bitmap(&synced_seam_id) & !0x3F | imported)), &["id".into()]).unwrap();
     let synced_raw_id = capture(&coordinator, &handle, "Gus's birthday is June 20.", AdjectiveExportability::Public, Sensitivity::Normal);
     storage.row_store().upsert_sync("drawers",

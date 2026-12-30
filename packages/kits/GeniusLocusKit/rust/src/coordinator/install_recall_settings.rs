@@ -13,7 +13,7 @@ impl EstateCoordinator {
         &mut self, handle: &EstateHandle,
     ) -> Result<(), crate::recall_settings::RecallSettingsError> {
         let table = self.preference_table(handle)
-            .map_err(|error| crate::recall_settings::RecallSettingsError::Storage(format!("{error:?}")))?;
+            .map_err(|error| crate::recall_settings::RecallSettingsError::Storage(error.to_string()))?;
         self.recall_settings_handle = Some(*handle);
         match crate::recall_settings::RecallSettings::read(&table) {
             Ok(settings) => {

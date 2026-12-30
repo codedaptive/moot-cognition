@@ -31,5 +31,5 @@ pub use matrix::{
     MatrixCoOccurKey, MatrixFieldCell, MatrixTemporalKey, MatrixTier, MatrixValueCoord,
 };
 pub use nmf::{MatrixNMF, MatrixNMFFactorization};
-pub use record_store::MatrixRecordStore;
+pub use record_store::{MatrixRecordError, MatrixRecordStore};
 pub use refresh::{MatrixRefreshWorker, MatrixRefreshTicket, MatrixRefreshLimits, MatrixRefreshStatus, MatrixRefreshDisposition};

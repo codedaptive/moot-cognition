@@ -1,9 +1,11 @@
+// codechi:test zit
 // The default roster: stable names, cadences, the canonical order and the
 // interval triggers of the always-on spec set.
 // Past 150 lines: its four roster tests are one behaviour, just over the limit.
 
 use genius_locus_kit::brain::signals::{
-    AnomalySweepSignal, ContradictionScoutSignal, FactExtractionSignal, SpanEncodeSignal,
+    AnomalySweepSignal, ContradictionScoutSignal, ContradictionSweepSignal, FactExtractionSignal,
+    SpanEncodeSignal,
 };
 use genius_locus_kit::{
     default_standing_signal_names, default_standing_signal_specs, ByReferenceValiditySignal,
@@ -17,16 +19,19 @@ use super::support::{make_empty_vector_store, make_scheduler, T0_NANOS};
 #[test]
 fn default_signal_names_and_cadences_match_swift_reference() {
     assert_eq!(DreamingSignal::SIGNAL_NAME, "dreaming-daemon");
-    assert_eq!(DreamingSignal::DEFAULT_CADENCE_SECONDS, 604_800);
+    assert_eq!(DreamingSignal::DEFAULT_CADENCE_SECONDS, 86_400);
 
     assert_eq!(MaintenanceSignal::SIGNAL_NAME, "maintenance-daemon");
-    assert_eq!(MaintenanceSignal::DEFAULT_CADENCE_SECONDS, 3_600);
+    assert_eq!(MaintenanceSignal::DEFAULT_CADENCE_SECONDS, 21_600);
 
     assert_eq!(VectorSimilaritySignal::SIGNAL_NAME, "vector-similarity");
-    assert_eq!(VectorSimilaritySignal::DEFAULT_CADENCE_SECONDS, 300);
+    assert_eq!(VectorSimilaritySignal::DEFAULT_CADENCE_SECONDS, 3_600);
 
     assert_eq!(ContradictionScoutSignal::SIGNAL_NAME, "contradiction-scout");
-    assert_eq!(ContradictionScoutSignal::DEFAULT_CADENCE_SECONDS, 3_600);
+    assert_eq!(ContradictionScoutSignal::DEFAULT_CADENCE_SECONDS, 86_400);
+
+    assert_eq!(ContradictionSweepSignal::SIGNAL_NAME, "contradiction-sweep");
+    assert_eq!(ContradictionSweepSignal::DEFAULT_CADENCE_SECONDS, 86_400);
 
     assert_eq!(DecaySweepSignal::SIGNAL_NAME, "decay-sweep");
     assert_eq!(DecaySweepSignal::DEFAULT_CADENCE_SECONDS, 86_400);
@@ -43,18 +48,16 @@ fn default_signal_names_and_cadences_match_swift_reference() {
     );
     assert_eq!(EndOfDayTournamentSignal::DEFAULT_CADENCE_SECONDS, 86_400);
 
-    // Signal 7 — added 2026-06-20 (mirrors hourly temporal-matrix scheduling).
     assert_eq!(
         TemporalCausalitySignal::SIGNAL_NAME,
         "temporal-causality-fold"
     );
-    assert_eq!(TemporalCausalitySignal::DEFAULT_CADENCE_SECONDS, 3_600,
-        "temporal-causality-fold runs hourly per design-council 2026-06-04 decision");
+    assert_eq!(TemporalCausalitySignal::DEFAULT_CADENCE_SECONDS, 21_600,
+        "temporal-causality-fold runs every six hours");
 
-    // Signal 9 — wired (training daemon was an orphan before).
     assert_eq!(TrainingSignal::SIGNAL_NAME, "training-daemon");
-    assert_eq!(TrainingSignal::DEFAULT_CADENCE_SECONDS, 3_600,
-        "training-daemon runs hourly matching the temporal-causality rhythm");
+    assert_eq!(TrainingSignal::DEFAULT_CADENCE_SECONDS, 21_600,
+        "training-daemon runs every six hours");
 
     // Signal 11 — consolidation sweep (daily, D9 cadence class).
     assert_eq!(ConsolidationSignal::SIGNAL_NAME, "consolidation-sweep");
@@ -63,12 +66,10 @@ fn default_signal_names_and_cadences_match_swift_reference() {
         "consolidation-sweep runs daily per the D9 cadence spec"
     );
 
-    // Signal 12 — P3a anomaly-flag sweep (hourly, same cadence family as
-    // distillation and training).
     assert_eq!(AnomalySweepSignal::SIGNAL_NAME, "anomaly-flag-sweep");
     assert_eq!(
-        AnomalySweepSignal::DEFAULT_CADENCE_SECONDS, 3_600,
-        "anomaly-flag-sweep runs hourly per architecture spec §11.18"
+        AnomalySweepSignal::DEFAULT_CADENCE_SECONDS, 86_400,
+        "anomaly-flag-sweep runs daily"
     );
 
     // Signal 13 — span-encode drain (REM-ALPHA 30 s).
@@ -78,7 +79,7 @@ fn default_signal_names_and_cadences_match_swift_reference() {
         "span-encode drain runs every 30 s (REM-ALPHA cadence, ENCODER_RERANK_CONTRACT §10)"
     );
     assert_eq!(FactExtractionSignal::SIGNAL_NAME, "fact-extraction");
-    assert_eq!(FactExtractionSignal::DEFAULT_CADENCE_SECONDS, 300);
+    assert_eq!(FactExtractionSignal::DEFAULT_CADENCE_SECONDS, 3_600);
 }
 
 #[test]

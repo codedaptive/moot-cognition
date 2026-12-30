@@ -7,6 +7,6 @@ impl EstateCoordinator {
         &self, handle: &EstateHandle,
     ) -> Result<crate::estate_preference_table::EstatePreferenceTable, crate::recall_settings::RecallSettingsError> {
         self.preference_table(handle)
-            .map_err(|error| crate::recall_settings::RecallSettingsError::Storage(format!("{error:?}")))
+            .map_err(|error| crate::recall_settings::RecallSettingsError::Storage(error.to_string()))
     }
 }

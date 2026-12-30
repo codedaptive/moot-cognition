@@ -1,3 +1,4 @@
+// codechi:test rit
 // Paying the debt: the duty's fact batch moves past a fact that keeps
 // failing, the paged and whole reindex fact passes pay every owed fact, and
 // an encoder activation puts facts back in debt.

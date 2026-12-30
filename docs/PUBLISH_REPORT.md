@@ -2,7 +2,7 @@
 # Publish Report
 
 Venue: `moot-cognition`
-Source commit: `8c2f79240631437d40050dd0a45a9443931aba5c`
+Source commit: `d178a5af4da369be5ebf84c1d378e150a2e596cc`
 
 ## Loaded Packages
 
@@ -16,7 +16,6 @@ Removed internal audit files:
 
 - `packages/kits/CognitionKit/AGENTS.md`
 - `packages/kits/CognitionKit/AGENTS_CHANGELOG.md`
-- `packages/kits/CognitionKit/docs/analysis/SLOW_31_TEST_TIME.md`
 - `packages/kits/CognitionKit/rust/.claude/agent-memory/adams/MEMORY.md`
 - `packages/kits/CognitionKit/rust/.claude/agent-memory/adams/pattern-duplicate-timeout-constants.md`
 - `packages/kits/CognitionKit/rust/.claude/agent-memory/adams/pattern-parity-infra-not-wired.md`
@@ -56,7 +55,6 @@ Removed internal/process comment lines:
 - `packages/kits/CognitionKit/rust/src/temporal_recall/explicit_bound.rs`: 1 line(s)
 - `packages/kits/CognitionKit/rust/src/tunnel_successor_recipe.rs`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Package.swift`: 3 line(s)
-- `packages/kits/GeniusLocusKit/Sources/GLKMigrationV1_0ToV1_1/SharedContentMigration.swift`: 2 line(s)
 - `packages/kits/GeniusLocusKit/Sources/GLKScaleQual/tokenStreamFingerprint.swift`: 2 line(s)
 - `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/Audit/AuditBridge+Synthetic.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/Audit/AuditBridge+verb.swift`: 1 line(s)
@@ -71,42 +69,44 @@ Removed internal/process comment lines:
 - `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/Brain/DutyKind.swift`: 4 line(s)
 - `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/Brain/FactExtractionBatchWork.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/Brain/GeniusLocusKit+AnomalySweepCheckpoints.swift`: 1 line(s)
-- `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/Brain/GeniusLocusKit+EnqueueDuty.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/Brain/GeniusLocusKit+ReclaimDutyClaims.swift`: 3 line(s)
 - `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/Brain/GeniusLocusKit+anomalyFlagSweep.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/Brain/GeniusLocusKit+captureMeetingDecisions.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/Brain/GeniusLocusKit+conflictProjectionSweep.swift`: 1 line(s)
+- `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/Brain/GeniusLocusKit+consolidationSweepReport.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/Brain/GeniusLocusKit+drainDreamingItems.swift`: 1 line(s)
-- `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/Brain/GeniusLocusKit+drainDuty.swift`: 2 line(s)
 - `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/Brain/GeniusLocusKit+endorseTunnel.swift`: 1 line(s)
-- `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/Brain/GeniusLocusKit+ensureDreamingQueue.swift`: 1 line(s)
+- `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/Brain/GeniusLocusKit+ensureDreamingQueue.swift`: 4 line(s)
 - `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/Brain/GeniusLocusKit+ensureScheduler.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/Brain/GeniusLocusKit+huntLimits.swift`: 2 line(s)
-- `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/Brain/GeniusLocusKit+payDutyUntilSettled.swift`: 1 line(s)
+- `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/Brain/GeniusLocusKit+pruneRecallTraces.swift`: 1 line(s)
+- `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/Brain/GeniusLocusKit+recentRecallTraces.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/Brain/GeniusLocusKit+reclaimStaleDreamingJobs.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/Brain/GeniusLocusKit+reclaimStaleDutyJobs.swift`: 1 line(s)
+- `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/Brain/GeniusLocusKit+sendDutyJob.swift`: 1 line(s)
+- `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/Brain/GeniusLocusKit+sendRecallQueueJob.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/Brain/GeniusLocusKit+sweepStaleInFlightJobs.swift`: 4 line(s)
+- `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/Brain/GeniusLocusKit+writeRecallTraceJobs.swift`: 2 line(s)
 - `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/Brain/MutationKindPayload.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/Brain/ProposalFrame.swift`: 1 line(s)
+- `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/Brain/RecallTraceJob.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/Brain/ReviewQueueRanking.swift`: 2 line(s)
 - `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/Brain/StandingSignalScheduler+drainAll.swift`: 3 line(s)
 - `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/Brain/StandingSignalScheduler.swift`: 2 line(s)
 - `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/Brain/TierFinding.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/Brain/TieredContradictionCore+pairKey.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/Branches/EstateBranch+recall.swift`: 1 line(s)
-- `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/BulkEncoderWait.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/Derivations/DerivationSyncFailure.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/Derivations/DerivedObserver.swift`: 2 line(s)
 - `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/Derivations/GeniusLocusKit+reconcileDerivedArtifacts.swift`: 3 line(s)
 - `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/Derivations/RetractionRetryQueue.swift`: 5 line(s)
 - `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/EstateCatalog+ConfigurationDirectory.swift`: 1 line(s)
-- `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/EstateCatalog+open.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/Federation/CrossEstateFederation.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/GLKMetricName.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/GeniusLocusKit+recordPhysicalRemovalEvents.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/Intake/EncodeIntake.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/Intake/GeniusLocusKit+awaitEncodeDrain.swift`: 1 line(s)
-- `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/Intake/GeniusLocusKit+reindexMissingDrawers.swift`: 4 line(s)
+- `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/Intake/GeniusLocusKit+enqueueMissingDrawers.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/Intake/GeniusLocusKit+rollupRoomsCoalesced.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/Intake/GeniusLocusKit+wireCorpusRoomRollup.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/Intake/LocusDrawerCorpusContentSource.swift`: 2 line(s)
@@ -114,17 +114,17 @@ Removed internal/process comment lines:
 - `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/Matrix/MatrixCalibrationRegistry.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/RecallDirector/GLKRecallResult.swift`: 2 line(s)
 - `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/RecallDirector/GeniusLocusKit+hydrateHits.swift`: 1 line(s)
-- `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/RecallDirector/GeniusLocusKit+recall.swift`: 1 line(s)
+- `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/RecallDirector/GeniusLocusKit+recall.swift`: 2 line(s)
 - `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/RecallDirector/GeniusLocusKit+recallHybrid.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/RecallDirector/GeniusLocusKit+recallLocusOnly.swift`: 3 line(s)
 - `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/RecallDirector/RecallTuningManifest.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/SignalRead/GeniusLocusKit+updateLaneCentroids.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/SignalRead/LaneMemberRow.swift`: 1 line(s)
+- `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/Verbs/GeniusLocusKit+countRecallTraces.swift`: 1 line(s)
+- `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/Verbs/GeniusLocusKit+markRecallUsed.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Sources/GeniusLocusKit/Verbs/GeniusLocusKit+recallTunnels.swift`: 1 line(s)
-- `packages/kits/GeniusLocusKit/Sources/GeniusLocusKitMigrations/GeometryNormalizationCapsule.swift`: 1 line(s)
+- `packages/kits/GeniusLocusKit/Sources/GeniusLocusKitSchemaMigrations/Capsules/V1_0ToV1_1/SharedContentMigration.swift`: 2 line(s)
 - `packages/kits/GeniusLocusKit/Tests/GLKMigrationAppContainerToCatalogTests/TestScratch.swift`: 1 line(s)
-- `packages/kits/GeniusLocusKit/Tests/GLKMigrationV1_0ToV1_1Tests/TestScratch.swift`: 1 line(s)
-- `packages/kits/GeniusLocusKit/Tests/GeniusLocusKitMigrationsTests/GeometryNormalizationTests.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Tests/GeniusLocusKitMigrationsTests/TestScratch.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Tests/GeniusLocusKitSyncTests/DerivationSyncStorageLocalOnlyUpdateTests.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Tests/GeniusLocusKitTests/ConflictTunnelLifecycleTests+CeilingAndReplacement.swift`: 1 line(s)
@@ -147,6 +147,7 @@ Removed internal/process comment lines:
 - `packages/kits/GeniusLocusKit/Tests/GeniusLocusKitTests/UnifiedAuditLogIntegrationTests.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Tests/GeniusLocusKitTests/UnifiedAuditLogTests+RejectedEntries.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Tests/GeniusLocusKitTests/openDreamingQueue.swift`: 1 line(s)
+- `packages/kits/GeniusLocusKit/Tests/Integration/GLKMigrationV1_0ToV1_1Tests/TestScratch.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Tests/Integration/GeniusLocusKitIntegrationTests/DelayedObserverStorage.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Tests/Integration/GeniusLocusKitIntegrationTests/DerivationObserverFailureTests+Retraction.swift`: 3 line(s)
 - `packages/kits/GeniusLocusKit/Tests/Integration/GeniusLocusKitIntegrationTests/DerivationObserverFailureTests.swift`: 1 line(s)
@@ -159,22 +160,21 @@ Removed internal/process comment lines:
 - `packages/kits/GeniusLocusKit/Tests/Integration/GeniusLocusKitIntegrationTests/EncodeDrainNearRealtimeTests.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Tests/Integration/GeniusLocusKitIntegrationTests/FactExtractionDutyTests+SourceWork.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Tests/Integration/GeniusLocusKitIntegrationTests/FirstChange.swift`: 1 line(s)
+- `packages/kits/GeniusLocusKit/Tests/Integration/GeniusLocusKitIntegrationTests/GeometryNormalizationTests.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Tests/Integration/GeniusLocusKitIntegrationTests/ObserverDeliveryGate.swift`: 2 line(s)
 - `packages/kits/GeniusLocusKit/Tests/Integration/GeniusLocusKitIntegrationTests/TestScratch.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Tests/Integration/GeniusLocusKitIntegrationTests/TunnelReviewLadderTests+Endorsement.swift`: 1 line(s)
 - `packages/kits/GeniusLocusKit/Tests/Integration/GeniusLocusKitIntegrationTests/TunnelReviewLadderTests.swift`: 2 line(s)
-- `packages/kits/GeniusLocusKit/rust-migrations/src/geometry_normalization/read_reserve_bytes.rs`: 1 line(s)
-- `packages/kits/GeniusLocusKit/rust-migrations/tests/scale_qualification/token_stream_fingerprint.rs`: 1 line(s)
+- `packages/kits/GeniusLocusKit/rust/schema-migrations/src/geometry_normalization/read_reserve_bytes.rs`: 1 line(s)
+- `packages/kits/GeniusLocusKit/rust/schema-migrations/tests/scale_qualification/token_stream_fingerprint.rs`: 1 line(s)
 - `packages/kits/GeniusLocusKit/rust/src/audit/verifier.rs`: 1 line(s)
 - `packages/kits/GeniusLocusKit/rust/src/brain/anomaly_flag_sweep.rs`: 1 line(s)
 - `packages/kits/GeniusLocusKit/rust/src/brain/anomaly_flag_sweep/roster_rows.rs`: 1 line(s)
 - `packages/kits/GeniusLocusKit/rust/src/brain/duty_claim_lease.rs`: 3 line(s)
 - `packages/kits/GeniusLocusKit/rust/src/brain/duty_claim_lease/estate_coordinator_claim_leases.rs`: 3 line(s)
-- `packages/kits/GeniusLocusKit/rust/src/brain/duty_queue.rs`: 2 line(s)
+- `packages/kits/GeniusLocusKit/rust/src/brain/duty_queue.rs`: 1 line(s)
 - `packages/kits/GeniusLocusKit/rust/src/brain/duty_queue/duty_kind.rs`: 2 line(s)
 - `packages/kits/GeniusLocusKit/rust/src/brain/duty_queue/estate_coordinator_claim_duty_jobs.rs`: 1 line(s)
-- `packages/kits/GeniusLocusKit/rust/src/brain/duty_queue/estate_coordinator_drain_duty_body.rs`: 1 line(s)
-- `packages/kits/GeniusLocusKit/rust/src/brain/duty_queue/estate_coordinator_enqueue_duty.rs`: 1 line(s)
 - `packages/kits/GeniusLocusKit/rust/src/brain/fact_extraction_workflow/checkpoint_ids.rs`: 2 line(s)
 - `packages/kits/GeniusLocusKit/rust/src/brain/review_queue.rs`: 1 line(s)
 - `packages/kits/GeniusLocusKit/rust/src/brain/scheduler/api/mutation_kind.rs`: 1 line(s)
@@ -184,17 +184,23 @@ Removed internal/process comment lines:
 - `packages/kits/GeniusLocusKit/rust/src/centroid_arctic/lane_member_row.rs`: 1 line(s)
 - `packages/kits/GeniusLocusKit/rust/src/coordinator.rs`: 1 line(s)
 - `packages/kits/GeniusLocusKit/rust/src/coordinator/capture_meeting_decisions.rs`: 1 line(s)
+- `packages/kits/GeniusLocusKit/rust/src/coordinator/count_recall_traces.rs`: 1 line(s)
 - `packages/kits/GeniusLocusKit/rust/src/coordinator/dreaming_item.rs`: 1 line(s)
 - `packages/kits/GeniusLocusKit/rust/src/coordinator/dreaming_queue_drain.rs`: 2 line(s)
 - `packages/kits/GeniusLocusKit/rust/src/coordinator/dreaming_queue_pending_count.rs`: 2 line(s)
 - `packages/kits/GeniusLocusKit/rust/src/coordinator/dreaming_queue_pending_count_for_gate.rs`: 1 line(s)
 - `packages/kits/GeniusLocusKit/rust/src/coordinator/hunt_bm25.rs`: 1 line(s)
+- `packages/kits/GeniusLocusKit/rust/src/coordinator/mark_recall_used.rs`: 1 line(s)
 - `packages/kits/GeniusLocusKit/rust/src/coordinator/recall.rs`: 2 line(s)
+- `packages/kits/GeniusLocusKit/rust/src/coordinator/recall_scored.rs`: 1 line(s)
 - `packages/kits/GeniusLocusKit/rust/src/coordinator/recall_scored_locus_only.rs`: 1 line(s)
+- `packages/kits/GeniusLocusKit/rust/src/coordinator/recall_trace_job.rs`: 1 line(s)
 - `packages/kits/GeniusLocusKit/rust/src/coordinator/recall_tunnels.rs`: 1 line(s)
+- `packages/kits/GeniusLocusKit/rust/src/coordinator/recent_recall_traces.rs`: 1 line(s)
 - `packages/kits/GeniusLocusKit/rust/src/coordinator/reclaim_stale_duty_jobs.rs`: 3 line(s)
 - `packages/kits/GeniusLocusKit/rust/src/coordinator/rollup_rooms_coalesced.rs`: 2 line(s)
 - `packages/kits/GeniusLocusKit/rust/src/coordinator/sweep_stale_in_flight_jobs.rs`: 3 line(s)
+- `packages/kits/GeniusLocusKit/rust/src/coordinator/write_recall_trace_jobs.rs`: 1 line(s)
 - `packages/kits/GeniusLocusKit/rust/src/derivation_receiver/reconcile.rs`: 2 line(s)
 - `packages/kits/GeniusLocusKit/rust/src/derivation_receiver/restore.rs`: 1 line(s)
 - `packages/kits/GeniusLocusKit/rust/src/derivation_sync_storage.rs`: 1 line(s)
@@ -316,22 +322,6 @@ Rewritten cross-venue Cargo dependencies:
 - packages/kits/CognitionKit/rust/Cargo.toml: `substrate-ml` -> `codedaptive/moot-core`
 - packages/kits/CognitionKit/rust/Cargo.toml: `substrate-types` -> `codedaptive/moot-core`
 - packages/kits/CognitionKit/rust/Cargo.toml: `synapsekit` -> `codedaptive/moot-memory`
-- packages/kits/GeniusLocusKit/rust-migrations/Cargo.toml: `convergence-kit` -> `codedaptive/moot-system`
-- packages/kits/GeniusLocusKit/rust-migrations/Cargo.toml: `corpus-kit-providers` -> `codedaptive/moot-memory`
-- packages/kits/GeniusLocusKit/rust-migrations/Cargo.toml: `corpus-kit-providers` -> `codedaptive/moot-memory`
-- packages/kits/GeniusLocusKit/rust-migrations/Cargo.toml: `corpus-kit` -> `codedaptive/moot-memory`
-- packages/kits/GeniusLocusKit/rust-migrations/Cargo.toml: `engram-lib` -> `codedaptive/moot-core`
-- packages/kits/GeniusLocusKit/rust-migrations/Cargo.toml: `fact-extraction-kit` -> `codedaptive/moot-memory`
-- packages/kits/GeniusLocusKit/rust-migrations/Cargo.toml: `lattice-lib` -> `codedaptive/moot-semantics`
-- packages/kits/GeniusLocusKit/rust-migrations/Cargo.toml: `locus-kit` -> `codedaptive/moot-memory`
-- packages/kits/GeniusLocusKit/rust-migrations/Cargo.toml: `locus-kit` -> `codedaptive/moot-memory`
-- packages/kits/GeniusLocusKit/rust-migrations/Cargo.toml: `moot-product-identity` -> `codedaptive/moot-core`
-- packages/kits/GeniusLocusKit/rust-migrations/Cargo.toml: `persistence-kit` -> `codedaptive/moot-system`
-- packages/kits/GeniusLocusKit/rust-migrations/Cargo.toml: `persistence-kit` -> `codedaptive/moot-system`
-- packages/kits/GeniusLocusKit/rust-migrations/Cargo.toml: `sqlcipher` -> `codedaptive/moot-system`
-- packages/kits/GeniusLocusKit/rust-migrations/Cargo.toml: `substrate-types` -> `codedaptive/moot-core`
-- packages/kits/GeniusLocusKit/rust-migrations/Cargo.toml: `synapsekit` -> `codedaptive/moot-memory`
-- packages/kits/GeniusLocusKit/rust-migrations/Cargo.toml: `synapsekit` -> `codedaptive/moot-memory`
 - packages/kits/GeniusLocusKit/rust/Cargo.toml: `context-distill-lib` -> `codedaptive/moot-core`
 - packages/kits/GeniusLocusKit/rust/Cargo.toml: `convergence-kit` -> `codedaptive/moot-system`
 - packages/kits/GeniusLocusKit/rust/Cargo.toml: `convergence-kit` -> `codedaptive/moot-system`
@@ -350,6 +340,7 @@ Rewritten cross-venue Cargo dependencies:
 - packages/kits/GeniusLocusKit/rust/Cargo.toml: `locus-kit` -> `codedaptive/moot-memory`
 - packages/kits/GeniusLocusKit/rust/Cargo.toml: `model-runtime-kit` -> `codedaptive/moot-system`
 - packages/kits/GeniusLocusKit/rust/Cargo.toml: `moot-product-identity` -> `codedaptive/moot-core`
+- packages/kits/GeniusLocusKit/rust/Cargo.toml: `persistence-kit-schema-migrations` -> `codedaptive/moot-system`
 - packages/kits/GeniusLocusKit/rust/Cargo.toml: `persistence-kit` -> `codedaptive/moot-system`
 - packages/kits/GeniusLocusKit/rust/Cargo.toml: `persistence-kit` -> `codedaptive/moot-system`
 - packages/kits/GeniusLocusKit/rust/Cargo.toml: `queuekit` -> `codedaptive/moot-system`
@@ -360,6 +351,29 @@ Rewritten cross-venue Cargo dependencies:
 - packages/kits/GeniusLocusKit/rust/Cargo.toml: `substrate-types` -> `codedaptive/moot-core`
 - packages/kits/GeniusLocusKit/rust/Cargo.toml: `synapsekit` -> `codedaptive/moot-memory`
 - packages/kits/GeniusLocusKit/rust/Cargo.toml: `synapsekit` -> `codedaptive/moot-memory`
+- packages/kits/GeniusLocusKit/rust/schema-migrations/Cargo.toml: `convergence-kit-schema-migrations` -> `codedaptive/moot-system`
+- packages/kits/GeniusLocusKit/rust/schema-migrations/Cargo.toml: `convergence-kit` -> `codedaptive/moot-system`
+- packages/kits/GeniusLocusKit/rust/schema-migrations/Cargo.toml: `corpus-kit-providers` -> `codedaptive/moot-memory`
+- packages/kits/GeniusLocusKit/rust/schema-migrations/Cargo.toml: `corpus-kit-providers` -> `codedaptive/moot-memory`
+- packages/kits/GeniusLocusKit/rust/schema-migrations/Cargo.toml: `corpus-kit-schema-migrations` -> `codedaptive/moot-memory`
+- packages/kits/GeniusLocusKit/rust/schema-migrations/Cargo.toml: `corpus-kit` -> `codedaptive/moot-memory`
+- packages/kits/GeniusLocusKit/rust/schema-migrations/Cargo.toml: `engram-lib` -> `codedaptive/moot-core`
+- packages/kits/GeniusLocusKit/rust/schema-migrations/Cargo.toml: `fact-extraction-kit` -> `codedaptive/moot-memory`
+- packages/kits/GeniusLocusKit/rust/schema-migrations/Cargo.toml: `lattice-lib` -> `codedaptive/moot-semantics`
+- packages/kits/GeniusLocusKit/rust/schema-migrations/Cargo.toml: `locus-kit-schema-migrations` -> `codedaptive/moot-memory`
+- packages/kits/GeniusLocusKit/rust/schema-migrations/Cargo.toml: `locus-kit` -> `codedaptive/moot-memory`
+- packages/kits/GeniusLocusKit/rust/schema-migrations/Cargo.toml: `locus-kit` -> `codedaptive/moot-memory`
+- packages/kits/GeniusLocusKit/rust/schema-migrations/Cargo.toml: `moot-product-identity` -> `codedaptive/moot-core`
+- packages/kits/GeniusLocusKit/rust/schema-migrations/Cargo.toml: `persistence-kit-schema-migrations` -> `codedaptive/moot-system`
+- packages/kits/GeniusLocusKit/rust/schema-migrations/Cargo.toml: `persistence-kit` -> `codedaptive/moot-system`
+- packages/kits/GeniusLocusKit/rust/schema-migrations/Cargo.toml: `persistence-kit` -> `codedaptive/moot-system`
+- packages/kits/GeniusLocusKit/rust/schema-migrations/Cargo.toml: `queuekit` -> `codedaptive/moot-system`
+- packages/kits/GeniusLocusKit/rust/schema-migrations/Cargo.toml: `queuekit` -> `codedaptive/moot-system`
+- packages/kits/GeniusLocusKit/rust/schema-migrations/Cargo.toml: `sqlcipher` -> `codedaptive/moot-system`
+- packages/kits/GeniusLocusKit/rust/schema-migrations/Cargo.toml: `sqlcipher` -> `codedaptive/moot-system`
+- packages/kits/GeniusLocusKit/rust/schema-migrations/Cargo.toml: `substrate-types` -> `codedaptive/moot-core`
+- packages/kits/GeniusLocusKit/rust/schema-migrations/Cargo.toml: `synapsekit` -> `codedaptive/moot-memory`
+- packages/kits/GeniusLocusKit/rust/schema-migrations/Cargo.toml: `synapsekit` -> `codedaptive/moot-memory`
 - packages/kits/NeuronKit/rust/Cargo.toml: `context-distill-lib` -> `codedaptive/moot-core`
 - packages/kits/NeuronKit/rust/Cargo.toml: `corpus-kit-providers` -> `codedaptive/moot-memory`
 - packages/kits/NeuronKit/rust/Cargo.toml: `corpus-kit` -> `codedaptive/moot-memory`

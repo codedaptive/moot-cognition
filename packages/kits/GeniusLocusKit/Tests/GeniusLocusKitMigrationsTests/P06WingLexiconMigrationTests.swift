@@ -1,8 +1,9 @@
 import Foundation
-import GeniusLocusKitMigrations
+import GeniusLocusKitSchemaMigrations
 import GeniusLocusKitTestSupport
 import LocusKit
 import PersistenceKit
+import PersistenceKitSchemaMigrations
 import PersistenceKitInMemory
 import Testing
 @testable import GeniusLocusKit
@@ -37,10 +38,11 @@ struct P06WingLexiconMigrationTests {
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
         let owner = OwnerCredentials(ownerIdentifier: "p06-upgrade-format")
         let estate = try await LocusKit.Estate.create(storage: storage, owner: owner, now: now)
-        // The frozen 1.11 declaration excludes P06 and later schema additions.
-        // Like the production capsule, the helper omits every LocusKit-owned
-        // table already installed by Estate.create and uses the derivation
-        // tables' current owner layout.
+        let later: Set<String> = ["CorpusKitWingLexicon", FactCanonicalValueStore.schemaDeclaration.kitID,
+                                  PreferredWorkerStore.schemaDeclaration.kitID]
+        for component in GeniusLocusKitSchema.componentDeclarations where !later.contains(component.kitID) {
+            try await storage.open(schema: component)
+        }
         try await storage.migrate(to: GeniusLocusKitSchema.historicalMigrationDeclaration(GeniusLocusKitSchema.preP06EstateSchemaDeclaration))
         let drawer = try await estate.capture(CaptureFrame(content: "P06 retained source text",
             channel: .typed, room: "p06-migration", latticeAnchor: .udc("000"),
@@ -63,7 +65,7 @@ struct P06WingLexiconMigrationTests {
         #expect(!(await tableExists("corpus_wing_lexicon_payload", storage: storage)))
 
         try await EstateFormatStore(storage: storage).stamp(.v1_11, now: now)
-        try await WingLexiconMigration.run(storage: storage, now: now)
+        try await WingLexiconMigration.run(storage: storage, admission: mintSchemaUpgradeAdmission(), now: now)
         #expect(try await EstateFormatStore(storage: storage).readIfPresent() == .v1_12)
         #expect(await tableExists("corpus_wing_lexicon_payload", storage: storage))
         #expect(try await DrawerStore(storage: storage, now: now).getDrawer(id: drawer.id)?.content == "P06 retained source text")
@@ -72,7 +74,7 @@ struct P06WingLexiconMigrationTests {
         #expect(try await storage.rowStore.count(table: "derivation_results", where: nil) == 1)
         #expect(try await storage.rowStore.count(table: "fact_derivation_bindings", where: nil) == 1)
 
-        try await WingLexiconMigration.run(storage: storage, now: now.addingTimeInterval(1))
+        try await WingLexiconMigration.run(storage: storage, admission: mintSchemaUpgradeAdmission(), now: now.addingTimeInterval(1))
         #expect(try await EstateFormatStore(storage: storage).readIfPresent() == .v1_12)
         #expect(try await storage.rowStore.count(table: "derivation_results", where: nil) == 1)
         #expect(try await storage.rowStore.count(table: "fact_derivation_bindings", where: nil) == 1)

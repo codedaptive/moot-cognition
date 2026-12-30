@@ -25,12 +25,6 @@ extension AutonomicGovernor {
     /// `NeuronKit.learnedPreference` (the `Bias` lens, anchor reduction); the duty
     /// only shapes the outcomes and caches the strengths.
     ///
-    /// Window: the most-recent `preferenceTracesWindowLimit` (1,000) recall
-    /// traces by ascending `recalledAt`, fetched since `.distantPast` and
-    /// suffix-capped before fitting. Retention is bounded by the maintenance
-    /// prune cycle. Deterministic — a pure function of the recorded rows and
-    /// `now`; never reads `Date()` here.
-    ///
     /// - Parameters:
     ///   - kit:    The live GeniusLocusKit actor.
     ///   - handle: The estate to score.
@@ -72,15 +66,9 @@ extension AutonomicGovernor {
             return
         }
 
-        // Changed (or first run): read the traces and refit on the most recent window.
-        // `since: .distantPast` returns every trace; the suffix keeps the last
-        // `preferenceTracesWindowLimit`, and the fit uses only those. Older history
-        // is excluded per the window contract above.
         let allTraces = try await kit.recentRecallTraces(
             in: handle, since: .distantPast, now: now)
-        let traces = Array(allTraces.suffix(AutonomicGovernor.preferenceTracesWindowLimit))
-
-        let records = PreferenceOutcomes.build(traces: traces)
+        let records = PreferenceOutcomes.fitterRecords(traces: allTraces)
 
         let strengths = try NeuronKit.learnedPreference(
             records: records.map {

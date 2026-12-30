@@ -1,3 +1,4 @@
+// codechi:test rit
 //! The identity refresh (LOCUSKIT_SPEC § FACT_EXTRACTION, Identity refresh)
 //! through the duty: a re-extraction that produces a claim
 //! already stored keeps the stored row, refreshed in place. Twin of Swift
@@ -62,7 +63,7 @@ fn open(owner: &str) -> (EstateCoordinator, EstateHandle, Arc<InMemoryDrawerStor
     let store = Arc::new(InMemoryDrawerStore::new(NOW, None).unwrap());
     let handle = coordinator.open(Arc::clone(&store) as Arc<dyn DrawerStore>, OwnerCredentials::new(owner), 0, 100).unwrap();
     let storage = DrawerStore::storage(store.as_ref()).unwrap();
-    storage.open(&genius_locus_kit::hydration::composite_schema()).unwrap();
+    genius_locus_kit::hydration::open_estate_layout(storage.as_ref()).unwrap();
     storage.open(&DerivationStore::schema_declaration()).unwrap();
     storage.open(&locus_kit::fact_derivation_binding::FactDerivationBindingStore::schema_declaration()).unwrap();
     coordinator.permit_fact_extraction_for_testing(&handle, NOW).unwrap();

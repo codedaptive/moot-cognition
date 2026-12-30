@@ -1,3 +1,4 @@
+// codechi:test rit
 //! The derivation observer runs on a bounded number of threads (contract glk-observer-thread-storm).
 //!
 //! Kept whole past 300 lines: `run_in_child` names each child test by this module's

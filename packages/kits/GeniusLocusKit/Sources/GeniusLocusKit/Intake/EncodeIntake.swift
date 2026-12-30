@@ -84,9 +84,9 @@ public extension GeniusLocusKit {
     /// drain bounded.
     ///
     /// `reindexMissing` enqueues the missing drawers in passes of at most
-    /// `reindexMaxJobs`, waiting for each pass to drain, or to make no progress
-    /// for `reindexStallWindow`, before the next pass starts. A call runs at
-    /// most 1000 passes. The cap only bounds each pass, not the total. 10,000
+    /// `reindexMaxJobs`. Each pass waits for the gated worker until the queue
+    /// empties or stalls for `reindexStallWindow`. A call runs at most 1000 passes.
+    /// The cap only bounds each pass, not the total. 10,000
     /// keeps each pass's drain bounded (no memory blow-up from an
     /// unpublished vector window); enqueuing the whole corpus at once would
     /// stall the encode.
@@ -112,21 +112,13 @@ public extension GeniusLocusKit {
     /// SCANNED per storage query.
     static let reindexScanPageSize = 2_000
 
-    /// How long `reindexMissing` waits on an encode queue whose outstanding
-    /// count has not fallen before it stops waiting and moves on. The wait
-    /// only observes the lease-holding drain worker; when no process is
-    /// draining (a killed claimant's jobs sit in flight until a drainer takes
-    /// the lease) the count never moves and an unbounded wait would hang the
-    /// sweep. Ten minutes is far longer than one drain batch takes, so a live
-    /// drain that is merely slow does not trip it; the jobs stay queued and the
-    /// drain finishes them when a drainer runs. Tests lower
-    /// `reindexStallWindow` on the instance.
+    /// How long each `reindexMissing` pass waits for the gated worker while the
+    /// queue makes no progress.
+    /// After this window only the pass's wait ends; outstanding jobs stay
+    /// queued for the next drainer. Tests lower `reindexStallWindow` on the instance.
     static let defaultReindexStallWindow: TimeInterval = 600
 
     // MARK: - Internals
 
-    /// Manifest key set to "1" while a coalesced room rollup is pending and
-    /// "0" once it lands, so an open after a process stopped mid-burst knows
-    /// the roots are stale (`wireCorpusRoomRollup` recomputes them).
     static let roomRollupPendingMetaKey = "merkle_rollup_pending"
 }

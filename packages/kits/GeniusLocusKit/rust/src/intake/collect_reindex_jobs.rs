@@ -19,9 +19,9 @@ impl EstateCoordinator {
     /// for every job's queue stamp. The drain resolves each drawer's filed date
     /// through the source record for vector filing, separately from this instant.
     ///
-    /// The caller enqueues on the Corpus's own queue AFTER releasing the
-    /// coordinator lock (see `run_reindex_responsive`), so HTTP handlers that
-    /// lock the coordinator stay responsive during a large reindex.
+    /// The caller enqueues the jobs on the Corpus's own queue. Only tests call
+    /// it (`encode_intake_parity`, the `reindex_max_jobs` seam test); the
+    /// reindex and import paths use the uncapped `sweep_reindex_missing`.
     ///
     /// **Cap:** at most `reindex_max_jobs` jobs are collected per call
     /// (`REINDEX_MAX_JOBS`, 10,000, unless a test lowered it).
@@ -44,7 +44,7 @@ impl EstateCoordinator {
         // table — acceptable for a maintenance/admin path, not a hot path.
         let indexed_ids = corpus
             .indexed_source_ids()
-            .map_err(|e| verb_fail(format!("collect_reindex_jobs: indexed_source_ids failed: {e:?}")))?;
+            .map_err(|e| verb_fail("collectReindexJobs", format!("collect_reindex_jobs: indexed_source_ids failed: {e}")))?;
 
         // Read all drawers (including tombstoned) so we can filter active ones.
         let all_drawers = self.all_drawers(handle)?;

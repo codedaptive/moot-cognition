@@ -1,3 +1,4 @@
+// codechi:test rit
 // Span selection: the windowed fallback, span rows, strict spans, and the
 // transcript eligibility the strict pool applies.
 

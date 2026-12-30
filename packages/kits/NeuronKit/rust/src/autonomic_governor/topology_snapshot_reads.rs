@@ -22,7 +22,7 @@ pub(super) fn topology_snapshot_reads(
     match (
         coord.all_drawers(handle),
         coord.all_tunnels(handle),
-        coord.recall_kg_facts(handle),
+        coord.recall_kg_facts_background(handle),
         coord.estate_node_tree(handle),
     ) {
         (Ok(d), Ok(t), Ok(f), Ok(n)) => Some((d, t, f, n)),

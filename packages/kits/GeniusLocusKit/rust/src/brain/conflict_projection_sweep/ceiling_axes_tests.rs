@@ -1,3 +1,4 @@
+// codechi:test rit
 // Ceiling-axis tests: sourceless facts get their own slot, and the drawer and
 // fact axes are symmetric and independent.
 

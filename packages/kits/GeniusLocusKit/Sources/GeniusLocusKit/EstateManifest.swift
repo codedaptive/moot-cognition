@@ -19,6 +19,8 @@ public struct EstateManifest: Sendable, Codable, Equatable {
     public enum Encryption: String, Sendable, Codable, Equatable {
         case encrypted
         case plaintext
+        /// Encryption off: the estate stores in clear and has no key.
+        case off
     }
 
     /// The only keys `estate.json` may carry. A manifest with any other key

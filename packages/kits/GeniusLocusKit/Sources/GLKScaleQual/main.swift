@@ -12,8 +12,9 @@ import CorpusKit
 import CorpusKitWholeRecordDense
 import CorpusKitProviders
 import Foundation
+import PersistenceKitSchemaMigrations
 import GeniusLocusKit
-import GeniusLocusKitMigrations
+import GeniusLocusKitSchemaMigrations
 import LocusKit
 import PersistenceKit
 import PersistenceKitSQLite
@@ -45,9 +46,9 @@ let handle = try await kit.open(
     now: now)
 q("open_secs", String(format: "%.2f", Date().timeIntervalSince(tOpen)))
 
-// Migration (idempotent + resumable; default five-signal ensemble).
 let tMig = Date()
-let report = try await kit.runSharedContentMigration(handle: handle, now: now)
+let report = try await kit.runSharedContentMigration(
+    handle: handle, admission: mintSchemaUpgradeAdmission(), now: now)
 let migSecs = Date().timeIntervalSince(tMig)
 q("migration_secs", String(format: "%.2f", migSecs))
 q("migration.state", report.state.rawValue)
@@ -62,7 +63,7 @@ if report.rebuiltContentCount > 0, migSecs > 0 {
 
 // Physical reclamation through the completion hook.
 let tRec = Date()
-let maintenance = try await kit.completeSharedContentReclaim(handle: handle, now: now)
+let maintenance = try await kit.completeSharedContentReclaim(handle: handle, admission: mintSchemaUpgradeAdmission(), now: now)
 q("reclaim_secs", String(format: "%.2f", Date().timeIntervalSince(tRec)))
 if let m = maintenance {
     q("reclaim.performed", m.performed)

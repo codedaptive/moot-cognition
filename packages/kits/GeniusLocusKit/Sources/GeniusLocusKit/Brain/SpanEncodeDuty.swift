@@ -18,10 +18,8 @@ import SynapseKit
 /// a parameter; no `Date()` is called inside.
 public enum SpanEncodeDuty {
 
-    /// Default batch size (drawers per signal fire). Mirrors the `encoder_batch`
-    /// manifest key's macOS/Linux default (64). iOS default is 16 — callers
-    /// read the manifest and pass the appropriate limit.
     public static let defaultBatchSize = 64
+    static let spanWriteChunkSize = 8
 
     /// One drawer's plan in a batch: the drawer, the word bounds of its
     /// spans, and its range in the batch's text list (`planSpanBatch`).
@@ -33,26 +31,17 @@ public enum SpanEncodeDuty {
 
     // MARK: - Public entry point (contract signature)
 
-    /// Encode up to `limit` unindexed drawers and write their span vectors.
-    ///
-    /// Called by `SpanEncodeSignal` on each REM-ALPHA fire. Returns the batch
-    /// result for the signal's diagnostic counter.
-    ///
-    /// - Parameters:
-    ///   - estate:   the open estate; `Estate.setSpanIndexed` sets bit 27.
-    ///   - encoder:  active `SpanEncoder` (CorpusKit). `nil` → duty skipped.
-    ///   - store:    the estate's `VectorStore` (SynapseKit) for span rows.
-    ///   - limit:    max drawers per invocation (default `defaultBatchSize`).
-    ///   - now:      deterministic clock; no `Date()` inside.
     public static func encodeBatch(
         estate: LocusKit.Estate,
         encoder: (any SpanEncoder)?,
         store: VectorStore,
         limit: Int = defaultBatchSize,
+        gate: ForegroundGate? = nil,
         now: Date
     ) async throws -> SpanEncodeBatchResult {
         let context = EstateSpanContext(estate: estate)
         let writer = VectorStoreSpanWriter(store: store, filedAt: now)
-        return try await _encodeBatch(context: context, encoder: encoder, writer: writer, limit: limit, now: now)
+        return try await _encodeBatch(
+            context: context, encoder: encoder, writer: writer, limit: limit, gate: gate, now: now)
     }
 }

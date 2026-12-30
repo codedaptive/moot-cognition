@@ -176,11 +176,8 @@ struct EstateCloseCompletenessTests {
         // F1/F9 regression: `dutyLimitsByHandle` and `dutyQueued` are
         // per-estate registries exactly like the others above, populated
         // through their own public API and never cleared by pre-fix `close`.
-        // `.retrainBasis` bypasses `enqueueDuty`'s debt gate (its debt is
-        // the corpus's retrain owed, not row debt), so this populates `dutyQueued`
-        // without needing to manufacture real row debt first.
         await kit.configureDutyLimits(DutyLimits(factExtractionBatch: 4), for: handle)
-        _ = try await kit.enqueueDuty(.retrainBasis, in: handle, now: t0)
+        _ = try await kit.enqueueRetrainBasis(reason: .censusDebt, in: handle, now: t0)
         #if MOOTX01_DEVELOPER
         await kit.configureSignalLog(NSTemporaryDirectory() + UUID().uuidString, for: handle)
         #endif
@@ -190,7 +187,7 @@ struct EstateCloseCompletenessTests {
         // the two more cleared on close.
         for expected in ["subjectProducers", "schedulers", "graphCaches",
                          "preferenceStores", "registry", "storages", "mountStates",
-                         "dutyLimitsByHandle", "dutyQueued"] {
+                         "dutyLimitsByHandle", "dutyQueued", "pendingRetrainReasons"] {
             let message = """
                 precondition: \(expected) must hold an entry before close — \
                 resident: \(residentBefore)

@@ -16,7 +16,7 @@
 
 import Foundation
 import GeniusLocusKit
-import GLKMigrationAppContainerToCatalog
+import GeniusLocusKitSchemaMigrations
 import Testing
 
 // The clean, full and partial moves are here; refusal, other records, the key hook and resumption are in

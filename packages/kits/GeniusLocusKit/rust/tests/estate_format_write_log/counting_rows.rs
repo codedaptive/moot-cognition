@@ -8,8 +8,6 @@ use persistence_kit::types::{RowHandle, StorageRow, TypedValue};
 
 use super::write_log::WriteLog;
 
-/// A forwarding `RowStore` that records its inserts, upserts, updates and
-/// deletes in the shared log; reads are forwarded and not recorded.
 pub(super) struct CountingRows {
     pub(super) inner: Arc<dyn RowStore>,
     pub(super) log: WriteLog,
@@ -43,6 +41,9 @@ impl RowStore for CountingRows {
 
     fn delete(&self, table: &str, predicate: &StoragePredicate) -> StorageResult<usize> {
         self.log.record(format!("delete:{table}"));
+        if self.log.refuses_delete(table) {
+            return Err(persistence_kit::StorageError::InvalidQuery { detail: format!("delete fault: {table}") });
+        }
         self.inner.delete(table, predicate)
     }
 
@@ -78,6 +79,7 @@ impl RowStore for CountingRows {
         limit: Option<usize>,
         offset: Option<usize>,
     ) -> StorageResult<Vec<StorageRow>> {
+        self.log.read(table);
         self.inner.query(table, predicate, order_by, limit, offset)
     }
 
@@ -90,10 +92,12 @@ impl RowStore for CountingRows {
         limit: Option<usize>,
         offset: Option<usize>,
     ) -> StorageResult<Vec<StorageRow>> {
+        self.log.read(table);
         self.inner.query_projected(table, columns, predicate, order_by, limit, offset)
     }
 
     fn count(&self, table: &str, predicate: Option<&StoragePredicate>) -> StorageResult<usize> {
+        self.log.read(table);
         self.inner.count(table, predicate)
     }
 }

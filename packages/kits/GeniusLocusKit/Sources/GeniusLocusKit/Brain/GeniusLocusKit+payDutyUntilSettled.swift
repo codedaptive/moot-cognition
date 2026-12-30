@@ -7,38 +7,36 @@ import QueueKit
 import SubstrateTypes
 
 public extension GeniusLocusKit {
-    /// The settle loop: enqueue and drain until the duty owes nothing, or a
-    /// batch makes no progress and, for fact extraction, no retry is due
-    /// within 120 s. `retrainBasis` and `factsBackfill` stop after any
-    /// progress; a held lease is waited out first, up to four times.
-    /// Returns the units paid in total. `progress` sees
-    /// every batch that ran, so a finisher can report each one. `clock`, when
-    /// given, supplies the instant of every pass after the first and of the
-    /// fact-retry wait, so time spent in a batch counts toward a due retry;
-    /// the loop never reads the system clock itself. A stale handle (closed,
-    /// never opened on this kit, or mid-close) throws
-    /// `GeniusLocusKitError.estateNotOpen` before the first pass.
+    /// Enqueues and drains `kind` until it owes nothing or a pass makes no progress; a retrain
+    /// stops after its first pass that ran. A lease held elsewhere is waited out up to four times,
+    /// and a fact-extraction retry due within 120 s is waited for. `progress` sees every pass that
+    /// ran jobs. The first pass runs at `now`; each later pass runs at `clock()`, or without a clock
+    /// at `now` advanced by the time slept.
+    ///
+    /// Returns the settle's total: `jobsRun`, `unitsPaid`, `refused` and `skippedInadmissible` are
+    /// summed over the passes, `madeProgress` is true when any pass made progress, `remainingDebt`
+    /// and `leaseHeld` are the last pass's, and `retrainOutcome` is that of the last pass that ran
+    /// a retrain, else `noRetrainRan`. A stale handle throws `estateNotOpen`.
     @discardableResult
     func payDutyUntilSettled(
         _ kind: DutyKind, in handle: EstateHandle, now: Date,
         progress: (@Sendable (DutyDrainReport) -> Void)? = nil,
         clock: (@Sendable () -> Date)? = nil
-    ) async throws -> Int {
+    ) async throws -> DutyDrainReport {
         _ = try estate(for: handle)
-        var total = 0
-        // The first pass runs at `now`. Each later pass reads `clock()` at its
-        // top; without a clock, `now` advances by every wait the loop sleeps,
-        // so a retry that came due during the sleep is due on the next pass.
+        var total = DutyDrainReport(kind: kind, jobsRun: 0, unitsPaid: 0, remainingDebt: 0)
         var now = now
-        // Seconds slept since the previous pass; nil before the first pass.
         var slept: TimeInterval?
-        // wait it out a few times before reading "held" as settled.
         var leaseWaits = 0
         while true {
             if let slept { now = clock?() ?? now.addingTimeInterval(slept) }
-            _ = try await enqueueDuty(kind, in: handle, now: now)
+            if kind == .retrainBasis {
+                try await enqueueRetrainBasis(reason: .censusDebt, in: handle, now: now)
+            } else {
+                try await enqueueDuty(kind, in: handle, now: now)
+            }
             let report = try await drainDuty(kind, in: handle, now: now)
-            total += report.unitsPaid
+            total = total.settleTotal(adding: report)
             if report.jobsRun > 0 { progress?(report) }
             switch try await settleStep(after: report, of: kind, in: handle, now: now,
                                         leaseWaits: &leaseWaits, clock: clock) {
@@ -65,7 +63,6 @@ extension GeniusLocusKit {
     /// finisher exits instead.
     private static let maxRetryWaitSeconds: TimeInterval = 120
 
-    /// Decides, and sleeps out, what follows one pass of the settle loop.
     private func settleStep(
         after report: DutyDrainReport, of kind: DutyKind, in handle: EstateHandle, now: Date,
         leaseWaits: inout Int, clock: (@Sendable () -> Date)?
@@ -77,15 +74,12 @@ extension GeniusLocusKit {
             return .again(slept: wait)
         }
         if report.jobsRun == 0 || !report.madeProgress {
-            // Fact extraction schedules a short retry after a malformed
-            // response. No progress plus something retrying is a wait,
-            // not settlement; a blocked provider is not waited for.
             guard kind == .factExtraction,
                   let slept = try await waitForFactRetry(handle, now: now, clock: clock)
             else { return .settled }
             return .again(slept: slept)
         }
-        if kind == .retrainBasis || kind == .factsBackfill || report.remainingDebt == 0 { return .settled }
+        if kind == .retrainBasis || report.remainingDebt == 0 { return .settled }
         return .again(slept: 0)
     }
 

@@ -5,14 +5,6 @@ import SynapseKit
 
 extension GeniusLocusKit {
 
-    /// The write step of one fact in `encodeFactVectors`: the fact's two rows
-    /// under `spec`, then its bit 14, then the reclaim
-    /// (`reclaimIfRetiredAfterWrite`), counted into `tally`. A failed row or
-    /// bit write counts the fact failed. Each of the three is made only while
-    /// `stillOpen()` holds, read again after each await before it.
-    ///
-    /// - Returns: false when the pass must end before the next fact (the
-    ///   estate closed during the row write or the bit write).
     func writeFactVectors(
         _ handle: EstateHandle,
         estate: LocusKit.Estate,

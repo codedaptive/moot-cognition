@@ -1,5 +1,5 @@
-// schema.rs — GrantStore's `grants` table declaration and its constructor,
-// which opens that schema.
+// schema.rs — GrantStore's `grants` table and schema declarations and the
+// constructor that creates the table.
 
 use std::sync::Arc;
 use persistence_kit::schema::{ColumnDeclaration, SchemaDeclaration, TableDeclaration};
@@ -48,8 +48,18 @@ impl GrantStore {
         )
     }
 
-    /// Construct a grant store backed by `storage` and ensure the `grants`
-    /// table exists by opening the schema.
+    /// The declaration that owns the `grants` table. Its version is one above
+    /// LocusKit's, the version estates already record for this kit ID.
+    pub(crate) fn schema_declaration() -> SchemaDeclaration {
+        SchemaDeclaration::new(
+            "GeniusLocusKit.grants",
+            locus_kit::schema::SCHEMA_VERSION + 1,
+            vec![Self::grants_table()],
+        )
+    }
+
+    /// Construct a grant store, creating the `grants` table when `storage` does
+    /// not hold it. For the estate upgrade; an open estate uses `existing`.
     ///
     /// Only the `grants` table is opened here. The LocusKit schema is not
     /// merged in: `DrawerStore` owns the LocusKit tables on its own `Storage`.
@@ -58,17 +68,12 @@ impl GrantStore {
     /// `SqliteStorage`) isolate tables by name and grants have no cross-table
     /// key constraints.
     ///
-    /// Returns `GrantStoreError::StorageFailure` on open failure.
+    /// Returns `GrantStoreError::StorageFailure` with the error's Display text
+    /// on open failure.
     pub fn new(storage: Arc<dyn Storage>) -> Result<Self, GrantStoreError> {
-        // Version tracks the LocusKit base schema + 1, so a LocusKit schema bump
-        // (e.g. the `ext` slot, v1 → v2) advances the grants version with it
-        // without a hand-edited literal.
-        let schema = SchemaDeclaration::new(
-            "GeniusLocusKit.grants",
-            locus_kit::schema::SCHEMA_VERSION + 1,
-            vec![Self::grants_table()],
-        );
-        storage.open(&schema)?;
+        storage
+            .open(&Self::schema_declaration())
+            .map_err(|error| GrantStoreError::StorageFailure(error.to_string()))?;
         Ok(GrantStore { storage })
     }
 }

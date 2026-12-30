@@ -22,6 +22,6 @@ impl EstateCoordinator {
         let estate = self.estate_for_verb(handle)?;
         estate
             .retire_tunnel(tunnel_id, changed_by, now_epoch_secs)
-            .map_err(|e| remap("retire_tunnel", tunnel_id, e).into())
+            .map_err(|e| remap("retireTunnel", tunnel_id, e).into())
     }
 }

@@ -1,3 +1,4 @@
+// codechi:test zit
 // (d): the graph and preference columns are live with a registered cache.
 
 use std::sync::Arc;

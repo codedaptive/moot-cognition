@@ -26,7 +26,7 @@ impl EstateCoordinator {
             .map_err(|e| {
                 VerbDispatchError::Verb(VerbError::UnderlyingEstateFailure {
                     verb: "activeEncoderModelRecord".to_string(),
-                    reason: format!("encoder_models read: {e:?}"),
+                    reason: format!("encoder_models read: {e}"),
                 })
             })
     }

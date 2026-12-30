@@ -11,57 +11,28 @@ import OSLog
 import SubstrateTypes
 
 extension AutonomicGovernor {
-    /// Body of `topologySnapshotDuty`. Internal so tests inject the substrate
-    /// and reach the `afterInputsLoaded` seam through `@testable import`.
-    ///
-    /// `afterInputsLoaded` runs once every input has been read and before the
-    /// fingerprint and watermark are produced, so a test can land a write inside
-    /// the window the watermark must cover.
     static func topologySnapshotDutyImpl(
         substrate: GovernorGraphSubstrate,
         now: Date,
         previousFingerprint: String? = nil,
         previousSnapshot: Data? = nil,
         previousSnapshotLoader: (@Sendable () async -> Data?)? = nil,
+        lastInputsReadAt: Date? = nil,
+        inputsReadWindowMs: Int? = nil,
         afterInputsLoaded: (@Sendable () async throws -> Void)? = nil,
         handler: @Sendable (String, Date, Data, String) async -> Void
-    ) async throws -> TopologyInputsToken {
-        // Cheap outer watermark: probe a composite topology-change
-        // signature BEFORE loading the drawers, tunnels, facts and node tree — otherwise
-        // an attacker who creates many KG facts (with long subjects) forces a
-        // full load + O(n log n) sort every topology cadence when nothing changed.
-        //
-        // The signature is eleven comma-separated counts (audit, tunnel and KG-fact
-        // counts, six tunnel review-state counts, then node and tombstoned-node
-        // counts) that together detect drawer captures, standalone tunnel writes,
-        // standalone KG-fact writes, tunnel review edits AND node writes (new node
-        // rows, tombstoned nodes, revived chests). Drawer captures advance the audit count;
-        // tunnel and KG-fact writes do NOT write audit events, so an audit-only
-        // watermark would miss them and leave the snapshot stale.
-        //
-        // Only skips when a prior fingerprint exists (a snapshot has been
-        // produced before). A stored bare-Int value compares unequal to the
-        // composite string, which forces one load.
-        //
-        // The same signature is the watermark stored after a load, whether the
-        // load recomputes the snapshot or finds the fingerprint unchanged. It is
-        // read here, before the loads, so a write that lands during the loads is
-        // not covered by the stored value and the next cadence loads again.
-        //
-        // The watermark is stored as "<topologyWatermarkShape>|<signature>". The
-        // counts cannot see a change in the snapshot's own shape, so a watermark
-        // written for an older shape (a bare signature, or another prefix) never
-        // matches. The duty then loads once: it recomputes if the fingerprint
-        // moved, and in either case stores the current form.
-        // Paired opposite edits leave every count equal, so they skip: opposite
-        // edits on two tunnels, or one node tombstoned while a tombstoned chest is
-        // revived. In-place node rewrites such as updateMerkleRoot are not counted.
-        let preLoadSig = (try? await substrate.topologyChangeSignature())
-            .map { "\(topologyWatermarkShape)|\($0)" }
-        if let previousFingerprint, let preLoadSig {
+    ) async throws -> TopologySnapshotDutyOutcome {
+        let preLoadSig = try await "\(topologyWatermarkShape)|\(substrate.topologyChangeSignature())"
+        if let previousFingerprint {
             let savedSig = try await substrate.meta(NeuronKitManifestKey.topologyCount)
             if savedSig == preLoadSig {
-                return TopologyInputsToken(unchangedFingerprint: previousFingerprint)
+                return TopologySnapshotDutyOutcome(
+                    token: TopologyInputsToken(unchangedFingerprint: previousFingerprint), inputsReadAt: nil)
+            }
+            if let inputsReadWindowMs, let lastInputsReadAt,
+               now.timeIntervalSince(lastInputsReadAt) * 1000 < Double(inputsReadWindowMs) {
+                return TopologySnapshotDutyOutcome(
+                    token: TopologyInputsToken(unchangedFingerprint: previousFingerprint), inputsReadAt: nil)
             }
         }
 
@@ -71,20 +42,13 @@ extension AutonomicGovernor {
         let tree = try await substrate.estateNodeTree()
         try await afterInputsLoaded?()
 
-        // Dirty check: compute the stable inputs fingerprint BEFORE the expensive
-        // work. The fingerprint embeds the coordinate-frame version, so a frame
-        // bump invalidates every old snapshot once without loading that large snapshot
-        // on ordinary unchanged cadences. It remains stable across process launches,
-        // so normal skips still hold across a restart.
         let token = TopologyInputsToken(drawers: allDrawerRows,
                                         tunnels: allTunnelRows,
                                         facts: kgFacts,
                                         tree: tree)
         if let previousFingerprint, token.fingerprint == previousFingerprint {
-            if let preLoadSig {
-                try? await substrate.setMeta(NeuronKitManifestKey.topologyCount, preLoadSig)
-            }
-            return token
+            try? await substrate.setMeta(NeuronKitManifestKey.topologyCount, preLoadSig)
+            return TopologySnapshotDutyOutcome(token: token, inputsReadAt: now)
         }
         var projectionBaseline = previousSnapshot
         if projectionBaseline == nil {
@@ -198,14 +162,8 @@ extension AutonomicGovernor {
         let body = try encoder.encode(payload)
 
         await handler(substrate.estateUUID.uuidString, now, body, token.fingerprint)
-        // Persist the PRE-load signature (read before the loads, see the gate above)
-        // so the next cadence can skip the full-estate load when nothing has changed.
-        // A write that landed during the loads is not in this value, so the next
-        // cadence sees a mismatch and loads again.
-        if let preLoadSig {
-            try? await substrate.setMeta(NeuronKitManifestKey.topologyCount, preLoadSig)
-        }
-        return token
+        try? await substrate.setMeta(NeuronKitManifestKey.topologyCount, preLoadSig)
+        return TopologySnapshotDutyOutcome(token: token, inputsReadAt: now)
     }
 
     /// Format a Date as ISO-8601 UTC with millisecond precision.

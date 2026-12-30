@@ -3,16 +3,15 @@
 
 use substrate_types::hlc::HLC;
 
-use crate::signal_read::SignalReadError;
+use crate::signal_read::{signal_underlying, SignalReadError};
 use crate::{EstateCoordinator, EstateHandle};
 use super::checkpoint_keys::{refresh_id, refresh_stream};
-use super::centroid_error::centroid_error;
 
 impl EstateCoordinator {
     pub fn mark_container_centroids_dirty(&self, handle: &EstateHandle,
         now_millis: i64) -> Result<(), SignalReadError> {
         let checkpoints = self.fact_checkpoints(handle)
-            .map_err(|e| SignalReadError::Underlying(format!("{e:?}")))?;
+            .map_err(signal_underlying)?;
         crate::mark_container_centroids_dirty::mark_container_centroids_dirty(&checkpoints, now_millis,
             &self.centroid_dirty_marker_rivals_for_tests)
     }
@@ -23,21 +22,21 @@ impl EstateCoordinator {
     /// token (built before centroids, or upgraded) stays owed.
     pub(crate) fn note_container_centroids_born_empty(&self, handle: &EstateHandle, now_millis: i64) -> Result<(), SignalReadError> {
         let checkpoints = self.fact_checkpoints(handle)
-            .map_err(|e| SignalReadError::Underlying(format!("{e:?}")))?;
+            .map_err(signal_underlying)?;
         if checkpoints.read(&refresh_id(), &refresh_stream())
-            .map_err(|e| SignalReadError::Underlying(format!("{e:?}")))?.is_some() { return Ok(()); }
-        if self.estate_for(handle).map_err(centroid_error)?.count_drawer_rows().map_err(centroid_error)? > 0 { return Ok(()); }
+            .map_err(signal_underlying)?.is_some() { return Ok(()); }
+        if self.estate_for(handle).map_err(signal_underlying)?.count_drawer_rows().map_err(signal_underlying)? > 0 { return Ok(()); }
         checkpoints.compare_and_swap(&refresh_id(), &refresh_stream(), None, b"clean",
             HLC { physical_time: now_millis, logical_count: 0, node_id: 0 })
-            .map_err(|e| SignalReadError::Underlying(format!("{e:?}")))?;
+            .map_err(signal_underlying)?;
         Ok(())
     }
 
     pub fn container_centroids_owed(&self, handle: &EstateHandle) -> Result<bool, SignalReadError> {
         let checkpoints = self.fact_checkpoints(handle)
-            .map_err(|e| SignalReadError::Underlying(format!("{e:?}")))?;
+            .map_err(signal_underlying)?;
         let state = checkpoints.read(&refresh_id(), &refresh_stream())
-            .map_err(|e| SignalReadError::Underlying(format!("{e:?}")))?;
+            .map_err(signal_underlying)?;
         Ok(state.as_deref() != Some(&b"clean"[..]))
     }
 
@@ -47,13 +46,13 @@ impl EstateCoordinator {
             return Ok(false);
         }
         let checkpoints = self.fact_checkpoints(handle)
-            .map_err(|e| SignalReadError::Underlying(format!("{e:?}")))?;
+            .map_err(signal_underlying)?;
         let old = checkpoints.read(&refresh_id(), &refresh_stream())
-            .map_err(|e| SignalReadError::Underlying(format!("{e:?}")))?;
+            .map_err(signal_underlying)?;
         if old.as_deref() == Some(&b"clean"[..]) { return Ok(false); }
         self.rebuild_container_centroids(handle, now_millis / 1000, 10_000_000)?;
         checkpoints.compare_and_swap(&refresh_id(), &refresh_stream(), old.as_deref(), b"clean",
             HLC { physical_time: now_millis, logical_count: 0, node_id: 0 })
-            .map_err(|e| SignalReadError::Underlying(format!("{e:?}")))
+            .map_err(signal_underlying)
     }
 }

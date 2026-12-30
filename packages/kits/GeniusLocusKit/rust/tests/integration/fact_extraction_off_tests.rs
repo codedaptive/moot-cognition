@@ -1,26 +1,46 @@
-use std::{collections::BTreeMap, sync::Arc};
+use std::{collections::BTreeMap, sync::{Arc, atomic::AtomicUsize}};
 use genius_locus_kit::{brain::duty_queue::DutyKind, estate_preference::{EstatePreferenceKey, EstatePreferenceValue},
-    lattice_scoring::LatticeScorerActivation, lattice_suggestion_adapter::LatticeScorePolicy};
+    lattice_scoring::LatticeScorerActivation, lattice_suggestion_adapter::LatticeScorePolicy, EstateCoordinator, EstateHandle};
 use lattice_lib::lattice_scoring::{LatticeLabel, LatticeLabelCatalog};
-use super::fact_extraction_off_support::{assert_extraction_off, capture, estate, NOW};
+use super::fact_extraction_off_support::{assert_extraction_off, capture, estate, CountingExtractor, NOW};
 use super::lattice_off_fixture::Scorer;
 
+/// The preferences-table row the fact-extraction gate reads (ADR 0224).
+const ROW: &str = "feature_preference.fact-extraction";
+
+/// One closed-gate case per estate state:`$setup` writes what the estate holds before
+/// the extraction surfaces are read, and every surface must read off.
 macro_rules! estate_case {
-    ($name:ident, $on:expr) => {
+    ($name:ident, $setup:expr) => {
         #[test]
         fn $name() {
             let (mut kit, handle, store) = estate();
-            if $on {
-                kit.provision_preference(&handle, EstatePreferenceKey::FactExtraction, EstatePreferenceValue::On, NOW).unwrap();
-                kit.set_worker_preference_json(&handle, "feature_preference.fact-extraction",
-                    r#"{"taskId":"fact-extraction","enabled":true}"#, NOW).unwrap();
-            }
+            let setup: fn(&EstateCoordinator, &EstateHandle) = $setup;
+            setup(&kit, &handle);
             assert_extraction_off(&mut kit, &handle, store.as_ref());
         }
     };
 }
-estate_case!(fact_extraction_off_fresh, false);
-estate_case!(fact_extraction_off_stored_on, true);
+estate_case!(fact_extraction_off_fresh, |_, _| {});
+// A stored `fact_extraction = "on"` with no preference row: the gate does not read that key.
+estate_case!(fact_extraction_off_stored_on, |kit, handle| kit
+    .provision_preference(handle, EstatePreferenceKey::FactExtraction, EstatePreferenceValue::On, NOW).unwrap());
+estate_case!(fact_extraction_off_row_disabled, |kit, handle| kit
+    .set_worker_preference_json(handle, ROW, r#"{"taskId":"fact-extraction","enabled":false}"#, NOW).unwrap());
+
+/// The row switched enabled through `set_fact_extraction_enabled`, not the test
+/// seam, opens the gate: the captured drawer is not reported disabled. A shut
+/// gate moves it to `disabled` (1) with reason `featureDisabled`.
+#[test]
+fn fact_extraction_opens_when_the_row_is_enabled() {
+    let (mut kit, handle, _) = estate();
+    kit.set_fact_extraction_enabled(&handle, true, NOW).unwrap();
+    capture(&mut kit, &handle);
+    kit.activate_fact_extractor(Arc::new(CountingExtractor::new(Arc::new(AtomicUsize::new(0)))), "fact-off", &handle).unwrap();
+    let status = kit.fact_extraction_work_status(&handle, NOW).unwrap();
+    assert_eq!(status.disabled, 0);
+    assert_ne!(status.worker_reason.as_deref(), Some("featureDisabled"));
+}
 
 fn lattice_scores_with_fact_extraction_off(stored_off: bool) {
         let (mut kit, handle, _) = estate();

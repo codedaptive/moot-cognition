@@ -1,16 +1,17 @@
 #if GLK_MIGRATION_V1_4_TO_V1_5
 
 import Foundation
+import GeniusLocusKitTestSupport
 import LocusKit
 import PersistenceKit
+import PersistenceKitSchemaMigrations
 import PersistenceKitInMemory
 import PersistenceKitSQLite
 import SynapseKit
 import Testing
-import GeniusLocusKitMigrations
+@testable import GeniusLocusKitSchemaMigrations
 
 @testable import GeniusLocusKit
-@testable import GLKMigrationV1_4ToV1_5
 
 // Shared setup for the StorageLedgerKitIDMigrationTests suite: the owner, instant and rename pairs, the
 // ledger seeder, the estate maker, the version reader and the SQLite pre-rename estate builder.
@@ -19,11 +20,10 @@ let testOwner = OwnerCredentials(ownerIdentifier: "test-owner-mig15")
 let testNow = Date(timeIntervalSince1970: 1_756_000_000)
 let pairs = GeniusLocusKit.storageLedgerKitIDRenames
 
-/// Record a schema-version ledger row for `kitID` at `version` without
-/// declaring any table: the same row the vector tier's stores leave behind
-/// when they open an estate.
-func seedLedger(_ storage: any Storage, kitID: String, version: Int) async throws {
-    try await storage.migrate(to: SchemaDeclaration(kitID: kitID, version: version, tables: []))
+func seedLedger(
+    _ storage: any Storage, kitID: String, version: Int, tables: [TableDeclaration] = []
+) async throws {
+    try await storage.open(schema: SchemaDeclaration(kitID: kitID, version: version, tables: tables))
 }
 
 /// An in-memory estate stamped at `stamp` (or unstamped when nil), carrying
@@ -37,8 +37,10 @@ func makeEstate(
         configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
     _ = try await LocusKit.Estate.create(storage: storage, owner: testOwner, now: testNow)
     if withOldRows {
-        try await seedLedger(storage, kitID: pairs.vectorStore.from, version: 6)
-        try await seedLedger(storage, kitID: pairs.representationClaims.from, version: 1)
+        try await seedLedger(storage, kitID: pairs.vectorStore.from, version: 6,
+                             tables: VectorStore.schemaDeclaration.tables)
+        try await seedLedger(storage, kitID: pairs.representationClaims.from, version: 1,
+                             tables: VectorRepresentationClaims.schemaDeclaration.tables)
     }
     if let stamp {
         try await EstateFormatStore(storage: storage).stamp(stamp, now: testNow)
@@ -106,10 +108,15 @@ extension StorageLedgerKitIDMigrationTests {
         let handle = try await kit.open(
             storage: storage, owner: testOwner, identityKeyStore: InMemoryEstateIdentityKeyStore(), now: testNow)
         if prepareFirst {
-            _ = try await GLKMigrationCatalog.prepare(kit: kit, handle: handle, now: testNow, offlineUpgrade: true)
+            _ = try await GLKMigrationCatalog.upgrade(kit: kit, handle: handle, admission: mintSchemaUpgradeAdmission(), queue: makeInMemoryQueue(), now: testNow)
         }
-        // The renamed store's open: its ladder applied under the new id.
-        try await storage.migrate(to: current)
+        do {
+            try await storage.open(schema: current)
+        } catch {
+            try await kit.close(handle)
+            await storage.close()
+            throw error
+        }
         let vectors = try await storage.rowStore.query(table: "vectors")
         var generation: Int64 = -1
         if case let .int(value)? = vectors.first?["generation"] { generation = value }

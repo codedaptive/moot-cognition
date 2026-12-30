@@ -31,9 +31,11 @@ mod decode_lifetime_column;
 mod decode_row;
 mod decode_scope_column;
 mod decode_storage_row;
+mod existing;
 mod grant_lifetime_serde;
 mod grant_scope_serde;
 mod grant_store_error;
+mod grant_store_error_display;
 mod legacy_refusal;
 mod legacy_swift_form;
 mod legacy_wire_form_fix_it;
@@ -55,6 +57,8 @@ mod decode_row_tests;
 #[cfg(test)]
 mod rendezvous_count_storage;
 #[cfg(test)]
+mod rendezvous_count_storage_tests;
+#[cfg(test)]
 mod revoked_at_read_tests;
 #[cfg(test)]
 mod store_tests;
@@ -74,7 +78,7 @@ pub(crate) use unix_seconds::UNREADABLE_REVOCATION_UNIX_SECS;
 /// production use, supply a `SqliteStorage`; for tests, `InMemoryStorage`
 /// gives the same interface with no disk I/O.
 ///
-/// Construction calls `Storage::open` with the `grants` table schema only.
+/// Construction opens the `grants` table schema only.
 pub struct GrantStore {
     storage: Arc<dyn Storage>,
 }

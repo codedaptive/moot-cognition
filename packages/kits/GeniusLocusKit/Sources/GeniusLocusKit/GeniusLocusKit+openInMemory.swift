@@ -14,15 +14,16 @@
 //
 // HYDRATE SEQUENCE:
 //
-//   1. Schema open    — open both inMemory and durable with the composite
-//                       GeniusLocusKitSchema.estateSchemaDeclaration.
-//                       This registers "GeniusLocusKit" composite version in both backends so
-//                       the replication schema gate (which checks per-kitID version)
-//                       passes. For inMemory this creates all schema-declared tables blank.
-//                       For durable this is idempotent (CREATE TABLE IF NOT EXISTS).
-//   2. Row snapshot   — StorageReplicator.hydrate copies all schema.tables
+//   1. Schema open    — GeniusLocusKitSchema.openEstateLayout on both stores: a
+//                       store without the composite version opens each component
+//                       declaration, then the tableless composite; an estate that
+//                       holds it registers each component, then the composite, with
+//                       no DDL, and is refused when a component's ledger row is
+//                       missing. The composite version is what the replication
+//                       schema gate checks.
+//   2. Row snapshot   — StorageReplicator.hydrate copies all replicationDeclaration tables
 //                       rows (including tombstones and append-only rows, and the
-//                       matrix record tables the composite declares)
+//                       matrix record tables)
 //                       verbatim from durable into in-memory. Generated columns
 //                       are excluded from the write; the destination recomputes.
 //                       It also copies _storagekit_audit events (separate from
@@ -76,13 +77,11 @@ public extension GeniusLocusKit {
     ///
     /// The method performs the full hydrate sequence in order:
     ///
-    ///   1. Schema open: open both `inMemory` and `durable` with the composite
-    ///      `GeniusLocusKitSchema.estateSchemaDeclaration`. Both backends must
-    ///      recognise the GLK composite kitID so the replication schema gate passes.
-    ///      For `inMemory` this creates all schema-declared tables (blank, ready for hydration).
-    ///      For `durable` this is idempotent — CREATE TABLE IF NOT EXISTS and a new
-    ///      migration-version record for "GeniusLocusKit" (the data tables already
-    ///      exist from prior LocusKit/SynapseKit/CorpusKit opens).
+    ///   1. Schema open: open the current layout on both stores
+    ///      (`GeniusLocusKitSchema.openEstateLayout(on:)`), so both record the
+    ///      composite version the replication schema gate checks. `inMemory`
+    ///      gets every component's tables blank; an estate already on `durable`
+    ///      runs no DDL and must hold every component's ledger row.
     ///   2. Hydrate: copy all schema-declared tables + audit events from
     ///      `durable` into `inMemory` via `StorageReplicator.hydrate`.
     ///   3. Open: run `LocusKit.Estate.open` against the now-populated `inMemory`
@@ -103,13 +102,12 @@ public extension GeniusLocusKit {
     ///                 Typically `PersistenceKitInMemory.InMemoryStorage`.
     ///   - owner:      Credentials forwarded to `LocusKit.Estate.open`.
     ///   - durable:    An already-open durable storage (e.g. SQLite). This method
-    ///                 calls `durable.open(schema: GeniusLocusKitSchema.estateSchemaDeclaration)`
-    ///                 to register the GLK composite version in the migrations table.
-    ///                 This is idempotent — the data tables already exist; only the
-    ///                 migration version record for "GeniusLocusKit" is added if absent.
+    ///                 opens the current layout on it.
     ///   - now:        Generation timestamp and clock for time-dependent matrix decay.
     /// - Returns:      A fresh `EstateHandle` for the hydrated estate.
     /// - Throws:
+    ///   - `EstateFormatError.migrationRequired` if an estate on `durable` holds a
+    ///     component whose ledger row is missing or old; nothing is written to it.
     ///   - `ReplicationError` if the schema gate fails or a storage operation fails.
     ///   - `GeniusLocusKitError.underlyingEstateFailure` if `Estate.open` fails.
     ///   - `GeniusLocusKitError.invalidManifest` if the manifest is malformed.
@@ -122,33 +120,13 @@ public extension GeniusLocusKit {
         now: Date
     ) async throws -> EstateHandle {
 
-        let schema = GeniusLocusKitSchema.estateSchemaDeclaration
+        try await GeniusLocusKitSchema.openEstateLayout(on: inMemory)
+        try await GeniusLocusKitSchema.openEstateLayout(on: durable)
 
-        // Step 1 — Open both backends with the composite GLK schema.
-        //
-        // The replication schema gate (StorageReplicator.replicateFull) checks
-        // `currentSchemaVersion(for: schema.kitID)` on BOTH source and destination.
-        // A GLK estate in normal operation has its component kit schemas opened
-        // individually (LocusKit opens "LocusKit" v1, SynapseKit opens "SynapseKit" v1,
-        // etc.), but the GLK composite kitID "GeniusLocusKit" is never registered
-        // unless we explicitly open it. We do that here for both backends:
-        //
-        //   - inMemory:  blank destination — creates all schema-declared tables + registers
-        //                "GeniusLocusKit" composite version so the gate sees the composite version on destination.
-        //   - durable:   existing source  — CREATE TABLE IF NOT EXISTS is a no-op for
-        //                the schema-declared tables; records "GeniusLocusKit" composite version in the migrations
-        //                table if not already present. Safe and idempotent.
-        try await inMemory.open(schema: schema)
-        try await durable.open(schema: schema)
-
-        // Step 2 — Row snapshot + audit event copy.
-        // StorageReplicator.hydrate copies all schema-declared tables and the
-        // _storagekit_audit table into `inMemory`. After this call the in-memory
-        // backend contains the complete ground-truth state from the durable store.
         let cursor = try await StorageReplicator.hydrate(
             into: inMemory,
             from: durable,
-            schema: schema
+            schema: GeniusLocusKitSchema.replicationDeclaration
         )
         GLKLog.kit.info("hydrate: rows=\(cursor.rowsWritten) auditEvents=\(cursor.auditEventsWritten)")
 

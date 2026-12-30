@@ -19,11 +19,7 @@
 // loaded. When an operator sets a different `bulk_compute_unit` (a benchmark
 // that wants the engine free for other Apple Intelligence clients, a user
 // whose dictation fails while an import runs), the bulk lane builds its own
-// encoder on first use: the span encoder is released when the span-encode
-// queue is empty or the fact-vector pass ends
-// (GeniusLocusKit+releaseBulkSpanEncoder.swift); the
-// bulk cross scorer, which serves only the developer signal log's whole-pool
-// scoring, is held until close (GeniusLocusKit+bulkPairScorer.swift). A unit the port
+// encoder on first use and holds it until close. A unit the port
 // cannot honour falls back in the order neural-engine, gpu, cpu, and the
 // placement report says so.
 //

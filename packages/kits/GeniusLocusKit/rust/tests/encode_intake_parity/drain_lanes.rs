@@ -1,3 +1,4 @@
+// codechi:test rit
 // Past 150 lines: its three encode-drain tests run 35 to 58 lines each, moved whole.
 
 use std::sync::Arc;

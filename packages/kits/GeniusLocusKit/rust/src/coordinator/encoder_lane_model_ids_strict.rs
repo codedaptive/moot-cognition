@@ -30,7 +30,7 @@ impl EstateCoordinator {
             locus_kit::encoder_model_store::EncoderModelStore::new(Arc::clone(storage))
                 .all()
                 .map_err(|e| GeniusLocusKitError::UnderlyingEstateFailure {
-                    reason: format!("encoder_models read: {e:?}"),
+                    reason: format!("encoder_models read: {e}"),
                 })?
                 .into_iter()
                 .map(|row| row.model_id)

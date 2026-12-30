@@ -1,3 +1,4 @@
+// codechi:test rit
 use genius_locus_kit::derivations::{DerivationOutcome, SourceRevision};
 use genius_locus_kit::lattice_suggestion_adapter::{LatticeScorePolicy, LatticeSuggestionAdapter};
 use lattice_lib::lattice_scoring::LatticeScoreDisposition;

@@ -15,6 +15,6 @@ impl EstateCoordinator {
         handle: &EstateHandle,
     ) -> Result<Vec<locus_kit::learned_reference::LearnedReference>, VerbDispatchError> {
         let estate = self.estate_for_verb(handle)?;
-        estate.all_learned_references().map_err(|e| remap("recall_learned_references", "", e).into())
+        estate.all_learned_references().map_err(|e| remap("recallLearnedReferences", "", e).into())
     }
 }

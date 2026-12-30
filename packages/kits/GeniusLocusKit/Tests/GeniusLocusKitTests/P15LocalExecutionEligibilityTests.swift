@@ -1,7 +1,7 @@
 import FactExtractionKit
 import FactExtractionKitProviders
 import Foundation
-import GeniusLocusKitMigrations
+import GeniusLocusKitSchemaMigrations
 import GeniusLocusKitTestSupport
 import LatticeLib
 import LocusKit
@@ -104,10 +104,10 @@ struct P15LocalExecutionEligibilityTests {
         let first = try await kit.runFactExtractionBatch(handle, now: now, executionRequest: .foregroundSingleSource)
         #expect(first.completedSources == 1)
         #expect(await calls.count == 1)
-        try await kit.setFeaturePreference(.init(taskID: "fact-extraction", enabled: false), for: handle, now: Date(timeIntervalSince1970: 1_700_000_000))
+        try await kit.setFactExtractionEnabled(false, for: handle, now: Date(timeIntervalSince1970: 1_700_000_000))
         _ = try await kit.runFactExtractionBatch(handle, now: now, executionRequest: .foregroundSingleSource)
         #expect(await calls.count == 1)
-        try await kit.setFeaturePreference(.init(taskID: "fact-extraction"), for: handle, now: Date(timeIntervalSince1970: 1_700_000_000))
+        try await kit.setFactExtractionEnabled(true, for: handle, now: Date(timeIntervalSince1970: 1_700_000_000))
         try await kit.setDeviceExecutionPreference(.init(deviceID: "phone", taskID: "fact-extraction", mode: .deferToPartner,
             localBudget: .mobile, fallback: .remainDeferred), for: handle, now: Date(timeIntervalSince1970: 1_700_000_000))
         _ = try await kit.runFactExtractionBatch(handle, now: now, executionRequest: .foregroundSingleSource)

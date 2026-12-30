@@ -1,3 +1,4 @@
+// codechi:test rit
 // MARK: - G2: consolidation sweep (vague fold targets)
 // Past 150 lines: G2's fold fixture and sweep helpers (about 140 lines) serve only the G2 tests in
 // this file.

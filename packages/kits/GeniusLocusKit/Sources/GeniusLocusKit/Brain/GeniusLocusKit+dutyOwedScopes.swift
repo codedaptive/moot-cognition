@@ -38,7 +38,13 @@ extension GeniusLocusKit {
         scopes.removeAll { $0 == scope }
         census.owedScopes[kind] = scopes
         census.counts[kind] = scopes.count
+        if kind == .wingLexicon { census.wingLexiconHolds[scope] = nil }
         dutyCensusByHandle[handle] = census
+    }
+
+    func holdWingLexiconRefusal(_ wingID: String, _ hold: WingLexiconHold, in handle: EstateHandle) {
+        guard registry[handle] != nil else { return }
+        dutyCensusByHandle[handle, default: DutyCensus()].wingLexiconHolds[wingID] = hold
     }
 
     /// `scope`'s build of `kind` was refused: it stays owed and counted, and

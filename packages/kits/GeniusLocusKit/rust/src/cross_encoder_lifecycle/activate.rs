@@ -56,15 +56,8 @@ impl EstateCoordinator {
         let _ = handle;
     }
 
-    /// The model directory when the model checks out, else the stage reason.
-    /// The `test_pair_scorer_maker` seam stands in for the model, so a test
-    /// that injects one needs no files on disk.
     #[cfg(feature = "cross-encoder")]
     pub(super) fn check_cross_encoder_model(&self) -> Result<PathBuf, String> {
-        #[cfg(any(test, feature = "test-seams"))]
-        if self.test_pair_scorer_maker.borrow().is_some() {
-            return Ok(PathBuf::new());
-        }
         let model_id = CrossEncoderProfile::minilm_l6().model_id;
         self.model_directory_resolver
             .model_dir_for(&model_id)

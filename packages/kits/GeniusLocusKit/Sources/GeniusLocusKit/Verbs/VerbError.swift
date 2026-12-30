@@ -1,5 +1,6 @@
 import Foundation
 import LocusKit
+import PersistenceKit
 
 /// Errors raised by the GeniusLocusKit unified verb surface.
 ///
@@ -14,8 +15,15 @@ public enum VerbError: Error, Sendable, CustomStringConvertible {
     /// The verb dispatched through the GLK boundary, reached the
     /// LocusKit estate, and the underlying call failed without a dedicated
     /// `VerbError` mapping. The reason is the underlying error's textual
-    /// description; discipline violations use the typed refusal cases.
+    /// description; discipline violations use the typed refusal cases and
+    /// `remap` carries a `StorageError` as `underlyingStorageFailure`.
     case underlyingEstateFailure(verb: String, reason: String)
+
+    /// The verb failed on a PersistenceKit storage failure, carried with its
+    /// class. `class` is the `StorageError`'s `errorClass`; `reason` is that
+    /// error's description, for display. Callers classify on the class, never
+    /// on the reason.
+    case underlyingStorageFailure(verb: String, class: StorageErrorClass, reason: String)
 
     /// The verb is part of the nine-verb vocabulary but the underlying
     /// estate does not implement it. All nine verbs — and every `mutate`
@@ -81,6 +89,8 @@ public enum VerbError: Error, Sendable, CustomStringConvertible {
     public var description: String {
         switch self {
         case let .underlyingEstateFailure(verb, reason):
+            return "verb '\(verb)' failed in underlying estate: \(reason)"
+        case let .underlyingStorageFailure(verb, _, reason):
             return "verb '\(verb)' failed in underlying estate: \(reason)"
         case let .notSupportedByEstate(verb):
             return "verb '\(verb)' is not yet supported by the underlying estate"

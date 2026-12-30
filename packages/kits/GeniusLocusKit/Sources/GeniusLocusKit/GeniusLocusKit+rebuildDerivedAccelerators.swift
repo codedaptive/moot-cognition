@@ -42,8 +42,9 @@ public extension GeniusLocusKit {
     /// - Throws: `GeniusLocusKitError.estateNotOpen` for a stale or closed handle,
     ///   or a closed or replaced worker during refresh;
     ///   `GeniusLocusKitError.estateQuiesced` for a quiesced or draining estate
-    ///   at entry or after a successful refresh wait; and storage or matrix-refresh
-    ///   errors. After suspension, stale-handle refusal takes precedence over a
+    ///   at entry or after a successful refresh wait; `VerbError` for any other
+    ///   refresh failure; and, for a bare estate, the drawer or audit read's own
+    ///   error. After suspension, stale-handle refusal takes precedence over a
     ///   worker error, which takes precedence over `estateQuiesced`. Refusal does
     ///   not undo a generation already published and installed.
     ///   Vector-sidecar flush failures are logged rather than thrown.
@@ -94,26 +95,26 @@ public extension GeniusLocusKit {
             let worker = try matrixWorker(for: handle)
             let nowMs = EpochMillis.from(now)
             while true {
-                let tier: MatrixTier
                 do {
                     // `requestMatrixRefresh` resolves this same worker before its
                     // first suspension, so request and wait share one retirement check.
-                    _ = try await requestMatrixRefresh(handle, now: now, frozen: frozen)
-                    tier = try await worker.wait()
+                    _ = try await requestMatrixRefresh(forVerb: "rebuildDerivedAccelerators", handle, now: now, frozen: frozen)
                 } catch {
                     // Close removes the registry entry before retiring the worker, so
                     // a request or wait refused by a closed, replaced or unregistered
-                    // worker is a stale-handle refusal; any other error propagates.
-                    let closed = await worker.isClosed()
-                    guard registry[handle] != nil, !closed, matrixRefreshWorkers[handle] === worker else {
-                        throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID)
-                    }
+                    // worker is a stale-handle refusal.
+                    try await requireCurrentMatrixWorker(worker, closed: worker.isClosed(), for: handle)
                     throw error
                 }
-                let closed = await worker.isClosed()
-                guard registry[handle] != nil, !closed, matrixRefreshWorkers[handle] === worker else {
-                    throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID)
+                let tier: MatrixTier
+                do {
+                    tier = try await worker.wait()
+                } catch {
+                    try await requireCurrentMatrixWorker(worker, closed: worker.isClosed(), for: handle)
+                    throw remapMatrixRefresh(
+                        verb: "rebuildDerivedAccelerators", estateID: handle.estateUUID.uuidString, error: error)
                 }
+                try await requireCurrentMatrixWorker(worker, closed: worker.isClosed(), for: handle)
                 // Worker retirement wins over draining: close removes the registry
                 // entry, then sets draining, before any await, so the registry check
                 // above refuses a closing handle first; the draining check here is
@@ -137,4 +138,11 @@ public extension GeniusLocusKit {
         }
     }
 
+    private func requireCurrentMatrixWorker(
+        _ worker: MatrixRefreshWorker, closed: Bool, for handle: EstateHandle
+    ) throws {
+        guard registry[handle] != nil, !closed, matrixRefreshWorkers[handle] === worker else {
+            throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID)
+        }
+    }
 }

@@ -1,3 +1,4 @@
+// codechi:test rit
 // G5 (S-234 R-3): re-provisioning a store that already holds an estate is
 // refused before any write, SQLite and InMemory.
 

@@ -1,3 +1,4 @@
+// codechi:test zit
 //! The subject backfill sweep refuses a handle removed from the estate registry.
 //! It reads `registry` (private to the coordinator) and `subject_producers`
 //! (`pub(crate)`), neither visible outside the crate, so it is a lib test.

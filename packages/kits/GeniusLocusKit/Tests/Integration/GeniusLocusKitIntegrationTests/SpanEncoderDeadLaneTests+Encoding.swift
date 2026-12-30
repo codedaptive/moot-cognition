@@ -15,9 +15,10 @@ extension SpanEncoderDeadLaneTests {
         let (kit, handle, _, _) = try await makeKit(owner: "dead-duty")
         _ = try await captureDrawer(kit, handle, tag: "duty-owed-one")
         _ = try await captureDrawer(kit, handle, tag: "duty-owed-two")
-        await kit.setModelDirectoryResolver(DeadLaneDirectory())
         let encoder = ScriptedSpanEncoder(failure: .modelDead("duty dead"))
-        await kit.activateSpanEncoder(for: handle, seedIfAbsent: true) { _, _ in encoder }
+        await kit.installSpanEncoderMaker { _, _, _, _ in encoder }
+        await kit.setModelDirectoryResolver(DeadLaneDirectory())
+        await kit.activateSpanEncoder(for: handle, seedIfAbsent: true)
         #expect(await kit.isSpanRerankRegistered(for: handle))
         _ = try await kit.runSpanEncodeBatch(handle: handle, now: Date(timeIntervalSince1970: 1_790_000_000))
         #expect(await encoder.batches.count == 1)
@@ -30,9 +31,10 @@ extension SpanEncoderDeadLaneTests {
         let (kit, handle, estate, _) = try await makeKit(owner: "dead-fact-pass")
         _ = try await addKGFact(kit, handle, subject: "owed fact one")
         _ = try await addKGFact(kit, handle, subject: "owed fact two")
-        await kit.setModelDirectoryResolver(DeadLaneDirectory())
         let encoder = ScriptedSpanEncoder(failure: .modelDead("fact pass dead"))
-        await kit.activateSpanEncoder(for: handle, seedIfAbsent: true) { _, _ in encoder }
+        await kit.installSpanEncoderMaker { _, _, _, _ in encoder }
+        await kit.setModelDirectoryResolver(DeadLaneDirectory())
+        await kit.activateSpanEncoder(for: handle, seedIfAbsent: true)
         #expect(await kit.isSpanRerankRegistered(for: handle))
         _ = try await kit.encodeOwedFactVectors(handle, now: Date(timeIntervalSince1970: 1_790_000_000))
         #expect(await encoder.batches.count == 1)
@@ -44,9 +46,10 @@ extension SpanEncoderDeadLaneTests {
 
     @Test func fatalInlineFactEncodingTurnsOffLane() async throws {
         let (kit, handle, estate, _) = try await makeKit(owner: "dead-inline")
-        await kit.setModelDirectoryResolver(DeadLaneDirectory())
         let encoder = ScriptedSpanEncoder(failure: .modelDead("inline dead"))
-        await kit.activateSpanEncoder(for: handle, seedIfAbsent: true) { _, _ in encoder }
+        await kit.installSpanEncoderMaker { _, _, _, _ in encoder }
+        await kit.setModelDirectoryResolver(DeadLaneDirectory())
+        await kit.activateSpanEncoder(for: handle, seedIfAbsent: true)
         #expect(await kit.isSpanRerankRegistered(for: handle))
         _ = try await addKGFact(kit, handle, subject: "dead lane fact")
         #expect(await encoder.batches.count == 1)
@@ -58,15 +61,17 @@ extension SpanEncoderDeadLaneTests {
 
     @Test func deadLaneNearestPlacementsAndDrainDetail() async throws {
         let (kit, handle, _, _) = try await makeKit(owner: "dead-observables")
-        await kit.setModelDirectoryResolver(DeadLaneDirectory())
-        await kit.activateSpanEncoder(for: handle, seedIfAbsent: true) { spec, _ in
+        await kit.installSpanEncoderMaker { spec, _, _, _ in
             ScriptedSpanEncoder(spec: spec)
         }
+        await kit.setModelDirectoryResolver(DeadLaneDirectory())
+        await kit.activateSpanEncoder(for: handle, seedIfAbsent: true)
         _ = try await addKGFact(kit, handle, subject: "quartz harbor")
         #expect(try await kit.factsNearest(handle, probe: .text("quartz"), limit: 5).count == 1)
-        await kit.activateSpanEncoder(for: handle, seedIfAbsent: false) { spec, _ in
+        await kit.installSpanEncoderMaker { spec, _, _, _ in
             ScriptedSpanEncoder(spec: spec, failure: .modelDead("nearest dead"))
         }
+        await kit.activateSpanEncoder(for: handle, seedIfAbsent: false)
         let encoder = try #require(await kit.registeredSpanEncoder(for: handle))
         await #expect(throws: EncoderError.modelDead("nearest dead")) { try await encoder.encodeQuery("kill") }
         let cause = try #require(await kit.spanEncoderLaneDeadCause(for: handle))

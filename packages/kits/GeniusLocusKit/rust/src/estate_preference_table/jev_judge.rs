@@ -40,7 +40,7 @@ impl EstatePreferenceTable {
         if key.is_some_and(str::is_empty) { return Err(JevJudgeSettingError::EmptyKey); }
         if key.is_some_and(|key| !key_is_visible_ascii(key)) { return Err(JevJudgeSettingError::InvalidKey); }
         if key.is_some() && self.stores_in_clear() && !allow_plaintext_key { return Err(JevJudgeSettingError::PlaintextKeyRefused); }
-        let storage = |error: StorageError| JevJudgeSettingError::Storage(format!("{error:?}"));
+        let storage = |error: StorageError| JevJudgeSettingError::Storage(error.to_string());
         let mut rows: Vec<(EstatePreferenceRow, String, &str)> = Vec::new();
         if let Some(judge) = judge { rows.push((EstatePreferenceRow::JevJudgeSwitch, judge.to_string(), judge)); }
         if let Some(key) = key { rows.push((EstatePreferenceRow::JevJudgeKey, key.to_string(), "set")); }

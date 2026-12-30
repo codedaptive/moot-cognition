@@ -1,3 +1,4 @@
+// codechi:test rit
 // expunge_partial_lineage.rs
 //
 // Honesty tests for a PARTIAL lineage expunge (MXE-FA). Rust mirror of

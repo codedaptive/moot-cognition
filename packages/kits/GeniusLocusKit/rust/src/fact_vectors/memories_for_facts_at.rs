@@ -51,7 +51,7 @@ impl EstateCoordinator {
         // never appears in corpus_index_state, so the CorpusKit tombstone filter does not apply.
         let fact_rows = store
             .span_vectors(&wanted, &model_id)
-            .map_err(|e| storage_failure("span_vectors", e))?;
+            .map_err(|e| storage_failure("span_vectors", format!("{e:?}")))?;
         let probe_sets: Vec<(&str, Vec<(FactHalf, Vec<f32>)>)> = wanted
             .iter()
             .filter_map(|id| {
@@ -69,7 +69,7 @@ impl EstateCoordinator {
 
         let drawer_ids = self.span_indexed_readable_drawer_ids(handle, Vec::new(), now)?;
         let id_refs: Vec<&str> = drawer_ids.iter().map(String::as_str).collect();
-        let spans = store.span_vectors(&id_refs, &model_id).map_err(|e| storage_failure("span_vectors", e))?;
+        let spans = store.span_vectors(&id_refs, &model_id).map_err(|e| storage_failure("span_vectors", format!("{e:?}")))?;
         let mut matches: Vec<Vec<FactMemoryMatch>> = vec![Vec::new(); probe_sets.len()];
         for drawer_id in &drawer_ids {
             let mut rows: Vec<&SpanVectorRow> = spans.get(drawer_id).map(|r| r.iter().collect()).unwrap_or_default();

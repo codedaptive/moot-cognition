@@ -1,3 +1,4 @@
+// codechi:test rit
 // brain/enrichment_stage/enrichment_stage_tests.rs — the trailer, ssc_facts
 // and query-anchor tests.
 

@@ -1,3 +1,4 @@
+// codechi:test rit
 use std::sync::Arc;
 
 use genius_locus_kit::coordinator::EstateKind;
@@ -62,7 +63,7 @@ fn a_frozen_read_only_glk_open_registers_the_composite_and_reads_nothing_undecla
     let (wrapper, storage) = reopened(&path);
     let (mut coord, handle) = open(&storage, true);
     coord.wire_glk_substores_readonly(&handle, Arc::clone(&storage), models(), NOW).expect("frozen wire");
-    for table in genius_locus_kit::hydration::composite_schema().tables {
+    for table in genius_locus_kit::hydration::replication_schema().tables {
         assert!(wrapper.ledger.is_declared(&table.name), "{} is not declared after a frozen open", table.name);
     }
     assert_nothing_refused(&wrapper);

@@ -45,7 +45,7 @@ impl EstateCoordinator {
         let estate = self
             .estate_for(handle)
             .map_err(|e| GeniusLocusKitError::UnderlyingEstateFailure {
-                reason: format!("seed_default_wings: estate_for failed: {:?}", e),
+                reason: format!("seed_default_wings: estate_for failed: {}", e),
             })?;
 
         // Read existing drawers to compute which wings are already present.
@@ -54,7 +54,7 @@ impl EstateCoordinator {
         let existing_drawers = estate
             .all_drawers()
             .map_err(|e| GeniusLocusKitError::UnderlyingEstateFailure {
-                reason: format!("seed_default_wings: all_drawers failed: {:?}", e),
+                reason: format!("seed_default_wings: all_drawers failed: {}", e),
             })?;
         // Identify already-seeded wings by finding drawers in room HINT_ROOM
         // ("AI_Charter_Hint") and resolving their wing names from the node tree
@@ -95,7 +95,7 @@ impl EstateCoordinator {
                 .seed_wing(wing.name, wing.hint, &embedding_model_id, now)
                 .map_err(|e| GeniusLocusKitError::UnderlyingEstateFailure {
                     reason: format!(
-                        "seed_default_wings: seed_wing failed for '{}': {:?}",
+                        "seed_default_wings: seed_wing failed for '{}': {}",
                         wing.name, e
                     ),
                 })?;
@@ -124,7 +124,7 @@ impl EstateCoordinator {
                 estate
                     .all_drawers()
                     .map_err(|e| GeniusLocusKitError::UnderlyingEstateFailure {
-                        reason: format!("seed_default_wings: all_drawers (post-seed) failed: {e:?}"),
+                        reason: format!("seed_default_wings: all_drawers (post-seed) failed: {e}"),
                     })?
             } else {
                 existing_drawers
@@ -147,7 +147,7 @@ impl EstateCoordinator {
                     .index_content(&hint.id, hint.filed_at)
                     .map_err(|e| GeniusLocusKitError::UnderlyingEstateFailure {
                         reason: format!(
-                            "seed_default_wings: corpus index_content failed for '{}': {e:?}",
+                            "seed_default_wings: corpus index_content failed for '{}': {e}",
                             hint.id
                         ),
                     })?;

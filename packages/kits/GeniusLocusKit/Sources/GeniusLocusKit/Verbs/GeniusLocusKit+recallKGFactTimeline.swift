@@ -36,6 +36,7 @@ public extension GeniusLocusKit {
         entity: String? = nil
     ) async throws -> [KGFact] {
         let estate = try estate(for: handle)
+        try requireMountedForRead(handle)
         var facts = try await estate.allKGFactsIncludingRetired()
         if let entity = entity, !entity.isEmpty {
             let lower = entity.lowercased()

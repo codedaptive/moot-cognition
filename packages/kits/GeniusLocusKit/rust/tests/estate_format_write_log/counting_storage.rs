@@ -125,6 +125,10 @@ impl Storage for CountingStorage {
         self.inner.rename_schema_kit(old_kit_id, new_kit_id)
     }
 
+    fn schema_ladder_base(&self) -> Option<persistence_kit::SchemaLadderBase<'_>> {
+        self.inner.schema_ladder_base()
+    }
+
     fn migrate(&self, schema: &SchemaDeclaration) -> StorageResult<()> {
         self.log.record(format!("migrate:{}", schema.kit_id));
         self.inner.migrate(schema)

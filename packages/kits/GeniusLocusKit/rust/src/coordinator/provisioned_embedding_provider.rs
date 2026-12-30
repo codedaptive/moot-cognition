@@ -19,7 +19,7 @@ impl EstateCoordinator {
             .meta(Self::EMBEDDING_PROVIDER_META_KEY)
             .map_err(|e| VerbDispatchError::Verb(VerbError::UnderlyingEstateFailure {
                 verb: "provisionedEmbeddingProvider".to_string(),
-                reason: format!("provisioned_embedding_provider meta failed: {e:?}"),
+                reason: format!("provisioned_embedding_provider meta failed: {e}"),
             }))?;
         Ok(value)
     }

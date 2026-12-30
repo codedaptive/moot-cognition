@@ -14,7 +14,7 @@ struct ActivationDirectory: ModelDirectoryResolving {
 extension GeniusLocusKit {
     func setEncoderEnvironmentForActivationTest() {
         setTestEncoderEnvironment([:])
-        setModelDirectoryResolver(ActivationDirectory())
+        modelDirectoryResolver = ActivationDirectory()
     }
 
     /// The active `encoder_models` row activation reads, as `spec`, without the registry.

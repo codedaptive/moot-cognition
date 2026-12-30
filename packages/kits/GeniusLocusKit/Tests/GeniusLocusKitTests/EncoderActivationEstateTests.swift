@@ -11,12 +11,6 @@ import SynapseKit
 import GeniusLocusKitTestSupport
 @testable import GeniusLocusKit
 
-/// Resolver that points every model id at one fixed directory.
-private struct FixedDirectoryResolver: ModelDirectoryResolving {
-    let directory: URL
-    func encoderModelDirectory(for modelID: String) -> URL? { directory }
-}
-
 @Suite("Encoder activation — failure contract and manifest keys", .serialized, .scratchDirectory)
 struct EncoderActivationEstateTests {
     private static let now = Date(timeIntervalSince1970: 1_790_000_000)

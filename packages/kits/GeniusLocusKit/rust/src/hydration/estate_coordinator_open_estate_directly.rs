@@ -41,14 +41,10 @@ impl EstateCoordinator {
             return Err(GeniusLocusKitError::DuplicateEstate { estate_uuid });
         }
         self.register_estate(handle, estate);
-        // Retain the backing storage so every storage-keyed accelerator resolves
-        // for a hydrated estate too.
-        // The same hydrated storage also backs GrantStore so copied grant
-        // issuance/revocation rows are the authorization source immediately.
-        let grant_store = GrantStore::new(Arc::clone(&storage))
+        let grant_store = GrantStore::existing(Arc::clone(&storage))
             .map_err(|e| GeniusLocusKitError::InvalidManifest {
                 key: "grants".to_string(),
-                detail: format!("could not open hydrated grant store: {e:?}"),
+                detail: format!("could not open hydrated grant store: {e}"),
             })?;
         self.set_grant_store(handle, grant_store);
         self.storages.insert(handle, storage);

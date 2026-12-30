@@ -16,7 +16,7 @@ impl std::fmt::Display for LiveReadError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Vector(e) => write!(f, "vector store read failed: {e:?}"),
-            Self::Tombstones(e) => write!(f, "CorpusKit tombstone read failed: {e:?}"),
+            Self::Tombstones(e) => write!(f, "CorpusKit tombstone read failed: {e}"),
         }
     }
 }

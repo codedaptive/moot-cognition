@@ -1,3 +1,4 @@
+// codechi:test rit
 // recall_union_profile_seed_parity.rs
 //
 // Rust pins for the `RecallUnionProfile` a UnionBest + MatrixAware recall
@@ -124,7 +125,7 @@ impl EmbeddingProvider for MonotonicProvider {
 }
 
 fn minilm_monotonic_config() -> EmbeddingModelConfig {
-    EmbeddingModelConfig::CandleNL { provider: Box::new(MonotonicProvider) }
+    EmbeddingModelConfig::Pretrained { provider: Box::new(MonotonicProvider) }
 }
 
 /// The twenty drawer bodies, oldest first. Twin of the Swift `textEstateContents`.

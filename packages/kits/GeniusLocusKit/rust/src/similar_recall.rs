@@ -12,10 +12,9 @@ use locus_kit::adjectives::State;
 use locus_kit::drawer::Drawer;
 use locus_kit::filter::{Filter, HydrationLevel, RecallFrame};
 
-use crate::coordinator::{EstateCoordinator, VerbDispatchError};
+use crate::coordinator::{remap, EstateCoordinator, VerbDispatchError};
 use crate::handle::EstateHandle;
 use crate::recall::{RecallEvidencePath, RecallHit, RecallScoreVector};
-use crate::verbs::lexicon::VerbError;
 
 /// The largest hit count `similar_recall` probes for. CorpusKit's candidate
 /// window saturates at `usize::MAX` here and at `Int.max` in Swift, and refuses
@@ -64,10 +63,7 @@ impl EstateCoordinator {
         frame.hydration_level = HydrationLevel::Full;
         let filtered = estate
             .get_drawers_matching_frame(&ids, &frame)
-            .map_err(|e| VerbDispatchError::Verb(VerbError::UnderlyingEstateFailure {
-                verb: "similar_recall".to_string(),
-                reason: format!("{e:?}"),
-            }))?;
+            .map_err(|e| remap("similarRecall", &uuid::Uuid::from_bytes(handle.estate_uuid).to_string(), e))?;
         let by_id: BTreeMap<String, Drawer> = filtered
             .admissible
             .into_iter()

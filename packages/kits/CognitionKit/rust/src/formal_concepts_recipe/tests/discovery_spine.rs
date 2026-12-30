@@ -1,3 +1,4 @@
+// codechi:test rit
 // FormalConcepts discovery spine: drawers sharing trust and lattice anchors
 // fuse into one concept whatever their filing, and recall clearance scopes
 // which concepts a caller can reach.

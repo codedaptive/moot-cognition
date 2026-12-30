@@ -1,3 +1,4 @@
+// codechi:test rit
 //! The fact-result wire form: `filedAt` in reference-date seconds, pinned by a shared fixture.
 
 use locus_kit::kg_fact::KGFact;

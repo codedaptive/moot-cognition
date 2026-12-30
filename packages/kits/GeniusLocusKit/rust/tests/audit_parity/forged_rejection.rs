@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Verify-on-ingress: forged entries are rejected and counted.
 
 use substrate_types::hlc::HLC;

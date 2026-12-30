@@ -95,7 +95,7 @@ fn sqlite_partial_shape_fact_is_visible_after_reopen_without_completion_or_shrin
         let store=Arc::new(SqliteDrawerStore::from_path(path.to_str().unwrap(),NOW,None,5.0).unwrap());
         let mut coordinator=EstateCoordinator::new();
         let handle=coordinator.open(store.clone() as Arc<dyn DrawerStore>,OwnerCredentials::new("partial-duty"),0,100).unwrap();
-        let storage=store.storage().unwrap();storage.open(&genius_locus_kit::hydration::composite_schema()).unwrap();
+        genius_locus_kit::hydration::open_estate_layout(store.storage().unwrap().as_ref()).unwrap();
         coordinator.permit_fact_extraction_for_testing(&handle,NOW).unwrap();
         (coordinator,handle,store)
     };

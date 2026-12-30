@@ -113,7 +113,7 @@ fn wholly_ungrounded_output_retries_then_remains_rejected() {
     assert_eq!(coordinator.run_fact_extraction_batch(&handle, 16, NOW + 31_000).unwrap().rejected_sources, 1);
     assert_eq!(coordinator.fact_extraction_work_status(&handle, NOW + 31_000).unwrap().rejected, 1);
     assert_eq!(coordinator.pay_duty_until_settled(&handle,
-        genius_locus_kit::brain::duty_queue::DutyKind::FactExtraction, NOW + 31_000).unwrap(), 0);
+        genius_locus_kit::brain::duty_queue::DutyKind::FactExtraction, NOW + 31_000).unwrap().units_paid, 0);
     assert!(store.all_kg_facts().unwrap().is_empty());
 }
 
@@ -145,7 +145,7 @@ fn source_exact_chunking_reaches_a_fact_beyond_the_first_model_window() {
     assert_eq!(report.chunks_processed, 1);
     assert!(!store.get_drawer(&drawer_id).unwrap().unwrap().are_facts_extracted());
     assert_eq!(coordinator.pay_duty_until_settled(&handle,
-        genius_locus_kit::brain::duty_queue::DutyKind::FactExtraction, NOW).unwrap(), 1);
+        genius_locus_kit::brain::duty_queue::DutyKind::FactExtraction, NOW).unwrap().units_paid, 1);
     let fact = &store.all_kg_facts().unwrap()[0];
     assert_eq!(fact.source_drawer_id, drawer_id);
     assert_eq!(fact.evidence_quote, SOURCE);

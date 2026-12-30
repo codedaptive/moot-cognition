@@ -1,3 +1,4 @@
+// codechi:test rit
 // GROUP D (D-1 to D-4, D-6 empty query): the dense_lane_status a recall
 // carries for each reason the dense lane did or did not run.
 // Past 150 lines: these five GROUP D status tests are one behaviour, kept in one file.

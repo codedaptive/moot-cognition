@@ -17,16 +17,17 @@ extension SpanEncoderDeadLaneTests {
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
         _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: factOffNow)
         let handle = try await kit.open(storage: storage, owner: owner, now: factOffNow)
-        await kit.setModelDirectoryResolver(DeadLaneDirectory())
         let builds = DeadLaneBuilds()
         let (entries, entry) = AsyncStream<Void>.makeStream()
         let (release, gate) = AsyncStream<Void>.makeStream()
         defer { entry.finish(); gate.finish() }
         let oldBase = DelayedDeadLaneEncoder(entries: entry, release: release)
-        await kit.activateSpanEncoder(for: handle, seedIfAbsent: true) { _, _ in
+        await kit.installSpanEncoderMaker { _, _, _, _ in
             await builds.mark()
             return oldBase
         }
+        await kit.setModelDirectoryResolver(DeadLaneDirectory())
+        await kit.activateSpanEncoder(for: handle, seedIfAbsent: true)
         let oldWatch = try #require(await kit.registeredSpanEncoder(for: handle))
         let late = Task { try await oldWatch.encodeQuery("late") }
         var iterator = entries.makeAsyncIterator()
@@ -37,15 +38,16 @@ extension SpanEncoderDeadLaneTests {
         let reopened = try await kit.open(storage: storage, owner: owner, now: factOffNow)
         #expect(reopened == handle)
         #expect(await kit.spanEncoderLaneDeadCause(for: reopened) == nil)
-        await kit.activateSpanEncoder(for: reopened, seedIfAbsent: false) { spec, _ in await builds.make(spec) }
+        await kit.installSpanEncoderMaker { spec, _, _, _ in await builds.make(spec) }
+        await kit.activateSpanEncoder(for: reopened, seedIfAbsent: false)
         #expect(await builds.count == 2)
         let live = try #require(await kit.registeredSpanEncoder(for: reopened))
         #expect(!(live is DeadSpanEncoderLane))
-        #expect(await kit.spanEncoder(for: reopened, lane: .recall) != nil)
+        #expect(await kit.spanEncoder(for: reopened, lane: .recall, now: fixedReferenceTime) != nil)
         gate.finish()
         await #expect(throws: EncoderError.modelDead("old open")) { try await late.value }
         #expect(await kit.spanEncoderLaneDeadCause(for: reopened) == nil)
-        #expect(await kit.spanEncoder(for: reopened, lane: .recall) != nil)
+        #expect(await kit.spanEncoder(for: reopened, lane: .recall, now: fixedReferenceTime) != nil)
         try await kit.close(reopened)
     }
 }

@@ -1,3 +1,4 @@
+// codechi:test rit
 // Retiring a fact deletes its rows: through the verb, through the duty's
 // sweep (including after an encoder switch), and when the retire lands
 // between the debt read and the write.
@@ -90,9 +91,9 @@ fn retirement_outside_the_verb_is_swept_by_the_duty() {
         "a retired holder is span-encode duty debt, so the duty is queued to sweep it"
     );
 
-    coord.run_span_encode_batch_with(&h, None, &store, 64, NOW).expect("duty batch");
+    coord.run_span_encode_batch_with(&h, Some(&StubEncoder::new()), &store, 64, NOW).expect("duty batch");
 
-    assert!(rows(&store, "fact-swept", MODEL_ID).is_empty(), "the sweep needs no encoder");
+    assert!(rows(&store, "fact-swept", MODEL_ID).is_empty(), "the duty batch sweeps the retired holder");
     assert_eq!(coord.estate_for(&h).unwrap().count_retired_fact_vector_holders().unwrap(), 0);
 }
 
@@ -119,7 +120,7 @@ fn encoder_switch_then_store_retire_leaves_no_rows() {
     assert!(stored_fact(&coord, &h, "fact-switched").is_fact_vectors_indexed(), "the retire hands the fact to the sweep");
     assert_eq!(coord.estate_for(&h).unwrap().count_retired_fact_vector_holders().unwrap(), 1);
 
-    coord.run_span_encode_batch_with(&h, None, &store, 64, NOW).expect("duty batch");
+    coord.run_span_encode_batch_with(&h, Some(&StubEncoder::new()), &store, 64, NOW).expect("duty batch");
 
     assert!(rows(&store, "fact-switched", MODEL_ID).is_empty(), "the replaced model's rows are deleted");
     assert!(rows(&store, "fact-switched", "next-model-w4").is_empty());
@@ -158,7 +159,7 @@ fn retire_between_debt_read_and_write_leaves_no_rows() {
     // retire would still be here (the fact a holder with bit 14 set).
     assert!(rows(&store, "fact-raced", MODEL_ID).is_empty(), "the writer deletes the rows it wrote");
 
-    coord.run_span_encode_batch_with(&h, None, &store, 64, NOW).expect("sweep");
+    coord.run_span_encode_batch_with(&h, Some(&StubEncoder::new()), &store, 64, NOW).expect("sweep");
     assert!(rows(&store, "fact-raced", MODEL_ID).is_empty());
     assert_eq!(coord.estate_for(&h).unwrap().count_retired_fact_vector_holders().unwrap(), 0);
 }

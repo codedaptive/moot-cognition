@@ -72,6 +72,8 @@ pub mod mind_overlap;
 pub mod mmr_rank;
 pub mod moment_signature;
 pub mod partial_recall;
+pub mod preference_cap_records;
+pub mod preference_fitter_records;
 pub mod preference_producer;
 pub mod precedence;
 pub mod query_precision;
@@ -91,6 +93,7 @@ pub mod tournament_live;
 mod infer_lattice_anchor;
 mod infer_lattice_anchor_with_lookup;
 mod linguistic_pipeline_mode;
+mod recall_window_bound;
 mod version;
 
 pub use anomaly_scan::{anomalies, Anomaly};
@@ -108,7 +111,8 @@ pub use dreaming_cycle::{
     tunnel_key, DreamTunnelPair, DreamingCycleReport, DreamingDaemon, DreamingPolicy,
     DreamingPolicyStore, DreamingProposalSink, DreamingSubstrateReader, ExplicitDiaryRewardSource,
     InMemoryDreamingPolicyStore, ProposeFrameOut, RecallTraceItem, RecallTraceRewardSource,
-    RewardSource, RewardSourceKind, TunnelLink,
+    rem_alpha_reward_window_since, rem_alpha_reward_window_since_epoch_ms,
+    rem_alpha_reward_window_since_ms, RewardSource, RewardSourceKind, TunnelLink,
 };
 pub use dreaming_state_save_gate::DreamingStateSaveGate;
 pub use hnsw_graph_maintenance::{HNSWGraphMaintenance, InMemoryHNSWGraphMaintenance};

@@ -14,6 +14,9 @@ impl fmt::Display for VerbError {
             Self::UnderlyingEstateFailure { verb, reason } => {
                 write!(f, "verb '{verb}' failed in underlying estate: {reason}")
             }
+            Self::UnderlyingStorageFailure { verb, class: _, reason } => {
+                write!(f, "verb '{verb}' failed in underlying estate: {reason}")
+            }
             Self::DisciplineViolation { verb, from, to, reason } => write!(
                 f,
                 "verb '{verb}' failed in underlying estate: discipline violation ({from}\u{2192}{to}): {reason}"

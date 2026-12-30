@@ -44,25 +44,10 @@ public struct EstateCorpusGrowthProbe: CorpusGrowthProbe {
         try await kit.corpusVocabAnchor(handle: handle)
     }
 
-    /// Full corpus basis retrain through GLK's retrain-basis duty: one
-    /// `enqueueDuty` and one `drainDuty`. The drain runs `reindexCorpus`
-    /// under the duty stream's claim lease, as a claimed QueueKit job, and a
-    /// completed drain settles the retrain census.
-    ///
-    /// The drain's report carries the outcome: a completed retrain pays 1
-    /// unit and a degraded one 0. When another live process holds the claim
-    /// lease nothing runs here and this returns `false` at once, without
-    /// waiting out the lease, so the caller keeps its baseline.
-    ///
-    /// - Throws: when the retrain-basis enqueue or claim fails (GeniusLocusKit
-    ///   `counterExhausted` for a refused stamp, `estateNotOpen` for a stale
-    ///   handle, or a failed claim; nothing runs), or when the retrain itself
-    ///   throws (its claimed job is completed with concerns); the daemon
-    ///   reports `auto_reindex_error` and keeps its baseline.
     @discardableResult
     public func reindex(now: Date) async throws -> Bool {
         try await runRetrainBasisDuty(
-            kit: kit, handle: handle, now: now, log: Self.log,
+            kit: kit, handle: handle, reason: .censusDebt, now: now, log: Self.log,
             prefix: "auto-reindex", retrained: "corpus retrained"
         )
     }

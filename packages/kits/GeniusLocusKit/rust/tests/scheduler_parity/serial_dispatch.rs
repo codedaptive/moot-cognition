@@ -1,3 +1,4 @@
+// codechi:test zit
 // 3-5: registration status, serial dispatch of due signals, and diagnostics.
 
 use std::sync::Arc;

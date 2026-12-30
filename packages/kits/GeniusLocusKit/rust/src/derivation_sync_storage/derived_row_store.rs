@@ -28,7 +28,7 @@ impl RowStore for DerivedRowStore {
             let source=self.owner.source_id(self.base.as_ref(),t,&row.values)?;
             let exists=match source { Some(id)=>!source_drawers::source_drawers(self.base.as_ref(),&id)?.is_empty(),None=>false };
             if exists && !self.owner.permits_using(self.base.as_ref(),t,&row.values)
-                .map_err(|error|StorageError::BackendError { underlying: format!("{error:?}") })? { continue }
+                .map_err(|error|StorageError::BackendError { underlying: error.to_string() })? { continue }
             if let Some(id)=row.get(key) {
                 deleted+=self.base.delete_sync(t,&StoragePredicate::Eq(Column::new(t,key),id.clone()))?;
             }
@@ -38,6 +38,7 @@ impl RowStore for DerivedRowStore {
     fn query(&self,t:&str,p:Option<&StoragePredicate>,o:&[OrderClause],l:Option<usize>,f:Option<usize>)->StorageResult<Vec<StorageRow>>{self.base.query(t,p,o,l,f)}
     fn query_projected(&self,t:&str,c:&[&str],p:Option<&StoragePredicate>,o:&[OrderClause],l:Option<usize>,f:Option<usize>)->StorageResult<Vec<StorageRow>>{self.base.query_projected(t,c,p,o,l,f)}
     fn count(&self,t:&str,p:Option<&StoragePredicate>)->StorageResult<usize>{self.base.count(t,p)}
+    fn count_grouped(&self,t:&str,g:&GroupKey,p:Option<&StoragePredicate>)->StorageResult<Vec<RowGroupCount>>{self.base.count_grouped(t,g,p)}
     // Forwarded so the base store's per-row skip runs instead of the trait
     // default, which drops the whole scan on one unreadable row.
     fn query_skip_corrupt(&self,t:&str,p:Option<&StoragePredicate>,o:&[OrderClause],l:Option<usize>,f:Option<usize>)->StorageResult<(Vec<StorageRow>,usize)>{self.base.query_skip_corrupt(t,p,o,l,f)}

@@ -46,23 +46,18 @@ impl EstateCoordinator {
             return Err(GeniusLocusKitError::DuplicateEstate { estate_uuid });
         }
         self.registry.insert(handle, estate);
+        self.estate_open_flags.insert(handle, Arc::new(std::sync::atomic::AtomicBool::new(true)));
         // A fresh derived-rebuild span generation for this open: a span token
         // issued before it (a run that outlived the last close) cannot close
         // a span of this open.
         self.assign_derived_rebuild_generation(&handle);
         if frozen { self.matrix_frozen_handles.insert(handle); }
         self.recall_stores.insert(handle, recall_store);
-        // Initialise durable grant store backed by an in-memory storage (the
-        // default for `open`; `open_estate_directly` replaces it with a store on
-        // the hydrated storage). The schema is opened
-        // inside `GrantStore::new` — failure would mean a malformed schema
-        // declaration, which cannot happen here (the schema is a compile-time
-        // constant). Unwrapping is safe.
         let grant_storage: Arc<dyn Storage> = Arc::new(
             InMemoryStorage::with_estate(Uuid::from_bytes(estate_uuid))
         );
-        let grant_store = GrantStore::new(grant_storage)
-            .expect("GrantStore::new with InMemoryStorage must not fail");
+        let grant_store = GrantStore::existing(grant_storage)
+            .expect("GrantStore::existing with a fresh InMemoryStorage must not fail");
         self.grant_stores.insert(handle, grant_store);
         self.scope_vaults.insert(handle, ScopeKeyVault::new());
         // Mark the estate mounted.

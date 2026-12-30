@@ -1,15 +1,16 @@
 // hydration/hydrate_error.rs — the errors of the GLK hydration path.
 /// Errors from the GLK hydration path.
 ///
-/// `Replication` carries the error as a formatted `String` (via `Debug`)
-/// rather than wrapping `ReplicationError` directly. `ReplicationError` only
-/// derives `Debug + PartialEq` (no `Clone` or `Eq`), so owning it would
-/// prevent `HydrateError` from deriving `Clone + Eq` — which callers need for
-/// test assertions and error comparisons.
+/// Each case carries its cause as text. `Replication` does not wrap
+/// `ReplicationError`, which derives only `Debug + PartialEq` (no `Clone` or
+/// `Eq`): owning it would prevent `HydrateError` from deriving `Clone + Eq`,
+/// which callers need for test assertions and error comparisons.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum HydrateError {
     /// The replication primitive failed (schema gate, storage error).
-    /// Formatted as `"{:?}"` from the underlying `ReplicationError`.
+    /// A layout-open failure is the refusal's display text (`open_refusal_text`);
+    /// a row-snapshot failure spells out the `ReplicationError` case and its
+    /// fields, since that type has no `Display`.
     Replication(String),
     /// Estate::open failed (manifest absent, malformed, or mismatched).
     Estate(String),

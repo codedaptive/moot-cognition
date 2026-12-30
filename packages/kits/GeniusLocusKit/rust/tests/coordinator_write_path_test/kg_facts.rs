@@ -1,3 +1,4 @@
+// codechi:test zit
 // add_kg_fact and withdraw_kg_fact: recall after add, distinct ids, active
 // recall after withdraw, and the refusals for an unknown id or handle.
 

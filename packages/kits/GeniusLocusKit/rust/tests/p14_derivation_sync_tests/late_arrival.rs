@@ -1,3 +1,4 @@
+// codechi:test rit
 // Facts that arrive before their result stay hidden, and a late result cannot
 // be accepted for a rewritten, sensitive or deleted source.
 

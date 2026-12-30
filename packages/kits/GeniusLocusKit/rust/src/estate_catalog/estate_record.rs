@@ -71,10 +71,6 @@ impl EstateRecord {
         }
     }
 
-    /// Every file the estate owns, in a fixed order. Deletion, copy and
-    /// inventory walk this list and nothing else. For a PostgreSQL record
-    /// only the manifest and the process marker can exist; the rest are
-    /// derived names that no process creates, and walkers skip absent files.
     pub fn owned_file_paths(&self) -> Vec<PathBuf> {
         vec![
             self.manifest_path(), self.pid_path(),

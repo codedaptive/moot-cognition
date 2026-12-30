@@ -44,9 +44,9 @@ impl EstateCoordinator {
         if !(1..=256).contains(&limit) { return Err("invalid receiver limit".into()); }
         self.estate_for(handle).map_err(|_|"estate not open".to_string())?;
         let storage = self.storages.get(handle).cloned().ok_or("estate not open")?;
-        let checkpoints = self.fact_checkpoints(handle).map_err(|e|format!("{e:?}"))?;
+        let checkpoints = self.fact_checkpoints(handle).map_err(|e|e.to_string())?;
         let stream = StreamId(DERIVATION_ACCEPTANCE_STREAM.into()); let job = JobId(DERIVATION_ACCEPTANCE_CURSOR.into());
-        let prior = checkpoints.read(&job,&stream).map_err(|e|format!("{e:?}"))?;
+        let prior = checkpoints.read(&job,&stream).map_err(|e|e.to_string())?;
         let after = prior.as_deref().and_then(|b|std::str::from_utf8(b).ok()).filter(|s|!s.is_empty());
         let predicate = after.map(|id|StoragePredicate::Gt(Column::new("derivation_results","id"),TypedValue::Text(id.into())));
         let rows = storage.row_store().query("derivation_results",predicate.as_ref(),
@@ -75,7 +75,7 @@ impl EstateCoordinator {
         }
         let next = rows.last().and_then(|row|text(row,"id")).unwrap_or("").as_bytes();
         checkpoints.compare_and_swap(&job,&stream,prior.as_deref(),next,
-            HLC {physical_time:now_millis,logical_count:0,node_id:0}).map_err(|e|format!("{e:?}"))?;
+            HLC {physical_time:now_millis,logical_count:0,node_id:0}).map_err(|e|e.to_string())?;
         report.restored += self.restore_dangling_acceptances(handle,&storage,&checkpoints,limit,now_millis,policies)?;
         Ok(report)
     }
@@ -100,8 +100,8 @@ impl EstateCoordinator {
         }
         self.bump_recall_generation(handle);
         self.estate_for(handle).map_err(|_|"estate not open".to_string())?;
-        self.fact_checkpoints(handle).map_err(|e|format!("{e:?}"))?
+        self.fact_checkpoints(handle).map_err(|e|e.to_string())?
             .delete(&JobId(DERIVATION_ACCEPTANCE_CURSOR.into()),&StreamId(DERIVATION_ACCEPTANCE_STREAM.into()))
-            .map_err(|e|format!("{e:?}"))
+            .map_err(|e|e.to_string())
     }
 }

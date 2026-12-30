@@ -19,12 +19,12 @@
 //!            source-store table declared after open.
 //!   LocusKit for every kind, open alone declares the format and derivation
 //!            tables GLK's acceptance source reads for LocusKit.
-//!   frozen   a frozen read-only GLK open registers the composite the ledger
-//!            records with `open_existing`, as Swift's frozen wiring does, and
-//!            reads no composite table undeclared.
+//!   frozen   a frozen read-only GLK open registers each component of a current
+//!            estate with `open_existing`, as Swift's frozen wiring does, and
+//!            reads no component table undeclared.
 //!
 //! The post-prepare passes and the 1.13 -> 1.14 capsule are gated in the
-//! migrations crate: rust-migrations/tests/reopen_post_prepare_tests.rs.
+//! migrations crate: rust/schema-migrations/tests/reopen_post_prepare_tests.rs.
 //! Swift twin: Tests/GeniusLocusKitTests/ReopenDeclaredReadsTests.swift.
 
 mod declarations;

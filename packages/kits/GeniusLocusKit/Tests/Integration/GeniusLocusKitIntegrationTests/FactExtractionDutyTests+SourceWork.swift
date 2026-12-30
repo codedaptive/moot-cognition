@@ -4,7 +4,7 @@
 import FactExtractionKit
 import FactExtractionKitProviders
 import Foundation
-import GeniusLocusKitMigrations
+import GeniusLocusKitSchemaMigrations
 import GeniusLocusKitTestSupport
 import LocusKit
 import PersistenceKit
@@ -96,7 +96,7 @@ extension FactExtractionDutyTests {
         let report = try await kit.runFactExtractionBatch(handle, now: now)
         #expect(report.completedSources == 0 && report.factsFiled == 0 && report.chunksProcessed == 1)
         #expect(try await kit.estate(for: handle).getDrawers(ids: [drawer.id]).first?.areFactsExtracted == false)
-        #expect(try await kit.payDutyUntilSettled(.factExtraction, in: handle, now: now) == 1)
+        #expect(try await kit.payDutyUntilSettled(.factExtraction, in: handle, now: now).unitsPaid == 1)
         let fact = try #require(try await kit.estate(for: handle).allKGFacts().first)
         #expect(fact.sourceDrawerID == drawer.id)
         #expect(fact.evidenceQuote == factText)

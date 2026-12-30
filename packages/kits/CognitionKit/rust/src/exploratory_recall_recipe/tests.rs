@@ -1,3 +1,4 @@
+// codechi:test rit
 use super::*;
 use substrate_ml::random_walks::RandomWalks;
 

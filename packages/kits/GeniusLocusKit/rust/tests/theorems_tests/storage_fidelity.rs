@@ -1,3 +1,4 @@
+// codechi:test zit
 // Theorem 6: empirically-tunable storage fidelity.
 
 use genius_locus_kit::audit::{AuditProjectionFold, UnifiedAuditLog, UnifiedAuditValue, UnifiedAuditVerb};

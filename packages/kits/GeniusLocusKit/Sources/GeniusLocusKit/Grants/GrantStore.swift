@@ -6,12 +6,8 @@ import PersistenceKit
 /// federation disclosure controls.
 ///
 /// One `GrantStore` is built per open estate, backed by that estate's
-/// injected `Storage`. The store declares the `grants` table alongside
-/// the LocusKit tables (a union schema) so that a single backend can
-/// decode both LocusKit rows and grant rows: opening a grants-only
-/// schema on a shared SQLite backend would replace the retained schema
-/// declaration and break LocusKit's typed-column decode. `CREATE TABLE
-/// IF NOT EXISTS` makes re-declaring the LocusKit tables a no-op.
+/// injected `Storage`. The store's declaration owns the `grants` table
+/// only; LocusKit's own declaration covers the LocusKit tables.
 ///
 /// Date columns are TEXT (ISO-8601) per the fleet rule: PersistenceKit maps
 /// `.timestamp` to TEXT. `now` is always supplied by the caller, never
@@ -44,26 +40,29 @@ public actor GrantStore {
         case corruptIssuedAt(storedText: String)
     }
 
-    /// Construct the store and ensure the `grants` table exists.
-    ///
-    /// Opens a schema that is LocusKit's table set plus the `grants`
-    /// table, at a version one above LocusKit's so the in-memory
-    /// backend's version-gated table creation fires. The SQLite backend
-    /// creates each table with `IF NOT EXISTS`, so re-declaring
-    /// LocusKit's tables here is harmless.
+    /// Construct the store, creating the `grants` table when `storage` does not
+    /// hold it. For the estate upgrade; an open estate uses `init(existing:)`.
     public init(storage: any Storage) async throws {
         self.storage = storage
-        let base = LocusKitSchema.schema
-        let merged = SchemaDeclaration(
-            kitID: "GeniusLocusKit.grants",
-            version: base.version + 1,
-            tables: base.tables + [Self.grantsTable],
-            indices: base.indices
-        )
-        try await storage.open(schema: merged)
+        try await storage.open(schema: Self.schemaDeclaration)
+    }
+
+    /// Construct the store on an open estate's `storage`. An estate that records
+    /// the current composite must already hold the `grants` table, else this
+    /// throws `EstateFormatError.migrationRequired`; any other store gets the
+    /// table when it is absent (`GeniusLocusKitSchema.openComponent(_:on:)`).
+    init(existing storage: any Storage) async throws {
+        self.storage = storage
+        try await GeniusLocusKitSchema.openComponent(Self.schemaDeclaration, on: storage)
     }
 
     // MARK: - Schema
+
+    /// The declaration that owns the `grants` table. Its version is one above
+    /// LocusKit's, the version estates already record for this kit ID.
+    static var schemaDeclaration: SchemaDeclaration {
+        SchemaDeclaration(kitID: "GeniusLocusKit.grants", version: LocusKitSchema.version + 1, tables: [grantsTable])
+    }
 
     /// The `grants` table declaration. Date columns are `.timestamp`
     /// (TEXT ISO-8601). `scope` and `lifetime` are stored as JSON text

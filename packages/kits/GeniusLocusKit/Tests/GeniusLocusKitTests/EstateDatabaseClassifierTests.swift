@@ -1,22 +1,3 @@
-// EstateDatabaseClassifierTests.swift
-//
-// G3: S-195's database states, read before any store opens
-// (`EstateDatabaseClassifier`; GENIUSLOCUSKIT_SPEC B-17).
-//
-// - `classify(storage:)` on a never-opened InMemory storage is `.new`, and the
-//   read leaves the ledger absent; after a LocusKit estate was created on it
-//   with no stamp it is `.migrationRequired`; a stamp reads back as `.stamped`.
-// - `sqliteFile(at:)` mints a token only for an absent path or a zero-length
-//   regular file. A non-empty regular file is nil (open it and call
-//   `classifyExistingSQLite`). A directory, any symbolic link (to a directory,
-//   to a regular file, or dangling) and an unsearchable parent are refused as
-//   `.storage`, with no token and nothing written.
-// - `classifyExistingSQLite(storage:)`: a non-empty file with no ledger is
-//   `.notAnEstate` (S-234 R-1); an estate with no stamp is `.migrationRequired`.
-// - A failed read (a closed connection) is `.storage`, never `.new`.
-//
-// The Rust twin is rust/tests/estate_database_classifier_tests.rs.
-
 import Foundation
 import Testing
 import LocusKit
@@ -79,12 +60,15 @@ struct EstateDatabaseClassifierTests {
         #expect(try await EstateFormatStore(storage: storage).readIfPresent() == nil, "no stamp was written")
     }
 
-    @Test("a stamped storage reads its stamp", arguments: [EstateFormatVersion.v1_17, .current])
-    func stampedReadsBack(version: EstateFormatVersion) async throws {
+    @Test(arguments: [
+        (EstateFormatVersion.v1_17, EstateDatabaseState.stamped(.v1_17)),
+        (EstateFormatVersion.current, EstateDatabaseState.stamped(.current)),
+    ])
+    func stampedReadsBack(version: EstateFormatVersion, expected: EstateDatabaseState) async throws {
         let storage = inMemory()
         _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: now)
         try await EstateFormatStore(storage: storage).stamp(version, now: now)
-        #expect(try await EstateDatabaseClassifier.classify(storage: storage) == .stamped(version))
+        #expect(try await EstateDatabaseClassifier.classify(storage: storage) == expected)
     }
 
     @Test("a failed catalog read is a storage failure, never new")

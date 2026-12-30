@@ -47,7 +47,7 @@ fn fixture() -> Fixture {
     );
     frame.wing = Some("w".to_string());
     let drawer = coord.capture(&handle, frame, NOW).unwrap();
-    let corpus = attached_corpus(&coord, &handle, vec![EmbeddingModelConfig::CandleNL { provider: Box::new(FlatProvider) }]);
+    let corpus = attached_corpus(&coord, &handle, vec![EmbeddingModelConfig::Pretrained { provider: Box::new(FlatProvider) }]);
     corpus.index_content(&drawer.id, NOW).unwrap();
     coord.register_corpus(&handle, corpus).expect("register the attached corpus");
     Fixture { coord, handle, store, drawer_id: drawer.id, parent_id: drawer.parent_node_id }

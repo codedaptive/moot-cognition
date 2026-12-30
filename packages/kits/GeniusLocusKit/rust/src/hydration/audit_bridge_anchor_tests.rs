@@ -1,3 +1,4 @@
+// codechi:test rit
 // hydration/audit_bridge_anchor_tests.rs — lattice-anchor bridging in `bridge_audit_event`.
 // Lattice-anchor bridging for the diffusion zone (node motion modeling
 // §5, Option 3a).

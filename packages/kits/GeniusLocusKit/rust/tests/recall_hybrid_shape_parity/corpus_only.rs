@@ -1,3 +1,4 @@
+// codechi:test zit
 // Test 3: the per-signal lane columns a CorpusOnly `Rrf` hit carries.
 
 use genius_locus_kit::recall::{GLKRecallMode, GLKRecallScoring, RecallEvidencePath};

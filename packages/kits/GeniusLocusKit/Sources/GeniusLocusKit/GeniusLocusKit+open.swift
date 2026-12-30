@@ -123,11 +123,10 @@ public extension GeniusLocusKit {
         // a span of this open.
         assignDerivedRebuildGeneration(handle)
         let generation = derivedRebuildGenerations[handle]
-        // Retain the caller's storage so the grant surface can
-        // back a GrantStore with the estate's own database. The grant
-        // store and scope vault are built lazily on first use.
         storages[handle] = storage
-        if frozen { matrixFrozenHandles.insert(handle) }
+        if frozen {
+            matrixFrozenHandles.insert(handle)
+        }
         // Mark the estate mounted so the admin plane
         // can observe mount state without polling the registry directly.
         mountStates[handle] = .mounted

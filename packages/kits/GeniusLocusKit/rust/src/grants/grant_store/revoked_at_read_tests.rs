@@ -1,3 +1,4 @@
+// codechi:test rit
 // revoked_at_read_tests.rs — tests of the grant revocation read rule
 // (GENIUSLOCUSKIT_SPEC § grant revocation read): a stored `revoked_at` reads
 // through the shared PersistenceKit codec; any present value that does not read

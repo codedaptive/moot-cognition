@@ -46,7 +46,7 @@ impl EstateCoordinator {
         }
         let drawer_rows = store
             .span_vectors(&[drawer_id], &model_id)
-            .map_err(|e| storage_failure("span_vectors", e))?;
+            .map_err(|e| storage_failure("span_vectors", format!("{e:?}")))?;
         let mut sorted: Vec<&SpanVectorRow> =
             drawer_rows.get(drawer_id).map(|r| r.iter().collect()).unwrap_or_default();
         sorted.sort_by_key(|row| row.index);
@@ -59,7 +59,7 @@ impl EstateCoordinator {
         let ids: Vec<&str> = facts.iter().map(|f| f.id.as_str()).collect();
         // Fact-keyed read: span rows here are keyed by fact id, which is not CorpusKit content and
         // never appears in corpus_index_state, so the CorpusKit tombstone filter does not apply.
-        let rows = store.span_vectors(&ids, &model_id).map_err(|e| storage_failure("span_vectors", e))?;
+        let rows = store.span_vectors(&ids, &model_id).map_err(|e| storage_failure("span_vectors", format!("{e:?}")))?;
         let mut matches = Vec::new();
         for fact in &facts {
             let mut best: Option<(f32, FactHalf)> = None;

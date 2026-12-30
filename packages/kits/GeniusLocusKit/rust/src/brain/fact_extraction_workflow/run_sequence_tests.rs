@@ -1,3 +1,4 @@
+// codechi:test rit
 use std::sync::Arc;
 
 use fact_extraction_kit::{
@@ -37,7 +38,7 @@ fn fact_extraction_run_stamps_caller_now_ordered_by_sequence() {
     let store = Arc::new(SqliteDrawerStore::from_path(&path, NOW, None, 5.0).unwrap());
     let mut kit = EstateCoordinator::new();
     let handle = kit.open(store.clone() as Arc<dyn DrawerStore>, OwnerCredentials::new("run-sequence"), 0, 100).unwrap();
-    store.storage().unwrap().open(&crate::hydration::composite_schema()).unwrap();
+    crate::hydration::open_estate_layout(store.storage().unwrap().as_ref()).unwrap();
     kit.permit_fact_extraction_for_testing(&handle, NOW).unwrap();
     let mut ids: Vec<String> = ["First source.", "Second source.", "Third source."].into_iter().map(|text| kit.capture(&handle,
         CaptureFrame::new(text, CaptureChannel::Typed, "facts", LatticeAnchor::udc("000"), "test", "test-v1"), NOW).unwrap().id).collect();

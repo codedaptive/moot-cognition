@@ -1,3 +1,4 @@
+// codechi:test rit
 // GROUP C (C-1 to C-5): the BM25 lane's contribution to real hybrid and
 // corpusOnly recall.
 // Past 150 lines: GROUP C's five tests are one lettered group, kept in one file.

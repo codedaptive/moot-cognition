@@ -1,3 +1,4 @@
+// codechi:test rit
 use locus_kit::tunnel::Tunnel;
 use neuron_kit::dreaming_cycle::{
     DreamingDaemon, DreamingDiaryEntry, DreamingPolicy, DreamingProposalSink,

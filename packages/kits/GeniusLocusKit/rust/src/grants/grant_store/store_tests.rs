@@ -1,3 +1,4 @@
+// codechi:test rit
 // store_tests.rs — GrantStore unit tests: insert and get, duplicate id
 // spellings, the revoke race, active filtering and JSON round trips.
 // Over 150 lines: the unit tests of `GrantStore`; the conversion splits a test file only past 300 lines.

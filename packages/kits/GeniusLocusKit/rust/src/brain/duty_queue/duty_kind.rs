@@ -20,10 +20,11 @@ pub enum DutyKind {
     /// `chest_placement::CAPACITY` (chest_rebin.rs); debt is the owed room
     /// count. ADR-026.
     ChestRebin,
+    RootRebuild,
 }
 
 impl DutyKind {
-    pub const ALL: [DutyKind; 10] = [
+    pub const ALL: [DutyKind; 11] = [
         DutyKind::SpanEncode,
         DutyKind::SubjectBackfill,
         DutyKind::FactsBackfill,
@@ -34,13 +35,14 @@ impl DutyKind {
         DutyKind::RetrainBasis,
         DutyKind::AnomalySweep,
         DutyKind::ChestRebin,
+        DutyKind::RootRebuild,
     ];
 
     /// Duties whose debt the resident pays on its own cadence. The retrain is
     /// queued on that cadence only while the corpus owes one and this open's
     /// last retrain did not degrade (`enqueue_owed_duties`).
-    pub const RESIDENT: [DutyKind; 9] =
-        [DutyKind::SpanEncode, DutyKind::SubjectBackfill, DutyKind::FactExtraction, DutyKind::WingLexicon, DutyKind::LatticeScore, DutyKind::RoomTopics, DutyKind::ChestRebin, DutyKind::AnomalySweep, DutyKind::RetrainBasis];
+    pub const RESIDENT: [DutyKind; 10] =
+        [DutyKind::SpanEncode, DutyKind::SubjectBackfill, DutyKind::FactExtraction, DutyKind::WingLexicon, DutyKind::LatticeScore, DutyKind::RoomTopics, DutyKind::ChestRebin, DutyKind::AnomalySweep, DutyKind::RetrainBasis, DutyKind::RootRebuild];
 
     pub fn wire_name(self) -> &'static str {
         match self {
@@ -54,6 +56,7 @@ impl DutyKind {
             DutyKind::RetrainBasis => "retrain-basis",
             DutyKind::AnomalySweep => "anomaly-sweep",
             DutyKind::ChestRebin => "chest-rebin",
+            DutyKind::RootRebuild => "root-rebuild",
         }
     }
 
@@ -61,17 +64,15 @@ impl DutyKind {
         queuekit::StreamId(format!("duty-{}", self.wire_name()))
     }
 
-    /// The duties whose batch settles the census count itself instead of marking the duty for a
-    /// full recount: the scope-list duties scope by scope (`duty_scope_paid`), and the anomaly
-    /// sweep, whose count is its retained owed set, by what the batch scored
-    /// (`run_anomaly_sweep_batch` reports it through `duty_batch_paid`), and the retrain, whose
-    /// completed record (`record_retrain_outcome`) settles its count at 0 unless a census fold ran
-    /// during the retrain.
     pub(crate) fn settles_own_census(self) -> bool {
         matches!(self, DutyKind::RoomTopics | DutyKind::WingLexicon | DutyKind::AnomalySweep | DutyKind::RetrainBasis)
     }
 
     pub(super) fn debt_driven(self) -> bool {
-        !matches!(self, DutyKind::FactsBackfill | DutyKind::RetrainBasis)
+        self != DutyKind::RetrainBasis
+    }
+
+    pub(super) fn queues_on_debt(self) -> bool {
+        self != DutyKind::FactsBackfill
     }
 }

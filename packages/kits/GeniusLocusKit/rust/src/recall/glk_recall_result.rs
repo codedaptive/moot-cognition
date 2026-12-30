@@ -83,7 +83,8 @@ pub struct GLKRecallResult {
     /// keyed by drawer id, then by lane key ("locus", "bm25", "hamming",
     /// "dense" — `recall_ranker::LANE_RANK_KEYS`). Rank is the candidate's
     /// position in that lane's final ranked candidate list BEFORE fusion.
-    /// Consumed by `recall_scored`'s external-origin trace write.
+    /// Consumed by `recall_scored`'s external-origin trace job (each queued
+    /// row's packed `lane_ranks`).
     pub lane_ranks: std::collections::HashMap<String, std::collections::HashMap<String, i64>>,
 
     /// The query's §8.3 lattice anchor, derived exactly ONCE inside the

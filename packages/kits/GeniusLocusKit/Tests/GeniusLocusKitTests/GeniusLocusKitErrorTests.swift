@@ -79,6 +79,7 @@ struct GeniusLocusKitErrorTests {
             return .corpusModeViolation(mode: mode, indexUnit: .wholeContent)
         case "counterExhausted": return .counterExhausted
         case "malformedDrawerID": return .malformedDrawerID(drawerID: try #require(a.drawerID))
+        case "retrainBasisReasonRequired": return .retrainBasisReasonRequired
         case "sourceDrawerNotFound": return .sourceDrawerNotFound(drawerID: try #require(a.drawerID))
         case "schedulerSignalNotRegistered": return .schedulerSignalNotRegistered(SignalID(rawValue: try #require(a.signalID)))
         case "schedulerNotStarted": return .schedulerNotStarted(estateUUID: try uuid(a.estateUUID))
@@ -108,7 +109,7 @@ struct GeniusLocusKitErrorTests {
         #expect(fixture.schema == 1)
         let rows = fixture.rows.filter { $0.ports.contains("swift") }
         let names = rows.map(\.case)
-        let expected: Set<String> = ["invalidManifest", "estateNotOpen", "duplicateEstate", "invalidLatticeRegion", "estateQuiesced", "underlyingEstateFailure", "crossEstateReadRefused", "templateLibraryRefused", "corpusModeViolation", "counterExhausted", "malformedDrawerID", "sourceDrawerNotFound", "schedulerSignalNotRegistered", "schedulerNotStarted", "branchNotTracked", "invalidPromotionTarget", "branchNotActive", "branchDisqualified", "emptyDisqualificationReason", "activeBranchQuotaExceeded", "recallLaneUnavailable", "factNotProvisional"]
+        let expected: Set<String> = ["invalidManifest", "estateNotOpen", "duplicateEstate", "invalidLatticeRegion", "estateQuiesced", "underlyingEstateFailure", "crossEstateReadRefused", "templateLibraryRefused", "corpusModeViolation", "counterExhausted", "malformedDrawerID", "sourceDrawerNotFound", "schedulerSignalNotRegistered", "schedulerNotStarted", "branchNotTracked", "invalidPromotionTarget", "branchNotActive", "branchDisqualified", "emptyDisqualificationReason", "activeBranchQuotaExceeded", "recallLaneUnavailable", "factNotProvisional", "retrainBasisReasonRequired"]
         #expect(Set(names) == expected)
         for row in rows {
             let error = try makeError(row)

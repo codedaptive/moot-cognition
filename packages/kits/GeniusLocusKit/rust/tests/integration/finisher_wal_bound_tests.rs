@@ -15,7 +15,7 @@ const BOUND_PAGES: i64 = 1_000;
 
 #[test]
 fn finisher_duties_each_have_work_under_the_bound() {
-    let mut estate = FinisherEstate::provision(501, 1, BOUND_PAGES);
+    let mut estate = FinisherEstate::provision(501, 1, BOUND_PAGES, true);
     for (file, busy) in &estate.truncate_busy {
         assert_eq!(*busy, 0, "{}: nothing pins the log before the finisher", file.display());
     }

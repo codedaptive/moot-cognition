@@ -20,7 +20,9 @@
 //! maintenance and bracket forwards in `write_and_maintenance`; the probe and
 //! registration forwards in `probes`; `Recording` and its builders in `support`.
 
+mod count_grouped;
 mod probes;
 mod sqlite_merge;
 mod support;
+mod upgrade_attach;
 mod write_and_maintenance;

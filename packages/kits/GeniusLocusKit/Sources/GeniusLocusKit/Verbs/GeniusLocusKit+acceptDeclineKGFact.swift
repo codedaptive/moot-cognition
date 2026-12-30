@@ -24,7 +24,8 @@ public extension GeniusLocusKit {
     ///
     /// - Throws: `GeniusLocusKitError.factNotProvisional` when the fact is
     ///   not provisional; `VerbError.underlyingEstateFailure` when it is
-    ///   absent, retired, above the ceiling, or the store fails.
+    ///   absent, retired, or above the ceiling;
+    ///   `VerbError.underlyingStorageFailure` when the store fails.
     func acceptKGFact(_ handle: EstateHandle, rowID: String, changedBy: String, now: Date) async throws {
         let store = try await reviewableFact(handle, rowID: rowID, verb: "acceptKGFact", now: now)
         do {

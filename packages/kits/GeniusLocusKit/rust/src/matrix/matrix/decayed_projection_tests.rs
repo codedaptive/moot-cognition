@@ -1,3 +1,4 @@
+// codechi:test rit
 // matrix/matrix/decayed_projection_tests.rs — pins the decayed O and T
 // projections at one half-life.
 

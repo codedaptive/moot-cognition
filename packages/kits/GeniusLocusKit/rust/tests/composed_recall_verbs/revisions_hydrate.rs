@@ -1,3 +1,4 @@
+// codechi:test rit
 //! apply_revisions and hydrate_units over the fixture estate.
 
 use genius_locus_kit::composed_recall_operators::ComposedUnit;

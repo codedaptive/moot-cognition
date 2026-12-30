@@ -24,7 +24,7 @@ impl EstateCoordinator {
         }
         let estate = self.estate_for_verb(handle)?;
         let remap_err = |e: locus_kit::error::LocusKitError| {
-            VerbDispatchError::from(remap("file_supersessions", "", e))
+            VerbDispatchError::from(remap("fileSupersessions", "", e))
         };
         let facts_by_id: std::collections::HashMap<String, locus_kit::kg_fact::KGFact> = estate
             .all_kg_facts_including_retired()

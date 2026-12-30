@@ -2,11 +2,18 @@
 
 use std::collections::BTreeMap;
 
-use persistence_kit::{Column, StorageError, StoragePredicate, TypedValue};
+use persistence_kit::{Column, RowStore, StorageError, StoragePredicate, TypedValue};
 
 use super::{EstatePreferenceTable, EstateSettingError, EstateSettingKeys};
 
 impl EstatePreferenceTable {
+    /// The fact-extraction feature preference's key. Its `enabled` decides
+    /// whether fact extraction runs, so `set_fact_extraction_enabled` is the one
+    /// writer of that flag: `set_setting` and `set_settings` refuse the key
+    /// outright, and the preferred-worker store path writes it through
+    /// `update_setting`.
+    pub(crate) const FACT_EXTRACTION_FEATURE_PREFERENCE: &'static str = "feature_preference.fact-extraction";
+
     /// One setting's value, `None` when unset, when the table is absent, or
     /// when `key` is not an estate setting (the read is guarded as the write
     /// is, so it never returns a Jev, closed or level row).
@@ -14,8 +21,15 @@ impl EstatePreferenceTable {
         if !EstateSettingKeys::contains(key) || !self.exists()? {
             return Ok(None);
         }
+        Self::stored_value(self.storage.row_store().as_ref(), key)
+    }
+
+    /// The text value of the row under `key` in `row_store`, `None` when there
+    /// is no row or its value is not text. No key guard: `setting` checks the
+    /// key first, and `update_setting` reads inside its own transaction.
+    pub(super) fn stored_value(row_store: &dyn RowStore, key: &str) -> Result<Option<String>, StorageError> {
         let predicate = StoragePredicate::Eq(Column::new(Self::TABLE_NAME, "key"), TypedValue::Text(key.to_string()));
-        let rows = self.storage.row_store().query(Self::TABLE_NAME, Some(&predicate), &[], None, None)?;
+        let rows = row_store.query(Self::TABLE_NAME, Some(&predicate), &[], None, None)?;
         Ok(match rows.first().and_then(|found| found.get("value")) {
             Some(TypedValue::Text(value)) => Some(value.clone()),
             _ => None,
@@ -54,22 +68,29 @@ impl EstatePreferenceTable {
 
     /// Set the setting `key` to `value`, creating the table when absent.
     /// `now_ms` stamps `updated_at`. A key outside [`EstateSettingKeys`] is
-    /// refused with nothing written. A storage primitive: it checks the key,
-    /// not the value, and bumps no recall generation. The product writers are
-    /// the coordinator verbs (`provision_preference`,
+    /// refused with nothing written, and so is
+    /// `feature_preference.fact-extraction`, whose `enabled` only
+    /// `set_fact_extraction_enabled` writes. A storage primitive: it checks the
+    /// key, not the value, and bumps no recall generation. The product writers
+    /// are the coordinator verbs (`provision_preference`,
     /// `provision_fact_confidence_floor`, `provision_modes_config`, the
-    /// preferred-worker setters) and the upgrade fold.
+    /// device-execution setter); the feature-preference setters and the
+    /// upgrade fold write through the internal paths instead.
     pub fn set_setting(&self, key: &str, value: &str, now_ms: i64) -> Result<(), EstateSettingError> {
         self.set_settings(&[(key.to_string(), value.to_string())], now_ms)
     }
 
     /// Set several settings in one transaction, creating the table when
-    /// absent. The first key outside [`EstateSettingKeys`] is refused with
-    /// nothing written.
+    /// absent. Refused with nothing written: `NotASetting` for the first key
+    /// outside [`EstateSettingKeys`], else `WrittenOnlyBySetter` when a row is
+    /// `feature_preference.fact-extraction` (Swift checks in the same order).
     pub fn set_settings(&self, rows: &[(String, String)], now_ms: i64) -> Result<(), EstateSettingError> {
         if let Some((refused, _)) = rows.iter().find(|(key, _)| !EstateSettingKeys::contains(key)) {
             return Err(EstateSettingError::NotASetting(refused.clone()));
         }
-        self.write(rows, now_ms).map_err(|e| EstateSettingError::Storage(format!("{e:?}")))
+        if rows.iter().any(|(key, _)| key == Self::FACT_EXTRACTION_FEATURE_PREFERENCE) {
+            return Err(EstateSettingError::WrittenOnlyBySetter(Self::FACT_EXTRACTION_FEATURE_PREFERENCE.to_string()));
+        }
+        self.write(rows, now_ms).map_err(|e| EstateSettingError::Storage(e.to_string()))
     }
 }

@@ -1,3 +1,4 @@
+// codechi:test rit
 // hybrid_recall_preference_read.rs
 //
 // S-197 declared read: `hybrid_recall` reads the estate preference

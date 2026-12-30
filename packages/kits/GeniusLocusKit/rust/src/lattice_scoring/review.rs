@@ -12,13 +12,13 @@ impl EstateCoordinator {
     pub fn review_lattice_scores(&self, handle: &EstateHandle, source_ids: &[String],
         catalog: &LatticeLabelCatalog, policy: &LatticeScorePolicy) -> Result<Vec<LatticeSuggestion>, String> {
         if catalog.catalog_id != policy.catalog_id { return Err("invalid filing policy".into()); }
-        let storage = self.inventory_snapshot_storage(handle).map_err(|e|format!("{e:?}"))?;
-        let estate = self.estate_for(handle).map_err(|e|format!("{e:?}"))?;
+        let storage = self.inventory_snapshot_storage(handle).map_err(|e|e.to_string())?;
+        let estate = self.estate_for(handle).map_err(|e|e.to_string())?;
         let derivations = DerivationStore::new(storage);
         let estate_id = uuid::Uuid::from_bytes(handle.estate_uuid).to_string();
         let mut suggestions = Vec::new();
         let ids: Vec<_> = source_ids.iter().map(String::as_str).collect();
-        for source in estate.get_drawers(&ids).map_err(|e|format!("{e:?}"))? {
+        for source in estate.get_drawers(&ids).map_err(|e|e.to_string())? {
             if !A::eligible(source.adjective_bitmap, source.tombstoned_at.is_some()) { continue; }
             let revision = A::source_revision(&estate_id, &source);
             let work = A::work_key(revision.clone(), policy);

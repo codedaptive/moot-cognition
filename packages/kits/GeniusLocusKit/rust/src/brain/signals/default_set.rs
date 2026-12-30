@@ -6,20 +6,20 @@
 //
 // Signal numbers, as cited in per-signal comments:
 //   Signals 2, 5, 6  maintenance family (maintenance, decay, by-reference).
-//   Signal 7     TemporalCausalitySignal (hourly T-population fold).
+//   Signal 7     TemporalCausalitySignal (T-population fold).
 //   Signal 8     Unused: the distilled rendering is computed inline at read
 //                time (Encoder Rerank contract sheet §9), so no sweep signal
 //                exists for it.
-//   Signal 9     TrainingSignal (hourly training daemon, driven by the governor).
-//   Signal 10    ContradictionScoutSignal (hourly content-conflict pass; the
+//   Signal 9     TrainingSignal (training daemon, driven by the governor).
+//   Signal 10    ContradictionScoutSignal (content-conflict pass; the
 //                hunter's background half).
 //   Signal 11    ConsolidationSignal (daily, D9 cadence class).
-//   Signal 12    AnomalySweepSignal (hourly room-cohesion anomaly-flag sweep,
+//   Signal 12    AnomalySweepSignal (room-cohesion anomaly-flag sweep,
 //                sets/clears bit 26 via z-score).
 //   Signal 13    SpanEncodeSignal (REM-ALPHA 30 s span-encode drain; writes int8
 //                vectors to vectors_v6, sets bit 27 spanIndexed).
 //   Signal 14    FactExtractionSignal (bounded bit-28 extraction debt drain).
-//   Gated        ContradictionSweepSignal (hourly tiered conflict-tunnel
+//   Gated        ContradictionSweepSignal (tiered conflict-tunnel
 //                proposer). Registered, like signal 11, only when the host
 //                passes a live cycle; the host reads the estate preference.
 //

@@ -23,7 +23,6 @@ use neuron_kit::maintenance_cycle::{
 };
 use neuron_kit::{EstateMaintenanceReader, EstateMaintenanceSink};
 
-const NOW_SECONDS: i64 = 1_700_000_000;
 const NOW_MILLIS: i64 = 1_700_000_000_000;
 
 struct Estate {
@@ -44,7 +43,7 @@ fn estate() -> Estate {
         CaptureChannel::Typed, "maintenance-scan-rit", LatticeAnchor::udc("000"),
         "integration", "no-embedding",
     ), NOW_MILLIS).expect("capture control drawer");
-    let reader = EstateMaintenanceReader::new(&coordinator, &handle, NOW_SECONDS);
+    let reader = EstateMaintenanceReader::new(&coordinator, &handle, NOW_MILLIS);
     assert_eq!(reader.scan().expect("live scan").aged_active.len(), 1);
     Estate { coordinator, handle, store }
 }
@@ -68,7 +67,7 @@ impl PerformanceHealthDuty for ObservedHealthDuty {
 
 fn assert_failed_cycle(estate: &Estate, expected: VerbDispatchError) {
     let reader = EstateMaintenanceReader::new(
-        &estate.coordinator, &estate.handle, NOW_SECONDS,
+        &estate.coordinator, &estate.handle, NOW_MILLIS,
     );
     assert_eq!(reader.scan().expect_err("scan must surface lifecycle failure"), expected);
     let calls = Arc::new(AtomicUsize::new(0));
@@ -79,11 +78,11 @@ fn assert_failed_cycle(estate: &Estate, expected: VerbDispatchError) {
     assert_no_maintenance_writes(estate.store.as_ref());
 
     assert_eq!(daemon.run_cycle_scoped(
-        NOW_SECONDS as f64, &reader, &mut sink, MaintenanceCategories::ALL,
+        1_700_000_000.0, &reader, &mut sink, MaintenanceCategories::ALL,
     ).expect_err("scoped cycle must not swallow the scan error"), expected);
-    assert_eq!(daemon.run_cycle(NOW_SECONDS as f64, &reader, &mut sink)
+    assert_eq!(daemon.run_cycle(1_700_000_000.0, &reader, &mut sink)
         .expect_err("full cycle must stop before its health duty"), expected);
-    assert_eq!(daemon.pump(NOW_SECONDS as f64, &reader, &mut sink)
+    assert_eq!(daemon.pump(1_700_000_000.0, &reader, &mut sink)
         .expect_err("pump must not stamp a failed cycle"), expected);
 
     assert_eq!(serde_json::to_value(daemon.daemon_state()).expect("state after"), before);
@@ -119,7 +118,7 @@ fn zit_forbidden_scan_reads_admitted_rows_and_capture_refuses_secret_public() {
         }
         other => panic!("expected I-22 capture refusal, got {other:?}"),
     }
-    let scan = EstateMaintenanceReader::new(&estate.coordinator, &estate.handle, NOW_SECONDS)
+    let scan = EstateMaintenanceReader::new(&estate.coordinator, &estate.handle, NOW_MILLIS)
         .scan().expect("scan");
     assert!(scan.forbidden_drawer_ids.is_empty());
 }
@@ -147,10 +146,10 @@ fn rit_open_estate_cycle_writes_diary_and_runs_due_health_duty() {
     let calls = Arc::new(AtomicUsize::new(0));
     let mut daemon = MaintenanceDaemon::new(Default::default())
         .with_duty(Box::new(ObservedHealthDuty(Arc::clone(&calls))));
-    let reader = EstateMaintenanceReader::new(&estate.coordinator, &estate.handle, NOW_SECONDS);
+    let reader = EstateMaintenanceReader::new(&estate.coordinator, &estate.handle, NOW_MILLIS);
     let mut sink = EstateMaintenanceSink::new(&estate.coordinator, estate.handle, NOW_MILLIS);
     assert_no_maintenance_writes(estate.store.as_ref());
-    daemon.run_cycle(NOW_SECONDS as f64, &reader, &mut sink).expect("live cycle");
+    daemon.run_cycle(1_700_000_000.0, &reader, &mut sink).expect("live cycle");
     assert_eq!(calls.load(Ordering::SeqCst), 1);
     assert_eq!(daemon.daemon_state().cycle_count, 1);
     assert!(sink.write_errors.is_empty());
@@ -171,10 +170,10 @@ fn zit_reference_drift_files_system_state_through_glk() {
     );
     reference.operational_bitmap = 1024;
     estate.store.add_learned_reference(&reference).expect("add reference");
-    let reader = EstateMaintenanceReader::new(&estate.coordinator, &estate.handle, NOW_SECONDS);
+    let reader = EstateMaintenanceReader::new(&estate.coordinator, &estate.handle, NOW_MILLIS);
     let mut sink = EstateMaintenanceSink::new(&estate.coordinator, estate.handle, NOW_MILLIS);
     let mut daemon = MaintenanceDaemon::new(Default::default());
-    daemon.run_cycle(NOW_SECONDS as f64, &reader, &mut sink).expect("cycle completes");
+    daemon.run_cycle(1_700_000_000.0, &reader, &mut sink).expect("cycle completes");
     assert!(sink.write_errors.is_empty(), "{:?}", sink.write_errors);
     assert_eq!(estate.store.read_diary("maintenance-daemon", 10).expect("diary").len(), 1);
     let proposals = estate.store.proposals_for_target(&reference.id).expect("proposals");
@@ -208,13 +207,13 @@ fn zit_refused_candidate_on_quiesced_estate_is_refiled_when_live() {
     ), 1_600_000_000_000).expect("capture old drawer");
     let key = format!("decay|{}", drawer.id);
     let snapshot = SnapshotReader(EstateMaintenanceReader::new(
-        &estate.coordinator, &estate.handle, NOW_SECONDS,
+        &estate.coordinator, &estate.handle, NOW_MILLIS,
     ).scan().expect("live scan"));
     let mut daemon = MaintenanceDaemon::new(Default::default());
     estate.coordinator.quiesce(&estate.handle).expect("quiesce");
     {
         let mut sink = EstateMaintenanceSink::new(&estate.coordinator, estate.handle, NOW_MILLIS);
-        daemon.run_cycle(NOW_SECONDS as f64, &snapshot, &mut sink).expect("quiesced cycle");
+        daemon.run_cycle(1_700_000_000.0, &snapshot, &mut sink).expect("quiesced cycle");
     }
     assert!(!daemon.daemon_state().proposed_keys.contains(&key), "refused candidate was recorded");
     assert!(estate.store.proposals_for_target(&drawer.id).expect("proposals").is_empty());
@@ -222,9 +221,9 @@ fn zit_refused_candidate_on_quiesced_estate_is_refiled_when_live() {
     estate.handle = estate.coordinator.open(
         Arc::clone(&estate.store), OwnerCredentials::new("maintenance-scan-rit"), 0, 100,
     ).expect("reopen estate");
-    let reader = EstateMaintenanceReader::new(&estate.coordinator, &estate.handle, NOW_SECONDS);
+    let reader = EstateMaintenanceReader::new(&estate.coordinator, &estate.handle, NOW_MILLIS);
     let mut sink = EstateMaintenanceSink::new(&estate.coordinator, estate.handle, NOW_MILLIS + 300_000);
-    daemon.run_cycle(NOW_SECONDS as f64 + 300.0, &reader, &mut sink).expect("live cycle");
+    daemon.run_cycle(1_700_000_000.0 + 300.0, &reader, &mut sink).expect("live cycle");
     assert!(sink.write_errors.is_empty(), "{:?}", sink.write_errors);
     assert_eq!(estate.store.proposals_for_target(&drawer.id).expect("proposals").len(), 1);
     assert!(daemon.daemon_state().proposed_keys.contains(&key));

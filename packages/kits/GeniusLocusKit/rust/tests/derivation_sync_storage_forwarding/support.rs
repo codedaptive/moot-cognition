@@ -101,6 +101,14 @@ impl Storage for Recording {
         self.note(format!("open_existing {}", schema.kit_id));
         self.inner.open_existing(schema)
     }
+    fn open_existing_for_upgrade(&self, schema: &SchemaDeclaration) -> StorageResult<()> {
+        self.note(format!("open_existing_for_upgrade {}", schema.kit_id));
+        self.inner.open_existing_for_upgrade(schema)
+    }
+    fn database_has_user_tables(&self) -> StorageResult<bool> {
+        self.note("database_has_user_tables".into());
+        self.inner.database_has_user_tables()
+    }
     fn table_exists(&self, name: &str) -> StorageResult<bool> {
         self.note(format!("table_exists {name}"));
         self.inner.table_exists(name)

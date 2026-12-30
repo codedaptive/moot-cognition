@@ -17,10 +17,9 @@
 //! `cpu` (CorpusKit `PlacementUnit`, the wire's spelling). While the two
 //! match, the bulk lanes use the recall lane's encoder and no second program
 //! is loaded. When an operator sets a different `bulk_compute_unit`, the
-//! bulk lane builds its own encoder on first use and releases it when the
-//! span-encode queue is empty (`coordinator/span_encoder_for_lane.rs`). A unit the runtime cannot
-//! honour falls back in the order neural-engine, gpu, cpu (ONNX Runtime's
-//! providers; candle runs on the CPU), and the placement report says so.
+//! bulk lane builds its own encoder on first use and holds it until close
+//! (`coordinator/span_encoder_for_lane.rs`). A unit the runtime cannot
+//! honour falls back in the order neural-engine, gpu, cpu, and the placement report says so.
 //!
 //! The read follows the fact-extraction settings: the file must be
 //! well formed (`json_is_well_formed`), parse, repeat no key

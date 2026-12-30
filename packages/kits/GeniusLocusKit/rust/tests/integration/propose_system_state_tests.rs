@@ -69,6 +69,7 @@ fn propose_system_state_cases() {
             match case {
                 "quiesced" | "draining" => assert!(matches!(result, Err(VerbDispatchError::EstateQuiesced { .. })), "{case}") ,
                 "stale" => assert!(matches!(result, Err(VerbDispatchError::EstateNotOpen { .. })), "{case}"),
+                "duplicate" => assert!(matches!(result, Err(VerbDispatchError::Verb(VerbError::UnderlyingStorageFailure { class: persistence_kit::StorageErrorClass::DuplicateKey, .. }))), "{case}"),
                 _ => assert!(matches!(result, Err(VerbDispatchError::Verb(VerbError::UnderlyingEstateFailure { .. }))), "{case}"),
             }
             assert_eq!(store.all_proposals().unwrap(), proposals_before, "{case}");

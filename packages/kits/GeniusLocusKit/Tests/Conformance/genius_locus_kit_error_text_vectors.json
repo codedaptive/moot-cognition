@@ -34,6 +34,7 @@
     {"case":"factNotProvisional","ports":["swift"],"args":{"factID":"fact-7"},"text":"fact fact-7 is not provisional"},
     {"case":"estateOpenFailed","ports":["rust"],"args":{"detail":"bad layout"},"text":"estate open failed: bad layout"},
     {"case":"identityFolderRequired","ports":["rust"],"args":{},"text":"a durable federating open requires the host's per-user identity folder"},
-    {"case":"cancelled","ports":["rust"],"args":{},"text":"fact batch cancelled before its next source"}
+    {"case":"cancelled","ports":["rust"],"args":{},"text":"fact batch cancelled before its next source"},
+    {"case":"retrainBasisReasonRequired","ports":["swift","rust"],"args":{},"text":"a basis retrain is queued only with a reason"}
   ]
 }

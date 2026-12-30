@@ -1,3 +1,4 @@
+// codechi:test rit
 // Past 150 lines: its five GRT-07 mode-4 time-aging tests are one behaviour, moved whole.
 
 use genius_locus_kit::{CustodyMode, DecayPolicy, FederatedReadRefusalReason, GeniusLocusKitError, GrantLifetime, GrantOptions, GrantScope, IssueGrantResult, ReSharePermission};

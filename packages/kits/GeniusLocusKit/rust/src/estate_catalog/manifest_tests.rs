@@ -1,3 +1,4 @@
+// codechi:test zit
 // Tests of the estate manifest and the symbolic-linked estate directory refusals.
 // Over 150 lines: the tests of the estate manifest and the linked-directory refusals; the conversion splits a test file only past 300 lines.
 
@@ -43,6 +44,9 @@ fn estate_manifest_round_trips_inside_the_estate_directory() {
     };
     assert_eq!(entries(&record.directory), ["estate.json"]);
     assert_eq!(entries(record.directory.parent().unwrap()), ["barnone"]);
+    fs::write(record.manifest_path(), r#"{"fileVersion":1,"name":"barnone","schemaVersion":44,"formatVersion":{"major":1,"minor":8},"encryption":"off","created":"2026-09-08T00:00:00Z"}"#).unwrap();
+    assert_eq!(EstateCatalog::read_manifest(&record).unwrap().encryption, EstateManifestEncryption::Off);
+    assert_eq!(serde_json::to_string(&EstateManifestEncryption::Off).unwrap(), "\"off\"");
 }
 
 #[test]
@@ -57,6 +61,39 @@ fn estate_manifest_refuses_missing_foreign_and_renamed() {
     assert!(refused(EstateCatalog::read_manifest(&renamed)), "renamed");
     assert!(matches!(EstateCatalog::write_manifest(&cfg, &renamed),
                      Err(EstateCatalogError::UnreadableEstateManifest { .. })), "foreign write");
+}
+
+/// Only a manifest file that exists with zero bytes is empty; an absent one is not.
+#[test]
+fn manifest_is_empty_answers_by_file() {
+    let s = configuration();
+    let record = EstateRecord::new("a", s.dir.join("a"));
+    fs::create_dir_all(&record.directory).unwrap();
+    assert!(!EstateCatalog::manifest_is_empty(&record), "absent");
+    fs::write(record.manifest_path(), "").unwrap();
+    assert!(EstateCatalog::manifest_is_empty(&record), "zero-byte");
+    fs::write(record.manifest_path(), "{}").unwrap();
+    assert!(!EstateCatalog::manifest_is_empty(&record), "non-empty");
+}
+
+/// Twin of Swift transientAttachTreatsAZeroLengthManifestAsNone.
+#[cfg(unix)]
+#[test]
+fn transient_attach_treats_a_zero_length_manifest_as_none() {
+    let s = configuration();
+    EstateCatalog::create().unwrap();
+    let dir = s.dir.join("tmp/scratch");
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("estate.json"), "").unwrap();
+    let dir_value = path_string(&dir);
+    let attached = EstateCatalog::open_selecting(&dir_value);
+    assert!(matches!(&attached, Ok(catalog) if catalog.active().name == "scratch"), "{attached:?}");
+
+    let elsewhere = s.dir.join("elsewhere.sqlite");
+    fs::write(&elsewhere, "x").unwrap();
+    std::os::unix::fs::symlink(&elsewhere, dir.join("estate.sqlite")).unwrap();
+    let refused = EstateCatalog::open_selecting(&dir_value).map(|_| ());
+    assert!(refused_because(&refused, "symbolic link"), "{refused:?}");
 }
 
 #[cfg(unix)]

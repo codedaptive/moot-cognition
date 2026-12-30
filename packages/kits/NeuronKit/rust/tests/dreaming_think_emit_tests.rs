@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Think events from the dreaming proposal write seam.
 //!
 //! Contract under test: when `EstateDreamingSink::propose` receives `Ok(p)` from

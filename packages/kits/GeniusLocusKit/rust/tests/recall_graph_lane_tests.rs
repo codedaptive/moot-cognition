@@ -1,3 +1,4 @@
+// codechi:test rit
 // recall_graph_lane_tests.rs
 //
 // Rust attribution gate for the graph/tunnel-expansion lane (step 4.35 in

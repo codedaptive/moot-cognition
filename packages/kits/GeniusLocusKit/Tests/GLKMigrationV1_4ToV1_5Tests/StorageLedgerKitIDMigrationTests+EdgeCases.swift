@@ -1,16 +1,17 @@
 #if GLK_MIGRATION_V1_4_TO_V1_5
 
 import Foundation
+import GeniusLocusKitTestSupport
 import LocusKit
 import PersistenceKit
+import PersistenceKitSchemaMigrations
 import PersistenceKitInMemory
 import PersistenceKitSQLite
 import SynapseKit
 import Testing
-import GeniusLocusKitMigrations
+@testable import GeniusLocusKitSchemaMigrations
 
 @testable import GeniusLocusKit
-@testable import GLKMigrationV1_4ToV1_5
 
 // StorageLedgerKitIDMigrationTests: rows under both ids, the unstamped refusal, the full chain from
 // v1_0, and the pairs pinned to the SynapseKit constants.
@@ -40,8 +41,8 @@ extension StorageLedgerKitIDMigrationTests {
     @Test
     func unstampedEstateIsRefusedWithoutRunningTheCapsule() async throws {
         let (kit, handle, storage) = try await makeEstate(stampedAt: nil, withOldRows: false)
-        await #expect(throws: GLKMigrationCatalogError.migrationRequired) {
-            try await GLKMigrationCatalog.prepare(kit: kit, handle: handle, now: testNow, offlineUpgrade: true)
+        await #expect(throws: GLKMigrationCatalogError.migrationRequired(cause: .unstamped)) {
+            try await GLKMigrationCatalog.upgrade(kit: kit, handle: handle, admission: mintSchemaUpgradeAdmission(), queue: makeInMemoryQueue(), now: testNow)
         }
         #expect(try await EstateFormatStore(storage: storage).readIfPresent() == nil)
         #expect(try await version(storage, pairs.vectorStore.to) == 0)
@@ -54,7 +55,7 @@ extension StorageLedgerKitIDMigrationTests {
     @Test
     func v1_0EstateRunsFullChainToCurrent() async throws {
         let (kit, handle, storage) = try await makeEstate(stampedAt: .v1_0)
-        let prep = try await GLKMigrationCatalog.prepare(kit: kit, handle: handle, now: testNow, offlineUpgrade: true)
+        let prep = try await GLKMigrationCatalog.upgrade(kit: kit, handle: handle, admission: mintSchemaUpgradeAdmission(), queue: makeInMemoryQueue(), now: testNow)
         #expect(prep.format == .current)
         #expect(try await EstateFormatStore(storage: storage).readIfPresent() == .current)
         #expect(try await version(storage, pairs.vectorStore.to) >= 6)

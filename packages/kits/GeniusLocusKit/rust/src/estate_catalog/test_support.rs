@@ -1,5 +1,6 @@
 // Shared setup of the estate catalog tests: scratch configuration
 // directories, catalog readers and fixtures.
+// Over 150 lines: the one shared setup file of the estate catalog tests (small-files rule 4).
 
 use std::fs;
 use std::path::Path;
@@ -46,6 +47,22 @@ pub(super) fn configuration() -> Scratch {
 
 pub(super) fn file() -> CatalogFile {
     serde_json::from_str(&fs::read_to_string(EstateCatalog::catalog_path()).unwrap()).unwrap()
+}
+
+/// The catalog file's identity: its inode. A save renames a new file over the
+/// catalog, so the inode changes even when the bytes are the same.
+#[cfg(unix)]
+pub(super) fn catalog_file_id() -> u64 {
+    use std::os::unix::fs::MetadataExt;
+    fs::metadata(EstateCatalog::catalog_path()).unwrap().ino()
+}
+
+/// The catalog file's modification time, standing in for its identity: std
+/// exposes no stable file ID off unix. A save within the file system's
+/// timestamp resolution of the previous one can go unseen.
+#[cfg(not(unix))]
+pub(super) fn catalog_file_id() -> std::time::SystemTime {
+    fs::metadata(EstateCatalog::catalog_path()).unwrap().modified().unwrap()
 }
 
 pub(super) fn names(catalog: &EstateCatalog) -> Vec<&str> {

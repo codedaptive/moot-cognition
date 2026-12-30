@@ -24,6 +24,9 @@ impl FactExtractionBatchWork {
         };
         let now = self.now;
         for (index, drawer) in self.drawers.iter().enumerate() {
+            if self.yield_gate.as_ref().is_some_and(crate::ForegroundGate::is_busy) {
+                break;
+            }
             self.check_cancellation()?;
             let checkpoint_stamp = sequenced_stamp(now, i32::try_from(index).unwrap_or(i32::MAX));
             let epoch = now as f64 / 1000.0;

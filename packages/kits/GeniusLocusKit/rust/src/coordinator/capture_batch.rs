@@ -24,19 +24,25 @@ impl EstateCoordinator {
     /// transaction stay (LOCUSKIT_SPEC B-1a); node creation is idempotent, so
     /// re-running the frames one at a time is safe.
     ///
-    /// LocusKit errors are remapped through `remap` as for `capture`:
+    /// LocusKit errors from the batch write are remapped through `remap` as for `capture`:
     /// `NotSupported`, or an `InvalidContent` whose detail contains "not yet
     /// implemented", becomes `VerbError::NotSupportedByEstate`; an ever-accepted
     /// refusal (LocusKit S-3) becomes `VerbError::EverAcceptedRefused`; every other
     /// discipline violation becomes `VerbError::DisciplineViolation` with raw
-    /// `from`/`to` states; other failures become
-    /// `VerbError::UnderlyingEstateFailure` with the Display reason. For
-    /// `StorageError::TransactionConflict`, that reason is
-    /// `DatabaseUnavailable: transaction conflict: <detail>`: it carries neither
-    /// the storage-error type nor the `TransactionConflict` variant name, so
-    /// AriaMcpKit's `storage_refusal` gives a Rust caller no retryable
-    /// `storage_busy`. Swift passes `StorageError` through unchanged and gets
-    /// both. Known divergence (BUG K-534).
+    /// `from`/`to` states; a storage failure becomes
+    /// `VerbError::UnderlyingStorageFailure` with its `StorageErrorClass` and the
+    /// storage error's Display text, as in Swift; other failures become
+    /// `VerbError::UnderlyingEstateFailure` with the Display reason. A
+    /// `StorageError::TransactionConflict` has class `TransactionConflict` and
+    /// reason `transaction conflict: <detail>`.
+    ///
+    /// The wing-lexicon fold runs after the batch commits, so its failure leaves
+    /// the drawers stored. It is a `SignalReadError`, returned as
+    /// `VerbError::UnderlyingEstateFailure` with its Display text: `signal read
+    /// failed: ` and the inner error's Display text. A conflict while marking a
+    /// wing dirty reads
+    /// `signal read failed: Storage("transaction conflict: <detail>")`: the
+    /// fold's conflict reaches the caller as text only, with no class.
     ///
     /// The encode queue is intentionally skipped: bulk import paths (`moot_palace_import`,
     /// `moot_vault_import`) follow batch capture with `moot_reindex` + `moot_dream`,
@@ -163,9 +169,8 @@ impl EstateCoordinator {
         // a refusal rolls back every drawer, flip, tunnel and audit event of
         // the batch (wing and room nodes created on demand before it stay).
         // Remap as for capture so the caller receives the typed refusal and
-        // its raw state values. A storage failure is not typed here: it
-        // becomes UnderlyingEstateFailure with the Display reason, where Swift
-        // passes the StorageError through (Known divergence BUG K-534).
+        // its raw state values, or UnderlyingStorageFailure with the storage
+        // failure's class.
         let drawers = estate
             .capture_batch(classified, now)
             .map_err(|e| remap("captureBatch", &uuid_to_str(&handle.estate_uuid), e))?;
@@ -204,7 +209,7 @@ impl EstateCoordinator {
         }
         for drawer in &drawers {
             self.fold_wing_lexicon_mutation(handle, None, Some(drawer), now)
-                .map_err(|e| VerbError::UnderlyingEstateFailure { verb: "captureBatch".into(), reason: format!("{e:?}") })?;
+                .map_err(|e| VerbError::UnderlyingEstateFailure { verb: "captureBatch".into(), reason: e.to_string() })?;
         }
         Ok(drawers)
     }

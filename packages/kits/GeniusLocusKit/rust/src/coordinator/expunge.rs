@@ -236,11 +236,11 @@ impl EstateCoordinator {
             let step2_result: Result<(), VerbDispatchError> = (|| {
                 if vector_store.is_some() {
                     self.remove_container_centroid_sources(handle, ids_to_delete, now)
-                        .map_err(|e| VerbError::CrossKitVectorDeleteFailed { row_id: row_id.into(), reason: format!("{e:?}") })?;
+                        .map_err(|e| VerbError::CrossKitVectorDeleteFailed { row_id: row_id.into(), reason: e.to_string() })?;
                 }
                 for delete_id in ids_to_delete {
                     self.fold_wing_lexicon_mutation(handle, prior_by_id.get(delete_id), None, now)
-                        .map_err(|e| VerbError::CrossKitVectorDeleteFailed { row_id: delete_id.clone(), reason: format!("{e:?}") })?;
+                        .map_err(|e| VerbError::CrossKitVectorDeleteFailed { row_id: delete_id.clone(), reason: e.to_string() })?;
                     if let Some(ref c) = corpus {
                         // Clear the engine's derived state for this lineage
                         // member by exact key (BM25 postings + Drawer-keyed
@@ -249,7 +249,7 @@ impl EstateCoordinator {
                         c.remove_content(delete_id, now).map_err(|e| {
                             VerbDispatchError::Verb(VerbError::CrossKitVectorDeleteFailed {
                                 row_id: delete_id.to_string(),
-                                reason: format!("{:?}", e),
+                                reason: e.to_string(),
                             })
                         })?;
                     }
@@ -391,7 +391,7 @@ impl EstateCoordinator {
                         VerbDispatchError::Verb(VerbError::CrossKitVectorDeleteFailed {
                             row_id: row_id.to_string(),
                             reason: format!(
-                                "dataset table drop failed for dataset_id {}: {:?}",
+                                "dataset table drop failed for dataset_id {}: {}",
                                 dataset_id, e
                             ),
                         })

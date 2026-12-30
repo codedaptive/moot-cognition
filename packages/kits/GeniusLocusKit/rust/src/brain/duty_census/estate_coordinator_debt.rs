@@ -22,7 +22,7 @@ impl EstateCoordinator {
     /// Fold the audit events written since the last census into the dirty
     /// set and advance the cursor. A handle not in the registry gets
     /// `EstateNotOpen` before any census entry is made.
-    fn fold_duty_census(&self, handle: &EstateHandle, now_millis: i64) -> Result<(), GeniusLocusKitError> {
+    pub(crate) fn fold_duty_census(&self, handle: &EstateHandle, now_millis: i64) -> Result<(), GeniusLocusKitError> {
         let estate = self.estate_for(handle)?;
         let mut map = self.duty_census.borrow_mut();
         let census = map.entry(*handle).or_default();
@@ -38,7 +38,7 @@ impl EstateCoordinator {
         let mut centroid_source_changed = false;
         while folds < MAX_FOLDS {
             let events = estate.audit_events(Some(after), AUDIT_FOLD).map_err(|e| {
-                GeniusLocusKitError::UnderlyingEstateFailure { reason: format!("duty census: audit fold: {e:?}") }
+                GeniusLocusKitError::UnderlyingEstateFailure { reason: format!("duty census: audit fold: {e}") }
             })?;
             let Some(last) = events.last() else { break };
             for event in &events {
@@ -61,38 +61,39 @@ impl EstateCoordinator {
         if centroid_source_changed && self.vector_stores.contains_key(handle) {
             self.mark_container_centroids_dirty(handle, now_millis).map_err(|e|
                 GeniusLocusKitError::UnderlyingEstateFailure {
-                    reason: format!("centroid dirty marker: {e:?}"),
+                    reason: format!("centroid dirty marker: {e}"),
                 })?;
         }
         census.cursor = Some(after);
         Ok(())
     }
 
-    /// How much this estate still owes on `kind`, from the last count when
-    /// nothing that can change it was written since, counted again
-    /// otherwise. A handle not in the registry (closed or never opened) gets
-    /// `EstateNotOpen` before any count or reading is taken. Zero when the
-    /// duty's prerequisite (encoder provisioned, subject producer, extractor)
-    /// is absent, so a duty with nothing to run is never queued; that answer
-    /// is not cached, so a prerequisite that arrives later gets a real count.
-    /// `now_millis` is the caller's instant in epoch milliseconds: it stamps
-    /// the reading, seeds the first census cursor, and is passed to the
-    /// per-kind count and the centroid dirty marker.
     pub fn duty_debt_at(&self, handle: &EstateHandle, kind: DutyKind, now_millis: i64) -> Result<usize, GeniusLocusKitError> {
         self.estate_for(handle)?;
         if !self.duty_prerequisite_met(handle, kind) {
             self.record_duty_reading(handle, kind, 0, now_millis);
             return Ok(0);
         }
+        if kind == DutyKind::FactsBackfill {
+            return Ok(self.facts_backfill_debt(handle));
+        }
+        if self.foreground_gate.is_busy() {
+            return Ok(self.duty_census_held(handle, kind));
+        }
+        if kind == DutyKind::SpanEncode && self.span_encode_lane_off_reason(handle).is_some() {
+            return self.lane_off_span_encode_debt(handle, now_millis);
+        }
         self.fold_duty_census(handle, now_millis)?;
         let clean = self.duty_census.borrow().get(handle)
-            .filter(|census| !census.dirty.contains(&kind))
+            .filter(|census| kind != DutyKind::RootRebuild && !census.dirty.contains(&kind))
             .and_then(|census| census.counts.get(&kind).copied());
         if let Some(count) = clean {
             self.record_duty_reading(handle, kind, count, now_millis);
             return Ok(count);
         }
-        let count = self.count_duty_debt(handle, kind, now_millis)?;
+        let Some(count) = self.count_duty_debt(handle, kind, now_millis)? else {
+            return Ok(self.duty_census_held(handle, kind));
+        };
         {
             let mut map = self.duty_census.borrow_mut();
             let census = map.entry(*handle).or_default();
@@ -105,7 +106,7 @@ impl EstateCoordinator {
 
     /// Keep `count` as the census's latest answer for `kind` on `handle`. A
     /// handle that is not open gets no census.
-    fn record_duty_reading(&self, handle: &EstateHandle, kind: DutyKind, count: usize, now_millis: i64) {
+    pub(super) fn record_duty_reading(&self, handle: &EstateHandle, kind: DutyKind, count: usize, now_millis: i64) {
         if self.estate_for(handle).is_err() { return; }
         self.duty_census.borrow_mut().entry(*handle).or_default()
             .readings.insert(kind, DutyCensusReading { count, at_millis: now_millis });
@@ -113,7 +114,7 @@ impl EstateCoordinator {
 
     /// Whether the duty's prerequisite is present; a duty without one owes
     /// nothing whatever the estate holds.
-    fn duty_prerequisite_met(&self, handle: &EstateHandle, kind: DutyKind) -> bool {
+    pub(crate) fn duty_prerequisite_met(&self, handle: &EstateHandle, kind: DutyKind) -> bool {
         match kind {
             DutyKind::SpanEncode => {
                 let provisioned = self.estate_for(handle).ok().is_some_and(|estate| matches!(
@@ -124,9 +125,10 @@ impl EstateCoordinator {
             }
             DutyKind::SubjectBackfill => self.subject_producers.contains_key(handle),
             DutyKind::FactExtraction => self.fact_extractors.contains_key(handle),
-            DutyKind::WingLexicon | DutyKind::RoomTopics => self.corpus_for(handle).is_some(),
+            DutyKind::WingLexicon | DutyKind::RoomTopics | DutyKind::RetrainBasis => self.corpus_for(handle).is_some(),
             DutyKind::LatticeScore => self.lattice_scorers.contains_key(handle),
-            DutyKind::AnomalySweep | DutyKind::ChestRebin | DutyKind::FactsBackfill | DutyKind::RetrainBasis => true,
+            DutyKind::RootRebuild => self.room_rollup_watches.borrow().contains_key(handle),
+            DutyKind::AnomalySweep | DutyKind::ChestRebin | DutyKind::FactsBackfill => true,
         }
     }
 }

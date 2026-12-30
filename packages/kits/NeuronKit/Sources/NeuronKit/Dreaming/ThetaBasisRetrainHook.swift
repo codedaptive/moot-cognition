@@ -25,15 +25,6 @@
 // skips the retrain; if ALPHA has been failing or the estate was quiescent,
 // THETA fires and refreshes the basis.
 //
-// ── Seam idiom ───────────────────────────────────────────────────────────
-// Mirrors the `CorpusGrowthProbe` injection pattern: the protocol is pure
-// (no GLK import in the daemon), the production adapter (`EstateThetaBasisRetrainHook`)
-// imports GeniusLocusKit and goes through GLK's retrain-basis duty
-// (`DutyKind.retrainBasis`): one `enqueueDuty` and one `drainDuty`, whose
-// drain runs `reindexCorpus` under the duty stream's claim lease. The daemon stores
-// it as `private let thetaRetrainHook: (any ThetaBasisRetrainHook)?` so nil
-// safely disables the duty in tests that do not wire a Corpus.
-//
 // ── Failure handling ─────────────────────────────────────────────────────
 // Retrain failures are caught and reported as `theta_retrain_error` but do NOT
 // abort the THETA cycle — a stale basis degrades dense recall; it does not
@@ -114,27 +105,10 @@ public struct EstateThetaBasisRetrainHook: ThetaBasisRetrainHook {
         self.kit = kit
     }
 
-    /// Full corpus basis retrain through GLK's retrain-basis duty: one
-    /// `enqueueDuty` and one `drainDuty`. The drain runs `reindexCorpus`
-    /// under the duty stream's claim lease, as a claimed QueueKit job, so a
-    /// dreamer that dies mid-retrain leaves a reclaimable job rather than a
-    /// silently skipped day.
-    ///
-    /// The drain's report carries the outcome: a completed retrain pays 1
-    /// unit and a degraded one 0. GLK counts a LocusOnly estate (no Corpus
-    /// registered) as completed. When another live process holds the claim
-    /// lease nothing runs here and this returns `false` at once, without
-    /// waiting out the lease, so the caller keeps its baseline.
-    ///
-    /// - Throws: when the retrain-basis enqueue or claim fails (GeniusLocusKit
-    ///   `counterExhausted` for a refused stamp, `estateNotOpen` for a stale
-    ///   handle, or a failed claim; nothing runs), or when the retrain itself
-    ///   throws (its claimed job is completed with concerns); the daemon
-    ///   reports `theta_retrain_error` and keeps its baseline.
     @discardableResult
     public func retrain(now: Date) async throws -> Bool {
         try await runRetrainBasisDuty(
-            kit: kit, handle: handle, now: now, log: Self.log,
+            kit: kit, handle: handle, reason: .vocabularyDrift, now: now, log: Self.log,
             prefix: "theta-retrain", retrained: "corpus basis retrained"
         )
     }

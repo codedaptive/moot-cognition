@@ -1,3 +1,4 @@
+// codechi:test zit
 #[test]
 fn budget_defaults_and_is_per_coordinator() {
     let coordinator = crate::EstateCoordinator::new();

@@ -81,7 +81,7 @@ impl<D: Dispatcher> SerialLaneScheduler<D> {
                 .queue_sibling("queue.sqlite")
                 .map_err(|e| SchedulerError::QueueOpenFailed {
                     step: QueueOpenStep::QueueSibling,
-                    detail: format!("{e:?}"),
+                    detail: e.to_string(),
                 })?;
             let estate_dir = match &sibling_cfg.backend {
                 BackendConfiguration::Sqlite { path, .. } => Path::new(path)
@@ -98,13 +98,13 @@ impl<D: Dispatcher> SerialLaneScheduler<D> {
             let queue_storage = Arc::new(SqliteStorage::new(sibling_cfg).map_err(|e| {
                 SchedulerError::QueueOpenFailed {
                     step: QueueOpenStep::SqliteStorageNew,
-                    detail: format!("{e:?}"),
+                    detail: e.to_string(),
                 }
             })?);
             PersistenceKitBackend::open_schema(queue_storage.as_ref()).map_err(|e| {
                 SchedulerError::QueueOpenFailed {
                     step: QueueOpenStep::OpenSchema,
-                    detail: format!("{e:?}"),
+                    detail: e.to_string(),
                 }
             })?;
             let queue: SignalsQueue =

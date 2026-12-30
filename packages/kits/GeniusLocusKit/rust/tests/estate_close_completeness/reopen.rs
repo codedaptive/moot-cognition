@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Twin of the first test of Swift `EstateCloseCompletenessTests`.
 
 use std::sync::Arc;

@@ -1,3 +1,4 @@
+// codechi:test rit
 // GROUP E (E-1 to E-2): a forced vector-lane stage failure is recorded in
 // degraded_stages and the query survives.
 // Past 150 lines: GROUP E's two tests (59 and 58 lines), moved whole.

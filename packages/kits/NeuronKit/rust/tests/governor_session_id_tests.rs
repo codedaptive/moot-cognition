@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Governor-minted dream-cycle session id (contract §A, vector V6).
 //!
 //! The governor is the outermost seam where a real identity is minted. It

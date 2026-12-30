@@ -1,3 +1,4 @@
+// codechi:test rit
 use super::maintenance_kind_to_glk::maintenance_kind_to_glk;
 use genius_locus_kit::brain::scheduler::api::ProposalKind;
 

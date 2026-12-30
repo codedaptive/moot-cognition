@@ -16,6 +16,8 @@ public final class CountingStorage: Storage, @unchecked Sendable {
     public func open(schema: SchemaDeclaration) async throws { try await inner.open(schema: schema) }
     public func openExisting(schema: SchemaDeclaration) async throws { try await inner.openExisting(schema: schema) }
     public func tableExists(_ name: String) async throws -> Bool { try await inner.tableExists(name) }
+    public func hasNoTables() async throws -> Bool { try await inner.hasNoTables() }
+    public func databaseHasUserTables() async throws -> Bool { try await inner.databaseHasUserTables() }
     public func schemaLedgerVersion(for kitID: String) async throws -> SchemaLedgerVersion { try await inner.schemaLedgerVersion(for: kitID) }
     public func close() async { await inner.close() }
     public func transaction<T: Sendable>(isolation: IsolationLevel,

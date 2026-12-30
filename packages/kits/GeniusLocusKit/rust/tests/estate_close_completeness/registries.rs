@@ -1,3 +1,4 @@
+// codechi:test zit
 //! Twin of Swift `EstateCloseCompletenessTests.closeClearsEveryPerEstateRegistry`.
 
 use std::collections::BTreeSet;
@@ -11,7 +12,9 @@ use super::support::{open_frozen_unprovisioned, provision};
 fn not_populated() -> Vec<&'static str> {
     // `bulk_pair_scorers` is filled by the bulk lane of `pair_scorer_for` only
     // in a build with the `cross-encoder` feature; with it, `populate` fills it.
-    if cfg!(feature = "cross-encoder") { vec![] } else { vec!["bulk_pair_scorers"] }
+    // A failed queued trace insert is needed to enter the writer's back-off state.
+    if cfg!(feature = "cross-encoder") { vec!["recall_trace_write_calm"] }
+    else { vec!["bulk_pair_scorers", "recall_trace_write_calm"] }
 }
 
 #[test]

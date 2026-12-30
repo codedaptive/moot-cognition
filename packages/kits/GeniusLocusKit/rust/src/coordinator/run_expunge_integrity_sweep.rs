@@ -112,7 +112,7 @@ impl EstateCoordinator {
                     // Clear derived state (no second copy
                     // exists to scrub — the Drawer row is the only text home).
                     c.remove_content(row_id, now)
-                        .map_err(|e| format!("corpus.remove_content failed: {:?}", e))?;
+                        .map_err(|e| format!("corpus.remove_content failed: {}", e))?;
                 }
                 if let Some(ref vs) = vector_store {
                     // Distillation lane scrub: the distillation-features-v1 entry
@@ -137,7 +137,7 @@ impl EstateCoordinator {
                     // distillation nor the corpus-model delete reaches.
                     // Unconditional on the corpus handle.
                     self.scrub_encoder_lanes(handle, vs, row_id)
-                        .map_err(|e| format!("{:?}", e))?;
+                        .map_err(|e| e.to_string())?;
                     if let Some(ref c) = corpus {
                         let model_id = c.model_id();
                         vs.delete_all_vectors(row_id, &model_id)

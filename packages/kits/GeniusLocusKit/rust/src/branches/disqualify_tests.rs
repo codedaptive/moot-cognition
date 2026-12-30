@@ -1,3 +1,4 @@
+// codechi:test rit
 // disqualify_tests.rs — the disqualification marker: setting it, the promote
 // and merge refusals, discard clearing it, and the disqualify refusals.
 // Over 150 lines: the tests of the disqualification marker; the conversion splits a test file only past 300 lines.

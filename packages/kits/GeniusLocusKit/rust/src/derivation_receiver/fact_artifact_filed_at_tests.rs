@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Fact artifacts' `filedAt` through the Rust receiver, from both ports.
 //! Over 150 lines: the tests of the fact artifacts' `filedAt` through the receiver; the conversion splits a test file only past 300 lines.
 
@@ -34,7 +35,7 @@ pub(super) fn result(f: &serde_json::Value, artifact: &[u8]) -> DerivationResult
 pub(super) fn receiver(f: &serde_json::Value, result: &DerivationResult, filed_at: i64) -> Arc<dyn Storage> {
     let drawers = locus_kit::drawer_store_inmemory::InMemoryDrawerStore::new(1_800_000_000_000, None).unwrap();
     let storage = drawers.storage().unwrap();
-    storage.open(&crate::hydration::composite_schema()).unwrap();
+    crate::hydration::open_estate_layout(storage.as_ref()).unwrap();
     let v = &f["fact"];
     let mut row = BTreeMap::new();
     for column in ["id","subject","predicate","object","sourceDrawerID","addedBy","foreignSourceKey","foreignRecordID",

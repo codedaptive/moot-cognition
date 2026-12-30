@@ -16,6 +16,7 @@ mod prepare_selection;
 mod run;
 mod run_sources;
 mod undiscarded;
+mod yield_to;
 
 /// Owns immutable input snapshots and independent kit handles. Run outside the
 /// resident coordinator mutex; storage transaction/queue CAS remain authoritative.
@@ -53,4 +54,5 @@ pub struct FactExtractionBatchWork {
     /// The batch's cancellation (`cancellation`), checked before each retried
     /// discard, each prefetch request's stage and each source.
     cancellation: fact_extraction_kit::FactBatchCancellation,
+    yield_gate: Option<crate::ForegroundGate>,
 }

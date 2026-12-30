@@ -22,6 +22,6 @@ pub(crate) fn draw_estate_audit_stamp(
 ) -> Result<HLC, GeniusLocusKitError> {
     store.draw_audit_stamp(now_ms).map_err(|e| match e {
         LocusKitError::HlcCounterExhausted => GeniusLocusKitError::CounterExhausted,
-        other => GeniusLocusKitError::UnderlyingEstateFailure { reason: format!("{other:?}") },
+        other => GeniusLocusKitError::UnderlyingEstateFailure { reason: other.to_string() },
     })
 }

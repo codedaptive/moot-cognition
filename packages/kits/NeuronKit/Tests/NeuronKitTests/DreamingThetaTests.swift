@@ -24,7 +24,7 @@ struct RemCycleTableTests {
     func firstEntryIsAlpha() {
         #expect(remCycleTable[0].kind == .alpha)
         #expect(remCycleTable[0].name == "REM-ALPHA")
-        #expect(remCycleTable[0].cadenceSecs == 30)
+        #expect(remCycleTable[0].cadenceSecs == 300)
     }
 
     @Test("remCycleTable second entry is THETA")
@@ -53,5 +53,12 @@ struct RemCycleTableTests {
         #expect(kinds.contains(.theta))
         #expect(kinds.contains(.beta))
         #expect(kinds.contains(.omega))
+    }
+
+    /// Rust twin: `default_policy_alpha_tick_is_300_s`.
+    @Test("default dreaming policy ticks REM-ALPHA every 300 s")
+    func defaultPolicyAlphaTickIs300Seconds() {
+        #expect(DreamingPolicy.default.tickIntervalMs == 300_000)
+        #expect(DreamingPolicy().tickIntervalMs == 300_000)
     }
 }

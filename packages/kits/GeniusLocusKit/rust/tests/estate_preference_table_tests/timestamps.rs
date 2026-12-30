@@ -1,3 +1,4 @@
+// codechi:test rit
 // Timestamps: `updated_at` is the codec's whole-second text at the edge
 // instants (K-279), and the Jev audit HLC is the same clamped millisecond.
 

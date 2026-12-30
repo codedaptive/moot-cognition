@@ -1,3 +1,4 @@
+// codechi:test rit
 // embedding_provider_consumption_tests.rs
 //
 // Rust conformance tests for the embedding_provider manifest key: the verb

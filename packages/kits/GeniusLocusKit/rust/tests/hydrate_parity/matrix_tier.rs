@@ -1,3 +1,4 @@
+// codechi:test rit
 // Test 2: the matrix tier rebuilt from a hydrated estate matches the source
 // tier, with full-precision HLC equality and both rebuild passes run.
 

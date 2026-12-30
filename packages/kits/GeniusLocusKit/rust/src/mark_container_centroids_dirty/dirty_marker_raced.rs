@@ -2,4 +2,4 @@
 
 /// The error text when every attempt to mark the estate dirty lost its compare-and-swap to a
 /// settle's `clean`.
-pub(crate) const DIRTY_MARKER_RACED: &str = "centroid dirty marker raced";
+pub(super) const DIRTY_MARKER_RACED: &str = "centroid dirty marker raced";

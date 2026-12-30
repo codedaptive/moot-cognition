@@ -33,7 +33,7 @@
 //
 // Drawers are ordered by `(event_time, content, id)` ascending (the store's
 // `all_drawers` order), so the bounded scan is deterministic: given the same
-// estate state and `now`, the same rows are scanned in the same order.
+// estate state and `now_ms`, the same rows are scanned in the same order.
 //
 // Learned references are read unbounded via `coordinator.recall_learned_references`.
 // The reference corpus is expected to be small (one entry per `learn` call)
@@ -75,7 +75,7 @@
 // B-1 compliance: all estate reads route through genius_locus_kit's
 // EstateCoordinator surface — no direct locus_kit storage calls.
 //
-// Over 150 lines only because the inline test module stays in the root so test IDs hold (S-540); the code above the tests is 116 lines, not counting the 10 test-only import lines.
+// Over 150 lines only because the inline test module stays in the root so test IDs hold (S-540); the code above the tests is 114 lines, not counting the 10 test-only import lines.
 
 mod maintenance_scan_cap;
 mod estate_maintenance_reader_impl;
@@ -109,15 +109,13 @@ use drift_fraction_for_severity::drift_fraction_for_severity;
 /// construction cheap and the scan consistent with the estate's state
 /// at the moment the daemon calls `scan()`.
 ///
-/// `now` is the deterministic epoch-seconds timestamp the caller supplies for
-/// age computations. Age = `now - filed_at` for active drawers;
-/// `now - tombstoned_at` for tombstoned drawers, reported in seconds. The
-/// store's `filed_at` / `tombstoned_at` are epoch-ms, so the subtraction goes
-/// through `age_seconds_since`.
+/// Ages are reported in seconds, measured at the epoch-millisecond clock given
+/// to `new`: from `filed_at` for active drawers, from `tombstoned_at` for
+/// tombstoned ones.
 pub struct EstateMaintenanceReader<'a> {
     coordinator: &'a EstateCoordinator,
     handle: &'a EstateHandle,
-    now: i64,
+    now_ms: i64,
     /// Most drawers the bounded health scan reads. `new` sets
     /// `MAINTENANCE_SCAN_CAP`; crate tests set a small cap so an estate past
     /// the cap is a few rows, not hundreds.
@@ -143,13 +141,7 @@ mod tests {
     // `Drawer::tombstoned_at` are epoch-ms, and production `expunge` callers
     // pass `now_millis`, so drawer fixtures use the same unit.
     pub(super) const FILED_AT_MS: i64 = 1_700_000_000_000;
-    // Reader-time fixture is epoch-SECONDS. The governor passes
-    // `now_epoch_secs as i64` and `EstateMaintenanceReader::new` takes seconds.
-    // Exactly one day after FILED_AT_MS.
-    const NOW_SECS: i64 = 1_700_086_400;
-    // Audit-clock stamp for `mutate_provenance` fixtures, in epoch-ms like the
-    // store. Kept separate from NOW_SECS so a reader unit change cannot leak
-    // into store writes.
+    const NOW_MS: i64 = 1_700_086_400_000;
     const STORE_NOW_MS: i64 = FILED_AT_MS + 1_000;
     // Scan cap for the scan-cap tests (MR-8, MR-8b, MR-8c, MR-9). The bounded
     // scan runs the same code at any cap, so a small one keeps each estate
@@ -157,9 +149,8 @@ mod tests {
     // inside the cap.
     pub(super) const TEST_SCAN_CAP: usize = 8;
 
-    /// A reader at NOW_SECS whose bounded health scan stops at TEST_SCAN_CAP rows.
     pub(super) fn capped_reader<'a>(coord: &'a EstateCoordinator, handle: &'a EstateHandle) -> EstateMaintenanceReader<'a> {
-        EstateMaintenanceReader { scan_cap: TEST_SCAN_CAP, ..EstateMaintenanceReader::new(coord, handle, NOW_SECS) }
+        EstateMaintenanceReader { scan_cap: TEST_SCAN_CAP, ..EstateMaintenanceReader::new(coord, handle, NOW_MS) }
     }
 
     /// The scan-cap tests run at TEST_SCAN_CAP, so this pins the production
@@ -167,7 +158,7 @@ mod tests {
     #[test]
     fn new_uses_maintenance_scan_cap() {
         let (coord, handle) = open_estate();
-        let reader = EstateMaintenanceReader::new(&coord, &handle, NOW_SECS);
+        let reader = EstateMaintenanceReader::new(&coord, &handle, NOW_MS);
         assert_eq!(reader.scan_cap, MAINTENANCE_SCAN_CAP);
     }
 
@@ -266,7 +257,7 @@ mod tests {
     #[test]
     fn mr1_empty_estate_returns_clean_scan() {
         let (coord, handle) = open_estate();
-        let reader = EstateMaintenanceReader::new(&coord, &handle, NOW_SECS);
+        let reader = EstateMaintenanceReader::new(&coord, &handle, NOW_MS);
         let scan = reader.scan().expect("maintenance scan");
         assert!(scan.aged_active.is_empty());
         assert!(scan.aged_tombstoned.is_empty());
@@ -298,7 +289,7 @@ mod tests {
             .expect("canonical trust");
         store.mutate_state(&accepted, DrawerState::Accepted, substrate_types::row_state::RowVerb::Promote,
             "owner", None, FILED_AT_MS + 2).expect("accept");
-        let reader = EstateMaintenanceReader::new(&coord, &handle, NOW_SECS);
+        let reader = EstateMaintenanceReader::new(&coord, &handle, NOW_MS);
         let scan = reader.scan().expect("maintenance scan");
         let ids: Vec<&str> = scan.aged_active.iter().map(|row| row.id.as_str()).collect();
         assert_eq!(ids, vec![active.as_str()], "only the active drawer is scanned for decay");
@@ -310,34 +301,25 @@ mod tests {
     fn mr2_active_drawer_in_aged_active() {
         let (coord, handle) = open_estate();
         let _id = capture_one(&coord, &handle, "hello", FILED_AT_MS);
-        let reader = EstateMaintenanceReader::new(&coord, &handle, NOW_SECS);
+        let reader = EstateMaintenanceReader::new(&coord, &handle, FILED_AT_MS + 86_400_500);
         let scan = reader.scan().expect("maintenance scan");
         assert_eq!(scan.aged_active.len(), 1);
-        // age_seconds is seconds. NOW_SECS is epoch-seconds and FILED_AT_MS is
-        // epoch-ms, so the filing time is converted to seconds before subtracting.
-        assert_eq!(scan.aged_active[0].age_seconds, (NOW_SECS - FILED_AT_MS / 1000) as f64);
+        assert_eq!(scan.aged_active[0].age_seconds, 86_400.5);
     }
 
     // ── MR-2c: active age keeps the sub-second fraction ──────────────
 
-    /// The governor passes a whole epoch-second `now`, while `filed_at` is
-    /// epoch-ms. A filing half a second into a second must age by 99.5 s:
-    /// the ms-to-seconds conversion keeps the fraction, as Swift's
-    /// `Date.timeIntervalSince` does.
     #[test]
     fn mr2c_active_age_keeps_sub_second_precision() {
         let (coord, handle) = open_estate();
         capture_one(&coord, &handle, "half-second", 1_700_000_000_500);
-        let scan = EstateMaintenanceReader::new(&coord, &handle, 1_700_000_100).scan().expect("maintenance scan");
+        let scan = EstateMaintenanceReader::new(&coord, &handle, 1_700_000_100_000).scan().expect("maintenance scan");
         assert_eq!(scan.aged_active.len(), 1);
         assert_eq!(scan.aged_active[0].age_seconds, 99.5);
     }
 
     // ── MR-12: tombstoned age is measured from tombstoned_at, in seconds ─
 
-    /// A drawer filed 100 000 s before it was tombstoned. Its age must be the
-    /// time since the tombstone (86 400 s at NOW_SECS), not since filing
-    /// (186 400 s).
     #[test]
     fn mr12_tombstoned_age_is_seconds_since_tombstone() {
         let (coord, handle) = open_estate();
@@ -345,7 +327,7 @@ mod tests {
         coord
             .expunge(&handle, &id, "test", true, FILED_AT_MS, AdjectiveSensitivity::Secret, false)
             .expect("expunge");
-        let scan = EstateMaintenanceReader::new(&coord, &handle, NOW_SECS).scan().expect("maintenance scan");
+        let scan = EstateMaintenanceReader::new(&coord, &handle, NOW_MS).scan().expect("maintenance scan");
         assert!(scan.aged_active.is_empty());
         assert_eq!(scan.aged_tombstoned.len(), 1);
         assert_eq!(scan.aged_tombstoned[0].age_seconds, 86_400.0);
@@ -357,12 +339,11 @@ mod tests {
     fn mr12b_future_tombstone_age_clamps_to_zero() {
         let (coord, handle) = open_estate();
         let id = capture_one(&coord, &handle, "erased later", FILED_AT_MS);
-        // One day past NOW_SECS, in epoch-ms.
-        let future_tombstone_ms = (NOW_SECS + 86_400) * 1_000;
+        let future_tombstone_ms = NOW_MS + 86_400_000;
         coord
             .expunge(&handle, &id, "test", true, future_tombstone_ms, AdjectiveSensitivity::Secret, false)
             .expect("expunge");
-        let scan = EstateMaintenanceReader::new(&coord, &handle, NOW_SECS).scan().expect("maintenance scan");
+        let scan = EstateMaintenanceReader::new(&coord, &handle, NOW_MS).scan().expect("maintenance scan");
         assert_eq!(scan.aged_tombstoned.len(), 1);
         assert_eq!(scan.aged_tombstoned[0].age_seconds, 0.0);
     }
@@ -374,7 +355,7 @@ mod tests {
         let (coord, handle) = open_estate();
         // Capture a drawer but file no learned references.
         let _id = capture_one(&coord, &handle, "content", FILED_AT_MS);
-        let reader = EstateMaintenanceReader::new(&coord, &handle, NOW_SECS);
+        let reader = EstateMaintenanceReader::new(&coord, &handle, NOW_MS);
         let scan = reader.scan().expect("maintenance scan");
         assert!(
             scan.reference_drift.is_empty(),
@@ -414,7 +395,7 @@ mod tests {
         lr.operational_bitmap = 16_i64 << 6; // DriftSeverity::Minor
         store.add_learned_reference(&lr).expect("add_learned_reference");
 
-        let reader2 = EstateMaintenanceReader::new(&coord2, &handle2, NOW_SECS);
+        let reader2 = EstateMaintenanceReader::new(&coord2, &handle2, NOW_MS);
         let scan = reader2.scan().expect("maintenance scan");
 
         assert_eq!(scan.reference_drift.len(), 1, "one reference → one DriftRow");
@@ -459,7 +440,7 @@ mod tests {
         // operational_bitmap = 0 → DriftSeverity::None
         store.add_learned_reference(&lr).expect("add");
 
-        let reader = EstateMaintenanceReader::new(&coord, &handle, NOW_SECS);
+        let reader = EstateMaintenanceReader::new(&coord, &handle, NOW_MS);
         let scan = reader.scan().expect("maintenance scan");
         assert_eq!(scan.reference_drift.len(), 1);
         assert_eq!(scan.reference_drift[0].drift_fraction, 0.0,
@@ -489,7 +470,7 @@ mod tests {
         lr.operational_bitmap = 48_i64 << 6; // DriftSeverity::Critical
         store.add_learned_reference(&lr).expect("add");
 
-        let reader = EstateMaintenanceReader::new(&coord, &handle, NOW_SECS);
+        let reader = EstateMaintenanceReader::new(&coord, &handle, NOW_MS);
         let scan = reader.scan().expect("maintenance scan");
         assert_eq!(scan.reference_drift.len(), 1);
         assert_eq!(scan.reference_drift[0].drift_fraction, 1.0,
@@ -653,7 +634,7 @@ mod tests {
     fn mr11_audit_verdict_present_and_valid() {
         let (coord, handle) = open_estate();
         capture_one(&coord, &handle, "content", FILED_AT_MS);
-        let reader = EstateMaintenanceReader::new(&coord, &handle, NOW_SECS);
+        let reader = EstateMaintenanceReader::new(&coord, &handle, NOW_MS);
         let scan = reader.scan().expect("maintenance scan");
         let audit = scan.audit.expect("audit verdict produced every cycle");
         assert!(audit.valid, "a captured drawer's chain is intact");

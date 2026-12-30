@@ -80,6 +80,9 @@ pub(super) fn check(storage: &Arc<dyn Storage>) -> Outcome {
     match EstateFormatStore::new(Arc::clone(storage)).require_current() {
         Ok(()) => Outcome::Accepted,
         Err(EstateFormatError::MigrationRequired { .. }) => Outcome::MigrationRequired,
+        Err(error @ EstateFormatError::BelowCompiledFloor { .. }) => {
+            panic!("require_current must not check the catalog floor: {error}")
+        }
         Err(EstateFormatError::Unsupported { found, .. }) => Outcome::Unsupported(found),
         Err(EstateFormatError::Storage(_)) => Outcome::Storage,
     }

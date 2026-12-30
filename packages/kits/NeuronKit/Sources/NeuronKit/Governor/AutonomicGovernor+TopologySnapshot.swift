@@ -47,7 +47,6 @@ extension AutonomicGovernor {
             handler: handler)
     }
 
-    /// Runs the topology duty over estate-bound inputs or a test substrate.
     static func topologySnapshotDuty(
         substrate: GovernorGraphSubstrate,
         now: Date,
@@ -61,7 +60,6 @@ extension AutonomicGovernor {
             previousFingerprint: previousFingerprint,
             previousSnapshot: previousSnapshot,
             previousSnapshotLoader: previousSnapshotLoader,
-            afterInputsLoaded: nil,
-            handler: handler)
+            handler: handler).token
     }
 }

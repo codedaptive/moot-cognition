@@ -1,3 +1,4 @@
+// codechi:test rit
 // union_best_mmr_parity.rs
 //
 // The Rust twin of Tests/GeniusLocusKitTests/UnionBestMMRShingleOnceTests.swift

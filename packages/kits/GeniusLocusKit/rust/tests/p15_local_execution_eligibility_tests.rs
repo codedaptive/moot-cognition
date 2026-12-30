@@ -1,3 +1,4 @@
+// codechi:test rit
 use std::{collections::{BTreeMap,BTreeSet},sync::Arc};
 use genius_locus_kit::{EstateCoordinator,EstateHandle,preferred_worker::*,preferred_worker_control::*,derivations::DerivationStore};
 use genius_locus_kit::lattice_suggestion_adapter::LatticeScorePolicy;
@@ -9,7 +10,7 @@ fn fixture()->(EstateCoordinator,EstateHandle) {
     let store=Arc::new(InMemoryDrawerStore::new(NOW,None).unwrap());let mut kit=EstateCoordinator::new();
     let handle=kit.open(store.clone() as Arc<dyn DrawerStore>,OwnerCredentials::new("p15-filing"),0,100).unwrap();
     let storage=DrawerStore::storage(store.as_ref()).unwrap();
-    storage.open(&genius_locus_kit::hydration::composite_schema()).unwrap();
+    genius_locus_kit::hydration::open_estate_layout(storage.as_ref()).unwrap();
     storage.open(&DerivationStore::schema_declaration()).unwrap();
     storage.open(&PreferredWorkerStore::schema_declaration()).unwrap();
     (kit,handle)
@@ -118,9 +119,9 @@ fn fact_duty_waits_without_catalog_and_bounds_explicit_single_source() {
     *inputs.lock().unwrap()=mobile(LocalThermalState::Nominal,LocalPowerState::Battery,LocalLifecycleState::Foreground);
     kit.run_fact_extraction_batch(&handle,16,NOW).unwrap();assert_eq!(extractor.calls.load(Ordering::SeqCst),0);
     assert_eq!(kit.run_fact_extraction_batch_with_execution(&handle,16,NOW,LocalExecutionRequest::ForegroundSingleSource).unwrap().completed_sources,1);
-    let mut feature=FeaturePreference::enabled("fact-extraction");feature.enabled=false;kit.set_feature_preference(&handle,&feature, 0).unwrap();
+    kit.set_fact_extraction_enabled(&handle,false,0).unwrap();
     kit.run_fact_extraction_batch_with_execution(&handle,16,NOW,LocalExecutionRequest::ForegroundSingleSource).unwrap();assert_eq!(extractor.calls.load(Ordering::SeqCst),1);
-    feature.enabled=true;kit.set_feature_preference(&handle,&feature, 0).unwrap();pref.mode=DeviceExecutionMode::DeferToPartner;pref.fallback=WorkerFallback::RemainDeferred;kit.set_device_execution_preference(&handle,&pref, 0).unwrap();
+    kit.set_fact_extraction_enabled(&handle,true,0).unwrap();pref.mode=DeviceExecutionMode::DeferToPartner;pref.fallback=WorkerFallback::RemainDeferred;kit.set_device_execution_preference(&handle,&pref, 0).unwrap();
     kit.run_fact_extraction_batch_with_execution(&handle,16,NOW,LocalExecutionRequest::ForegroundSingleSource).unwrap();assert_eq!(extractor.calls.load(Ordering::SeqCst),1);
     pref.mode=DeviceExecutionMode::Local;kit.set_device_execution_preference(&handle,&pref, 0).unwrap();
     assert_eq!(kit.run_fact_extraction_batch_with_execution(&handle,16,NOW,LocalExecutionRequest::ForegroundSingleSource).unwrap().completed_sources,1);assert_eq!(extractor.calls.load(Ordering::SeqCst),2);

@@ -1,3 +1,4 @@
+// codechi:test rit
 // A provisioned estate whose bundled row is switched off keeps the lane off
 // until the row is seeded again, then pays its debt under the recorded id.
 // Past 150 lines: one test that walks the lane from off to paid.
@@ -99,7 +100,7 @@ fn no_active_encoder_row_keeps_the_lane_off() {
     let requested = requested_since(&calls, requested_before);
     assert!(
         requested.is_empty(),
-        "a retry with no active encoder recorded requests no model, got {requested:?}"
+        "a lane off with no active encoder recorded requests no model, got {requested:?}"
     );
     assert!(coord.registered_span_encoder(&handle).is_none());
     let store = coord.vector_store_for(&handle).expect("vector store");
@@ -118,11 +119,11 @@ fn no_active_encoder_row_keeps_the_lane_off() {
         lane(&coord, &handle, DrainStatus::FACT_VECTORS_NAME).detail.as_deref(),
         Some("encoder off: no active encoder recorded")
     );
-    assert!(registry.active().unwrap().is_none(), "a retry never seeds the registry");
+    assert!(registry.active().unwrap().is_none(), "a lane off never seeds the registry");
 
-    // 5. Record the bundled encoder: the next retry requests exactly it.
+    // 5. Record the bundled encoder: the public activation entry requests exactly it.
     assert!(coord.seed_default_encoder_model_if_absent(&handle).unwrap());
-    coord.run_span_encode_batch(&handle, NOW).expect("duty batch");
+    coord.activate_span_encoder_if_provisioned(&handle, false).expect("activate");
     assert_eq!(requested_since(&calls, requested_before), vec![EncoderModelSeed::MODEL_ID.to_string()]);
     assert_eq!(
         lane(&coord, &handle, DrainStatus::SPAN_ENCODE_NAME).detail.as_deref(),

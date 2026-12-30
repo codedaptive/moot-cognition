@@ -1,3 +1,4 @@
+// codechi:test rit
 //! The corpus lane of the contradiction search.
 use super::*;
 use super::support::*;
@@ -41,15 +42,11 @@ fn corpus_lane_finds_contradictions() {
             Ok(acc)
         },
     );
-    // An attached whole-content engine over the estate's own storage and
-    // drawers, as the estate lifecycle builds it. CandleNL is the plain
-    // pass-through provider slot (stateless, no training): the vehicle for
-    // injecting an external EmbeddingProvider.
     let corpus = crate::test_support::attached_corpus(
         &coord,
         &h,
         coord.inventory_snapshot_storage(&h).expect("estate storage"),
-        vec![EmbeddingModelConfig::CandleNL { provider: Box::new(provider) }],
+        vec![EmbeddingModelConfig::Pretrained { provider: Box::new(provider) }],
     );
     coord.register_vector_store(&h, corpus.shared_vector_store());
     coord.register_corpus(&h, corpus.clone()).expect("register corpus");

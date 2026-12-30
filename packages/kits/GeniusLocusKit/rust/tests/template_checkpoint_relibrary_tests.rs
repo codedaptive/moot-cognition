@@ -1,3 +1,4 @@
+// codechi:test rit
 //! A typed checkpoint staged under one template library, then continued by an
 //! extractor on another (a re-exported selector package), restarts at byte
 //! zero under the active library instead of failing the storage guard at
@@ -65,7 +66,7 @@ fn a_checkpoint_staged_under_another_template_library_restarts_under_the_active_
     let store = Arc::new(InMemoryDrawerStore::new(NOW, None).unwrap());
     let handle = coordinator.open(Arc::clone(&store) as Arc<dyn DrawerStore>, OwnerCredentials::new("template-relibrary"), 0, 100).unwrap();
     let storage = DrawerStore::storage(store.as_ref()).unwrap();
-    storage.open(&genius_locus_kit::hydration::composite_schema()).unwrap();
+    genius_locus_kit::hydration::open_estate_layout(storage.as_ref()).unwrap();
     storage.open(&DerivationStore::schema_declaration()).unwrap();
     storage.open(&locus_kit::fact_derivation_binding::FactDerivationBindingStore::schema_declaration()).unwrap();
     coordinator.permit_fact_extraction_for_testing(&handle, NOW).unwrap();

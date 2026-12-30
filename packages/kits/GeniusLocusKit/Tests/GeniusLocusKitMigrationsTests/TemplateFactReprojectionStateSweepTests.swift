@@ -14,7 +14,7 @@
 import FactExtractionKit
 import Foundation
 import GeniusLocusKit
-import GeniusLocusKitMigrations
+import GeniusLocusKitSchemaMigrations
 import LocusKit
 import PersistenceKit
 import PersistenceKitSQLite

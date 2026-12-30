@@ -22,6 +22,6 @@ impl EstateCoordinator {
         let estate = self.estate_for_verb(handle)?;
         estate
             .append_dream_cycle_marker(verb, session_id, marked_at)
-            .map_err(|e| remap("append_dream_cycle_marker", session_id, e).into())
+            .map_err(|e| remap("appendDreamCycleMarker", session_id, e).into())
     }
 }

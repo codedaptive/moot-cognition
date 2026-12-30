@@ -1,3 +1,4 @@
+// codechi:test zit
 // GROUP A (A-1 to A-6): raw values, discriminants and constants of the scored
 // recall types match Swift.
 

@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::signal_read::SignalReadError;
+use crate::signal_read::{signal_underlying, SignalReadError};
 use crate::{EstateCoordinator, EstateHandle};
 
 use super::SourcesPlacement;
@@ -15,12 +15,12 @@ impl EstateCoordinator {
     /// follows what it wrote and not the size of the estate.
     pub(crate) fn sources_placement(&self, handle: &EstateHandle, ids: &[String])
         -> Result<SourcesPlacement, SignalReadError> {
-        let estate = self.estate_for(handle).map_err(|e| SignalReadError::Underlying(format!("{e:?}")))?;
+        let estate = self.estate_for(handle).map_err(signal_underlying)?;
         let mut placement = SourcesPlacement::default();
         if ids.is_empty() { return Ok(placement); }
         let nodes = estate.node_store().ok_or_else(|| SignalReadError::Underlying("no node store".into()))?;
         let id_refs: Vec<&str> = ids.iter().map(String::as_str).collect();
-        let drawers = estate.get_drawers(&id_refs).map_err(|e| SignalReadError::Underlying(format!("{e:?}")))?;
+        let drawers = estate.get_drawers(&id_refs).map_err(signal_underlying)?;
         // parent node id -> (wing, room) of its chain; most sources of one
         // import share a few parents.
         let mut chains: BTreeMap<String, Option<(String, Option<(String, String)>)>> = BTreeMap::new();
@@ -31,7 +31,7 @@ impl EstateCoordinator {
                 let mut next = uuid::Uuid::parse_str(&drawer.parent_node_id).ok();
                 while let Some(node_id) = next {
                     let Some(node) = nodes.get_node(node_id)
-                        .map_err(|e| SignalReadError::Underlying(format!("{e:?}")))? else { break; };
+                        .map_err(signal_underlying)? else { break; };
                     if node.tombstoned_hlc.is_some() { break; }
                     if node.depth == 1 { wing = Some(node.id.to_string().to_lowercase()); break; }
                     if node.depth == 2 { room = Some((node.id.to_string(), node.display_name.clone())); }

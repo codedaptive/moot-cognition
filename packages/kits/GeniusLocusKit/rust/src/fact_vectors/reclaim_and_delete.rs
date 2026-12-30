@@ -70,7 +70,7 @@ impl EstateCoordinator {
         for model_id in &lanes {
             store
                 .delete_span_vectors(fact_id, model_id)
-                .map_err(|e| storage_failure("delete_span_vectors", e))?;
+                .map_err(|e| storage_failure("delete_span_vectors", format!("{e:?}")))?;
         }
         estate
             .set_fact_vectors_indexed(fact_id, false)

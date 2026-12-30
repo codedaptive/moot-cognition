@@ -20,12 +20,6 @@ public extension GeniusLocusKit {
     /// as caught up. Also recorded on `lastReindexCompleted[handle]`, which
     /// the resident's `enqueueOwedDuties` reads: after a degraded retrain it
     /// does not queue the retrain again on this open.
-    /// `EstateThetaBasisRetrainHook.retrain` (NeuronKit) reaches this through
-    /// one `enqueueDuty` and one `drainDuty` of `.retrainBasis` and reads the
-    /// outcome from the drain report: 1 unit paid completed, 0 degraded. The
-    /// outcome is recorded by `recordRetrainOutcome(_:completed:)`: a
-    /// completed retrain settles the retrain's duty census to 0, a degraded
-    /// one leaves it owed.
     ///
     /// A Brain-layer operation: the dreaming daemon reaches it through the
     /// `CorpusGrowthProbe` seam (B-1), never by calling CorpusKit directly.
@@ -42,8 +36,9 @@ public extension GeniusLocusKit {
     ///   - now: Deterministic timestamp for the basis `trained_at` stamp and the
     ///     re-embedded vectors' filing timestamps, supplied by the caller.
     /// - Throws: `GeniusLocusKitError.estateNotOpen` if the handle is stale,
-    ///   or is closed (or closed and reopened) during the retrain;
-    ///   a `CorpusKitError` if the retrain or re-embed fails.
+    ///   or is closed (or closed and reopened) during the retrain or a queued
+    ///   provider training; a `CorpusKitError` if the retrain or re-embed
+    ///   fails; the error of a queued provider training that fails.
     @discardableResult
     func reindexCorpus(handle: EstateHandle, now: Date) async throws -> Bool {
         let openGeneration = derivedRebuildGenerations[handle] // read before any await
@@ -88,6 +83,10 @@ public extension GeniusLocusKit {
             throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID)
         }
         recordRetrainOutcome(handle, completed: completed)
+        defer {
+            if completed, isStillOpen(handle, since: openGeneration) { dutyBatchRan(.retrainBasis, in: handle) }
+        }
+        _ = try await drainProviderTraining(corpus, in: handle, since: openGeneration, now: now)
         return completed
     }
 }

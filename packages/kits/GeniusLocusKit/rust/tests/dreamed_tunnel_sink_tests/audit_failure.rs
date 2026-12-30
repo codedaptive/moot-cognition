@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Twin of Swift `DreamedTunnelAuditFailureTests`.
 
 use std::sync::atomic::Ordering;
@@ -18,7 +19,7 @@ fn audit_failure_on_create_leaves_no_tunnel() {
 
     let result = coordinator.write_dreamed_tunnels(&handle, &[gated(&a, &b, Uuid::new_v4())], 10, "dreaming-daemon", NOW);
 
-    assert!(matches!(result, Err(VerbDispatchError::Verb(VerbError::UnderlyingEstateFailure { ref verb, .. })) if verb == "writeDreamedTunnels"));
+    assert!(matches!(result, Err(VerbDispatchError::Verb(VerbError::UnderlyingStorageFailure { ref verb, class: persistence_kit::StorageErrorClass::BackendUnavailable, .. })) if verb == "writeDreamedTunnels"));
     assert!(pair(&coordinator, &handle, &a, &b).is_empty(), "audit refusal must roll back the tunnel");
     assert_eq!(audit_count(&coordinator, &handle), audit_before);
 }
@@ -38,7 +39,7 @@ fn audit_failure_on_revive_keeps_retired_bit() {
 
     let result = coordinator.write_dreamed_tunnels(&handle, &[gated(&b, &a, Uuid::new_v4())], 10, "dreaming-daemon", NOW + 60_000);
 
-    assert!(matches!(result, Err(VerbDispatchError::Verb(VerbError::UnderlyingEstateFailure { ref verb, .. })) if verb == "writeDreamedTunnels"));
+    assert!(matches!(result, Err(VerbDispatchError::Verb(VerbError::UnderlyingStorageFailure { ref verb, class: persistence_kit::StorageErrorClass::BackendUnavailable, .. })) if verb == "writeDreamedTunnels"));
     let after = pair(&coordinator, &handle, &a, &b).remove(0);
     assert!(after.is_retired(), "audit refusal must roll back the revival");
     assert_eq!((after.adjective_bitmap, after.operational_bitmap, after.provenance_bitmap),

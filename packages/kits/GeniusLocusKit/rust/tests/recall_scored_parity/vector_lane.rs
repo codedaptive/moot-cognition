@@ -1,3 +1,4 @@
+// codechi:test rit
 // GROUP C (C-6 to C-7): the vector lane's contribution to real hybrid and
 // unionBest recall.
 

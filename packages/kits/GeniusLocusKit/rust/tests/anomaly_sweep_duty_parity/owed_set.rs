@@ -1,3 +1,4 @@
+// codechi:test rit
 // The split prepare/score/settle phases pay what the inline batch pays, and
 // the owed set is kept between batches.
 
@@ -7,6 +8,7 @@ use locus_kit::estate_types::LatticeAnchor;
 use locus_kit::frames::CaptureFrame;
 
 use super::support::{capture, provision, COHORT, NOW, OUTLIER, ROOM, WING};
+use queuekit::{HLC, JobId, StreamId};
 
 /// The resident scores rooms with the coordinator lock released: the batch
 /// is three phases, and the middle one (`anomaly_sweep_score`) takes only
@@ -21,7 +23,7 @@ fn anomaly_sweep_split_phases_pay_the_same_as_the_inline_batch() {
         capture(&coord, &handle, content);
     }
     let outlier = capture(&coord, &handle, OUTLIER);
-    let owed = coord.anomaly_sweep_owed_containers(&handle, NOW).expect("owed");
+    let owed = coord.anomaly_sweep_owed_containers(&handle, NOW).expect("owed").expect("listed");
     assert!(owed.iter().any(|c| c.wing == WING && c.room == ROOM), "{owed:?}");
 
     let work = coord.anomaly_sweep_prepare(&handle, owed.len(), NOW).expect("prepare");
@@ -63,22 +65,22 @@ fn anomaly_duty_keeps_owed_set_between_batches() {
             capture_in(content, room);
         }
     }
-    let first = coord.anomaly_sweep_owed_containers(&handle, NOW).expect("owed");
+    let first = coord.anomaly_sweep_owed_containers(&handle, NOW).expect("owed").expect("listed");
     coord.run_anomaly_sweep_batch(&handle, first.len(), NOW).expect("batch");
-    assert!(coord.anomaly_sweep_owed_containers(&handle, NOW).expect("owed").is_empty());
+    assert!(coord.anomaly_sweep_owed_containers(&handle, NOW).expect("owed").expect("listed").is_empty());
 
     // One write per room owes exactly the three containers.
     for room in ["alpha", "beta", "gamma"] {
         capture_in(COHORT[3], room);
     }
-    let owed = coord.anomaly_sweep_owed_containers(&handle, NOW + 1_000).expect("owed");
+    let owed = coord.anomaly_sweep_owed_containers(&handle, NOW + 1_000).expect("owed").expect("listed");
     let rooms: std::collections::BTreeSet<&str> = owed.iter().map(|c| c.room.as_str()).collect();
     assert_eq!((owed.len(), rooms), (3, ["alpha", "beta", "gamma"].into_iter().collect()), "{owed:?}");
 
     // A batch of one scores the first owed container; the remainder stays
     // owed, in order, without another listing.
     assert_eq!(coord.run_anomaly_sweep_batch(&handle, 1, NOW + 1_000).expect("batch"), 1);
-    let remaining = coord.anomaly_sweep_owed_containers(&handle, NOW + 1_000).expect("owed");
+    let remaining = coord.anomaly_sweep_owed_containers(&handle, NOW + 1_000).expect("owed").expect("listed");
     assert_eq!(remaining, owed[1..].to_vec());
     assert_eq!(coord.duty_debt_at(&handle, DutyKind::AnomalySweep, NOW + 1_000).expect("debt"), 2);
 
@@ -88,7 +90,7 @@ fn anomaly_duty_keeps_owed_set_between_batches() {
     capture_in(OUTLIER, &scored.room);
     let mut expected = owed[1..].to_vec();
     expected.push(scored.clone());
-    assert_eq!(coord.anomaly_sweep_owed_containers(&handle, NOW + 2_000).expect("owed"), expected);
+    assert_eq!(coord.anomaly_sweep_owed_containers(&handle, NOW + 2_000).expect("owed").expect("listed"), expected);
 
     // A write that lands while a container is being scored (between
     // prepare and settle) leaves it owed after settle.
@@ -97,10 +99,44 @@ fn anomaly_duty_keeps_owed_set_between_batches() {
     capture_in(COHORT[3], &owed[1].room);
     let done = genius_locus_kit::brain::anomaly_flag_sweep::anomaly_sweep_score(&work, NOW + 2_000).expect("score");
     assert_eq!(coord.anomaly_sweep_settle(&handle, &done, NOW + 2_000).expect("settle"), 1);
-    let after = coord.anomaly_sweep_owed_containers(&handle, NOW + 3_000).expect("owed");
+    let after = coord.anomaly_sweep_owed_containers(&handle, NOW + 3_000).expect("owed").expect("listed");
     assert!(after.contains(&owed[1]), "the write during scoring keeps the container owed: {after:?}");
 
     // Paying everything empties the set.
     assert_eq!(coord.run_anomaly_sweep_batch(&handle, 8, NOW + 3_000).expect("batch"), 3);
-    assert!(coord.anomaly_sweep_owed_containers(&handle, NOW + 4_000).expect("owed").is_empty());
+    assert!(coord.anomaly_sweep_owed_containers(&handle, NOW + 4_000).expect("owed").expect("listed").is_empty());
+}
+
+#[test]
+fn anomaly_sweep_score_error_leaves_scored_containers_owed() {
+    let (coord, handle) = provision();
+    let initial = coord.anomaly_sweep_owed_containers(&handle, NOW).unwrap().unwrap();
+    coord.run_anomaly_sweep_batch(&handle, initial.len(), NOW).unwrap();
+    for room in ["alpha", "beta"] {
+        for &content in COHORT.iter().take(3) {
+            let frame = CaptureFrame::new(content, CaptureChannel::Typed, room, LatticeAnchor::udc("000"),
+                "anomaly-duty", "test-embed-v1");
+            coord.capture(&handle, frame, NOW).unwrap();
+        }
+    }
+    let owed = coord.anomaly_sweep_owed_containers(&handle, NOW).unwrap().unwrap();
+    assert_eq!(owed.len(), 2);
+    let work = coord.anomaly_sweep_prepare(&handle, 2, NOW).unwrap();
+    assert_eq!(work.containers, owed);
+    let id = JobId(owed[1].node_id.to_lowercase());
+    let stream = StreamId("anomaly-sweep-checkpoints".into());
+    let previous = work.checkpoints.read(&id, &stream).unwrap();
+    assert!(work.checkpoints.compare_and_swap(&id, &stream, previous.as_deref(), b"not-json",
+        HLC { physical_time: NOW, logical_count: 0, node_id: 0 }).unwrap());
+    match coord.run_anomaly_sweep_batch(&handle, 2, NOW).unwrap_err() {
+        genius_locus_kit::coordinator::GeniusLocusKitError::UnderlyingEstateFailure { reason } =>
+            assert!(reason.contains("line 1 column"), "{reason}"),
+        other => panic!("unexpected error: {other:?}"),
+    }
+    assert_eq!(work.checkpoints.read(&id, &stream).unwrap().as_deref(), Some(b"not-json".as_slice()));
+    let first = work.checkpoints.read(&JobId(owed[0].node_id.to_lowercase()), &stream).unwrap().unwrap();
+    let roster: serde_json::Value = serde_json::from_slice(&first).unwrap();
+    assert_eq!(roster["dirty"], false);
+    let after = coord.anomaly_sweep_owed_containers(&handle, NOW).unwrap().unwrap();
+    assert!(after.contains(&owed[0]));
 }

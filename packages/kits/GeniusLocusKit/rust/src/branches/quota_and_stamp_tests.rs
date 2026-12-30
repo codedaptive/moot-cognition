@@ -1,3 +1,4 @@
+// codechi:test rit
 // quota_and_stamp_tests.rs — the active-branch quota, row release on promote,
 // and the caller instants branch captures and derive snapshots file at.
 

@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Fail-closed pre-read in `expunge` and `withdraw_kg_fact` under an injected storage fault.
 use super::*;
 use super::support::*;
@@ -5,7 +6,7 @@ use super::support::*;
 // ── Fail-closed pre-read tests ──────────────────
 //
 // These tests prove that a thrown read error in the pre-read step of
-// `expunge` and `withdraw_kg_fact` surfaces as-is through `remap` (fail-
+// `expunge` and `withdraw_kg_fact` surfaces with its storage class through `remap` (fail-
 // closed), rather than being swallowed or conflated with the absent-row path.
 //
 // Mechanism: `FaultingStorage` (from persistence-kit's `test-support` module)
@@ -20,7 +21,7 @@ use super::support::*;
 /// to arm/disarm the fault. The cell is disarmed at open time so setup writes
 /// (capture, add_kg_fact) succeed normally.
 #[cfg(feature = "test-seams")]
-fn open_one_with_faulting_storage(
+pub(super) fn open_one_with_faulting_storage(
     target_table: &str,
 ) -> (EstateCoordinator, EstateHandle, persistence_kit::test_support::FaultCell) {
     use persistence_kit::inmemory::InMemoryStorage;
@@ -44,14 +45,14 @@ fn open_one_with_faulting_storage(
 }
 
 /// expunge: a storage read error in the pre-read step surfaces as
-/// `VerbError::UnderlyingEstateFailure` and does not swallow the injected
+/// `VerbError::UnderlyingStorageFailure` and does not swallow the injected
 /// error or conflate it with the absent-row path.
 ///
 /// Scenario:
 ///   1. Seed a drawer (fault disarmed — writes succeed).
 ///   2. Arm the fault on the "drawers" table.
 ///   3. Call `expunge` — the pre-read queries "drawers" and throws.
-///   4. Assert: error shape is `UnderlyingEstateFailure`, reason names the
+///   4. Assert: error shape is `UnderlyingStorageFailure`, reason names the
 ///      injected string, reason does NOT contain the absent-row marker.
 ///   5. Disarm, query directly — the drawer survives intact.
 #[test]
@@ -77,7 +78,8 @@ fn expunge_pre_read_storage_fault_closes_fail() {
 
     // Step 4 — assert error identity.
     match &err {
-        VerbDispatchError::Verb(VerbError::UnderlyingEstateFailure { verb, reason }) => {
+        VerbDispatchError::Verb(VerbError::UnderlyingStorageFailure { verb, class, reason }) => {
+            assert_eq!(*class, persistence_kit::StorageErrorClass::BackendUnavailable);
             assert_eq!(verb, "expunge", "verb must be 'expunge'");
             assert!(
                 reason.contains("INJECTED_FAULT"),
@@ -105,14 +107,14 @@ fn expunge_pre_read_storage_fault_closes_fail() {
 }
 
 /// withdraw_kg_fact: a storage read error in the pre-read step surfaces as
-/// `VerbError::UnderlyingEstateFailure` and does not swallow the injected
+/// `VerbError::UnderlyingStorageFailure` and does not swallow the injected
 /// error or conflate it with the absent-fact path.
 ///
 /// Scenario:
 ///   1. Seed a drawer and a KGFact (fault disarmed — writes succeed).
 ///   2. Arm the fault on the "kg_facts" table.
 ///   3. Call `withdraw_kg_fact` — the pre-read queries "kg_facts" and throws.
-///   4. Assert: error shape is `UnderlyingEstateFailure`, reason names the
+///   4. Assert: error shape is `UnderlyingStorageFailure`, reason names the
 ///      injected string, reason does NOT contain the absent-fact marker.
 ///   5. Disarm, query directly — the fact survives active.
 #[test]
@@ -140,8 +142,9 @@ fn withdraw_kg_fact_pre_read_storage_fault_closes_fail() {
 
     // Step 4 — assert error identity.
     match &err {
-        VerbDispatchError::Verb(VerbError::UnderlyingEstateFailure { verb, reason }) => {
-            assert_eq!(verb, "withdraw_kg_fact", "verb must be 'withdraw_kg_fact'");
+        VerbDispatchError::Verb(VerbError::UnderlyingStorageFailure { verb, class, reason }) => {
+            assert_eq!(*class, persistence_kit::StorageErrorClass::BackendUnavailable);
+            assert_eq!(verb, "retireKGFact", "verb must be 'retireKGFact'");
             assert!(
                 reason.contains("INJECTED_FAULT"),
                 "reason must name the injected error, got: {reason}"

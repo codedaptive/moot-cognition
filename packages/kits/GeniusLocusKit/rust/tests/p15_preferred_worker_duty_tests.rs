@@ -1,3 +1,4 @@
+// codechi:test rit
 use std::sync::{Arc,atomic::{AtomicUsize,Ordering}};
 use fact_extraction_kit::*;
 use genius_locus_kit::{EstateCoordinator,preferred_worker::*,preferred_worker_control::*,derivations::DerivationStore};
@@ -29,7 +30,7 @@ fn feature_disable_without_worker_configuration_suppresses_actual_extractor() {
     let store=Arc::new(InMemoryDrawerStore::new(NOW,None).unwrap());
     let handle=kit.open(store.clone() as Arc<dyn DrawerStore>,OwnerCredentials::new("p15"),0,100).unwrap();
     let storage=DrawerStore::storage(store.as_ref()).unwrap();
-    storage.open(&genius_locus_kit::hydration::composite_schema()).unwrap();
+    genius_locus_kit::hydration::open_estate_layout(storage.as_ref()).unwrap();
     storage.open(&DerivationStore::schema_declaration()).unwrap();
     storage.open(&PreferredWorkerStore::schema_declaration()).unwrap();
     storage.open(&locus_kit::fact_derivation_binding::FactDerivationBindingStore::schema_declaration()).unwrap();
@@ -39,13 +40,12 @@ fn feature_disable_without_worker_configuration_suppresses_actual_extractor() {
         extractor_kind:FactExtractorKind::SpecializedModel,maximum_input_characters:16000,maximum_facts_per_source:8}});
     kit.activate_fact_extractor(extractor.clone() as Arc<dyn FactExtractor>,"recipe",&handle).unwrap();
     kit.permit_fact_extraction_for_testing(&handle,NOW).unwrap();
-    let mut feature=FeaturePreference::enabled("fact-extraction");feature.enabled=false;
-    kit.set_feature_preference(&handle,&feature, 0).unwrap();
+    kit.set_fact_extraction_enabled(&handle,false,0).unwrap();
     kit.run_fact_extraction_batch(&handle,16,NOW).unwrap();
     assert_eq!(extractor.calls.load(Ordering::SeqCst),0);
     let held=kit.fact_extraction_work_status(&handle,NOW).unwrap();
     assert_eq!((held.runnable,held.disabled),(0,1));
-    feature.enabled=true;kit.set_feature_preference(&handle,&feature, 0).unwrap();
+    kit.set_fact_extraction_enabled(&handle,true,0).unwrap();
     assert_eq!(kit.run_fact_extraction_batch(&handle,16,NOW).unwrap().completed_sources,1);
     assert_eq!(extractor.calls.load(Ordering::SeqCst),1);
 }
@@ -115,8 +115,13 @@ fn configuration_and_public_preference_round_trip() {
     let stored=kit.worker_preference_json(&handle,key).unwrap().unwrap();
     let listed=kit.worker_preferences(&handle).unwrap();
     assert_eq!(listed.get(key),Some(&stored));
-    assert!(listed.contains_key("feature_preference.fact-extraction"));
-    assert!(listed.contains_key("feature_preference.lattice-score"));
+    // Neither feature row is stored here, so both list as their absent
+    // defaults: keys sorted at every level, no `desiredQualityProfile` key,
+    // the bytes Swift's sorted-key encoder writes.
+    assert_eq!(listed.get("feature_preference.fact-extraction").map(String::as_str),
+        Some(r#"{"enabled":false,"taskId":"fact-extraction","upgradePolicy":{"maximumSourcesPerBatch":1,"mode":"disabled","workKeys":[]}}"#));
+    assert_eq!(listed.get("feature_preference.lattice-score").map(String::as_str),
+        Some(r#"{"enabled":true,"taskId":"lattice-score","upgradePolicy":{"maximumSourcesPerBatch":1,"mode":"disabled","workKeys":[]}}"#));
     kit.close(&handle).unwrap();
     let reopened=kit.open(store as Arc<dyn DrawerStore>,OwnerCredentials::new("p15-settings"),0,100).unwrap();
     assert_eq!(kit.worker_preferences(&reopened).unwrap().get(key),Some(&stored));

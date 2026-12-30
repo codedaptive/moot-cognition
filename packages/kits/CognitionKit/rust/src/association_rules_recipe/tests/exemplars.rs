@@ -1,3 +1,4 @@
+// codechi:test rit
 // AssociationRules exemplars: each rule's exemplar drawer ids are captured
 // addresses that carry the rule's labels, at most ASSOCIATION_EXEMPLAR_CAP.
 use crate::association_rules_recipe::support::{NOW, coord_with_estate, unconfirmed, zero_thresholds};

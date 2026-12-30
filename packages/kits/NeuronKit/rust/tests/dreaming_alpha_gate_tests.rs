@@ -1,3 +1,4 @@
+// codechi:test rit
 //! REM-ALPHA pending-count gate tests.
 //!
 //! The §12.2 gate skips the dreaming cycle when the dreaming queue is empty
@@ -122,7 +123,7 @@ fn epoch_plus_secs(secs: u64) -> std::time::SystemTime {
 
 /// Verify that the governor fires the dreaming cycle when:
 ///   (a) the dreaming queue has at least one pending item (≥1 external-origin recall fired),
-///   (b) the timer interval (default 30 s) has elapsed.
+///   (b) the timer is due (no fire is recorded yet).
 ///
 /// This is the base case: recalls were made, the queue is loaded, the timer
 /// is due — the cycle MUST run to drain the queue and process the co-recall set.
@@ -151,8 +152,8 @@ fn t9_alpha_gate_positive_pending_and_timer_due_fires() {
 
     let mut gov = make_governor(Arc::clone(&coord), handle.clone());
 
-    // Tick at t=31 s — past the 30 s default dreaming interval.
-    // Timer gate: due. Pending gate: Some(1) > 0. Both pass → cycle fires.
+    // Tick at t=31 s — the first tick, so the timer gate is due.
+    // Pending gate: Some(1) > 0. Both pass → cycle fires.
     let report = gov.tick(epoch_plus_secs(31));
 
     assert!(
@@ -203,42 +204,47 @@ fn t9_alpha_gate_negative_empty_queue_timer_due_no_fire() {
     );
 }
 
-// ── §2b NEGATIVE: queue mounted but zero remaining → dreaming_fired = false ─
-
-/// Verify the no-fire case when the queue WAS populated but was already fully
-/// drained in a prior cycle. The governor sees Some(0) — also a skip.
-///
-/// After the first tick drains the queue, the second tick (timer due again)
-/// must NOT re-fire the dreaming cycle (the drain-once semantics guarantee the
-/// queue is empty).
 #[test]
-fn t9_alpha_gate_negative_drained_queue_second_tick_no_fire() {
+fn t9_alpha_gate_timer_boundary_and_drained_queue() {
+    use neuron_kit::DreamingTriggerMode;
+
     let _guard = crate::serial::shared();
-    let (coord, handle) = make_estate();
+    let base_ms = 1_800_000_000_000;
+    let before_window = 1_799_999_699_000;
+    let now = 1_800_000_000_000;
+    for (row, offset_ms, recall, expected) in [
+        ("pending before boundary", 299_000, true, false),
+        ("pending half a second before boundary", 299_500, true, false),
+        ("pending at boundary", 300_000, true, true),
+        ("drained at boundary", 300_000, false, false),
+    ] {
+        let (coord, handle) = make_estate();
+        capture_drawer(&coord, &handle, "drain-once content A", before_window);
+        capture_drawer(&coord, &handle, "drain-once content B", before_window);
+        fire_external_recall(&coord, &handle, before_window);
+        let mut gov = make_governor(Arc::clone(&coord), handle.clone());
 
-    let t0: i64 = 1_000_000;
-    capture_drawer(&coord, &handle, "drain-once content A", t0);
-    capture_drawer(&coord, &handle, "drain-once content B", t0);
-
-    // One external-origin recall → one DreamingItem.
-    fire_external_recall(&coord, &handle, t0);
-
-    let mut gov = make_governor(Arc::clone(&coord), handle.clone());
-
-    // First tick at t=31 s: timer due + queue non-empty → dreaming fires + drains.
-    let first = gov.tick(epoch_plus_secs(31));
-    assert!(
-        first.dreaming_fired,
-        "§2b setup: first tick (pending=1, timer due) must fire"
-    );
-
-    // After drain, the queue is empty. Second tick at t=62 s: timer due again,
-    // but queue is empty (Some(0)) → pending gate blocks the cycle.
-    let second = gov.tick(epoch_plus_secs(62));
-    assert!(
-        !second.dreaming_fired,
-        "§2b NEGATIVE: drained queue + timer due on second tick → dreaming_fired must be false"
-    );
+        assert!(gov.tick(UNIX_EPOCH + Duration::from_millis(base_ms)).dreaming_fired, "{row}: first tick");
+        assert_eq!(gov.dreaming_trigger_mode(), DreamingTriggerMode::Timer, "{row}: trigger mode");
+        assert_eq!(
+            coord.lock().unwrap().dreaming_queue_pending_count_for_gate(&handle),
+            Some(0),
+            "{row}: drained after first tick"
+        );
+        if recall {
+            fire_external_recall(&coord, &handle, now);
+        }
+        assert_eq!(
+            coord.lock().unwrap().dreaming_queue_pending_count_for_gate(&handle),
+            Some(if recall { 1 } else { 0 }),
+            "{row}: pending before second tick"
+        );
+        assert_eq!(
+            gov.tick(UNIX_EPOCH + Duration::from_millis(base_ms + offset_ms)).dreaming_fired,
+            expected,
+            "{row}: second tick"
+        );
+    }
 }
 
 // ── §3 CADENCE: timer-mode cadence gate + event-mode pump_on_event wiring ──
@@ -247,7 +253,7 @@ fn t9_alpha_gate_negative_drained_queue_second_tick_no_fire() {
 ///
 /// After the first dreaming cycle fires at t=0, the SolverBandit updates the
 /// trigger mode based on the cycle's reward. If the bandit selects Timer mode,
-/// the timer gate holds at t=10 s (10 s < 30 s interval, timer not due →
+/// the timer gate holds at t=10 s (10 s < 300 s interval, timer not due →
 /// dreaming_fired = false). If the bandit selects Event or Hybrid mode, the
 /// pump_on_event path fires at t=10 s (pending > 0, threshold = 1 →
 /// dreaming_fired = true) — this is CORRECT behavior: event-mode estates
@@ -293,12 +299,12 @@ fn t9_alpha_gate_cadence_timer_not_due_no_fire_despite_pending() {
         );
     }
 
-    // Tick at t=10 s — BEFORE the 30 s interval.
+    // Tick at t=10 s — BEFORE the 300 s interval.
     let report = gov.tick(epoch_plus_secs(10));
 
     match mode_after_first_cycle {
         DreamingTriggerMode::Timer => {
-            // Timer mode: timer NOT due (10 s < 30 s), pump_on_event returns None →
+            // Timer mode: timer NOT due (10 s < 300 s), pump_on_event returns None →
             // dreaming_fired must be false. This is the classic cadence gate.
             assert!(
                 !report.dreaming_fired,

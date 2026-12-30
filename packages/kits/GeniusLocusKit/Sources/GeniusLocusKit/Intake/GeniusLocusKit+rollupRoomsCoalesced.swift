@@ -34,19 +34,18 @@ public extension GeniusLocusKit {
         // An unreadable depth rolls up now: never defer on a guess.
         if let depth = try? await corpus.ingestQueueDepth(), depth.pending > 0 {
             guard isStillOpen(handle, since: openGeneration) else { return }
-            if !wasPending { try? await estate.setMeta(key: Self.roomRollupPendingMetaKey, value: "1") }
-            guard isStillOpen(handle, since: openGeneration) else { return }
             pendingRoomRollups[handle] = pending
+            if !wasPending { try? await estate.setMeta(key: Self.roomRollupPendingMetaKey, value: "1") }
             return
         }
         await rollupPendingNow(handle, estate: estate, pending: pending, wasPending: wasPending,
                                openGeneration: openGeneration)
     }
 
-    /// Roll up the whole pending set now. A failed rollup keeps it pending.
     private func rollupPendingNow(_ handle: EstateHandle, estate: Estate, pending: [UUID: Date],
                                   wasPending: Bool, openGeneration: UInt64?) async {
         guard isStillOpen(handle, since: openGeneration) else { return }
+        roomRollupsInFlight[handle, default: 0] += 1
         let rolledUp: Bool
         do {
             try await estate.rollupContainers(pending)
@@ -56,7 +55,9 @@ public extension GeniusLocusKit {
             rolledUp = false
         }
         guard isStillOpen(handle, since: openGeneration) else { return }
+        roomRollupsInFlight[handle, default: 0] -= 1
+        if rolledUp { roomRollupsLanded[handle, default: 0] += 1 }
         pendingRoomRollups[handle] = rolledUp ? nil : pending
-        if rolledUp && wasPending { try? await estate.setMeta(key: Self.roomRollupPendingMetaKey, value: "0") }
+        if rolledUp && wasPending && !rootRebuildsOwed.contains(handle) { try? await estate.setMeta(key: Self.roomRollupPendingMetaKey, value: "0") }
     }
 }

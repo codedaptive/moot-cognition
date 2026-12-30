@@ -11,13 +11,8 @@ extension GeniusLocusKit {
     /// that awaited before recording checks the open itself (`reindexCorpus`
     /// does): a close and reopen passes the registry check.
     ///
-    /// A completed retrain settles the `.retrainBasis` census count to 0 and
-    /// clean, unless a census fold ran during the retrain: the retrain awaits
-    /// the corpus, other actor work interleaves there, and a fold may have
-    /// taken writes the retrain never trained on, so the duty is marked dirty
-    /// and the next census counts it fresh. A degraded retrain leaves the
-    /// census owed. A census with no audit cursor yet is left as it is, so
-    /// the duty is counted fresh at its first census.
+    /// A census with no audit cursor yet is left as it is, so the duty is
+    /// counted fresh at its first census.
     public func recordRetrainOutcome(_ handle: EstateHandle, completed: Bool) {
         let entryCursor = retrainEntryCensusCursors.removeValue(forKey: handle)
         guard registry[handle] != nil else { return }

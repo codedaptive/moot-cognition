@@ -1,3 +1,4 @@
+// codechi:test zit
 //! Tests of the recipe catalog's descriptors.
 //! Over 150 lines: tests only; the small-files rule starts a new test file past 300 lines.
 use super::*;

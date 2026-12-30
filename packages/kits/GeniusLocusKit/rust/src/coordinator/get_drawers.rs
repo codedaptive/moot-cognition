@@ -14,6 +14,6 @@ impl EstateCoordinator {
         let estate = self.estate_for_verb(handle)?;
         estate
             .get_drawers(ids)
-            .map_err(|e| remap("get_drawers", "", e).into())
+            .map_err(|e| remap("getDrawers", "", e).into())
     }
 }

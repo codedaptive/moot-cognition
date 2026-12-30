@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Production `EstatePerformanceHealthDuty` parity with the Swift adapter.
 //! The governor wiring that installs and runs the duty is pinned separately
 //! in `governor_health_duty_wiring_tests.rs`; these vectors exercise the

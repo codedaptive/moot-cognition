@@ -98,7 +98,7 @@ fn a_persons_whole_tunnelled_history_joins_the_scope() {
         .expect("capture");
     // One reindex over the estate's active drawers publishes every record's
     // lexical and vector lanes, without indexing each growing prefix.
-    let corpus = attached_corpus(&coord, &h, vec![EmbeddingModelConfig::CandleNL { provider: Box::new(FlatProvider) }]);
+    let corpus = attached_corpus(&coord, &h, vec![EmbeddingModelConfig::Pretrained { provider: Box::new(FlatProvider) }]);
     corpus.reindex(NOW).expect("reindex");
     coord.register_corpus(&h, corpus).expect("register the attached corpus");
 

@@ -25,7 +25,7 @@ fn the_question_is_searched_only_inside_the_cues_neighbourhood() {
     let store: Arc<dyn locus_kit::drawer_store::DrawerStore> =
         Arc::new(InMemoryDrawerStore::new(NOW, None).unwrap());
     let h = coord.open(store, OwnerCredentials::new("owner"), 0, 100).expect("open");
-    let corpus = attached_corpus(&coord, &h, vec![EmbeddingModelConfig::CandleNL { provider: Box::new(FlatProvider) }]);
+    let corpus = attached_corpus(&coord, &h, vec![EmbeddingModelConfig::Pretrained { provider: Box::new(FlatProvider) }]);
     let capture = |content: &str, at: i64| {
         let d = coord.capture(&h, frame(content), at).expect("capture");
         corpus.index_content(&d.id, NOW).expect("index");

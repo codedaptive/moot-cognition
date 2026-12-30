@@ -1,3 +1,4 @@
+// codechi:test rit
 //! The positions of every received document are complete.
 //! Over 150 lines: the tests of the received documents' positions; the conversion splits a test file only past 300 lines.
 

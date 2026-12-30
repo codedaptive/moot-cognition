@@ -10,12 +10,6 @@ public enum DatasetFilingError: Error, LocalizedError {
     case appendFailed(String)
     case handleFailed(String)
 
-    public var errorDescription: String? {
-        switch self {
-        case .storageUnavailable(let detail): return detail
-        case .createFailed(let detail): return detail
-        case .appendFailed(let detail): return detail
-        case .handleFailed(let detail): return detail
-        }
-    }
+    /// Foundation callers receive the same filing detail as error interpolation.
+    public var errorDescription: String? { description }
 }

@@ -1,3 +1,4 @@
+// codechi:test rit
 // 4: read counts, and the shared pool a second call reuses.
 
 use genius_locus_kit::recall::{GLKRecallResult, GLKRecallScoring};

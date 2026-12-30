@@ -1,3 +1,4 @@
+// codechi:test zut
 use super::*;
 
 // DSC-1 (Rust): single-value column has zero entropy.

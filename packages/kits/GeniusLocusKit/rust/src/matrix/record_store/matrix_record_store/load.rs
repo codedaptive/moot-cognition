@@ -4,18 +4,17 @@ use persistence_kit::*;
 
 use super::MatrixRecordStore;
 use crate::matrix::record_store::cell_rows::coord;
-use crate::matrix::record_store::helpers::{fail, generation, integer, text, watermark};
-use crate::matrix::record_store::string;
-use crate::matrix::record_store::BATCH_SIZE;
+use crate::matrix::record_store::helpers::{corrupt, generation, integer, text, watermark};
+use crate::matrix::record_store::{string, MatrixRecordError, BATCH_SIZE};
 use crate::matrix::{MatrixCoOccurKey, MatrixFieldCell, MatrixTemporalKey, MatrixTier};
 
 impl MatrixRecordStore {
-    pub fn load(&self, id: &str, limit: usize) -> StorageResult<Option<MatrixTier>> {
+    pub fn load(&self, id: &str, limit: usize) -> Result<Option<MatrixTier>, MatrixRecordError> {
         self.active_generation(id)?
             .map(|gen| self.load_generation(id, &gen, limit))
             .transpose()
     }
-    pub fn load_generation(&self, id: &str, gen: &str, limit: usize) -> StorageResult<MatrixTier> {
+    pub fn load_generation(&self, id: &str, gen: &str, limit: usize) -> Result<MatrixTier, MatrixRecordError> {
         let meta = self
             .storage
             .row_store()
@@ -28,13 +27,15 @@ impl MatrixRecordStore {
             )?
             .into_iter()
             .next()
-            .ok_or_else(|| fail("missing generation"))?;
+            .ok_or_else(|| corrupt("missing completed generation metadata"))?;
         if string(&meta.values, "phase")? != "ready" {
-            return Err(fail("incomplete generation"));
+            return Err(corrupt("missing completed generation metadata"));
         }
         let count = integer(&meta.values, "cell_count")?;
         if count < 0 || count as usize > limit {
-            return Err(fail("deferred: stored matrix cell budget exceeded"));
+            return Err(MatrixRecordError::WorkingSetLimit(
+                "stored matrix cell budget exceeded".into(),
+            ));
         }
         let mut tier = MatrixTier::new();
         tier.live_row_count = integer(&meta.values, "live_row_count")?;
@@ -62,7 +63,7 @@ impl MatrixRecordStore {
                 None,
             )?;
             if rows.is_empty() {
-                return Err(fail("truncated matrix generation"));
+                return Err(corrupt("truncated matrix generation"));
             }
             offset += rows.len();
             last_cell_id = Some(string(&rows.last().unwrap().values, "cell_id")?);
@@ -71,24 +72,24 @@ impl MatrixRecordStore {
                 let count = match row.get("count") {
                     Some(TypedValue::Int(n)) => Some(*n),
                     Some(TypedValue::Null) => None,
-                    _ => return Err(fail("invalid count")),
+                    _ => return Err(corrupt("invalid count")),
                 };
                 let decay = match row.get("decayed") {
                     Some(TypedValue::Float(d)) if d.is_finite() => Some(*d),
                     Some(TypedValue::Null) | None => None,
-                    _ => return Err(fail("invalid decay")),
+                    _ => return Err(corrupt("invalid decay")),
                 };
                 match string(v, "family")?.as_str() {
                     "f" => {
                         let bit = string(v, "a_value")?
                             .parse::<u8>()
-                            .map_err(|_| fail("invalid field bit"))?;
+                            .map_err(|_| corrupt("invalid field bit"))?;
                         if bit >= 64 {
-                            return Err(fail("invalid field bit"));
+                            return Err(corrupt("invalid field bit"));
                         }
                         tier.field_presence.insert(
                             MatrixFieldCell::new(string(v, "a_field")?, bit),
-                            count.ok_or_else(|| fail("missing F count"))?,
+                            count.ok_or_else(|| corrupt("missing F count"))?,
                         );
                     }
                     "o" => {
@@ -103,7 +104,7 @@ impl MatrixRecordStore {
                     "t" => {
                         let lag = integer(v, "lag")?;
                         if lag < 0 || lag > u32::MAX as i64 {
-                            return Err(fail("invalid lag"));
+                            return Err(corrupt("invalid lag"));
                         }
                         let key = MatrixTemporalKey {
                             source: coord(v, "a")?,
@@ -117,12 +118,12 @@ impl MatrixRecordStore {
                             tier.temporal_causality_decayed.insert(key, d);
                         }
                     }
-                    _ => return Err(fail("unknown cell family")),
+                    _ => return Err(corrupt("unknown matrix cell family")),
                 }
             }
         }
         if offset != count as usize {
-            return Err(fail("matrix count mismatch"));
+            return Err(corrupt("matrix count mismatch"));
         }
         Ok(tier)
     }

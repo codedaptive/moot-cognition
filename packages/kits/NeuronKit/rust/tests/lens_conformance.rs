@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Lens vector conformance gate (NEURONKIT_SPEC § 7, § 9). Reads the shared
 //! `Tests/NeuronKitTests/Fixtures/lens_vectors.json` fixture and asserts the
 //! covered operations reproduce expected outputs bit-for-bit. Floats travel as bit-pattern

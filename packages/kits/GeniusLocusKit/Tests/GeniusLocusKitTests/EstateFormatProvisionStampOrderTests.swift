@@ -102,12 +102,13 @@ struct EstateFormatProvisionStampOrderTests {
         // VerbError, and provision rethrows it unwrapped. The reason carries the
         // refused write's marker.
         let verbError = try #require(thrown as? VerbError)
-        if case let .underlyingEstateFailure(verb, reason) = verbError {
+        if case let .underlyingStorageFailure(verb, errorClass, reason) = verbError {
             #expect(verb == "provisionEmbeddingProvider")
+            #expect(errorClass == .backendUnavailable)
             #expect(reason.contains(stampOrderRefusalMarker),
                     "the reason must carry the marker, got \(reason)")
         } else {
-            Issue.record("Step 2a must throw VerbError.underlyingEstateFailure, got \(verbError)")
+            Issue.record("Step 2a must throw VerbError.underlyingStorageFailure, got \(verbError)")
         }
         // Cleanup: the failed provision leaves no estate open.
         #expect(await kit.openEstateCount == 0)

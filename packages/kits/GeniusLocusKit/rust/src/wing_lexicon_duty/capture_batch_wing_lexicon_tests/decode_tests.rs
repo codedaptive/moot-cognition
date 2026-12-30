@@ -1,3 +1,4 @@
+// codechi:test rit
 // The batch path decodes each touched wing's counts row once, in memory and on SQLite.
 
 use corpus_kit_providers::wing_lexicon_store::WingLexiconStore;

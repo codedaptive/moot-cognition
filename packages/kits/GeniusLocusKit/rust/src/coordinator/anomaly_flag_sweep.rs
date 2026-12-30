@@ -30,8 +30,7 @@ impl EstateCoordinator {
     /// caller per the no-internal-clock discipline.
     ///
     /// The resident does not call this: on a large estate it is minutes of
-    /// pure compute. The resident pays `run_anomaly_sweep_batch` through the
-    /// duty queue, which scores only rooms touched since their last scoring.
+    /// pure compute.
     pub fn anomaly_flag_sweep(
         &self,
         handle: &EstateHandle,
@@ -44,22 +43,22 @@ impl EstateCoordinator {
         let estate = self.estate_for_verb(handle)?;
         let checkpoints = self.fact_checkpoints(handle).map_err(|e| {
             VerbDispatchError::Verb(VerbError::UnderlyingEstateFailure {
-                verb: "anomaly_flag_sweep".to_string(), reason: format!("checkpoints: {e:?}"),
+                verb: "anomalyFlagSweep".to_string(), reason: format!("checkpoints: {e}"),
             })
         })?;
         let rooms = estate
             .room_level_fingerprints()
-            .map_err(|e| remap("anomaly_flag_sweep", "", e))?;
+            .map_err(|e| remap("anomalyFlagSweep", "", e))?;
         let mut changed: usize = 0;
         for entry in &rooms {
             let containers = crate::brain::anomaly_flag_sweep::containers_of(estate, &entry.wing, &entry.room)
-                .map_err(|e| remap("anomaly_flag_sweep", &entry.room, e))?;
+                .map_err(|e| remap("anomalyFlagSweep", &entry.room, e))?;
             for (container, _) in containers {
                 changed += crate::brain::anomaly_flag_sweep::score_container(
                     estate, &checkpoints, &container, threshold, true, now,
                 )
                 .map_err(|e| VerbDispatchError::Verb(VerbError::UnderlyingEstateFailure {
-                    verb: "anomaly_flag_sweep".to_string(), reason: format!("{e:?}"),
+                    verb: "anomalyFlagSweep".to_string(), reason: e.to_string(),
                 }))?;
             }
         }

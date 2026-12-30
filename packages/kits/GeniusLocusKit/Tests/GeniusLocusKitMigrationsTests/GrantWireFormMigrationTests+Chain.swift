@@ -1,9 +1,11 @@
 import CryptoKit
 import Foundation
+import GeniusLocusKitTestSupport
 @testable import GeniusLocusKit
-import GeniusLocusKitMigrations
+import GeniusLocusKitSchemaMigrations
 import LocusKit
 import PersistenceKit
+import PersistenceKitSchemaMigrations
 import PersistenceKitSQLite
 import Testing
 
@@ -17,13 +19,12 @@ extension GrantWireFormMigrationTests {
         defer { try? FileManager.default.removeItem(at: directory) }
         let kit = GeniusLocusKit()
         let (handle, storage, unreadableID) = try await chainEstate(kit, url, unreadable: true)
-        let preparation = try await GLKMigrationCatalog.prepare(kit: kit, handle: handle, now: now,
-                                                                offlineUpgrade: true)
+        let preparation = try await GLKMigrationCatalog.upgrade(kit: kit, handle: handle, admission: mintSchemaUpgradeAdmission(), queue: makeInMemoryQueue(), now: now)
         #expect(preparation.format == .current)
         #expect(preparation.grantUnreadableIDs == [try #require(unreadableID).uuidString],
                 "the chain names the grant the owner must re-issue")
         // A second prepare finds the estate current; the hop does not run again.
-        let again = try await GLKMigrationCatalog.prepare(kit: kit, handle: handle, now: now, offlineUpgrade: true)
+        let again = try await GLKMigrationCatalog.upgrade(kit: kit, handle: handle, admission: mintSchemaUpgradeAdmission(), queue: makeInMemoryQueue(), now: now)
         #expect(again.grantUnreadableIDs.isEmpty)
         try await kit.close(handle)
         await storage.close()
@@ -35,8 +36,7 @@ extension GrantWireFormMigrationTests {
         defer { try? FileManager.default.removeItem(at: directory) }
         let kit = GeniusLocusKit()
         let (handle, storage, _) = try await chainEstate(kit, url, unreadable: false)
-        let preparation = try await GLKMigrationCatalog.prepare(kit: kit, handle: handle, now: now,
-                                                                offlineUpgrade: true)
+        let preparation = try await GLKMigrationCatalog.upgrade(kit: kit, handle: handle, admission: mintSchemaUpgradeAdmission(), queue: makeInMemoryQueue(), now: now)
         #expect(preparation.format == .current)
         #expect(preparation.grantUnreadableIDs.isEmpty)
         try await kit.close(handle)

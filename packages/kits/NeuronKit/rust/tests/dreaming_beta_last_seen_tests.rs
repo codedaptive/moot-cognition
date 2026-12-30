@@ -1,3 +1,4 @@
+// codechi:test zit
 use neuron_kit::dreaming_cycle::{
     DreamingDaemon, DreamingDaemonState, DreamingDiaryEntry, DreamingPolicy,
     DreamingPolicyStore, DreamingProposalSink, DreamingSubstrateReader,

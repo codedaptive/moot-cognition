@@ -44,13 +44,6 @@ extension GeniusLocusKit {
         }
     }
 
-    /// Whether `provision`'s backing store needs a fresh layout and stamp.
-    /// A backing that is the source (none given, or the source's own
-    /// instance) is new with the source, and its token is not read. A distinct
-    /// backing, for every estate kind, with a token must
-    /// pass `admitNewDatabase`; without one it must classify as new (only a
-    /// PostgreSQL or InMemory storage can) or stamped current, which is
-    /// attached as it is. Every other state is refused.
     static func backingIsNew(
         _ backing: EstateBackingStorage?, source: any Storage
     ) async throws -> Bool {
@@ -71,13 +64,5 @@ extension GeniusLocusKit {
             throw GeniusLocusKitError.underlyingEstateFailure(
                 reason: "backing database is neither new nor current: \(state)")
         }
-    }
-
-    /// Whether two storages are one instance, so the backing store is the
-    /// source and needs no classification of its own. A value-type storage is
-    /// never the same instance as another value.
-    private static func isSameInstance(_ lhs: any Storage, _ rhs: any Storage) -> Bool {
-        guard type(of: lhs) is AnyClass, type(of: rhs) is AnyClass else { return false }
-        return (lhs as AnyObject) === (rhs as AnyObject)
     }
 }

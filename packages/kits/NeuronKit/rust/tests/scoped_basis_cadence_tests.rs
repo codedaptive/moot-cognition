@@ -1,3 +1,4 @@
+// codechi:test zit
 //! Scoped LSA maintenance must not inherit the estate RI vocabulary gate.
 use neuron_kit::dreaming_cycle::{CorpusGrowthProbe, DreamingError, DreamingDaemon, DreamingPolicy};
 

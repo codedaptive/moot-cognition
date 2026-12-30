@@ -34,16 +34,18 @@ extension GeniusLocusKitSchema {
         VectorStore.schemaDeclaration.indices
     }
 
-    /// The CorpusKit ATTACHED-profile tables (derived state only, keyed by
-    /// Drawer ID): iix_termfreqs, iix_doclens, corpus_provider_basis,
-    /// corpus_provider_counts, corpus_index_state. The declaration is live —
-    /// the profile self-corrects the composite.
+    /// The tables of CorpusKit's attached components a frozen estate holds:
+    /// every component table except those CorpusKitAttached added after v15.
     static var corpusKitTables: [TableDeclaration] {
-        CorpusSchemaProfile.attachedDeclaration.tables
+        CorpusSchemaProfile.attachedComponentDeclarations.flatMap(\.tables)
+            .filter { !corpusTablesAfterV15.contains($0.name) }
     }
 
+    /// The attached tables CorpusKitAttached added after v15, absent from every frozen composite.
+    static let corpusTablesAfterV15: Set<String> = ["corpus_provider_basis_meta"]
+
     static var corpusKitIndices: [IndexDeclaration] {
-        CorpusSchemaProfile.attachedDeclaration.indices
+        CorpusSchemaProfile.attachedComponentDeclarations.flatMap(\.indices)
     }
 
     /// The SynapseKit representation-consumer ledger (`vector_rep_claims`) —
@@ -67,16 +69,7 @@ extension GeniusLocusKitSchema {
     /// Composite addend for GLK-owned grant authorization state.
     static let grantsSchemaVersion = 1
 
-    /// The matrix record tables table from MatrixRecordStore.
-    ///
-    /// Including this table in the composite schema ensures StorageReplicator.hydrate
-    /// copies persisted matrix calibration snapshots from the durable SQLite backend
-    /// into the in-memory backend. Without it, hydrated estates silently cold-rebuild
-    /// their matrix tier, discarding calibration curves and decay timestamps.
-    ///
-    /// The table is created by MatrixRecordStore in rebuildDerivedAccelerators —
-    /// this composite reference does NOT transfer schema ownership; it only ensures
-    /// the replication path includes the table.
+    /// The matrix record tables, owned by `MatrixRecordStore.schemaDeclaration`.
     static var matrixRecordsTables: [TableDeclaration] {
         MatrixRecordStore.schemaDeclaration.tables
     }

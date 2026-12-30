@@ -1,3 +1,4 @@
+// codechi:test rit
 //! The discard list of the by-id promotion (`confirm_migration_promotion_by_id`): a
 //! named disqualified loser is discarded, every outcome status is reported, duplicate
 //! ids collapse, and outcomes are sorted by id text.

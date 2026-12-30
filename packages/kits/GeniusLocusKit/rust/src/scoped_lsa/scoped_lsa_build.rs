@@ -2,7 +2,7 @@
 // wing list, the cohort, its revision, the build and the maintenance pass.
 
 use crate::{EstateCoordinator, EstateHandle};
-use crate::signal_read::SignalReadError;
+use crate::signal_read::{signal_underlying, SignalReadError};
 use corpus_kit::content::content_digest;
 use corpus_kit_providers::scoped_lsa::{ScopedBuildReport, ScopedBuildRequest, ScopedLsaDocument, ScopedLsaIndex};
 use corpus_kit_providers::wing_lexicon_store::WingLexiconDocument;
@@ -11,7 +11,7 @@ use persistence_kit::{Column, StoragePredicate, TypedValue};
 impl EstateCoordinator {
     pub(crate) fn scoped_lsa_wings(&self, handle: &EstateHandle) -> Result<Vec<(String, String)>, SignalReadError> {
         let storage = self.inventory_snapshot_storage(handle)
-            .map_err(|e| SignalReadError::Underlying(format!("{e:?}")))?;
+            .map_err(signal_underlying)?;
         let rows = storage.row_store().query("nodes", Some(&StoragePredicate::And(vec![
             StoragePredicate::Eq(Column::new("nodes", "depth"), TypedValue::Int(1)),
             StoragePredicate::IsNull(Column::new("nodes", "tombstoned_hlc")),
@@ -73,7 +73,7 @@ impl EstateCoordinator {
             max_documents, now_millis,
         }, &cohort, || {
             let current = self.scoped_lsa_cohort(handle, wing_id, max_documents)
-                .map_err(|e| format!("{e:?}"))?;
+                .map_err(|e| e.to_string())?;
             Ok(Self::scoped_lsa_revision(&current, wing_id) == revision)
         }).map_err(SignalReadError::Underlying)
     }

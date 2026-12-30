@@ -124,4 +124,27 @@ struct BiasTests {
             #expect(dropped.dismissals == 3)
         }
     }
+
+    // CK-BI-4
+    @Test("over the room cap, the highest-signal rooms are kept")
+    func overCapKeepsHighestSignalRooms() async throws {
+        try await withSharedCognitionLock {
+            let handle = makeTestHandle()
+            let confirmed = (0..<200).map { i in
+                makeTestDrawer(parentNodeId: String(format: "room-%03d", i),
+                               filedAt: biasCaptureNow, provenance: 262144)
+            }
+            let active = [makeTestDrawer(parentNodeId: "a-uncurated", filedAt: biasCaptureNow)]
+            let fake = reads(active: active, confirmed: confirmed, withdrawn: [])
+
+            let report = try await Bias.run(
+                reads: fake, handle: handle, reference: [("room-000", 1.0)], now: now)
+
+            #expect(report.learned.count == 200)
+            #expect(!report.learned.contains { $0.label == "a-uncurated" })
+            #expect(Set(report.learned.map(\.label))
+                    == Set((0..<200).map { String(format: "room-%03d", $0) }))
+            #expect(report.learned.allSatisfy { $0.endorsements == 1 && $0.dismissals == 0 })
+        }
+    }
 }

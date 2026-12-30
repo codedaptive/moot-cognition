@@ -1,3 +1,4 @@
+// codechi:test zit
 // add_diary_entry and diary_entries: fields, distinct ids, the empty model
 // substitution, the wing convention, per-agent filtering, the last_n cap, and
 // the unknown-handle refusals.

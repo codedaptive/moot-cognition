@@ -1,7 +1,7 @@
 import FactExtractionKit
 import Foundation
 import GeniusLocusKit
-import GeniusLocusKitMigrations
+import GeniusLocusKitSchemaMigrations
 import LocusKit
 import PersistenceKit
 import PersistenceKitSQLite
@@ -28,13 +28,11 @@ extension TemplateFactReprojectionStateSweepTests {
         let storage = try SQLiteStorage(configuration: EstateConfiguration(estateID: UUID(),
             backend: .sqlite(url: url, busyTimeout: 5)))
         _ = try await Estate.create(storage: storage, owner: owner, now: now)
-        try await storage.open(schema: GeniusLocusKitSchema.estateSchemaDeclaration)
-        try await storage.open(schema: FactCanonicalValueStore.schemaDeclaration)
-        try await storage.open(schema: DerivationStore.schemaDeclaration)
+        try await GeniusLocusKitSchema.openEstateLayout(on: storage)
         _ = try await storage.rowStore.insert(table: "derivation_acceptance", values: ["id": .text("acceptance-1"),
             "work_key_digest": .text("work-1"), "result_id": .text("accepted"), "result_digest": .text("digest-1"),
             "source_revision_digest": .text("revision-1"), "quality_rank": .int(1), "outcome": .text("completeWithResults")])
-        let table = try #require(GeniusLocusKitSchema.estateSchemaDeclaration.tables.first { $0.name == "kg_facts" })
+        let table = try #require(GeniusLocusKitSchema.replicationDeclaration.tables.first { $0.name == "kg_facts" })
         for raw in 0..<64 {
             let topic = "topic \(raw)", decider = "Decider \(raw)", decision = "ship \(raw)"
             let fields = ["topic": topic, "decider": decider, "decision": decision]

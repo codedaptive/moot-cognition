@@ -24,6 +24,7 @@ mod classify;
 mod classify_existing_sqlite;
 mod estate_database_identity;
 mod estate_database_state;
+mod estate_database_state_display;
 mod ledger_state;
 mod new_estate_database;
 mod sqlite_file;

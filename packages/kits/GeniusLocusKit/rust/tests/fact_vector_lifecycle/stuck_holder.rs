@@ -1,3 +1,4 @@
+// codechi:test rit
 // The duty's retired-fact sweep moves past a holder whose delete keeps
 // failing, over a storage whose span-row delete fails for one item.
 // Past 150 lines: its one test needs the stuck-delete fake (a full `RowStore` and `Storage` impl),
@@ -161,14 +162,14 @@ fn a_stuck_holder_does_not_stop_the_next_one() {
     let stuck_store =
         VectorStore::new(Arc::new(StuckDeleteStorage { inner: storage, stuck: "fact-a-stuck".to_string() }), None);
 
-    let first = coord.run_fact_vector_batch(&h, None, &stuck_store, 1, NOW).expect("batch 1");
+    let first = coord.run_fact_vector_batch(&h, Some(&StubEncoder::new()), &stuck_store, 1, NOW).expect("batch 1");
     assert_eq!((first.reclaimed, first.failed), (0, 1), "the lowest holder's delete fails");
-    let second = coord.run_fact_vector_batch(&h, None, &stuck_store, 1, NOW).expect("batch 2");
+    let second = coord.run_fact_vector_batch(&h, Some(&StubEncoder::new()), &stuck_store, 1, NOW).expect("batch 2");
     assert_eq!((second.reclaimed, second.failed), (1, 0), "the next holder is swept");
     assert!(rows(&store, "fact-b-swept", MODEL_ID).is_empty());
     assert!(!stored_fact(&coord, &h, "fact-b-swept").is_fact_vectors_indexed());
 
-    let third = coord.run_fact_vector_batch(&h, None, &stuck_store, 1, NOW).expect("batch 3");
+    let third = coord.run_fact_vector_batch(&h, Some(&StubEncoder::new()), &stuck_store, 1, NOW).expect("batch 3");
     assert_eq!((third.reclaimed, third.failed), (0, 1), "the cursor wrapped to the stuck holder");
     assert_eq!(rows(&store, "fact-a-stuck", MODEL_ID).len(), 2, "its rows are still there");
     assert!(stored_fact(&coord, &h, "fact-a-stuck").is_fact_vectors_indexed(), "it stays a holder");

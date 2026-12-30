@@ -1,3 +1,4 @@
+// codechi:test rit
 // The probe and registration forwards: audit-table and table existence,
 // encryption pending, read-only registration, the schema-ledger read and the
 // no-tables fact each come back as the base's answer.

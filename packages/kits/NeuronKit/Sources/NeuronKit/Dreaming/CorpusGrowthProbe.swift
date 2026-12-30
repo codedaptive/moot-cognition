@@ -34,7 +34,7 @@
 // ── B-1 compliance ───────────────────────────────────────────────────────
 // The production adapter (`EstateCorpusGrowthProbe`) calls GLK surface
 // methods: `maintainScopedLSA(_:now:)`, `corpusVocabAnchor(handle:)`, and
-// `enqueueDuty`/`drainDuty` for the retrain-basis duty, whose drain runs
+// `enqueueRetrainBasis`/`drainDuty` for the retrain-basis duty, whose drain runs
 // `reindexCorpus(handle:now:)`. The daemon never touches CorpusKit directly.
 
 import Foundation

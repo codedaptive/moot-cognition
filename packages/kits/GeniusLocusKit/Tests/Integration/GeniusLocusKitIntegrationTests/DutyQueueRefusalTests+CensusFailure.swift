@@ -9,13 +9,13 @@ import Testing
 @testable import GeniusLocusKit
 
 @Test(.scratchDirectory, arguments: [
-    (kind: DutyKind.subjectBackfill, table: "drawers", reason: "duty subject-backfill: debt count: invalidQuery(detail: \"count: table drawers not found\")"),
-    (kind: DutyKind.wingLexicon, table: "nodes", reason: "duty wing-lexicon: wing lexicon debt: invalidQuery(detail: \"query: table nodes not found\")"),
-    (kind: DutyKind.roomTopics, table: "nodes", reason: "duty room-topics: room topic debt: invalidQuery(detail: \"query: table nodes not found\")"),
-    (kind: DutyKind.retrainBasis, table: "corpus_provider_basis", reason: "duty retrain-basis: retrain debt: "),
+    (kind: DutyKind.subjectBackfill, table: "drawers", reason: "duty subject-backfill: debt count: invalid query: count: table drawers not found"),
+    (kind: DutyKind.wingLexicon, table: "nodes", reason: "duty wing-lexicon: wing lexicon debt: invalid query: query: table nodes not found"),
+    (kind: DutyKind.roomTopics, table: "nodes", reason: "duty room-topics: room topic debt: invalid query: query: table nodes not found"),
+    (kind: DutyKind.retrainBasis, table: "corpus_provider_basis_meta", reason: "duty retrain-basis: retrain debt: "),
     (kind: DutyKind.spanEncode, table: "drawers", reason: "duty span-encode: debt count: "),
     (kind: DutyKind.spanEncode, table: "queuekit_jobs", reason: "duty span-encode: centroid debt: "),
-    (kind: DutyKind.latticeScore, table: "drawers", reason: "duty lattice-score: lattice debt: invalidQuery(detail: \"query: table drawers not found\")"),
+    (kind: DutyKind.latticeScore, table: "drawers", reason: "duty lattice-score: lattice debt: invalid query: query: table drawers not found"),
     (kind: DutyKind.latticeScore, table: "estate_preferences", reason: "duty lattice-score: lattice upgrade debt: "),
     (kind: DutyKind.chestRebin, table: "container_fingerprints", reason: "query: table container_fingerprints not found")
 ])

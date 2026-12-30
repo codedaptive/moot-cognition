@@ -1,3 +1,4 @@
+// codechi:test rit
 use genius_locus_kit::composed_recall_operators::{ComposedRow, ComposedUnit, ScoreAggregate};
 use genius_locus_kit::coordinator::VerbDispatchError;
 use genius_locus_kit::verbs::lexicon::VerbError;
@@ -10,8 +11,8 @@ use super::failing_tombstones::{Fault, provision_glk_estate_with_failing_tombsto
 fn assert_bm25_store_failure<T: std::fmt::Debug>(result: Result<T, VerbDispatchError>, expected_verb: &str) {
     assert!(
         matches!(&result, Err(VerbDispatchError::Verb(VerbError::UnderlyingEstateFailure { verb, reason }))
-            if verb == expected_verb && reason.contains("StoreUnavailable")),
-        "expected {expected_verb} UnderlyingEstateFailure containing StoreUnavailable, got {result:?}"
+            if verb == expected_verb && reason.contains("store unavailable:")),
+        "expected {expected_verb} UnderlyingEstateFailure containing store unavailable, got {result:?}"
     );
 }
 
@@ -59,7 +60,7 @@ fn bm25_tombstone_read_failure_fails_score_units_bm25() {
     let seen = armed.seen();
     armed.disarm();
     assert!(seen >= 1, "BM25 tombstone read must run");
-    assert_bm25_store_failure(result, "score_units_bm25");
+    assert_bm25_store_failure(result, "scoreUnitsBM25");
 }
 
 /// Guard: a failed BM25 probe is skipped rather than failing the hunt.

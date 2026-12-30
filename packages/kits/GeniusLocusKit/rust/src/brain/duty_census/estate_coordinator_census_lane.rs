@@ -24,4 +24,12 @@ impl EstateCoordinator {
             }
         }
     }
+
+    pub(crate) fn duty_census_held(&self, handle: &EstateHandle, kind: DutyKind) -> usize {
+        if kind == DutyKind::FactsBackfill {
+            return self.facts_backfill_debt(handle);
+        }
+        self.duty_census.borrow().get(handle).and_then(|census| census.counts.get(&kind).copied()
+            .or_else(|| census.readings.get(&kind).map(|reading| reading.count))).unwrap_or(0)
+    }
 }

@@ -1,3 +1,4 @@
+// codechi:test zit
 //! The shared duplicate-key fixture's cases through the entry point and the bare decodes.
 
 use super::*;

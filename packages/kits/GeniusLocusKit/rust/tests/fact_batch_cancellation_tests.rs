@@ -1,3 +1,4 @@
+// codechi:test rit
 //! A cancelled fact batch stops before its next model wave.
 //! The batch prefetches stage by stage (every source's finder pass, then
 //! every Tiny generation, then every judge score); cancelling it during the
@@ -46,7 +47,7 @@ fn a_cancelled_batch_stops_before_its_next_model_wave() {
         .open(Arc::clone(&store) as Arc<dyn DrawerStore>, OwnerCredentials::new("fact-batch-cancellation"), 0, 100)
         .expect("open estate");
     let storage = DrawerStore::storage(store.as_ref()).expect("storage");
-    storage.open(&genius_locus_kit::hydration::composite_schema()).expect("composite schema");
+    genius_locus_kit::hydration::open_estate_layout(storage.as_ref()).expect("estate layout");
     storage.open(&DerivationStore::schema_declaration()).expect("derivation schema");
     storage.open(&FactDerivationBindingStore::schema_declaration()).expect("binding schema");
     storage.open(&FactCanonicalValueStore::schema_declaration()).expect("canonical fact schema");

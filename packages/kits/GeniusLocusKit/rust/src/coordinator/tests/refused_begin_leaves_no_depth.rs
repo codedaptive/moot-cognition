@@ -1,3 +1,4 @@
+// codechi:test zit
 //! Twin of Swift `staleHandleDeferralBeginAndEndRefuse`
 //! (Tests/GeniusLocusKitTests/FactVectorLifecycleTests+StaleHandle.swift): a refused begin writes no depth.
 //! It reads `deferred_fact_vectors`, which is `pub(crate)`, so it stays a lib test.

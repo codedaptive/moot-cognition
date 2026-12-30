@@ -17,8 +17,8 @@ use crate::brain::scheduler::api::*;
 pub struct MaintenanceSignal;
 
 impl MaintenanceSignal {
-    /// Default cadence in seconds (3 600 = 1 hour).
-    pub const DEFAULT_CADENCE_SECONDS: u64 = 3_600;
+    /// Default cadence in seconds.
+    pub const DEFAULT_CADENCE_SECONDS: u64 = 21_600;
 
     /// Stable name surfaced in `SignalReport.name`.
     pub const SIGNAL_NAME: &'static str = "maintenance-daemon";

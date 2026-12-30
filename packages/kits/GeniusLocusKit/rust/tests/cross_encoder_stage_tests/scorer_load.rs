@@ -1,3 +1,4 @@
+// codechi:test rit
 // The scorer factory seam: one load on the first rerank, and a failed load
 // that waits for its retry time. The root declares this module only with the
 // `test-seams` and `cross-encoder` features, the tests' own gate.
@@ -9,30 +10,27 @@ use genius_locus_kit::cross_encoder_stage::{reason, CrossEncoderStatus};
 
 use super::open_estate;
 use super::support::{request, FakePairScorer, NOW, QUERY};
+#[cfg(all(feature = "test-seams", feature = "cross-encoder"))]
+use crate::fixed_directory_resolver::FixedDirectoryResolver;
 
-/// Two sequential `recall_scored` calls on an EMPTY scorer slot exercise the
-/// `test_pair_scorer_maker` counting seam. The first rerank checks the lane,
-/// finds the model (the seam stands in for it), loads (cold_load == true) and
-/// keeps the scorer resident; the second finds it resident and never touches
-/// the factory (cold_load == false). The factory is called exactly once.
 #[cfg(all(feature = "test-seams", feature = "cross-encoder"))]
 #[test]
 fn counting_factory_loads_once_on_first_rerank() {
     use std::sync::atomic::{AtomicU32, Ordering};
     use std::sync::Arc;
-    let (coord, h) = open_estate();
+    let (mut coord, h) = open_estate();
+    coord.set_model_directory_resolver(Box::new(FixedDirectoryResolver(std::env::temp_dir())));
     let call_count = Arc::new(AtomicU32::new(0));
     let call_count2 = Arc::clone(&call_count);
     let (factory_scorer, _) = FakePairScorer::new("none", false);
     // Wrap in Option so the closure can take ownership on first call.
     let scorer_cell = Arc::new(Mutex::new(Some(factory_scorer)));
-    coord.set_test_pair_scorer_maker(Box::new(move |_profile| {
+    coord.install_pair_scorer_maker(Some(Box::new(move |_, _, _| {
         call_count2.fetch_add(1, Ordering::SeqCst);
-        // Panic on any call after the first: the seam must be hit exactly once.
         let scorer = scorer_cell.lock().unwrap().take()
             .expect("factory called more than once");
         Ok(scorer)
-    }));
+    })));
 
     let r1 = coord
         .recall_scored(&h, request(20, Some(QUERY), None, Some(RerankDirective::apply(None))), NOW + 1000)
@@ -58,13 +56,14 @@ fn counting_factory_loads_once_on_first_rerank() {
 fn failed_load_degrades_temporarily_and_skips_until_the_retry_time() {
     use std::sync::atomic::{AtomicU32, Ordering};
     use std::sync::Arc;
-    let (coord, h) = open_estate();
+    let (mut coord, h) = open_estate();
+    coord.set_model_directory_resolver(Box::new(FixedDirectoryResolver(std::env::temp_dir())));
     let call_count = Arc::new(AtomicU32::new(0));
     let call_count2 = Arc::clone(&call_count);
-    coord.set_test_pair_scorer_maker(Box::new(move |_profile| {
+    coord.install_pair_scorer_maker(Some(Box::new(move |_, _, _| {
         call_count2.fetch_add(1, Ordering::SeqCst);
-        Err("out of memory".to_string())
-    }));
+        Err(corpus_kit::encoder::EncoderError::LoadFailed("out of memory".into()))
+    })));
     for _ in 0..2 {
         let r = coord
             .recall_scored(&h, request(20, Some(QUERY), None, Some(RerankDirective::apply(None))), NOW + 1000)

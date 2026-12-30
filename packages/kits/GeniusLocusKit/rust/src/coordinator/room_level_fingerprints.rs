@@ -21,6 +21,6 @@ impl EstateCoordinator {
         let estate = self.estate_for_verb(handle)?;
         estate
             .room_level_fingerprints()
-            .map_err(|e| remap("room_level_fingerprints", "", e).into())
+            .map_err(|e| remap("roomLevelFingerprints", "", e).into())
     }
 }

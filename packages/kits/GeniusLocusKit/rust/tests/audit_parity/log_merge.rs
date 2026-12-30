@@ -1,3 +1,4 @@
+// codechi:test zit
 //! The audit log as a CRDT: idempotent add, commutative idempotent merge.
 
 use genius_locus_kit::audit::{AuditTier, UnifiedAuditLog, UnifiedAuditValue, UnifiedAuditVerb};

@@ -1,3 +1,4 @@
+// codechi:test rit
 // (d) leave-one-out: nulling one signal removes only that signal's votes.
 
 use std::collections::HashMap;

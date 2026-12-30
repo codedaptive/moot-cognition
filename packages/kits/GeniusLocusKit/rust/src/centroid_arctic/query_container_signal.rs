@@ -5,10 +5,9 @@ use std::collections::HashMap;
 use locus_kit::filter::{Filter, HydrationLevel, RecallFrame};
 use uuid::Uuid;
 
-use crate::signal_read::{SignalContainerEvidence, SignalKind, SignalReadCoverage, SignalReadError, SignalReadItem,
+use crate::signal_read::{signal_underlying, SignalContainerEvidence, SignalKind, SignalReadCoverage, SignalReadError, SignalReadItem,
     SignalReadReceipt, SignalReadResult, SignalScope, SignalSelector};
 use crate::{EstateCoordinator, EstateHandle};
-use super::centroid_error::centroid_error;
 use super::checkpoint_keys::{centroid_id, centroid_stream};
 use super::container_checkpoint::ContainerCheckpoint;
 
@@ -22,7 +21,7 @@ impl EstateCoordinator {
 
     /// Read published container centroids for `query` within `scope`. The limit, budget and
     /// query are checked first, as Swift does; then a stale handle (closed or never opened)
-    /// fails with `Underlying` carrying `EstateNotOpen` and mounts nothing.
+    /// fails with `Underlying` carrying `EstateNotOpen`'s text and mounts nothing.
     pub fn query_container_signal_scoped(&self, handle: &EstateHandle, query: &str,
         filter: &Filter, limit: usize, budget: Option<usize>, scope: SignalScope)
         -> Result<SignalReadResult, SignalReadError> {
@@ -31,7 +30,7 @@ impl EstateCoordinator {
             if !(1..=256).contains(&budget) { return Err(SignalReadError::InvalidBudget(budget)); }
         }
         if query.trim().is_empty() { return Err(SignalReadError::EmptyQuery); }
-        let estate = self.estate_for(handle).map_err(centroid_error)?;
+        let estate = self.estate_for(handle).map_err(signal_underlying)?;
         let started = std::time::Instant::now();
         let frontier = budget.unwrap_or((limit * 4).clamp(64, 256));
         let selector = SignalSelector { kind: SignalKind::Centroid,
@@ -63,20 +62,20 @@ impl EstateCoordinator {
             return Ok(result(Vec::new(), None, None, "frozen_checkpoints_unavailable"));
         }
         let query_vector = encoder.encode_query(query)
-            .map_err(|e| SignalReadError::Underlying(format!("{e:?}")))?;
+            .map_err(signal_underlying)?;
         if query_vector.is_empty() { return Ok(result(Vec::new(), None, None, "query_vector_unavailable")); }
         let model_id = &encoder.spec().model_id;
         let generation = vectors.serving_generation(model_id)
             .map_err(|e| SignalReadError::Underlying(format!("{e:?}")))?;
         let current = self.container_cohorts(handle, model_id, 10_000_000, &scope)?;
         let checkpoints = self.fact_checkpoints(handle)
-            .map_err(|e| SignalReadError::Underlying(format!("{e:?}")))?;
+            .map_err(signal_underlying)?;
         let mut frame = RecallFrame::new(vec![filter.clone()]);
         frame.hydration_level = HydrationLevel::Structured;
         let mut accepted: HashMap<String, (ContainerCheckpoint, Vec<String>)> = HashMap::new();
         for (node_id, cohort) in current {
             let Some(bytes) = checkpoints.read(&centroid_id(&node_id), &centroid_stream())
-                .map_err(|e| SignalReadError::Underlying(format!("{e:?}")))? else { continue; };
+                .map_err(signal_underlying)? else { continue; };
             let Ok(checkpoint) = serde_json::from_slice::<ContainerCheckpoint>(&bytes) else { continue; };
             if checkpoint.model_id != *model_id || checkpoint.span_generation != generation
                 || checkpoint.revision != cohort.revision || checkpoint.distinct_source_count < 3
@@ -87,7 +86,7 @@ impl EstateCoordinator {
             // cohort.source_ids are live members: container_cohorts drops CorpusKit-tombstoned
             // drawers before the revision is built, so a matching checkpoint names no tombstoned representative.
             let admitted = estate.get_drawers_matching_frame(&cohort.source_ids, &frame)
-                .map_err(|e| SignalReadError::Underlying(format!("{e:?}")))?;
+                .map_err(signal_underlying)?;
             let mut ids: Vec<_> = admitted.admissible.into_iter().map(|row| row.id).collect();
             ids.sort();
             if !ids.is_empty() { accepted.insert(node_id, (checkpoint, ids)); }
@@ -103,10 +102,10 @@ impl EstateCoordinator {
             let Some((checkpoint, ids)) = accepted.get(&hit.node_id) else { continue; };
             let Ok(uuid) = Uuid::parse_str(&hit.node_id) else { continue; };
             let Some(node) = nodes.get_node(uuid)
-                .map_err(|e| SignalReadError::Underlying(format!("{e:?}")))? else { continue; };
+                .map_err(signal_underlying)? else { continue; };
             if node.lifecycle != 0 || node.depth == 0 { continue; }
             let hydrated = estate.get_drawers_matching_frame(&ids[..ids.len().min(3)], &frame)
-                .map_err(|e| SignalReadError::Underlying(format!("{e:?}")))?;
+                .map_err(signal_underlying)?;
             let representatives: Vec<_> = hydrated.admissible.into_iter().map(|row|
                 SignalReadItem { id: row.id, room: row.parent_node_id,
                     content: row.content, score: hit.score as f64, container: None, topic: None }).collect();

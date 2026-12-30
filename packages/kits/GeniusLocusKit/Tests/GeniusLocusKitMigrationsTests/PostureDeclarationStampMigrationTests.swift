@@ -1,8 +1,10 @@
 import Foundation
+import GeniusLocusKitTestSupport
 @testable import GeniusLocusKit
-import GeniusLocusKitMigrations
+import GeniusLocusKitSchemaMigrations
 import LocusKit
 import PersistenceKit
+import PersistenceKitSchemaMigrations
 import PersistenceKitInMemory
 import PersistenceKitSQLite
 import Testing
@@ -11,7 +13,7 @@ import Testing
 /// stamp-only: a 1.18 stamp becomes 1.19 and nothing else is written; a 1.19
 /// stamp is a no-op; any other stamp, or none, is refused before any write. The
 /// chain-level gates are in PostureDeclarationStampChainTests.swift. The Rust twin
-/// is rust-migrations/tests/posture_declaration_stamp_migration_tests.rs.
+/// is rust/schema-migrations/tests/posture_declaration_stamp_migration_tests.rs.
 @Suite("1.18 → 1.19 posture declaration stamp migration")
 struct PostureDeclarationStampMigrationTests {
     let now = Date(timeIntervalSince1970: 1_790_400_000)
@@ -102,9 +104,9 @@ struct PostureDeclarationStampMigrationTests {
         let (handle, storage) = try await sqliteEstate(
             kit, directory.appendingPathComponent("estate.sqlite"), stamp: stamp)
 
-        let preparation = try await GLKMigrationCatalog.prepare(
-            kit: kit, handle: handle, now: now.addingTimeInterval(60), offlineUpgrade: true)
-        #expect(preparation.format == format1_19)
+        let preparation = try await GLKMigrationCatalog.upgrade(
+            kit: kit, handle: handle, admission: mintSchemaUpgradeAdmission(), queue: makeInMemoryQueue(), now: now.addingTimeInterval(60))
+        #expect(preparation.format == .current)
         #expect(preparation.migrated == migrated, "\(stamp)")
 
         try await kit.close(handle)

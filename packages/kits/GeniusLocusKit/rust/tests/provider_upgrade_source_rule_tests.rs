@@ -1,3 +1,4 @@
+// codechi:test rit
 //! `EstateCoordinator::provider_upgrade_source_is_current`, the Rust twin of
 //! Swift `PreferredWorkerControl.providerUpgradeSourceIsCurrent`: a queued
 //! provider upgrade proceeds only while its source is still a fact-extraction

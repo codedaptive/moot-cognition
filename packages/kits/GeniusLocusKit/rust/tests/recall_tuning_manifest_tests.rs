@@ -1,3 +1,4 @@
+// codechi:test rit
 // recall_tuning_manifest_tests.rs
 //
 // Rust conformance tests for the optimizer-owned "recall_tuning" manifest key

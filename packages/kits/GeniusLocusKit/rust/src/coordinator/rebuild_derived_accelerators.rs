@@ -10,8 +10,8 @@ impl EstateCoordinator {
     /// tier's decay is computed at `now_millis`.
     /// Frozen handles rebuild their in-memory tier without publishing a matrix
     /// generation or flushing vector sidecars.
-    /// Refuses stale/closed handles with `EstateNotOpen` and quiesced/draining
-    /// estates with `EstateQuiesced`.
+    /// Refuses stale or closed handles and a closed or replaced refresh worker
+    /// with `EstateNotOpen`, and quiesced or draining estates with `EstateQuiesced`.
     /// Serving hosts use request_matrix_refresh and wait outside their mutex.
     pub fn rebuild_derived_accelerators(
         &mut self, handle: &EstateHandle, now_millis: i64,
@@ -19,22 +19,12 @@ impl EstateCoordinator {
         // A recall's cached fetch never outlives this write.
         self.bump_recall_generation(handle);
         if self.storages.contains_key(handle) {
-            loop {
-                let (_, ticket) = self.request_matrix_refresh(handle, now_millis, Default::default(), false)?;
-                let tier = ticket.wait().map_err(|reason| VerbError::UnderlyingEstateFailure {
-                    verb: "rebuild_derived_accelerators".into(), reason
-                })?;
-                if tier.as_ref().is_some_and(|tier| tier.decayed_as_of_ms == now_millis) {
-                    break;
-                }
-                // A coalesced pass may use another caller's clock. Reuse the same
-                // owner until it has recomputed and installed decay at our clock.
-            }
+            self.rebuild_stored_accelerators(handle, now_millis)?;
         } else {
             // Bare in-memory estates have no persistence owner.
             let log = self.current_audit_log(handle)?;
             let drawers = self.estate_for_verb(handle)?.all_drawers().map_err(|e|
-                VerbDispatchError::from(remap("rebuild_derived_accelerators", &uuid_to_str(&handle.estate_uuid), e)))?;
+                VerbDispatchError::from(remap("rebuildDerivedAccelerators", &uuid_to_str(&handle.estate_uuid), e)))?;
             let times = drawers.iter().filter_map(|d| uuid::Uuid::parse_str(&d.id).ok().map(|id|
                 (crate::audit::EntryUUID(id.as_u128().to_be_bytes()), d.event_time))).collect();
             let mut tier = crate::matrix::MatrixTier::full_rebuild(&log, &times);
@@ -49,5 +39,46 @@ impl EstateCoordinator {
             if let Some(vs) = self.vector_stores.get(handle) { let _ = vs.flush(); }
         }
         Ok(())
+    }
+
+    fn rebuild_stored_accelerators(
+        &mut self, handle: &EstateHandle, now_millis: i64,
+    ) -> Result<(), VerbDispatchError> {
+        const VERB: &str = "rebuildDerivedAccelerators";
+        loop {
+            let (_, ticket) = match self.request_matrix_refresh_for_verb(
+                VERB, handle, now_millis, Default::default(), false,
+            ) {
+                Ok(request) => request,
+                // The entry gate can refuse a drain before any worker exists.
+                Err(error @ VerbDispatchError::EstateQuiesced { .. }) => return Err(error),
+                Err(error) => {
+                    self.require_current_matrix_worker(handle, None)?;
+                    return Err(error);
+                }
+            };
+            // The request creates the worker lazily. Keep its identity across the wait.
+            let worker = self.matrix_refresh_workers.get(handle).cloned();
+            match ticket.wait() {
+                Ok(Some(tier)) if tier.decayed_as_of_ms == now_millis => return Ok(()),
+                // A coalesced pass may use another caller's clock. Request our own decay.
+                Ok(_) => continue,
+                Err(error) => {
+                    self.require_current_matrix_worker(handle, worker.as_ref())?;
+                    return Err(remap_matrix(VERB, &uuid_to_str(&handle.estate_uuid), error).into());
+                }
+            }
+        }
+    }
+
+    fn require_current_matrix_worker(
+        &self, handle: &EstateHandle, requested: Option<&Arc<crate::matrix::MatrixRefreshWorker>>,
+    ) -> Result<(), VerbDispatchError> {
+        match self.matrix_refresh_workers.get(handle) {
+            Some(current) if self.registry.contains_key(handle)
+                && !current.is_closed()
+                && requested.map_or(true, |worker| Arc::ptr_eq(current, worker)) => Ok(()),
+            _ => Err(VerbDispatchError::EstateNotOpen { estate_uuid: handle.estate_uuid }),
+        }
     }
 }

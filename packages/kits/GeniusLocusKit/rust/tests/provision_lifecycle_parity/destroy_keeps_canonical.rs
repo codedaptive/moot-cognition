@@ -1,3 +1,4 @@
+// codechi:test rit
 use std::sync::Arc;
 use corpus_kit::corpus::EmbeddingModelConfig;
 use genius_locus_kit::coordinator::EstateCoordinator;

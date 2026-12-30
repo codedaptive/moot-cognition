@@ -1,3 +1,4 @@
+// codechi:test zit
 // The table surface: read-back, prefix families, overwrite, refusal of keys
 // outside the declared set, and the declared key list.
 
@@ -20,14 +21,14 @@ fn each_setting_reads_back_families_read_by_prefix_and_an_overwrite_replaces() {
     for key in EstateSettingKeys::exact() {
         table.set_setting(key, &format!("v-{key}"), NOW).unwrap();
     }
-    table.set_setting("feature_preference.fact-extraction", r#"{"a":1}"#, NOW).unwrap();
+    table.set_setting("feature_preference.lattice-score", r#"{"a":1}"#, NOW).unwrap();
     table.set_setting("device_execution.phone.lattice-score", r#"{"b":2}"#, NOW).unwrap();
     for key in EstateSettingKeys::exact() {
         assert_eq!(table.setting(key).unwrap(), Some(format!("v-{key}")));
     }
     assert_eq!(
         table.settings(EstateSettingKeys::FEATURE_PREFERENCE_PREFIX).unwrap(),
-        BTreeMap::from([("feature_preference.fact-extraction".to_string(), r#"{"a":1}"#.to_string())])
+        BTreeMap::from([("feature_preference.lattice-score".to_string(), r#"{"a":1}"#.to_string())])
     );
     assert_eq!(
         table.settings(EstateSettingKeys::DEVICE_EXECUTION_PREFIX).unwrap(),

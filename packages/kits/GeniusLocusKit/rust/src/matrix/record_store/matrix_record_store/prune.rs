@@ -1,12 +1,12 @@
 // matrix/record_store/matrix_record_store/prune.rs — removes generations that are
 // neither kept nor active.
-use persistence_kit::*;
 use std::collections::HashSet;
 use std::sync::atomic::AtomicBool;
 
 use super::MatrixRecordStore;
 use crate::matrix::record_store::helpers::{check_cancel, estate, text};
-use crate::matrix::record_store::string;
+use crate::matrix::record_store::serializable_transaction::serializable_transaction;
+use crate::matrix::record_store::{string, MatrixRecordError};
 use crate::matrix::delete_generation::delete_generation;
 
 impl MatrixRecordStore {
@@ -21,7 +21,7 @@ impl MatrixRecordStore {
         id: &str,
         keep: &HashSet<String>,
         cancel: &AtomicBool,
-    ) -> StorageResult<()> {
+    ) -> Result<(), MatrixRecordError> {
         let generations = self.storage.row_store().query(
             "matrix_generations",
             Some(&estate("matrix_generations", id)),
@@ -35,22 +35,21 @@ impl MatrixRecordStore {
                 continue;
             }
             check_cancel(cancel)?;
-            self.storage
-                .transaction(IsolationLevel::Serializable, &mut |tx| {
-                    let active = tx.row_store().query(
-                        "matrix_state",
-                        Some(&estate("matrix_state", id)),
-                        &[],
-                        Some(1),
-                        None,
-                    )?;
-                    if active.first().and_then(|r| r.get("active_generation"))
-                        == Some(&text(&gen))
-                    {
-                        return Ok(());
-                    }
-                    delete_generation(tx.row_store().as_ref(), id, &gen)
-                })?;
+            serializable_transaction(self.storage.as_ref(), &mut |tx| {
+                let active = tx.row_store().query(
+                    "matrix_state",
+                    Some(&estate("matrix_state", id)),
+                    &[],
+                    Some(1),
+                    None,
+                )?;
+                if active.first().and_then(|r| r.get("active_generation"))
+                    == Some(&text(&gen))
+                {
+                    return Ok(());
+                }
+                delete_generation(tx.row_store().as_ref(), id, &gen)
+            })?;
         }
         Ok(())
     }

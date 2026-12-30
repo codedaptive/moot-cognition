@@ -14,34 +14,14 @@ extension EstateCatalog {
     /// the longest prefix that exists, resolved, and the components after it
     /// that do not exist, as typed.
     struct CanonicalDirectory: Equatable {
-        /// The longest existing prefix through `resolvingSymlinksInPath`:
-        /// symbolic links resolved and each name in its on-disk case.
         let existing: String
         /// The absent components after `existing`, in order, spelled as typed.
         let tail: [String]
     }
 
-    /// The comparison form of a directory path: standardised lexically (`.`
-    /// and `..` resolved without the filesystem, as the transient arm's
-    /// directory is), then split at the longest prefix that exists. That
-    /// prefix is resolved; the absent tail is kept as typed. The split is
-    /// needed because `resolvingSymlinksInPath` leaves a path whose last
-    /// component is absent unresolved altogether, so a registered estate on an
-    /// unmounted volume or in a deleted folder, named through a link, would
-    /// otherwise compare by the link's spelling. A dangling link counts as
-    /// absent (`fileExists` follows links), as Rust's `fs::canonicalize` does.
     static func canonicalDirectory(of directory: URL) -> CanonicalDirectory {
-        // A relative file URL is taken against the working directory, as Rust's
-        // `canonical` takes a relative path.
-        let components = directory.absoluteURL.standardizedFileURL.pathComponents
-        var count = components.count
-        while count > 1,
-              !FileManager.default.fileExists(atPath: NSString.path(withComponents: Array(components[..<count]))) {
-            count -= 1
-        }
-        let prefix = URL(fileURLWithPath: NSString.path(withComponents: Array(components[..<count])))
-        return CanonicalDirectory(existing: prefix.resolvingSymlinksInPath().standardizedFileURL.path,
-                                  tail: Array(components[count...]))
+        let resolved = resolvedExistingPrefix(Array(directory.absoluteURL.standardizedFileURL.pathComponents.dropFirst()))
+        return CanonicalDirectory(existing: "/" + resolved.existing.joined(separator: "/"), tail: resolved.tail)
     }
 
     /// Whether two canonical forms (`canonicalDirectory(of:)`) name the same

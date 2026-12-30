@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 
 use uuid::Uuid;
 
-use crate::signal_read::{SignalReadError, SignalScope};
+use crate::signal_read::{signal_underlying, SignalReadError, SignalScope};
 use crate::span_content_version::span_content_version;
 use crate::{EstateCoordinator, EstateHandle};
 use super::checkpoint_keys::ARCTIC_REVISION_LABEL;
@@ -13,7 +13,7 @@ use super::container_cohort::ContainerCohort;
 impl EstateCoordinator {
     pub(super) fn container_cohorts(&self, handle: &EstateHandle, model_id: &str,
                          max_sources: usize, scope: &SignalScope) -> Result<HashMap<String, ContainerCohort>, SignalReadError> {
-        let estate = self.estate_for(handle).map_err(|e| SignalReadError::Underlying(format!("{e:?}")))?;
+        let estate = self.estate_for(handle).map_err(signal_underlying)?;
         let vectors = self.vector_store_for(handle).ok_or_else(||
             SignalReadError::Underlying("no vector store".into()))?;
         let nodes = estate.node_store().ok_or_else(||
@@ -30,7 +30,7 @@ impl EstateCoordinator {
         let live = self.live_content_filter(handle);
         loop {
             let page = estate.active_drawers_after(cursor.as_deref(), 256)
-                .map_err(|e| SignalReadError::Underlying(format!("{e:?}")))?;
+                .map_err(signal_underlying)?;
             if page.is_empty() { break; }
             cursor = page.last().map(|row| row.id.clone());
             let mut eligible: Vec<_> = page.iter().filter(|row| {
@@ -43,7 +43,7 @@ impl EstateCoordinator {
             // source budget and the revision cover live members only. update_lane_centroids drops
             // the same drawers from its eligible set, so the fold and this cohort name the same members.
             let page_ids: HashSet<String> = eligible.iter().map(|row| row.id.clone()).collect();
-            let removed = live.removed_among(&page_ids).map_err(|e| SignalReadError::Underlying(format!("{e:?}")))?;
+            let removed = live.removed_among(&page_ids).map_err(signal_underlying)?;
             eligible.retain(|row| !removed.contains(&row.id));
             count += eligible.len();
             if count > max_sources { return Err(SignalReadError::Underlying("container source budget".into())); }
@@ -58,7 +58,7 @@ impl EstateCoordinator {
                 let mut parent = Uuid::parse_str(&row.parent_node_id).ok();
                 while let Some(node_id) = parent {
                     let Some(node) = nodes.get_node(node_id)
-                        .map_err(|e| SignalReadError::Underlying(format!("{e:?}")))? else { break; };
+                        .map_err(signal_underlying)? else { break; };
                     if node.lifecycle != 0 { break; }
                     let key = node.id.to_string().to_lowercase();
                     if selected_nodes.as_ref().is_some_and(|ids| !ids.contains(&key)) { parent = node.parent_id; continue; }

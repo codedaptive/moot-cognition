@@ -1,3 +1,4 @@
+// codechi:test zit
 use super::support::{env, file, texts, wing_id, NOW};
 
 /// An import tail rebuilds a wing whose lexicon was current before the

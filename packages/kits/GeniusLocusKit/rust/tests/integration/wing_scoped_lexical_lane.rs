@@ -69,7 +69,7 @@ fn wing_scope_ranks_the_wings_own_drawer_past_the_estate_wide_cut() {
     let store: Arc<dyn locus_kit::drawer_store::DrawerStore> =
         Arc::new(InMemoryDrawerStore::new(NOW, None).unwrap());
     let h = coord.open(store, OwnerCredentials::new("owner"), 0, 100).expect("open");
-    let corpus = crate::attached_corpus::attached_corpus(&coord, &h, vec![EmbeddingModelConfig::CandleNL { provider: Box::new(FlatProvider) }]);
+    let corpus = crate::attached_corpus::attached_corpus(&coord, &h, vec![EmbeddingModelConfig::Pretrained { provider: Box::new(FlatProvider) }]);
 
     // The wanted drawer: one query term, many other words (weak BM25). Then `BETA_ROWS` stronger
     // matches in another wing: both query terms, nothing else. One batch files them all, and

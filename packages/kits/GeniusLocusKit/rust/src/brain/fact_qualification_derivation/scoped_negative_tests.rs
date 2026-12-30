@@ -1,3 +1,4 @@
+// codechi:test rit
 // brain/fact_qualification_derivation/scoped_negative_tests.rs — a scoped
 // negative's durability, bounds and use by fact acceptance.
 // Over 150 lines: the tests of a scoped negative's durability, bounds and use by fact acceptance; the conversion splits a test file only past 300 lines.
@@ -23,7 +24,7 @@ fn scoped_negative_is_durable_bounded_and_required_by_fact_acceptance() {
     let store=Arc::new(SqliteDrawerStore::from_path(path.to_str().unwrap(),1000,None,5.0).unwrap());
     let storage=store.storage().unwrap();let mut coordinator=EstateCoordinator::new();
     let handle=coordinator.open(store.clone() as Arc<dyn DrawerStore>,OwnerCredentials::new("scoped-receipt"),0,100).unwrap();
-    storage.open(&crate::hydration::composite_schema()).unwrap();
+    crate::hydration::open_estate_layout(storage.as_ref()).unwrap();
     let source=coordinator.capture(&handle,CaptureFrame::new("First chunk. Birthday in second chunk.",
         CaptureChannel::Typed,"fixture",LatticeAnchor::udc("004"),"test","test"),1000).unwrap();
     let estate_id=uuid::Uuid::from_bytes(handle.estate_uuid).to_string();

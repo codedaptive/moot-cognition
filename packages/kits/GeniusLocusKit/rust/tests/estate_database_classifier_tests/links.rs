@@ -1,3 +1,4 @@
+// codechi:test rit
 use std::os::unix::fs::{symlink, PermissionsExt};
 
 use genius_locus_kit::estate_database_classifier::sqlite_file;

@@ -8,6 +8,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use intellectus_lib::{report, StatSample};
 use crate::dreaming_decision::{self, candidate_key};
+use crate::recall_window_bound::recall_window_bound;
 use crate::rem_cycle_table::RemCycleKind;
 use crate::solver_bandit::{DreamingTriggerMode, SolverBandit};
 
@@ -18,7 +19,6 @@ use super::{
     AUTO_REINDEX_VOCAB_GROWTH_FRACTION, AUTO_REINDEX_VOCAB_GROWTH_FLOOR, ThetaBasisRetrainHook,
     DreamingDaemon,
 };
-use super::prune_cutoff_iso::prune_cutoff_iso;
 use super::alpha_suppressed_keys::alpha_suppressed_keys;
 use super::theta_suppressed_keys::theta_suppressed_keys;
 use super::pair_last_seen;
@@ -248,7 +248,7 @@ impl DreamingDaemon {
     /// snapshot on ticks where the timer interval has not elapsed. Without this,
     /// the governor builds an EstateDreamingReader — a full `recall_trace` window
     /// scan and dreaming-queue probe — on every base tick (sub-second), even though
-    /// dreaming fires only every `tick_interval_ms` (30 s default); on a high-traffic
+    /// dreaming fires only every `tick_interval_ms` (300 s default); on a high-traffic
     /// estate that contends the estate connection with the encode drain. Mirrors the
     /// gate inside `pump`; does NOT mutate state. `.event` mode never fires on the
     /// timer path, so it returns false (the governor drives the timer path only).
@@ -731,13 +731,9 @@ impl DreamingDaemon {
             }
         }
 
-        // ── Step 4: prune recall-trace table ─────────────────────────────────
-        // Remove rows older than the OMEGA window start so the recall_trace
-        // table stays bounded. The cutoff is the window start (not `now`) so
-        // rows still in the OMEGA window are preserved for the next run.
-        let window_start_secs =
-            (now_epoch_secs - Self::OMEGA_CADENCE_SECS).max(0.0).floor() as i64;
-        sink.prune_recall_traces(&prune_cutoff_iso(window_start_secs));
+        sink.prune_recall_traces(&recall_window_bound(
+            (now_epoch_secs - Self::OMEGA_CADENCE_SECS).max(0.0),
+        ));
 
         // ── Step 5: write diary entry ─────────────────────────────────────────
         self.cycle_count += 1;
@@ -904,13 +900,9 @@ impl DreamingDaemon {
             reward_by_target.insert(trace.target.clone(), cur.max(r));
         }
 
-        // Post-step-1 prune: delete trace rows older than the retention window
-        // so the table does not grow unboundedly. The cutoff is derived from
-        // the injected `now_epoch_secs` (never the system clock) and expressed
-        // in the canonical recalledAt ISO format, after the reward sweep.
-        let prune_cutoff_secs =
-            (now_epoch_secs - RECALL_TRACE_RETENTION_DAYS * 86_400.0).floor() as i64;
-        sink.prune_recall_traces(&prune_cutoff_iso(prune_cutoff_secs));
+        sink.prune_recall_traces(&recall_window_bound(
+            now_epoch_secs - RECALL_TRACE_RETENTION_DAYS * 86_400.0,
+        ));
 
         // Step 2: drain dreaming-queue windows and build co-recall pairs.
         // Each window is the drawer-ID set from one DreamingItem (one recall

@@ -42,7 +42,7 @@ public func runFinisherStages(_ kit: GeniusLocusKit, _ handle: EstateHandle, roo
             if report.remainingDebt == 0 || report.unitsPaid == 0 { break }
         }
     }
-    _ = try await kit.enqueueDuty(.retrainBasis, in: handle, now: now)
-    paid[.retrainBasis] = try await kit.payDutyUntilSettled(.retrainBasis, in: handle, now: now)
+    _ = try await kit.enqueueRetrainBasis(reason: .censusDebt, in: handle, now: now)
+    paid[.retrainBasis] = try await kit.payDutyUntilSettled(.retrainBasis, in: handle, now: now).unitsPaid
     return paid
 }

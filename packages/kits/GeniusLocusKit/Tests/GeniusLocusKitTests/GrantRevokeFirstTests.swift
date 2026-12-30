@@ -260,6 +260,7 @@ private final class RendezvousCountStorage: Storage {
     func open(schema: SchemaDeclaration) async throws { try await inner.open(schema: schema) }
     func openExisting(schema: SchemaDeclaration) async throws { try await inner.openExisting(schema: schema) }
     func tableExists(_ name: String) async throws -> Bool { try await inner.tableExists(name) }
+    func hasNoTables() async throws -> Bool { try await inner.hasNoTables() }
     func schemaLedgerVersion(for kitID: String) async throws -> SchemaLedgerVersion { try await inner.schemaLedgerVersion(for: kitID) }
     func close() async { await inner.close() }
     func transaction<T: Sendable>(

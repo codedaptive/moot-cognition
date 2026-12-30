@@ -14,4 +14,7 @@ pub enum EstateOpenPostureKind {
     ExistingEncrypted,
     /// The file is plaintext and stays plaintext (see `encryption_pending`).
     ExistingPlaintext,
+    /// The manifest records encryption off: the estate opens with no key, and none
+    /// is loaded, restored or created.
+    Off,
 }

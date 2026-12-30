@@ -1,3 +1,4 @@
+// codechi:test rit
 // GROUP D (D-5, D-6 forced store error, D-7, D-8): the dense lane's forced
 // failures and its gating to the unionBest mode.
 // Past 150 lines: these four GROUP D failure tests run 24 to 61 lines each, moved whole.

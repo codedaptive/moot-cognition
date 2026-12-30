@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Commit-gate state sweep (spotlight-parse-defects-2, G11 commit site).
 //!
 //! The crate-private `publish_negative` entry drives fresh-source publication and
@@ -47,7 +48,7 @@ impl SweepEstate {
         let storage = store.storage().unwrap();
         let mut coordinator = EstateCoordinator::new();
         let handle = coordinator.open(store.clone() as Arc<dyn DrawerStore>, OwnerCredentials::new("commit-state-sweep"), 0, 100).unwrap();
-        storage.open(&crate::hydration::composite_schema()).unwrap();
+        crate::hydration::open_estate_layout(storage.as_ref()).unwrap();
         Self { dir, storage, coordinator, handle }
     }
 

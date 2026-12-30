@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Q-ID-completion acceptance path (cookbook §2.5): the Rust twin of the Swift
 //! `EnrichmentAcceptanceTests`. A drawer is staged at enrichment status
 //! `qidProposed` (4), the proposal is accepted with a Q-ID through
@@ -67,11 +68,9 @@ fn open_estate(tag: &str) -> Fixture {
             100,
         )
         .expect("coordinator.open must succeed");
-    store
-        .storage()
-        .expect("SQLite estate exposes a storage handle")
-        .open(&genius_locus_kit::hydration::composite_schema())
-        .expect("composite schema must apply");
+    genius_locus_kit::hydration::open_estate_layout(
+        store.storage().expect("SQLite estate exposes a storage handle").as_ref(),
+    ).expect("estate layout must apply");
     Fixture {
         coordinator,
         handle,

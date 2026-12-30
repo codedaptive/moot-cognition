@@ -13,9 +13,9 @@ impl EstateCoordinator {
     pub fn decline_kg_fact(
         &self, handle: &EstateHandle, id: &str, changed_by: &str, note: Option<&str>, now: i64,
     ) -> Result<(), VerbDispatchError> {
-        let estate = self.reviewable_fact(handle, id, "decline_kg_fact")?;
+        let estate = self.reviewable_fact(handle, id, "declineKGFact")?;
         estate
             .withdraw_kg_fact(id, changed_by, Some(&Self::decline_reason(note)), now)
-            .map_err(|e| VerbDispatchError::from(remap("decline_kg_fact", "", e)))
+            .map_err(|e| VerbDispatchError::from(remap("declineKGFact", "", e)))
     }
 }

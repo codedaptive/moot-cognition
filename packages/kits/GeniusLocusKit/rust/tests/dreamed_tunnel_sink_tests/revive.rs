@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Twin of Swift `DreamedTunnelReviveTests`.
 
 use genius_locus_kit::DreamedTunnelOutcome;

@@ -1,3 +1,4 @@
+// codechi:test rit
 // Grant signing-token vectors (R-22), shared with the Swift suite
 // (`GrantSigningTokenVectorTests.swift`) through
 // `Tests/Fixtures/grant_signing_tokens.json`.

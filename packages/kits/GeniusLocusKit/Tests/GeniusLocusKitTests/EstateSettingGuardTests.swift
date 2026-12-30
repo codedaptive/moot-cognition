@@ -1,6 +1,3 @@
-// EstateSettingGuardTests.swift
-// EstateSettingGuardTests: the setting key guard, guarded reads and the fold's failure cases.
-
 import Foundation
 import Testing
 import LocusKit
@@ -23,15 +20,6 @@ let estateSettingKeyVector: [(String, Bool)] = [
     ("feature_preference.x\u{0301}", false), ("feature_preference.\u{00E9}", false),
     ("feature_preference. x", false), ("feature_preference.a\u{200D}", false),
 ]
-
-/// Run `sql` on the SQLite file at `url` (a fixture, plaintext).
-private func exec(_ sql: String, at url: URL) throws {
-    var db: OpaquePointer?
-    let opened = try SQLiteOpen.sqliteOpenV2(url.path, &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, nil)
-    #expect(opened == SQLITE_OK)
-    defer { sqlite3_close(db) }
-    #expect(sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK, "\(sql)")
-}
 
 @Suite("Estate settings — guards and failures", .scratchDirectory)
 struct EstateSettingGuardTests {
@@ -83,72 +71,5 @@ struct EstateSettingGuardTests {
             #expect(try await kit.estate(for: handle).meta(key: key) == nil)
         }
         try await kit.setMeta(in: handle, key: "neuronkit.dreaming.policy", value: "{}")
-    }
-
-    /// A fixture SQLite estate whose manifest holds two settings.
-    private func fixture() async throws -> (URL, EstateConfiguration) {
-        let directory = TestScratch.directory.appendingPathComponent("meta-fold-fail-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let url = directory.appendingPathComponent("estate.sqlite")
-        let config = EstateConfiguration(estateID: UUID(), backend: .sqlite(url: url))
-        let storage = try SQLiteStorage(configuration: config)
-        let estate = try await LocusKit.Estate.create(storage: storage, owner: OwnerCredentials(ownerIdentifier: "fail"), now: fixedReferenceTime)
-        try await estate.setMeta(key: "consolidation", value: "off")
-        try await estate.setMeta(key: "fact_confidence_floor", value: "0.4")
-        try await EstatePreferenceTable(storage: storage).ensure()
-        await storage.close()
-        return (url, config)
-    }
-
-    @Test("a failed table write leaves the manifest unchanged")
-    func failedTableWriteKeepsManifest() async throws {
-        let (url, config) = try await fixture()
-        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
-        try exec("CREATE TRIGGER refuse_prefs BEFORE INSERT ON estate_preferences BEGIN SELECT RAISE(ABORT, 'refused'); END;", at: url)
-        let storage = try SQLiteStorage(configuration: config)
-        await #expect(throws: (any Error).self) {
-            try await ManifestPreferenceFold.run(storage: storage, table: EstatePreferenceTable(storage: storage), now: fixedNow)
-        }
-        let manifest = try await ManifestRows.values(in: storage, matching: EstateSettingKeys.contains)
-        #expect(manifest == ["consolidation": "off", "fact_confidence_floor": "0.4"])
-        await storage.close()
-    }
-
-    @Test("a failed manifest removal leaves every value in the table, and the rerun finishes")
-    func failedRemovalKeepsTable() async throws {
-        let (url, config) = try await fixture()
-        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
-        try exec("CREATE TRIGGER refuse_meta BEFORE DELETE ON manifest BEGIN SELECT RAISE(ABORT, 'refused'); END;", at: url)
-        var storage = try SQLiteStorage(configuration: config)
-        await #expect(throws: (any Error).self) {
-            try await ManifestPreferenceFold.run(storage: storage, table: EstatePreferenceTable(storage: storage), now: fixedNow)
-        }
-        let table = EstatePreferenceTable(storage: storage)
-        #expect(try await table.setting("consolidation") == "off")
-        #expect(try await table.setting("fact_confidence_floor") == "0.4")
-        await storage.close()
-        try exec("DROP TRIGGER refuse_meta;", at: url)
-        storage = try SQLiteStorage(configuration: config)
-        let rerun = try await ManifestPreferenceFold.run(storage: storage, table: EstatePreferenceTable(storage: storage), now: laterNow)
-        #expect(rerun == ManifestPreferenceFold.Report(found: ["consolidation", "fact_confidence_floor"], copied: []))
-        #expect(try await ManifestRows.values(in: storage, matching: EstateSettingKeys.contains).isEmpty)
-        await storage.close()
-    }
-
-    @Test("a table row whose value does not read as text is kept, not written over")
-    func unreadableRowIsHeld() async throws {
-        let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-        let estate = try await LocusKit.Estate.create(storage: storage, owner: OwnerCredentials(ownerIdentifier: "blob"), now: fixedReferenceTime)
-        try await estate.setMeta(key: "consolidation", value: "off")
-        let table = EstatePreferenceTable(storage: storage)
-        try await table.ensure()
-        _ = try await storage.rowStore.upsert(table: EstatePreferenceTable.tableName, values: [
-            "key": .text("consolidation"), "value": .blob(Data([0x01, 0x02])), "updated_at": .text("2026-01-01T00:00:00Z")],
-            conflictColumns: ["key"])
-        let report = try await ManifestPreferenceFold.run(storage: storage, table: table, now: fixedNow)
-        #expect(report == ManifestPreferenceFold.Report(found: ["consolidation"], copied: []))
-        let rows = try await storage.rowStore.query(table: EstatePreferenceTable.tableName,
-            where: .eq(Column(table: EstatePreferenceTable.tableName, name: "key"), .text("consolidation")))
-        #expect(rows.first?.values["value"] == .blob(Data([0x01, 0x02])))
     }
 }

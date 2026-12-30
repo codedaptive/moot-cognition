@@ -39,17 +39,21 @@
 //! the last event read, so a write is never skipped, only counted a call
 //! later.
 //!
-//! Two duties owe a list of scopes rather than a count: the room topics
-//! (rooms) and the wing lexicon (wings). Their fresh count keeps that list
-//! (`owed_scopes`), and their batch pays from it: a scope it builds leaves
-//! the list and the count drops by one (`duty_scope_paid`); a scope whose
-//! build is refused (over budget, too few sources, no vocabulary) stays owed
-//! and is set aside (`duty_scope_refused`) until the duty is next counted
-//! fresh. These batches settle the census themselves instead of marking it
-//! dirty: recounting would load every room's or every wing's cohort after each
-//! batch of one scope, and a refused scope would be retried on every pass. Their
-//! writes land in CorpusKit tables only, so the scopes they did not build cannot
-//! have changed; any audit write still marks the duty dirty and recounts it.
+//! Three duties owe a list of scopes rather than a count: the room topics
+//! (rooms), the wing lexicon (wings) and the chest re-bin (wing and room
+//! pairs). Their fresh count keeps that list (`owed_scopes`), and their batch
+//! pays from it: a scope it builds leaves the list and the count drops by one
+//! (`duty_scope_paid`); a scope whose build is refused (over budget, too few
+//! sources, no vocabulary) stays owed and is set aside (`duty_scope_refused`)
+//! until the duty is next counted fresh. The room-topics and wing-lexicon
+//! batches settle the census themselves instead of marking it dirty:
+//! recounting would load every room's or every wing's cohort after each batch
+//! of one scope, and a refused scope would be retried on every pass. Their
+//! writes land in CorpusKit tables only, so the scopes they did not build
+//! cannot have changed; any audit write still marks the duty dirty and
+//! recounts it. A chest re-bin batch that re-binned nothing leaves its count
+//! clean; one that re-binned a room wrote a re-bin audit event, so its count
+//! is taken fresh.
 //!
 //! Every answer `duty_debt_at` gives is also kept as a reading (the count and
 //! the instant it was given). The drain status reads the readings of the
@@ -62,20 +66,31 @@
 mod audit_fold;
 mod capture_verb;
 mod duties_touched_by;
+mod duty_calm;
 #[allow(clippy::module_inception)]
 mod duty_census;
 mod duty_census_by_handle;
 mod duty_census_reading;
+mod duty_debt_status;
 mod estate_coordinator_batches;
 mod estate_coordinator_census_lane;
 mod estate_coordinator_debt;
+mod estate_coordinator_duty_debt_status;
+mod estate_coordinator_lane_off_debt;
+mod estate_coordinator_retain_wing_holds;
 mod estate_coordinator_scopes;
+mod held_span_lane_debt;
 mod max_folds;
+mod span_encode_lane_off_reason;
+mod span_lane_debt;
 
 pub use audit_fold::AUDIT_FOLD;
 pub(crate) use capture_verb::CAPTURE_VERB;
 pub use duties_touched_by::duties_touched_by;
+pub use duty_calm::DutyCalm;
 pub use duty_census::DutyCensus;
 pub use duty_census_by_handle::DutyCensusByHandle;
 pub use duty_census_reading::DutyCensusReading;
+pub use duty_debt_status::DutyDebtStatus;
 pub use max_folds::MAX_FOLDS;
+pub(crate) use span_lane_debt::SpanLaneDebt;

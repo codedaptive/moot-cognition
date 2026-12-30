@@ -1,3 +1,4 @@
+// codechi:test rit
 // Degrades: each refusal carries its reason and the incoming order, and the
 // strict lane refuses ineligible content before the classifier.
 

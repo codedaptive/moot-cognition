@@ -12,7 +12,7 @@ import SynapseKit
 import PersistenceKit
 import PersistenceKitInMemory
 import IntellectusLib
-import GeniusLocusKitMigrations
+import GeniusLocusKitSchemaMigrations
 import GeniusLocusKitTestSupport
 @testable import GeniusLocusKit
 
@@ -40,5 +40,25 @@ struct EmptyReindexDrainStatusTests {
         #expect(!others.isEmpty && others.allSatisfy { $0.pending == 0 })
         let basis = try #require(statuses.first { $0.name == DrainStatus.retrainBasisName })
         #expect(basis.isDraining && basis.pending == 1)
+    }
+
+    @Test func providerTrainOwedAloneKeepsRetrainBasisDraining() async throws {
+        let kit = GeniusLocusKit()
+        let storage = InMemoryStorage(configuration: .init(estateID: UUID(), backend: .inMemory))
+        let params = EstateProvisionParams(estateName: "Provider train status", kind: .glk, zoomWindowLow: 1,
+            zoomWindowHigh: 10, frameworkProfile: "KnowledgeWork", syncMode: .none, lifetime: .ephemeral)
+        let handle = try await kit.provision(newDatabase: try await newEstateDatabase(storage), storage: storage,
+            owner: OwnerCredentials(ownerIdentifier: "provider-train-status"), params: params,
+            embeddingModels: [.deterministic], now: now)
+        let corpus = try #require(await kit.corpusKits[handle])
+        try #require(try await corpus.basisRetrainOwed() == false)
+        for pending in [1, 0] {
+            let statuses = try await kit.drainStatuses(handle, now: now)
+            let basis = try #require(statuses.first { $0.name == DrainStatus.retrainBasisName })
+            #expect(basis.pending == pending)
+            #expect(basis.detail == "signal: lsa basis with ri")
+            #expect(try await corpus.runProviderTrainDuty(now: now) == (pending == 1))
+        }
+        try await kit.close(handle)
     }
 }

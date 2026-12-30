@@ -25,6 +25,9 @@ public extension GeniusLocusKit {
     /// `[now - traceRetention, now]` so any live trace row for that drawer
     /// is caught regardless of which tick it was written on.
     ///
+    /// Queued recall-trace jobs are written first (`drainRecallTraces`), so
+    /// the traces of every recall that replied before this call count.
+    ///
     /// Layer discipline (Interface Rule): ARIA must NOT reach around GLK into
     /// LocusKit. This pass-through is the correct boundary: ARIA → GLK →
     /// LocusKit.
@@ -39,6 +42,7 @@ public extension GeniusLocusKit {
     @discardableResult
     func markRecallUsed(_ handle: EstateHandle, target: RowID, now: Date) async throws -> Int {
         let estate = try estate(for: handle)
+        await drainRecallTraces(handle)
         // Window: [now - traceRetention, now]. traceRetention mirrors the
         // 30-day prune window in the dreaming daemon so any still-live trace
         // row for that drawer is within scope. Using the full retention window

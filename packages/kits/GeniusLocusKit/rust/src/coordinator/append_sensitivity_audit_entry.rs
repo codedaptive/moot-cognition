@@ -59,7 +59,7 @@ impl EstateCoordinator {
             "sensitivity-audit",
         )
         .map_err(|e| GeniusLocusKitError::UnderlyingEstateFailure {
-            reason: format!("{e:?}"),
+            reason: e.to_string(),
         })?;
 
         let entry = crate::audit::UnifiedAuditEntry::new(

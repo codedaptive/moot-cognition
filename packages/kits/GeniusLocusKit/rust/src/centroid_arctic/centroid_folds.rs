@@ -1,10 +1,9 @@
 // centroid_arctic/centroid_folds.rs — the coordinator's container-centroid folds: by prefix, keyed, removal,
 // and the Corpus worker callback.
 
-use crate::signal_read::SignalReadError;
+use crate::signal_read::{signal_underlying, SignalReadError};
 use crate::{EstateCoordinator, EstateHandle};
 use super::ContainerBuildReport;
-use super::centroid_error::centroid_error;
 
 impl EstateCoordinator {
     /// Fold after completed vector writes; member rows retain prior ancestry and value fingerprints.
@@ -27,10 +26,10 @@ impl EstateCoordinator {
         self.update_lane_centroids(handle, source_ids, true, false, false, now_millis).map(|_| ())
     }
     /// The three folds above share this path. A stale handle (closed or never opened) fails with
-    /// `Underlying` carrying `EstateNotOpen` before any resource is built, so the dirty mark below
+    /// `Underlying` carrying `EstateNotOpen`'s text before any resource is built, so the dirty mark below
     /// is never reached for it and no queue is mounted.
     fn update_lane_centroids(&self, handle: &EstateHandle, source_ids: &[String], removing: bool, rebuild: bool, keyed: bool, now_millis: i64) -> Result<ContainerBuildReport, SignalReadError> {
-        self.estate_for(handle).map_err(centroid_error)?;
+        self.estate_for(handle).map_err(signal_underlying)?;
         let resources = self.centroid_resources(handle)?;
         let result = resources.update_lane_centroids(handle, source_ids, removing, rebuild, keyed, now_millis, None, None);
         if result.is_err() { let _ = resources.mark_container_centroids_dirty(handle, now_millis); }
@@ -44,7 +43,7 @@ impl EstateCoordinator {
         Ok(std::sync::Arc::new(move |ids, now| {
             let result = resources.update_lane_centroids(&handle, ids, false, false, true, now, None, None);
             if result.is_err() { let _ = resources.mark_container_centroids_dirty(&handle, now); }
-            result.map(|_| ()).map_err(|e| format!("{e:?}"))
+            result.map(|_| ()).map_err(|e| e.to_string())
         }))
     }
 }

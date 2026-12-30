@@ -42,13 +42,13 @@ impl EstateCoordinator {
         // swallowing it with ok() would skip the ceiling check entirely.
         let facts = estate
             .all_kg_facts_including_retired()
-            .map_err(|e| VerbDispatchError::from(remap("withdraw_kg_fact", "", e)))?;
+            .map_err(|e| VerbDispatchError::from(remap("retireKGFact", "", e)))?;
         if let Some(fact) = facts.iter().find(|f| f.id == id) {
             if fact.adjective_sensitivity().raw_value()
                 > locus_kit::adjectives::AdjectiveSensitivity::Elevated.raw_value()
             {
                 return Err(VerbDispatchError::from(remap(
-                    "withdraw_kg_fact",
+                    "retireKGFact",
                     "",
                     LocusKitError::InvalidContent(format!("kgFact not found: {id}")),
                 )));
@@ -57,7 +57,7 @@ impl EstateCoordinator {
 
         estate
             .withdraw_kg_fact(id, changed_by, reason, now)
-            .map_err(|e| VerbDispatchError::from(remap("withdraw_kg_fact", "", e)))?;
+            .map_err(|e| VerbDispatchError::from(remap("retireKGFact", "", e)))?;
 
         if let Some(vector_store) = self.vector_stores.get(handle) {
             if let Err(error) = self.delete_fact_vectors(handle, vector_store, id) {

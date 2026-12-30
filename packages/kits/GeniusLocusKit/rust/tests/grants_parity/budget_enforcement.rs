@@ -1,3 +1,4 @@
+// codechi:test rit
 // Past 150 lines: its four GRT-06 budget tests run 35 to 51 lines each, moved whole.
 
 use genius_locus_kit::{CustodyMode, EstateCoordinator, FederatedReadRefusalReason, GeniusLocusKitError, Grant, GrantLifetime, GrantOptions, GrantScope, IssueGrantResult, ReSharePermission};

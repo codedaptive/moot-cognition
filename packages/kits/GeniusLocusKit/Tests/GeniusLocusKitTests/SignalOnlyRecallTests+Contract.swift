@@ -83,7 +83,8 @@ extension SignalOnlyRecallTests {
     func selectedSignalNeverLoadsPairScorer() async throws {
         let seed = try await seed(registerScorer: false)
         let calls = seed.calls
-        await seed.kit.setTestPairScorerMaker { _, _ in
+        await seed.kit.setModelDirectoryResolver(FixedDirectoryResolver(directory: URL(fileURLWithPath: "/test-model")))
+        await seed.kit.installPairScorerMaker { _, _, _ in
             calls.record("minilm-factory")
             return P01PairScorer(calls: calls)
         }

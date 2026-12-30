@@ -1,3 +1,4 @@
+// codechi:test rit
 use corpus_kit::corpus::EmbeddingModelConfig;
 use genius_locus_kit::coordinator::{EstateCoordinator, GeniusLocusKitError};
 use locus_kit::estate_types::OwnerCredentials;

@@ -1,3 +1,4 @@
+// codechi:test zit
 // ─── Signal 11: ConsolidationSignal parity tests ──────────────────────────────
 
 use genius_locus_kit::ConsolidationSignal;

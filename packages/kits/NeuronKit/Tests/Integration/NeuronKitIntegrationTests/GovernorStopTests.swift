@@ -90,16 +90,6 @@ struct GovernorStopTests {
             })
     }
 
-    /// Polls `condition` until it holds or about five seconds pass. Returns
-    /// whether it held. Polling is confined to test setup.
-    private func waitUntil(_ condition: () async -> Bool) async -> Bool {
-        for _ in 0..<500 {
-            if await condition() { return true }
-            try? await Task.sleep(nanoseconds: 10_000_000)
-        }
-        return await condition()
-    }
-
     /// Waits until the probe has started at least `count` duties. The caller
     /// requires the result before calling stop(), so a missing duty fails the
     /// test instead of passing it silently.

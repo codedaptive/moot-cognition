@@ -157,6 +157,13 @@ public actor GeniusLocusKit {
     /// `defaultReindexStallWindow`). Instance state so a test can shorten it.
     internal var reindexStallWindow: TimeInterval = GeniusLocusKit.defaultReindexStallWindow
 
+    /// How long one encode-drain wait in `reindexMissing`'s small-delta tail
+    /// goes without progress before it times out and
+    /// `awaitDrainRetryingTimeout` checks the budget, then waits again. Each
+    /// retry logs a warning, so 30 s keeps those lines sparse while the drain
+    /// is held up. Instance state so a test can shorten it.
+    internal var reindexDrainWindow: Duration = .seconds(30)
+
     /// Estates with a derived-state rebuild span in flight (reindexMissing
     /// backfill and/or a corpus basis retrain via reindexCorpus). A DEPTH,
     /// not a flag: nested/overlapping spans (reindexMissing's own retrain
@@ -191,6 +198,9 @@ public actor GeniusLocusKit {
     /// Containers the encode rider's coalesced room rollup has not rolled up
     /// yet, with the `now` each stamps (`rollupRoomsCoalesced`).
     internal var pendingRoomRollups: [EstateHandle: [UUID: Date]] = [:]
+    internal var rootRebuildsOwed: Set<EstateHandle> = []
+    internal var roomRollupsLanded: [EstateHandle: UInt64] = [:]
+    internal var roomRollupsInFlight: [EstateHandle: Int] = [:]
     /// Estates whose `close` is still running. `close` drops the registry
     /// entry before its first await and clears the rest of the estate's state
     /// after its awaits, so `open` refuses an estate in this set as well as
@@ -240,6 +250,8 @@ public actor GeniusLocusKit {
     /// leaves it; `close` drops it.
     internal var subjectBackfillWaits: [EstateHandle: SubjectBackfillWait] = [:]
 
+    internal var spanEncodeFailing: [EstateHandle: SpanEncodeFailing] = [:]
+
     /// Opaque fault token used by optional migration targets' resume proofs.
     /// The core stores no historical migration type or state machine.
     internal var _migrationFaultTokenStorage: String? = nil
@@ -275,17 +287,9 @@ public actor GeniusLocusKit {
     /// (lexical-only recall). Dropped when the estate is closed. See
     /// GeniusLocusKit+EncoderActivation.swift.
     internal var spanEncoders: [EstateHandle: any SpanEncoder] = [:]
-    /// Per-estate span encoder of the bulk lanes, held only when an operator
-    /// sets `encoder.bulk_compute_unit` to another unit than
-    /// `encoder.compute_unit` (`spanEncoder(for:lane:)`); built on first use,
-    /// released when the span-encode queue is empty and on close. See
-    /// GeniusLocusKit+spanEncoder.swift.
-    internal var bulkSpanEncoders: [EstateHandle: BulkEncoderSlot<any SpanEncoder>] = [:]
-    /// Test seam: when set, `spanEncoder(for:lane:)` builds the bulk lanes'
-    /// encoder through this instead of the model directory and
-    /// `SpanEncoderFactory`, so tests read the requested unit without model
-    /// assets. Production code never sets it.
-    internal var testBulkSpanEncoderMaker: (@Sendable (EncoderModelSpec, ComputePlacement.Unit) async throws -> any SpanEncoder)?
+    internal var bulkSpanEncoders: [EstateHandle: BulkSpanEncoderSlot] = [:]
+    internal var spanEncoderMaker: SpanEncoderMaker?
+    internal var pairScorerMaker: PairScorerMaker?
     /// Test seam: when set, `activeEncoderModelRecord(for:)` answers through
     /// this instead of the estate's `encoder_models` registry, so tests drive
     /// activation without an open estate's storage. Production code never
@@ -320,14 +324,12 @@ public actor GeniusLocusKit {
     /// the estate is closed, so a reopen logs again, and never written for a
     /// handle that is not in the estate registry. See GeniusLocusKit+EncoderActivation.swift.
     internal var encoderLaneOffLogged: Set<EstateHandle> = []
+    internal var encoderLaneOffLines = 0
 
     /// Per-estate runtime and active recipe for the distilled-fact standing
     /// duty. Registration is explicit; no model loads inside the long-lived
     /// server merely because an estate opens.
     internal var factExtractors: [EstateHandle: any FactExtractor] = [:]
-    /// Whether this kit may run fact extraction at all; false in the shipped
-    /// build (see `factExtractionPermitted(for:)`).
-    internal var factExtractionBuildPermit = false
     internal var localExecutionInputProviders: [EstateHandle: LocalExecutionInputProvider] = [:]
     internal var preferredWorkerConfigurations: [EstateHandle: PreferredWorkerConfiguration] = [:]
     internal var factExtractorRecipeIDs: [EstateHandle: String] = [:]
@@ -361,6 +363,11 @@ public actor GeniusLocusKit {
     /// can drive the post-commit retry in `foldDerivedSourceMutation` and
     /// `foldCapturedDrawerCentroids` deterministically. Production never sets it; zero means no effect.
     internal var centroidCommitLossesForTests = 0
+    /// Test seam: taken and run once by `enqueueMissingInPasses` at the start of
+    /// a pass (`setReindexPassStartHookForTests`), so a test can run a rival
+    /// sweep between the sweep and the pass. Production never sets it; nil
+    /// means no effect.
+    internal var reindexPassStartHookForTests: (@Sendable () async throws -> Void)?
     /// Test seam: rivals `markContainerCentroidsDirty` writes to the refresh
     /// checkpoint, one per attempt, between its read and its compare-and-swap,
     /// so a test can make the marker lose its race deterministically
@@ -380,16 +387,6 @@ public actor GeniusLocusKit {
     /// under the developer signal log), held only when the two compute units
     /// differ (`pairScorer(profile:for:now:holding:lane:)`). Dropped in `close`.
     internal var bulkPairScorers: [EstateHandle: BulkEncoderSlot<any PairScorer>] = [:]
-
-#if MOOTX01_CROSS_ENCODER
-    /// Test seam: when set, the lifecycle's check and load, and the bulk
-    /// lane's load, call this factory instead of consulting the model
-    /// directory resolver. Tests inject a counting factory here to verify
-    /// load behaviour without real model assets, so no model directory or
-    /// resolver setup is required. `@Sendable` because the bulk lane's load
-    /// task captures it. Production code never sets this.
-    internal var testPairScorerMaker: (@Sendable (CrossEncoderProfile, URL) throws -> any PairScorer)?
-#endif
 
     /// Per-estate grant persistence. Built lazily on the first
     /// grant verb against a handle via `ensureGrantSurface(for:)`; the
@@ -478,7 +475,6 @@ public actor GeniusLocusKit {
     /// separate facade to avoid cross-concern entanglement. Dropped in `close`.
     internal var fingerprintStores: [EstateHandle: DrawerStore] = [:]
 
-    /// Per-estate refresh owners and independent keyed calibration stores.
     internal var matrixRefreshWorkers: [EstateHandle: MatrixRefreshWorker] = [:]
     internal var matrixFrozenHandles: Set<EstateHandle> = []
     internal var matrixRecordStores: [EstateHandle: MatrixRecordStore] = [:]
@@ -504,9 +500,20 @@ public actor GeniusLocusKit {
     /// alongside the dreaming queue in `ensureDreamingQueue(for:)`.
     /// Dropped in `close` alongside `dreamingQueues`.
     internal var dreamingHLCs: [EstateHandle: HLCGenerator] = [:]
+    /// The recall-trace writer pass in flight per estate
+    /// (GeniusLocusKit+writeRecallTraceJobs.swift): each new pass awaits the
+    /// one before it, so a reader's drain never reads ahead of a writer
+    /// transaction. Dropped in `close` alongside `dreamingQueues`.
+    internal var recallTraceWriteChains: [EstateHandle: Task<RecallTraceWriteReport, Never>] = [:]
+    /// The recall-trace writer's Calm scheduling back-off per estate
+    /// (GeniusLocusKit+writeQueuedRecallTraces.swift): its no-progress pass
+    /// count and next attempt; absent → base cadence. In memory only.
+    /// Dropped in `close` alongside `dreamingQueues`.
+    internal var recallTraceCalm: [EstateHandle: DutyCalm] = [:]
     /// Duties this process has queued and not yet drained, per estate: the
     /// single-occupancy guard for `enqueueDuty` (GeniusLocusKit+EnqueueDuty.swift).
     internal var dutyQueued: [EstateHandle: Set<DutyKind>] = [:]
+    internal var pendingRetrainReasons: [EstateHandle: RetrainBasisReason] = [:]
     /// Host-supplied batch limits per estate (DutyLimits.swift); absent →
     /// `DutyLimits()`.
     internal var dutyLimitsByHandle: [EstateHandle: DutyLimits] = [:]
@@ -543,12 +550,6 @@ public actor GeniusLocusKit {
     /// the audit fold and the dirty marks, drained by the batches. Dropped
     /// in `close`.
     internal var anomalySweepOwedByHandle: [EstateHandle: AnomalySweepOwed] = [:]
-    /// The span-encode duty's fact-batch cursor per open estate
-    /// (GeniusLocusKit+runFactVectorBatch.swift `runFactVectorBatch`): the last fact id the
-    /// previous batch read, so the next batch reads the owed facts after it
-    /// and a fact that keeps failing cannot hold back the facts behind it.
-    /// Absent → the batch starts at the lowest owed id. In memory only: a
-    /// restart starts from the lowest id again. Dropped in `close`.
     internal var factVectorCursors: [EstateHandle: String] = [:]
     /// The span-encode duty's retired-fact sweep cursor per open estate
     /// (GeniusLocusKit+runFactVectorBatch.swift `runFactVectorBatch`): the last holder id the
@@ -558,6 +559,7 @@ public actor GeniusLocusKit {
     /// memory only: a restart starts from the lowest id again. Dropped in
     /// `close`.
     internal var retiredFactSweepCursors: [EstateHandle: String] = [:]
+    internal var factsBackfillCursors: [EstateHandle: String] = [:]
     /// The detached fact pass of an import tail whose drawer pass had
     /// nothing to do (Intake/GeniusLocusKit+payOwedFactVectorsDetached.swift), per
     /// open estate: its task, so it can be awaited (`factVectorPassTask`)
@@ -638,6 +640,23 @@ public actor GeniusLocusKit {
     /// for fused candidates returns this error. Consumed on the first call;
     /// subsequent calls behave normally. Never set in production code.
     var _testForceCorpusOnlyGetDrawersError: Error? = nil
+
+    // MARK: — Recall-trace queue test seams (GeniusLocusKit+RecallTraceTestSeams.swift)
+
+    /// Test-only: when non-nil, the next `enqueueRecallTraceJob` logs this
+    /// error and returns `.failed` with nothing queued. Consumed on use.
+    /// Never set in production code.
+    var _testRecallTraceEnqueueError: Error? = nil
+
+    var _testRecallTraceInsertError: Error? = nil
+    var _testRecallTraceInsertRecalledAtMillis: Int64? = nil
+
+    /// Test-only: when set, the next batch the recall-trace writer commits is
+    /// released instead of acked. Consumed on use. Never set in production code.
+    var _testRecallTraceAckLoss = false
+
+    /// Counts the foreground calls in flight; duty drains yield while it is busy.
+    public nonisolated let foregroundGate = ForegroundGate()
 
     /// Construct an empty kit. The estate registry starts empty;
     /// callers admit estates via `open(storage:owner:)`.

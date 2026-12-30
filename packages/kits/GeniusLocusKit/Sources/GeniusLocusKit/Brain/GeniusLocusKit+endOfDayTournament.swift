@@ -1,12 +1,7 @@
-// GeniusLocusKit+endOfDayTournament.swift
-//
-// The end-of-day-tournament standing signal: folds the day's recall traces
-// into per-drawer Bradley-Terry ratings stored in `recall_ratings`.
-
 import Foundation
 import LocusKit
+import PersistenceKit
 import SubstrateML
-
 
 /// Length of the tournament window: every trace with `recalledAt` in
 /// `[now - 24h, now]` takes part. Daily cadence matches the signal's spec.
@@ -17,20 +12,15 @@ private let tournamentWindowSeconds: TimeInterval = 24 * 60 * 60
 private let contestBucketSeconds: TimeInterval = 60
 
 public extension GeniusLocusKit {
-    /// Folds the day's recalls into per-drawer Bradley-Terry ratings: every recall
-    /// trace since `now - 24h` is grouped by minute of `recalledAt`; within a group
-    /// the first-listed drawer beats the others (one PreferenceObservation per group
-    /// with two or more targets); the observations feed a BradleyTerryEstimator
-    /// seeded from the stored ratings; the resulting strengths are upserted.
-    ///
-    /// Drawer ids that are not UUID strings cannot be estimator row ids and are
-    /// skipped. A drawer's stored `contests` count is carried forward and
-    /// incremented by the number of observations it took part in this pass.
-    /// Deterministic: `now` is the caller's clock; nothing reads `Date()`.
-    ///
-    /// - Throws: `GeniusLocusKitError.estateNotOpen` if the handle is stale.
+    /// Folds the day's recall traces into per-drawer Bradley-Terry ratings. Frozen estates skip the
+    /// tournament; other estates must pass the format check before any traces drain or ratings change.
     func endOfDayTournament(_ handle: EstateHandle, now: Date) async throws -> TournamentReport {
+        guard !matrixFrozenHandles.contains(handle) else {
+            return TournamentReport(contests: 0, ratedDrawers: 0)
+        }
+        try await EstateFormatStore(storage: openStorage(handle)).requireCurrent()
         let estate = try estate(for: handle)
+        await drainRecallTraces(handle)
         let since = now.addingTimeInterval(-tournamentWindowSeconds)
         let traces = try await estate.recentRecallTraces(since: since, now: now)
 

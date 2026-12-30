@@ -11,6 +11,18 @@ pub enum SignalReadError {
     CentroidCommitLost,
 }
 impl std::fmt::Display for SignalReadError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { write!(f, "{self:?}") }
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::InvalidMode(mode) => write!(f, "invalid signal mode: {mode}"),
+            Self::InvalidLimit(limit) => write!(f, "invalid signal limit: {limit}"),
+            Self::InvalidBudget(budget) => write!(f, "invalid signal budget: {budget}"),
+            Self::EmptyQuery => f.write_str("empty signal query"),
+            Self::UnsupportedFilter => f.write_str("unsupported signal filter"),
+            Self::Underlying(reason) => write!(f, "signal read failed: {reason}"),
+            Self::CentroidCommitLost => {
+                f.write_str("container centroid commit lost to a concurrent fold; retry")
+            }
+        }
+    }
 }
 impl std::error::Error for SignalReadError {}

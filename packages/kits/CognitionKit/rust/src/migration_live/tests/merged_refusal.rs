@@ -1,3 +1,4 @@
+// codechi:test rit
 //! A branch that reached `Merged` through the GLK cherry-pick verb is terminal, like
 //! `Won`. The by-id promotion and the confirmed discard refuse it with the lowercase
 //! status text.

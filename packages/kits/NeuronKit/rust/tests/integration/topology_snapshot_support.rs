@@ -17,7 +17,7 @@ use serde_json::Value;
 pub(super) const NOW: u64 = 1_700_000_000;
 type Writes = Arc<Mutex<Vec<(String, String)>>>;
 
-struct Sink(Writes);
+pub(super) struct Sink(pub(super) Writes);
 impl GovernorTopologySink for Sink {
     fn write_topology_snapshot(&self, _: &str, _: f64, payload: &str, fingerprint: &str) -> Result<(), String> {
         self.0.lock().unwrap().push((payload.into(), fingerprint.into()));
@@ -49,10 +49,11 @@ impl Fixture {
         let coord = Arc::new(Mutex::new(coord));
         let writes = Arc::new(Mutex::new(Vec::new()));
         let pool = std::env::temp_dir().join(format!("topology-test-{}", uuid::Uuid::new_v4()));
-        let governor = AutonomicGovernor::new_for_testing_with_pool(
+        let mut governor = AutonomicGovernor::new_for_testing_with_pool(
             Arc::clone(&coord), handle, 0, Some(Box::new(Sink(Arc::clone(&writes)))),
             u64::MAX, pool.join("pool"), pool.join("table"),
         ).with_clock(Arc::new(|| UNIX_EPOCH + Duration::from_secs(NOW)));
+        governor.set_topology_window_ms(0);
         Self { coord, handle, store, storage, writes, governor }
     }
     pub(super) fn capture(&self, wing: &str, room: &str, content: &str, sensitivity: AdjectiveSensitivity) -> Drawer {

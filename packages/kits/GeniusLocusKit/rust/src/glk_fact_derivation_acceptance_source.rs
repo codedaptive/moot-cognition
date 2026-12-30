@@ -62,5 +62,5 @@ impl FactDerivationAcceptanceSource for GlkFactDerivationAcceptanceSource {
 
 /// LocusKit's mapping of a storage failure, so errors match its direct reads.
 fn storage_error(error: StorageError) -> LocusKitError {
-    LocusKitError::DatabaseUnavailable(error.to_string())
+    LocusKitError::Storage(error)
 }

@@ -1,3 +1,4 @@
+// codechi:test rit
 // composition_conformance_tests.rs — Rust mirror of the composition fixtures.
 // The Swift reference is
 // `Tests/GeniusLocusKitTests/CompositionConformanceTests.swift`.

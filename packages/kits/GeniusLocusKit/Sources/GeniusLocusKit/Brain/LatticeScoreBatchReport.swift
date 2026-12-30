@@ -11,4 +11,7 @@ public struct LatticeScoreBatchReport: Sendable {
     public let deferred: Int
     public var waitingResource: Int = 0
     public var waitingResourceReason: String? = nil
+    var outcomeBitmap: Int64 = 0
+    static let gaveWayBit: Int64 = 1 << 0
+    var gaveWay: Bool { outcomeBitmap & Self.gaveWayBit != 0 }
 }

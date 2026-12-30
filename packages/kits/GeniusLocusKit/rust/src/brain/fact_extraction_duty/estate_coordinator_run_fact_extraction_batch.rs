@@ -19,10 +19,9 @@ impl EstateCoordinator {
             Some(work) => work.run()?,
             None => return Ok(FactExtractionBatchResult::default()),
         };
-        // Published facts owe their two span vectors and are not in the
-        // audit log: the span-encode census takes its next count fresh.
         if result.facts_filed > 0 {
             self.duty_batch_ran(handle, DutyKind::SpanEncode);
+            self.note_facts_published(handle)?;
         }
         Ok(result)
     }

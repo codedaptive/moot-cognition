@@ -1,14 +1,14 @@
 //! Test seam: switch fact extraction on for one estate. Compiled only under
 //! `cfg(test)` or the `test-seams` feature.
 
-use crate::{preferred_worker::FeaturePreference, EstateCoordinator, EstateHandle};
+use crate::{EstateCoordinator, EstateHandle};
 
 impl EstateCoordinator {
-    /// The test-only switch; the shipped build never calls it. Sets the
-    /// coordinator's build permit and stores `feature_preference.fact-extraction`
-    /// enabled for `handle`, `now_ms` stamping the row.
+    /// The test-only switch; the shipped build never calls it. Switches the
+    /// estate's `feature_preference.fact-extraction` row enabled for `handle`
+    /// through `set_fact_extraction_enabled`, the row the fact-extraction gate
+    /// (`fact_extraction_permitted`) reads; `now_ms` stamps the row.
     pub fn permit_fact_extraction_for_testing(&self, handle: &EstateHandle, now_ms: i64) -> Result<(), String> {
-        self.fact_extraction_permit.set(true);
-        self.set_feature_preference(handle, &FeaturePreference::enabled("fact-extraction"), now_ms)
+        self.set_fact_extraction_enabled(handle, true, now_ms)
     }
 }

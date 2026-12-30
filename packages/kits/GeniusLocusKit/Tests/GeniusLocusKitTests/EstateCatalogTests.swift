@@ -9,6 +9,7 @@
 //
 // The @Test cases live in the EstateCatalogTests+*.swift files; this file holds
 // the suite and the helpers they share.
+// Over 150 lines: the one shared setup file of the estate catalog tests (small-files rule 4).
 
 import Foundation
 import MootProductIdentity
@@ -186,6 +187,13 @@ struct EstateCatalogTests {
     /// The bytes at `url`, or nil when nothing is there or it cannot be read.
     func bytes(at url: URL) -> Data? {
         try? Data(contentsOf: url)
+    }
+
+    /// The inode number of the file at `url`, or nil when nothing is there. An
+    /// atomic save writes a new file and renames it over the old, so a save
+    /// changes it even when the bytes are equal.
+    func fileNumber(at url: URL) -> UInt64? {
+        ((try? FileManager.default.attributesOfItem(atPath: url.path))?[.systemFileNumber] as? NSNumber)?.uint64Value
     }
 
     /// The bytes at each of `urls`, in order; nil for absent or unreadable files.

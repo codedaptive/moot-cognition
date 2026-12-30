@@ -13,7 +13,7 @@ pub struct DreamingPolicy {
     pub min_confidence: f32,
     /// Minimum co-occurrence attempts (spec default 3).
     pub min_attempts: i64,
-    /// Tick cadence in milliseconds (spec default 30_000). Used by the
+    /// Tick cadence in milliseconds (spec default 300_000). Used by the
     /// `.timer` and `.hybrid` trigger modes; ignored by `.event`.
     pub tick_interval_ms: i64,
     /// Minimum pending dreaming-queue job count that triggers a cycle in

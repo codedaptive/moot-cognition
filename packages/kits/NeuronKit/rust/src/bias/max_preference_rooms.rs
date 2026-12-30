@@ -8,6 +8,4 @@
 /// count is a CPU/memory-exhaustion vector (rooms are attacker-creatable
 /// via capture). 200 is far above any legitimate estate's distinct-room
 /// cardinality while keeping the dense fit bounded (200² × 10⁴ sweeps).
-/// `run_bias` truncates to the highest-signal rooms before calling; this
-/// guard also protects direct callers of the public `learned_preference`.
 pub const MAX_PREFERENCE_ROOMS: usize = 200;

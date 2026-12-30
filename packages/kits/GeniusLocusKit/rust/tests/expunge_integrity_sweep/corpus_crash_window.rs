@@ -1,3 +1,4 @@
+// codechi:test rit
 //! S1 and S2: with a corpus attached, the sweep remediates a crash-window
 //! row and is a no-op on a healthy estate.
 

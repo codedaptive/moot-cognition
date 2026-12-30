@@ -16,7 +16,7 @@
 //               manifest holds none of them, and a manifest row alone is not
 //               read (no fallback).
 //   fold      — on a SQLite fixture estate whose manifest holds every moved
-//               kind, the fold copies each value exactly, keeps a value the
+//               kind, the fold keeps a value the
 //               table already holds, removes the moved manifest rows and
 //               leaves the others; a second run finds nothing and writes
 //               nothing.
@@ -52,14 +52,6 @@ func memoryTable() -> EstatePreferenceTable {
     EstatePreferenceTable(storage: InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory)))
 }
 
-/// The `updated_at` of `key`'s table row, nil when absent.
-func stamp(_ key: String, in storage: any Storage) async throws -> String? {
-    let rows = try await storage.rowStore.query(table: EstatePreferenceTable.tableName,
-        where: .eq(Column(table: EstatePreferenceTable.tableName, name: "key"), .text(key)))
-    guard case .text(let value)? = rows.first?.values["updated_at"] else { return nil }
-    return value
-}
-
 @Suite("Estate settings — the table surface", .scratchDirectory)
 struct EstateSettingTableTests {
     @Test("each setting reads back, families read by prefix, an overwrite replaces, no table reads unset")
@@ -68,11 +60,11 @@ struct EstateSettingTableTests {
         #expect(try await table.setting("consolidation") == nil)
         #expect(try await table.settings(prefix: EstateSettingKeys.featurePreferencePrefix).isEmpty)
         for key in EstateSettingKeys.exact { try await table.setSetting(key, to: "v-\(key)", now: fixedNow) }
-        try await table.setSetting("feature_preference.fact-extraction", to: #"{"a":1}"#, now: fixedNow)
+        try await table.setSetting("feature_preference.lattice-score", to: #"{"a":1}"#, now: fixedNow)
         try await table.setSetting("device_execution.phone.lattice-score", to: #"{"b":2}"#, now: fixedNow)
         for key in EstateSettingKeys.exact { #expect(try await table.setting(key) == "v-\(key)") }
         #expect(try await table.settings(prefix: EstateSettingKeys.featurePreferencePrefix)
-                == ["feature_preference.fact-extraction": #"{"a":1}"#])
+                == ["feature_preference.lattice-score": #"{"a":1}"#])
         #expect(try await table.settings(prefix: EstateSettingKeys.deviceExecutionPrefix)
                 == ["device_execution.phone.lattice-score": #"{"b":2}"#])
         try await table.setSetting("consolidation", to: "off", now: laterNow)

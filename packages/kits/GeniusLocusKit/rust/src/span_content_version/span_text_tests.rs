@@ -1,3 +1,4 @@
+// codechi:test zut
 //! Tests of the span text against the shared span-text vectors.
 
 #[derive(serde::Deserialize)]

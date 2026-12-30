@@ -5,10 +5,9 @@ use std::collections::HashSet;
 use queuekit::{CheckpointPrecondition, QueueCheckpointWrite};
 use synapsekit::ContainerVectorWrite;
 
-use crate::signal_read::SignalReadError;
+use crate::signal_read::{signal_underlying, SignalReadError};
 use super::centroid_resources::CentroidResources;
 use super::checkpoint_keys::{centroid_id, centroid_stream};
-use super::centroid_error::centroid_error;
 use super::container_checkpoint::ContainerCheckpoint;
 use super::lane_centroid_checkpoint::LaneCentroidCheckpoint;
 
@@ -24,7 +23,7 @@ impl CentroidResources {
         if self.arctic_model.as_ref() != Some(&state.model_id) || state.arctic.count == 0 { return Ok(()); }
         let key = centroid_id(&state.node_id);
         if !keys.insert(key.0.clone()) { return Ok(()); }
-        let old = self.checkpoints.read(&key, &centroid_stream()).map_err(centroid_error)?;
+        let old = self.checkpoints.read(&key, &centroid_stream()).map_err(signal_underlying)?;
         let previous = old.as_ref().and_then(|b| serde_json::from_slice::<ContainerCheckpoint>(b).ok());
         if !publish || !state.accumulator.publishable() {
             if let (Some(old), Some(previous)) = (old, previous) {
@@ -41,7 +40,7 @@ impl CentroidResources {
             span_generation: state.generation, revision: revision.clone(), model_version: state.model_version.clone(),
             coefficients: state.accumulator.mean() });
         writes.push(QueueCheckpointWrite { id: key, stream: centroid_stream(), precondition: CheckpointPrecondition::Payload(old),
-            payload: Some(serde_json::to_vec(&record).map_err(centroid_error)?) });
+            payload: Some(serde_json::to_vec(&record).map_err(signal_underlying)?) });
         if let Some(previous) = previous {
             if previous.revision != revision || previous.span_generation != state.generation || previous.model_id != state.model_id {
                 stale.push((previous.node_id, previous.model_id, previous.span_generation, previous.revision));

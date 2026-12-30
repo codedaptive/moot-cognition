@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Untyped publication against the guarded source row: state moves during inference and
 //! the guarded-row retry.
 

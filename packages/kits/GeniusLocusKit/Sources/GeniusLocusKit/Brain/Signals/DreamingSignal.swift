@@ -20,15 +20,10 @@ import LocusKit
 /// the closure, with a session id the caller supplies per cycle.
 /// GeniusLocusKit cannot import NeuronKit (circular package dependency),
 /// so the closure connects the two packages.
-///
-/// Cadence: weekly. Cookbook §15.2 schedules the cold-path NMF and
-/// T-matrix work at a weekly cadence; that is the slowest of the
-/// dreaming-daemon rules and the one that bounds the signal's
-/// emission tempo.
 public enum DreamingSignal {
 
-    /// Default cadence in seconds (604 800 = 7 days). Cookbook §15.2.
-    public static let defaultCadenceSeconds: TimeInterval = 604_800
+    /// Default cadence in seconds.
+    public static let defaultCadenceSeconds: TimeInterval = 86_400
 
     /// Stable name surfaced in `SignalReport.name`.
     public static let signalName = "dreaming-daemon"

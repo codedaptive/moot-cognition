@@ -31,6 +31,12 @@ extension EstateCatalogTests {
         #expect(abs.name == "research")
         #expect(abs.path == URL(fileURLWithPath: "/Volumes/big", isDirectory: true))
         #expect(abs.directory == URL(fileURLWithPath: "/Volumes/big/research", isDirectory: true))
+        let combining = try EstateCatalog.EstateSelector("/Volumes/big/\u{0301}x")
+        #expect(combining.name == "\u{0301}x")
+        #expect(combining.path == URL(fileURLWithPath: "/Volumes/big", isDirectory: true))
+        let prepended = try EstateCatalog.EstateSelector("/Volumes/big/\u{0600}/")
+        #expect(prepended.name == "\u{0600}")
+        #expect(prepended.path == URL(fileURLWithPath: "/Volumes/big", isDirectory: true))
         let rel = try EstateCatalog.EstateSelector("sets/estate_set1/u7")
         let cwd = URL(fileURLWithPath: FileManager.default.currentDirectoryPath, isDirectory: true)
         #expect(rel.directory == cwd.appendingPathComponent("sets/estate_set1/u7", isDirectory: true).standardizedFileURL)
@@ -39,6 +45,9 @@ extension EstateCatalogTests {
         let home = try EstateCatalog.EstateSelector("~/moot/x")
         #expect(home.directory == URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true)
             .appendingPathComponent("moot/x", isDirectory: true).standardizedFileURL)
+        let markedHome = try EstateCatalog.EstateSelector("~/\u{0301}lab")
+        #expect(markedHome.name == "\u{0301}lab")
+        #expect(markedHome.path == URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true).standardizedFileURL)
         // `~user` is a literal component in both ports (the Rust port follows
         // Linux conventions and has no user-database lookup), so it is a
         // directory named `~bob` under the working directory, never a home.

@@ -1,3 +1,4 @@
+// codechi:test rit
 // Clear text: a key on a plaintext estate needs the opt-in; an encrypted
 // estate needs none.
 
@@ -15,6 +16,7 @@ fn a_key_on_a_plaintext_estate_is_refused_without_the_opt_in_and_stored_with_it(
     assert!(memory_table().0.stores_in_clear());
     for (encryption, in_clear, label) in [
         (EstateEncryptionConfig::plaintext(), true, "plaintext"),
+        (EstateEncryptionConfig::off(), true, "off"),
         (EstateEncryptionConfig::row_encryption(), false, "row encryption"),
         (EstateEncryptionConfig::full_database(), false, "full database"),
     ] {

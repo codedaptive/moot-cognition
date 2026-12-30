@@ -1,3 +1,4 @@
+// codechi:test rit
 // (d) back-compat: nil shape and empty anti_similar_lanes fuse byte-identically.
 
 use std::collections::{HashMap, HashSet};

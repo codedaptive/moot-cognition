@@ -1,8 +1,4 @@
 // GeniusLocusKit+activationEncoderSpec.swift
-//
-// The record read of span-encoder activation
-// (`activateSpanEncoder(for:seedIfAbsent:encoderMaker:)`): the active
-// `encoder_models` row as the spec the load is built from.
 
 import CorpusKit
 import LocusKit
@@ -22,14 +18,14 @@ extension GeniusLocusKit {
         let openGeneration = derivedRebuildGenerations[handle] // read before any await
         do {
             guard let row = try await activeEncoderModelRecord(for: handle) else {
-                logEncoderLaneOff(handle, since: openGeneration, reason: "no active encoder recorded")
+                logEncoderLaneOff(handle, since: openGeneration, reason: "no active encoder recorded; no span encoder registered and nothing encoded")
                 return nil
             }
             return EncoderModelSpec(row: row)
         } catch GeniusLocusKitError.estateNotOpen {
             return nil
         } catch {
-            logEncoderLaneOff(handle, since: openGeneration, reason: "active encoder record unreadable (\(String(describing: error)))")
+            logEncoderLaneOff(handle, since: openGeneration, reason: "active encoder record unreadable (\(String(describing: error))); no span encoder registered and nothing encoded")
             return nil
         }
     }

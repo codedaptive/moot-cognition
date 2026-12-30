@@ -1,8 +1,9 @@
 import Foundation
 import GeniusLocusKit
-import GeniusLocusKitMigrations
+import GeniusLocusKitSchemaMigrations
 import LocusKit
 import PersistenceKit
+import PersistenceKitSchemaMigrations
 import PersistenceKitSQLite
 import SQLite3
 import Testing
@@ -11,7 +12,7 @@ import Testing
 /// `recall_trace.recalledAt` is rewritten in the millisecond form at the same
 /// instant, millisecond rows and every other column are left, and a second
 /// pass writes nothing. Rust twin:
-/// `rust-migrations/tests/recall_time_convergence_tests.rs`.
+/// `rust/schema-migrations/tests/recall_time_convergence_tests.rs`.
 @Suite("Recall time convergence", .scratchDirectory)
 struct RecallTimeConvergenceTests {
     @Test("whole-second rows become milliseconds at the same instant; a second pass writes nothing")
@@ -28,7 +29,7 @@ struct RecallTimeConvergenceTests {
         // The pass gets a storage NOT opened with the LocusKit schema, as
         // `mootx01 upgrade` hands it, so `recalledAt` reads as stored text.
         let raw = try storage(url)
-        let report = try await RecallTimeConvergence.run(storage: raw)
+        let report = try await RecallTimeConvergence.run(storage: raw, admission: mintSchemaUpgradeAdmission())
         await raw.close()
         var expected = RecallTimeConvergenceReport()
         expected.examined = 3
@@ -47,7 +48,7 @@ struct RecallTimeConvergenceTests {
         let second = try storage(url)
         var again = RecallTimeConvergenceReport()
         again.examined = 3
-        #expect(try await RecallTimeConvergence.run(storage: second) == again)
+        #expect(try await RecallTimeConvergence.run(storage: second, admission: mintSchemaUpgradeAdmission()) == again)
         await second.close()
     }
 
@@ -70,12 +71,12 @@ struct RecallTimeConvergenceTests {
         expected.examined = 3
         expected.rewritten = 1
         expected.unreadable = 2
-        #expect(try await RecallTimeConvergence.run(storage: raw) == expected)
+        #expect(try await RecallTimeConvergence.run(storage: raw, admission: mintSchemaUpgradeAdmission()) == expected)
         #expect(try storedTexts(url) == [
             "lower": "2026-10-05t17:22:00z", "hour24": "2026-10-05T24:00:00Z", "ok": "2026-10-05T17:22:00.000Z",
         ])
         expected.rewritten = 0
-        #expect(try await RecallTimeConvergence.run(storage: raw) == expected)
+        #expect(try await RecallTimeConvergence.run(storage: raw, admission: mintSchemaUpgradeAdmission()) == expected)
         await raw.close()
     }
 
@@ -90,7 +91,7 @@ struct RecallTimeConvergenceTests {
         try await opened.open(schema: LocusKitSchema.schema)
         try seed(url, id: "a", recalledAt: "2026-10-05T17:22:00Z")
         await #expect(throws: RecallTimeConvergenceError.schemaOpenedStorage) {
-            try await RecallTimeConvergence.run(storage: opened)
+            try await RecallTimeConvergence.run(storage: opened, admission: mintSchemaUpgradeAdmission())
         }
         #expect(try storedTexts(url) == ["a": "2026-10-05T17:22:00Z"])
         await opened.close()
@@ -103,7 +104,7 @@ struct RecallTimeConvergenceTests {
         let empty = try storage(url)
         // A migrations ledger with another kit in it and no LocusKit row.
         try await empty.open(schema: SchemaDeclaration(kitID: "Unrelated", version: 1, tables: []))
-        #expect(try await RecallTimeConvergence.run(storage: empty) == RecallTimeConvergenceReport())
+        #expect(try await RecallTimeConvergence.run(storage: empty, admission: mintSchemaUpgradeAdmission()) == RecallTimeConvergenceReport())
         await empty.close()
     }
 }

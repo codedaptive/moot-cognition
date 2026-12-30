@@ -81,6 +81,7 @@ private final class StuckDeleteStorage: Storage {
     func open(schema: SchemaDeclaration) async throws { try await inner.open(schema: schema) }
     func openExisting(schema: SchemaDeclaration) async throws { try await inner.openExisting(schema: schema) }
     func tableExists(_ name: String) async throws -> Bool { try await inner.tableExists(name) }
+    func hasNoTables() async throws -> Bool { try await inner.hasNoTables() }
     func schemaLedgerVersion(for kitID: String) async throws -> SchemaLedgerVersion { try await inner.schemaLedgerVersion(for: kitID) }
     func close() async { await inner.close() }
     /// The block's row store is the same decorator over the transaction's
@@ -157,13 +158,32 @@ extension FactVectorLifecycleTests {
         #expect(try await rows(store, "fact-swept").count == 2)
         let estate = try await kit.estate(for: handle)
         #expect(try await estate.countRetiredFactVectorHolders() == 1)
-        #expect(try await kit.countDutyDebt(.spanEncode, in: handle, now: Self.now) >= 1,
+        #expect(try #require(await kit.countDutyDebt(.spanEncode, in: handle, now: Self.now)) >= 1,
                 "a retired holder is span-encode duty debt, so the duty is queued to sweep it")
 
-        _ = try await kit.runSpanEncodeBatch(handle: handle, encoder: nil, store: store, now: Self.now)
+        _ = try await kit.runSpanEncodeBatch(handle: handle, encoder: StubEncoder(), store: store, now: Self.now)
 
-        #expect(try await rows(store, "fact-swept").isEmpty, "the sweep needs no encoder")
+        #expect(try await rows(store, "fact-swept").isEmpty, "the duty batch sweeps the holder")
         #expect(try await estate.countRetiredFactVectorHolders() == 0)
+    }
+
+    @Test("with no encoder the batch returns zero and leaves a retired holder in place",
+          arguments: ["runFactVectorBatch", "runSpanEncodeBatch"])
+    func noEncoderLeavesTheRetiredHolder(_ entry: String) async throws {
+        let (kit, handle, store) = try await provision()
+        defer { Task { try? await kit.close(handle) } }
+        await kit.registerSpanEncoder(StubEncoder(), for: handle)
+        try await file(kit, handle, "fact-held")
+        try await kit.ensureKGStore(for: handle, now: Self.now).withdrawKGFact(id: "fact-held", changedBy: "test", now: Self.now)
+
+        if entry == "runFactVectorBatch" {
+            #expect(try await kit.runFactVectorBatch(handle: handle, encoder: nil, store: store, limit: 8, now: Self.now)
+                == FactVectorBatchResult(encoded: 0, reclaimed: 0, failed: 0))
+        } else {
+            #expect(try await kit.runSpanEncodeBatch(handle: handle, encoder: nil, store: store, now: Self.now) == 0)
+        }
+        #expect(try await rows(store, "fact-held").count == 2)
+        #expect(try await kit.estate(for: handle).countRetiredFactVectorHolders() == 1)
     }
 
     @Test("an encoder switch then a store retire leaves no rows: the retire hands the fact to the sweep")
@@ -192,7 +212,7 @@ extension FactVectorLifecycleTests {
         let estate = try await kit.estate(for: handle)
         #expect(try await estate.countRetiredFactVectorHolders() == 1)
 
-        _ = try await kit.runSpanEncodeBatch(handle: handle, encoder: nil, store: store, now: Self.now)
+        _ = try await kit.runSpanEncodeBatch(handle: handle, encoder: StubEncoder(), store: store, now: Self.now)
 
         #expect(try await rows(store, "fact-switched").isEmpty, "the replaced model's rows are deleted")
         #expect(try await rows(store, "fact-switched", model: "next-model-w4").isEmpty)
@@ -241,16 +261,16 @@ extension FactVectorLifecycleTests {
         let storage = try #require(await kit.storages[handle])
         let stuckStore = VectorStore(storage: StuckDeleteStorage(inner: storage, stuck: "fact-a-stuck"))
 
-        let first = try await kit.runFactVectorBatch(handle: handle, encoder: nil, store: stuckStore,
+        let first = try await kit.runFactVectorBatch(handle: handle, encoder: StubEncoder(), store: stuckStore,
                                                      limit: 1, now: Self.now)
         #expect(first.reclaimed == 0 && first.failed == 1, "the lowest holder's delete fails")
-        let second = try await kit.runFactVectorBatch(handle: handle, encoder: nil, store: stuckStore,
+        let second = try await kit.runFactVectorBatch(handle: handle, encoder: StubEncoder(), store: stuckStore,
                                                       limit: 1, now: Self.now)
         #expect(second.reclaimed == 1 && second.failed == 0, "the next holder is swept")
         #expect(try await rows(store, "fact-b-swept").isEmpty)
         #expect(try #require(try await kgStore.getKGFact(id: "fact-b-swept")).isFactVectorsIndexed == false)
 
-        let third = try await kit.runFactVectorBatch(handle: handle, encoder: nil, store: stuckStore,
+        let third = try await kit.runFactVectorBatch(handle: handle, encoder: StubEncoder(), store: stuckStore,
                                                      limit: 1, now: Self.now)
         #expect(third.reclaimed == 0 && third.failed == 1, "the cursor wrapped to the stuck holder")
         #expect(try await rows(store, "fact-a-stuck").count == 2, "its rows are still there")

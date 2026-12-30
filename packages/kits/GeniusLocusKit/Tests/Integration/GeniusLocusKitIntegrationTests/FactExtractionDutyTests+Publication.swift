@@ -4,7 +4,7 @@
 import FactExtractionKit
 import FactExtractionKitProviders
 import Foundation
-import GeniusLocusKitMigrations
+import GeniusLocusKitSchemaMigrations
 import GeniusLocusKitTestSupport
 import LocusKit
 import PersistenceKit
@@ -121,7 +121,7 @@ extension FactExtractionDutyTests {
         let later = now.addingTimeInterval(31)
         #expect(try await badKit.runFactExtractionBatch(badHandle, now: later).rejectedSources == 1)
         #expect(try await badKit.factExtractionWorkStatus(badHandle, now: later).rejected == 1)
-        #expect(try await badKit.payDutyUntilSettled(.factExtraction, in: badHandle, now: later) == 0)
+        #expect(try await badKit.payDutyUntilSettled(.factExtraction, in: badHandle, now: later).unitsPaid == 0)
         #expect(try await badEstate.allKGFacts().isEmpty)
     }
 

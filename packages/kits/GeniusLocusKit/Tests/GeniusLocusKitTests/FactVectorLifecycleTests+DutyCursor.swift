@@ -119,7 +119,7 @@ extension FactVectorLifecycleTests {
         let heldStore = VectorStore(storage: HeldVectorsStorage(inner: storage, holding: .delete,
                                                                hold: { await gate.wait() }))
         let batch = Task {
-            try await kit.runFactVectorBatch(handle: handle, encoder: nil, store: heldStore,
+            try await kit.runFactVectorBatch(handle: handle, encoder: StubEncoder(), store: heldStore,
                                              limit: 1, now: Self.now)
         }
         await gate.arrived()

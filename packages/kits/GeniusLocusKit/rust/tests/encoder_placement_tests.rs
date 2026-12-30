@@ -1,3 +1,4 @@
+// codechi:test rit
 //! `encoder_placements`: where each encoder of an estate runs, per lane, and
 //! the serve-start stderr line built from it; the bulk lane's own encoder
 //! when an operator sets another `encoder.bulk_compute_unit`. Twins of Swift
@@ -16,6 +17,8 @@ use genius_locus_kit::{
 use locus_kit::drawer_store::DrawerStore;
 use locus_kit::drawer_store_inmemory::InMemoryDrawerStore;
 use locus_kit::estate_types::OwnerCredentials;
+
+use crate::fixed_directory_resolver::FixedDirectoryResolver;
 
 const MODEL_ID: &str = "arctic-placement-test";
 
@@ -50,6 +53,7 @@ impl PairScorer for ReportedPairScorer {
 
 fn open() -> (EstateCoordinator, genius_locus_kit::EstateHandle) {
     let mut coordinator = EstateCoordinator::new();
+    coordinator.set_model_directory_resolver(Box::new(FixedDirectoryResolver(std::env::temp_dir())));
     let store: Arc<dyn DrawerStore> = Arc::new(InMemoryDrawerStore::new(1_800_000_000, None).unwrap());
     let handle = coordinator.open(store, OwnerCredentials::new("encoder-placement-tests"), 0, 100).unwrap();
     (coordinator, handle)
@@ -75,7 +79,7 @@ fn encoder_placements_report_each_seam_and_lane_and_the_serve_line_prints_them()
     coordinator.register_pair_scorer(&handle, Arc::new(ReportedPairScorer(CrossEncoderProfile::minilm_l6())));
     // Both lanes on the engine by default: the bulk lane shares each encoder and reports its placement.
     let report = |kind, lane, model: &str| EncoderPlacementReport {
-        kind, lane, model_id: model.into(), requested_unit: engine, unit: EncoderPlacementUnit::Cpu, fallback_reason: None,
+        kind, lane, model_id: model.into(), requested_unit: engine, unit: EncoderPlacementUnit::Cpu, fallback_reason: None, provider: None,
     };
     let (span, cross) = (report(Span, Recall, MODEL_ID), report(Cross, Recall, &packaged));
     assert_eq!(coordinator.encoder_placements(&handle),
@@ -97,48 +101,50 @@ fn matching_units_share_one_encoder() {
     let (mut coordinator, handle) = open();
     let built = Arc::new(Mutex::new(Vec::new()));
     let log = Arc::clone(&built);
-    coordinator.set_test_bulk_span_encoder_maker(Box::new(move |spec, unit| {
+    coordinator.install_span_encoder_maker(Some(Box::new(move |spec, unit, _, _| {
         log.lock().unwrap().push(unit);
         Ok(Arc::new(ReportedSpanEncoder(spec.clone(), Some(ComputePlacement::on(unit, "test")))))
-    }));
+    })));
     coordinator.set_encoder_compute_units(EncoderComputeUnits { compute: PlacementUnit::Gpu, bulk: PlacementUnit::Gpu });
     let recall: Arc<dyn SpanEncoder> = Arc::new(ReportedSpanEncoder(spec(), None));
     coordinator.register_span_encoder(&handle, Arc::clone(&recall));
-    let bulk = coordinator.span_encoder_for_lane(&handle, EncoderLane::Bulk).unwrap();
+    let bulk = coordinator.span_encoder_for_lane(&handle, EncoderLane::Bulk, 1_800_000_000).unwrap();
     assert!(Arc::ptr_eq(&bulk, &recall));
     assert!(built.lock().unwrap().is_empty());
 }
 
 /// Swift twin: "a different bulk unit gets a distinct encoder on that unit,
-/// once, released when the span-encode queue drains".
+/// once, held when the span-encode queue drains".
 #[test]
-fn a_different_bulk_unit_gets_its_own_encoder_released_when_the_queue_drains() {
+fn a_different_bulk_unit_gets_its_own_encoder_held_when_the_queue_drains() {
     let (mut coordinator, handle) = open();
     let built = Arc::new(Mutex::new(Vec::new()));
     let log = Arc::clone(&built);
-    coordinator.set_test_bulk_span_encoder_maker(Box::new(move |spec, unit| {
+    coordinator.install_span_encoder_maker(Some(Box::new(move |spec, unit, _, _| {
         log.lock().unwrap().push(unit);
         Ok(Arc::new(ReportedSpanEncoder(spec.clone(), Some(ComputePlacement::on(unit, "test")))))
-    }));
+    })));
     coordinator.set_encoder_compute_units(EncoderComputeUnits { compute: PlacementUnit::NeuralEngine, bulk: PlacementUnit::Gpu });
     let recall: Arc<dyn SpanEncoder> = Arc::new(ReportedSpanEncoder(spec(), Some(ComputePlacement::on(PlacementUnit::NeuralEngine, "test"))));
     coordinator.register_span_encoder(&handle, Arc::clone(&recall));
-    assert!(Arc::ptr_eq(&coordinator.span_encoder_for_lane(&handle, EncoderLane::Recall).unwrap(), &recall));
-    let first = coordinator.span_encoder_for_lane(&handle, EncoderLane::Bulk).unwrap();
-    let again = coordinator.span_encoder_for_lane(&handle, EncoderLane::Bulk).unwrap();
+    assert!(Arc::ptr_eq(&coordinator.span_encoder_for_lane(&handle, EncoderLane::Recall, 1_800_000_000).unwrap(), &recall));
+    let first = coordinator.span_encoder_for_lane(&handle, EncoderLane::Bulk, 1_800_000_000).unwrap();
+    let again = coordinator.span_encoder_for_lane(&handle, EncoderLane::Bulk, 1_800_000_000).unwrap();
     assert!(!Arc::ptr_eq(&first, &recall));
     assert!(Arc::ptr_eq(&first, &again), "one bulk program, built once");
     assert_eq!(*built.lock().unwrap(), vec![PlacementUnit::Gpu]);
 
-    // The estate owes no span work, so the drain finds the queue empty and releases the bulk encoder.
     let report = coordinator.drain_duty(&handle, DutyKind::SpanEncode, 1_800_000_000).unwrap();
     assert_eq!(report.remaining_debt, 0);
     let bulk = coordinator.encoder_placements(&handle).into_iter()
         .find(|r| r.kind == EncoderPlacementKind::Span && r.lane == EncoderLane::Bulk).unwrap();
-    assert_eq!(bulk, EncoderPlacementReport::not_loaded(EncoderPlacementKind::Span, EncoderLane::Bulk, MODEL_ID.into(), PlacementUnit::Gpu, None));
-    let rebuilt = coordinator.span_encoder_for_lane(&handle, EncoderLane::Bulk).unwrap();
-    assert!(!Arc::ptr_eq(&rebuilt, &first));
-    assert_eq!(*built.lock().unwrap(), vec![PlacementUnit::Gpu, PlacementUnit::Gpu]);
+    assert_eq!(bulk, EncoderPlacementReport {
+        kind: EncoderPlacementKind::Span, lane: EncoderLane::Bulk, model_id: MODEL_ID.into(), requested_unit: PlacementUnit::Gpu,
+        unit: EncoderPlacementUnit::Gpu, fallback_reason: None, provider: Some("test".into()),
+    });
+    let held = coordinator.span_encoder_for_lane(&handle, EncoderLane::Bulk, 1_800_000_000).unwrap();
+    assert!(Arc::ptr_eq(&held, &first), "the drained queue keeps the bulk encoder");
+    assert_eq!(*built.lock().unwrap(), vec![PlacementUnit::Gpu]);
 }
 
 /// Swift twin: "the status reports each lane's requested unit and the unit it
@@ -146,27 +152,28 @@ fn a_different_bulk_unit_gets_its_own_encoder_released_when_the_queue_drains() {
 #[test]
 fn the_status_carries_the_effective_unit_after_a_forced_fallback() {
     let (mut coordinator, handle) = open();
-    coordinator.set_test_bulk_span_encoder_maker(Box::new(|spec, _unit| {
+    coordinator.install_span_encoder_maker(Some(Box::new(|spec, _, _, _| {
         Ok(Arc::new(ReportedSpanEncoder(spec.clone(), Some(ComputePlacement::fallback(PlacementUnit::Cpu, "cpu", "no GPU")))))
-    }));
+    })));
     coordinator.set_encoder_compute_units(EncoderComputeUnits { compute: PlacementUnit::NeuralEngine, bulk: PlacementUnit::Gpu });
     coordinator.register_span_encoder(&handle, Arc::new(ReportedSpanEncoder(spec(), Some(ComputePlacement::on(PlacementUnit::NeuralEngine, "test")))));
-    coordinator.span_encoder_for_lane(&handle, EncoderLane::Bulk).unwrap();
+    coordinator.span_encoder_for_lane(&handle, EncoderLane::Bulk, 1_800_000_000).unwrap();
     let span: Vec<_> = coordinator.encoder_placements(&handle).into_iter().filter(|r| r.kind == EncoderPlacementKind::Span).collect();
     let bulk = EncoderPlacementReport {
         kind: EncoderPlacementKind::Span, lane: EncoderLane::Bulk, model_id: MODEL_ID.into(), requested_unit: PlacementUnit::Gpu,
-        unit: EncoderPlacementUnit::Cpu, fallback_reason: Some("no GPU".into()),
+        unit: EncoderPlacementUnit::Cpu, fallback_reason: Some("no GPU".into()), provider: Some("cpu".into()),
     };
     assert_eq!(span, vec![
         EncoderPlacementReport {
             kind: EncoderPlacementKind::Span, lane: EncoderLane::Recall, model_id: MODEL_ID.into(),
             requested_unit: PlacementUnit::NeuralEngine, unit: EncoderPlacementUnit::NeuralEngine, fallback_reason: None,
+            provider: Some("test".into()),
         },
         bulk.clone(),
     ]);
     let uuid = uuid::Uuid::from_bytes(handle.estate_uuid).to_string();
     assert_eq!(bulk.serve_line(&handle.estate_uuid),
-        format!("mootx01 encoder: estate {uuid} {MODEL_ID} span bulk on cpu (requested gpu) (fallback: no GPU)"));
+        format!("mootx01 encoder: estate {uuid} {MODEL_ID} span bulk on cpu/cpu (requested gpu) (fallback: no GPU)"));
 }
 
 /// Swift twin: `CrossEncoderStageDirectorTests` (`+ScorerLifecycle`) "the bulk lane shares the recall
@@ -177,10 +184,10 @@ fn the_bulk_lane_shares_the_recall_scorer_while_the_units_match() {
     let (mut coordinator, handle) = open();
     let built = Arc::new(Mutex::new(0usize));
     let count = Arc::clone(&built);
-    coordinator.set_test_pair_scorer_maker(Box::new(move |profile| {
+    coordinator.install_pair_scorer_maker(Some(Box::new(move |profile, _, _| {
         *count.lock().unwrap() += 1;
         Ok(Arc::new(ReportedPairScorer(profile.clone())))
-    }));
+    })));
     let recall = coordinator.pair_scorer_for(&handle, 0, EncoderLane::Recall).unwrap().0;
     let shared = coordinator.pair_scorer_for(&handle, 0, EncoderLane::Bulk).unwrap().0;
     assert!(Arc::ptr_eq(&recall, &shared), "matching units: one scorer");
@@ -192,25 +199,29 @@ fn the_bulk_lane_shares_the_recall_scorer_while_the_units_match() {
     assert_eq!(*built.lock().unwrap(), 2);
 }
 
-/// The fact-vector pass releases the bulk encoder when it ends. Swift twin:
-/// the release at the end of `encodeOwedFactVectors` (`concurrentBulkRequestsShareOneLoad`).
-/// "Held while span work is owed" is proved by the Swift twin of the drain
-/// test on a provisioned estate; this in-memory estate registers no vector
-/// store, so it owes no span work for a drain to leave.
+/// The bulk encoder is held after the fact-vector pass ends: same placement,
+/// same encoder, one build. Swift twin: the same check after
+/// `encodeOwedFactVectors`.
 #[test]
-fn the_fact_vector_pass_releases_the_bulk_encoder_when_it_ends() {
+fn the_fact_vector_pass_holds_the_bulk_encoder_after_it_ends() {
     let (mut coordinator, handle) = open();
-    coordinator.set_test_bulk_span_encoder_maker(Box::new(|spec, unit| {
+    let built = Arc::new(Mutex::new(0usize));
+    let count = Arc::clone(&built);
+    coordinator.install_span_encoder_maker(Some(Box::new(move |spec, unit, _, _| {
+        *count.lock().unwrap() += 1;
         Ok(Arc::new(ReportedSpanEncoder(spec.clone(), Some(ComputePlacement::on(unit, "test")))))
-    }));
+    })));
     coordinator.set_encoder_compute_units(EncoderComputeUnits { compute: PlacementUnit::NeuralEngine, bulk: PlacementUnit::Gpu });
     coordinator.register_span_encoder(&handle, Arc::new(ReportedSpanEncoder(spec(), Some(ComputePlacement::on(PlacementUnit::NeuralEngine, "test")))));
     let bulk_unit = |coordinator: &EstateCoordinator| coordinator.encoder_placements(&handle).into_iter()
         .find(|r| r.kind == EncoderPlacementKind::Span && r.lane == EncoderLane::Bulk).unwrap().unit;
-    coordinator.span_encoder_for_lane(&handle, EncoderLane::Bulk).unwrap();
+    let first = coordinator.span_encoder_for_lane(&handle, EncoderLane::Bulk, 1_800_000_000).unwrap();
     assert_eq!(bulk_unit(&coordinator), EncoderPlacementUnit::Gpu);
     coordinator.encode_owed_fact_vectors(&handle, 1_800_000_000).unwrap();
-    assert_eq!(bulk_unit(&coordinator), EncoderPlacementUnit::NotLoaded, "the ended pass releases it");
+    assert_eq!(bulk_unit(&coordinator), EncoderPlacementUnit::Gpu, "the ended pass keeps it");
+    let held = coordinator.span_encoder_for_lane(&handle, EncoderLane::Bulk, 1_800_000_000).unwrap();
+    assert!(Arc::ptr_eq(&held, &first));
+    assert_eq!(*built.lock().unwrap(), 1);
 }
 
 /// The span-encode drain detail names the bulk lane's unit, or that the bulk
@@ -219,14 +230,14 @@ fn the_fact_vector_pass_releases_the_bulk_encoder_when_it_ends() {
 fn the_span_encode_drain_names_the_bulk_lanes_unit() {
     use genius_locus_kit::coordinator::DrainStatus;
     let (mut coordinator, handle) = open();
-    coordinator.set_test_bulk_span_encoder_maker(Box::new(|spec, unit| {
+    coordinator.install_span_encoder_maker(Some(Box::new(|spec, unit, _, _| {
         Ok(Arc::new(ReportedSpanEncoder(spec.clone(), Some(ComputePlacement::on(unit, "test")))))
-    }));
+    })));
     coordinator.set_encoder_compute_units(EncoderComputeUnits { compute: PlacementUnit::NeuralEngine, bulk: PlacementUnit::Gpu });
     coordinator.register_span_encoder(&handle, Arc::new(ReportedSpanEncoder(spec(), Some(ComputePlacement::on(PlacementUnit::NeuralEngine, "test")))));
     let detail = |coordinator: &EstateCoordinator| coordinator.drain_statuses_at(&handle, 1_800_000_000).unwrap().into_iter()
         .find(|s| s.name == DrainStatus::SPAN_ENCODE_NAME).and_then(|s| s.detail);
     assert_eq!(detail(&coordinator), Some(format!("model: {MODEL_ID} on gpu (bulk lane, not loaded)")));
-    coordinator.span_encoder_for_lane(&handle, EncoderLane::Bulk).unwrap();
+    coordinator.span_encoder_for_lane(&handle, EncoderLane::Bulk, 1_800_000_000).unwrap();
     assert_eq!(detail(&coordinator), Some(format!("model: {MODEL_ID} on gpu")));
 }

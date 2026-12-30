@@ -34,7 +34,7 @@ impl EstateCoordinator {
             reports.push(EncoderPlacementReport::from_placement(Span, Recall, model_id.clone(), units.compute, recall.clone()));
             reports.push(if units.shares_one_encoder() {
                 EncoderPlacementReport::from_placement(Span, Bulk, model_id, units.bulk, recall)
-            } else if let Some(bulk) = self.bulk_span_encoders.borrow().get(handle) {
+            } else if let Some(crate::coordinator::BulkSpanEncoderSlot::Loaded(bulk)) = self.bulk_span_encoders.borrow().get(handle) {
                 EncoderPlacementReport::from_placement(Span, Bulk, model_id, units.bulk, bulk.compute_placement())
             } else {
                 EncoderPlacementReport::not_loaded(Span, Bulk, model_id, units.bulk, None)

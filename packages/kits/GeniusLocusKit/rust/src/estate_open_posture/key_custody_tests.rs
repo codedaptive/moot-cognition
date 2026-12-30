@@ -1,3 +1,4 @@
+// codechi:test rit
 // Tests of key creation, backup restore and the key-missing hard stop.
 
 use persistence_kit::INSTALL_KEY_FILE;
@@ -9,14 +10,12 @@ use super::EstateOpenPostureError;
 use super::EstateOpenPostureKind;
 use super::test_support::*;
 
-/// A first open of a registered estate makes its first key with
-/// `create_install_key`, which also writes the key's backup record (K-5).
 #[test]
 fn a_new_registered_estate_creates_its_key_with_a_backup_and_is_encrypted() {
     let dir = scratch("registered");
     let db = dir.join("estate.sqlite");
     let backup = scratch_backup(&dir);
-    let posture = EstateOpenPosture::resolve_file(&db, true, None, Some(&backup)).unwrap();
+    let (posture, _, _) = EstateOpenPosture::resolve_file(&db, true, None, Some(&backup)).unwrap();
     assert_eq!(posture.kind, EstateOpenPostureKind::NewEncrypted);
     assert!(!posture.is_plaintext());
     assert!(dir.join(INSTALL_KEY_FILE).is_file(), "the key is created beside the database");
@@ -25,8 +24,6 @@ fn a_new_registered_estate_creates_its_key_with_a_backup_and_is_encrypted() {
     assert_eq!(loaded.key, std::fs::read(dir.join(INSTALL_KEY_FILE)).unwrap());
 }
 
-/// A new estate whose key file is gone but whose backup record is good gets
-/// the backed-up key back (K-6), never a second, different key.
 #[test]
 fn a_new_estate_recovers_its_backed_up_key_instead_of_making_another() {
     let dir = scratch("new-recovered");
@@ -34,26 +31,21 @@ fn a_new_estate_recovers_its_backed_up_key_instead_of_making_another() {
     let backup = scratch_backup(&dir);
     let original = create_install_key(&dir, &backup).unwrap();
     std::fs::remove_file(dir.join(INSTALL_KEY_FILE)).unwrap();
-    let posture = EstateOpenPosture::resolve_file(&db, true, None, Some(&backup)).unwrap();
+    let (posture, _, _) = EstateOpenPosture::resolve_file(&db, true, None, Some(&backup)).unwrap();
     assert_eq!(posture.kind, EstateOpenPostureKind::NewEncrypted);
     assert_eq!(std::fs::read(dir.join(INSTALL_KEY_FILE)).unwrap(), original,
                "the key file is recreated from the backup, not minted");
 }
 
-/// K-6 is reachable for an existing encrypted estate: the key file is
-/// absent, the backup is good, and the posture recreates the key file and
-/// opens the estate as encrypted.
 #[test]
 fn a_registered_encrypted_estate_restores_a_missing_key_file_from_its_backup() {
     let dir = scratch("ciphertext-restored");
     let db = dir.join("estate.sqlite");
     let backup = scratch_backup(&dir);
-    // The key is created before the encrypted file exists: a first key is
-    // never minted beside an existing ciphertext estate (R-78).
     let original = create_install_key(&dir, &backup).unwrap();
     std::fs::write(&db, [0x9au8; 64]).unwrap();
     std::fs::remove_file(dir.join(INSTALL_KEY_FILE)).unwrap();
-    let posture = EstateOpenPosture::resolve_file(&db, true, None, Some(&backup)).unwrap();
+    let (posture, _, _) = EstateOpenPosture::resolve_file(&db, true, None, Some(&backup)).unwrap();
     assert_eq!(posture.kind, EstateOpenPostureKind::ExistingEncrypted);
     assert_eq!(std::fs::read(dir.join(INSTALL_KEY_FILE)).unwrap(), original);
 }
@@ -93,9 +85,6 @@ fn an_unusable_key_file_is_never_replaced() {
         std::fs::write(dir.join(INSTALL_KEY_FILE), [0x11u8; 5]).unwrap();
         let backup = scratch_backup(&dir);
         let result = EstateOpenPosture::resolve_file(&db, true, None, Some(&backup));
-        // A harness build takes the key path as custody without loading
-        // it, so the posture does not stop; a shipping build stops here.
-        // Neither replaces the file.
         if !cfg!(feature = "harness-keyfile") {
             assert!(result.is_err(), "{file}: a short key file is a hard stop, got {result:?}");
         }

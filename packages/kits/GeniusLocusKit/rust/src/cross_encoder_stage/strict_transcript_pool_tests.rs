@@ -1,3 +1,4 @@
+// codechi:test rit
 // strict_transcript_pool_tests.rs — unit tests of the strict transcript pool's
 // provenance gate. Swift twin: `strictTranscriptPoolProvenance`.
 

@@ -21,7 +21,11 @@ actor FakeGovernorGraphSubstrate {
     private var metadata: [String: String] = [:]
     private(set) var graphCache: GraphCentralityCache?
     private(set) var drawerLoadCount = 0
+    private(set) var tunnelLoadCount = 0
+    private(set) var factLoadCount = 0
+    private(set) var treeLoadCount = 0
     private(set) var metadataWriteCount = 0
+    private var signatureError: (any Error)?
 
     init(estateUUID: UUID = UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1))) {
         self.estateUUID = estateUUID
@@ -31,12 +35,12 @@ actor FakeGovernorGraphSubstrate {
         GovernorGraphSubstrate(
             estateUUID: estateUUID,
             meta: { key in await self.meta(key: key) },
-            topologyChangeSignature: { await self.topologyChangeSignature() },
+            topologyChangeSignature: { try await self.readSignature() },
             registerGraphCache: { cache in await self.registerGraphCache(cache) },
             allDrawers: { await self.loadDrawers() },
-            allTunnels: { await self.tunnels },
-            recallKGFacts: { await self.facts },
-            estateNodeTree: { await self.tree },
+            allTunnels: { await self.loadTunnels() },
+            recallKGFacts: { await self.loadFacts() },
+            estateNodeTree: { await self.loadTree() },
             auditTrail: { _ in [] },
             setMeta: { key, value in await self.setMeta(key: key, value: value) })
     }
@@ -83,6 +87,15 @@ actor FakeGovernorGraphSubstrate {
         "\(drawers.count),\(tunnels.count),\(facts.count)"
     }
 
+    func failSignatureReads(with error: any Error) {
+        signatureError = error
+    }
+
+    private func readSignature() throws -> String {
+        if let signatureError { throw signatureError }
+        return topologyChangeSignature()
+    }
+
     func meta(key: String) -> String? { metadata[key] }
 
     private func setMeta(key: String, value: String) {
@@ -93,6 +106,21 @@ actor FakeGovernorGraphSubstrate {
     private func loadDrawers() -> [Drawer] {
         drawerLoadCount += 1
         return drawers
+    }
+
+    private func loadTunnels() -> [Tunnel] {
+        tunnelLoadCount += 1
+        return tunnels
+    }
+
+    private func loadFacts() -> [KGFact] {
+        factLoadCount += 1
+        return facts
+    }
+
+    private func loadTree() -> EstateNodeTree {
+        treeLoadCount += 1
+        return tree
     }
 
     private func registerGraphCache(_ cache: GraphCentralityCache) {

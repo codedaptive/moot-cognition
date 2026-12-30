@@ -4,8 +4,8 @@
 use persistence_kit::*;
 use std::collections::{HashMap, HashSet};
 
-use crate::matrix::record_store::helpers::{fail, integer, text, upsert, values};
-use crate::matrix::record_store::string;
+use crate::matrix::record_store::helpers::{corrupt, integer, text, upsert, values};
+use crate::matrix::record_store::{string, MatrixRecordError};
 use crate::matrix::{MatrixCalibrationBucket, MatrixCalibrationCurve, MatrixCalibrationRegistry};
 
 pub(super) fn write_curve(
@@ -14,13 +14,13 @@ pub(super) fn write_curve(
     model: &str,
     curve: &MatrixCalibrationCurve,
     time: Option<f64>,
-) -> StorageResult<()> {
+) -> Result<(), MatrixRecordError> {
     if curve.buckets.len() != 20 || time.is_some_and(|t| !t.is_finite()) {
-        return Err(fail("invalid calibration curve"));
+        return Err(corrupt("invalid calibration curve or timestamp"));
     }
     for (i, b) in curve.buckets.iter().enumerate() {
         if b.count < 0 || !b.success_rate.is_finite() || !(0.0..=1.0).contains(&b.success_rate) {
-            return Err(fail("invalid calibration bucket"));
+            return Err(corrupt("invalid calibration bucket"));
         }
         upsert(
             rows,
@@ -41,7 +41,7 @@ pub(super) fn write_curve(
     }
     Ok(())
 }
-pub(super) fn decode_curves(rows: &[StorageRow]) -> StorageResult<MatrixCalibrationRegistry> {
+pub(super) fn decode_curves(rows: &[StorageRow]) -> Result<MatrixCalibrationRegistry, MatrixRecordError> {
     let mut registry = MatrixCalibrationRegistry::default();
     let mut seen: HashMap<String, HashSet<usize>> = HashMap::new();
     let mut timestamps: HashMap<String, TypedValue> = HashMap::new();
@@ -52,13 +52,13 @@ pub(super) fn decode_curves(rows: &[StorageRow]) -> StorageResult<MatrixCalibrat
         let n = integer(v, "count")?;
         let rate = match row.get("success_rate") {
             Some(TypedValue::Float(r)) if r.is_finite() && (0.0..=1.0).contains(r) => *r,
-            _ => return Err(fail("invalid calibration rate")),
+            _ => return Err(corrupt("invalid calibration bucket")),
         };
         if !(0..20).contains(&i)
             || !(0..=i32::MAX as i64).contains(&n)
             || !seen.entry(model.clone()).or_default().insert(i as usize)
         {
-            return Err(fail("invalid calibration bucket"));
+            return Err(corrupt("invalid calibration bucket"));
         }
         registry
             .curves
@@ -75,25 +75,20 @@ pub(super) fn decode_curves(rows: &[StorageRow]) -> StorageResult<MatrixCalibrat
         if timestamps
             .get(&model)
             .is_some_and(|old| old != &stored_timestamp)
-            || !matches!(&stored_timestamp, TypedValue::Null | TypedValue::Float(_))
         {
-            return Err(fail("inconsistent calibration timestamp"));
+            return Err(corrupt("inconsistent calibration timestamp"));
         }
-        timestamps.insert(model.clone(), stored_timestamp);
-        if let Some(TypedValue::Float(t)) = row.get("updated_seconds") {
-            if !t.is_finite()
-                || registry
-                    .update_timestamps
-                    .get(&model)
-                    .is_some_and(|old| old != t)
-            {
-                return Err(fail("invalid calibration timestamp"));
+        match &stored_timestamp {
+            TypedValue::Null => {}
+            TypedValue::Float(t) if t.is_finite() => {
+                registry.update_timestamps.insert(model.clone(), *t);
             }
-            registry.update_timestamps.insert(model, *t);
+            _ => return Err(corrupt("invalid calibration timestamp")),
         }
+        timestamps.insert(model, stored_timestamp);
     }
     if seen.values().any(|s| s.len() != 20) {
-        return Err(fail("incomplete calibration curve"));
+        return Err(corrupt("incomplete calibration curve"));
     }
     Ok(registry)
 }

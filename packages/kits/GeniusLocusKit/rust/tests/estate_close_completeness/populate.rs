@@ -7,9 +7,10 @@ use std::sync::Arc;
 
 use corpus_kit::encoder::{CrossEncoderProfile, PlacementUnit};
 use corpus_kit::{CorpusRetrainingProgress, RetrainingPhase};
-use genius_locus_kit::brain::duty_queue::{DutyKind, DutyLimits};
+use genius_locus_kit::brain::duty_queue::{DutyKind, DutyLimits, RetrainBasisReason};
 use genius_locus_kit::coordinator::{CentroidRebuildProgress, ServeTransport};
 use genius_locus_kit::encoder_compute_units::{EncoderComputeUnits, EncoderLane};
+use genius_locus_kit::intake::set_facts_backfill_page_size_for_testing;
 use genius_locus_kit::lattice_scoring::LatticeScorerActivation;
 use genius_locus_kit::local_execution_eligibility::{
     LocalExecutionInput, LocalLifecycleState, LocalPowerState, LocalThermalState,
@@ -22,6 +23,8 @@ use genius_locus_kit::{EstateCoordinator, EstateHandle, MatrixTier};
 use locus_kit::filter::{Filter, RecallFrame};
 use locus_kit::kg_fact::KGFactOrigin;
 
+use crate::fixed_directory_resolver::FixedDirectoryResolver;
+
 use super::stubs::*;
 use super::support::{debt_frame, StubGraphCache, StubPreferenceStore, UnavailableProducer, NOW};
 
@@ -31,6 +34,7 @@ pub(super) fn populate(coord: &mut EstateCoordinator, h: &EstateHandle) {
     register_stubs(coord, h);
     file_and_sweep_facts(coord, h);
     queue_duties(coord, h);
+    hold_facts_backfill_cursor(coord, h);
     coord.recall_scored(h, recall_request(), NOW_MILLIS).expect("union-best recall");
     #[cfg(feature = "developer")]
     coord.configure_signal_log(h, Some("close-completeness-signals.jsonl".into()), None);
@@ -52,11 +56,12 @@ fn register_stubs(coord: &mut EstateCoordinator, h: &EstateHandle) {
     coord.register_pair_scorer(h, Arc::new(StubPairScorer(CrossEncoderProfile::minilm_l6())));
     // Bulk lanes on another unit than recall get encoders of their own.
     coord.set_encoder_compute_units(EncoderComputeUnits { compute: PlacementUnit::NeuralEngine, bulk: PlacementUnit::Cpu });
-    coord.set_test_bulk_span_encoder_maker(Box::new(|_, _| Ok(Arc::new(StubSpanEncoder::new()))));
-    coord.span_encoder_for_lane(h, EncoderLane::Bulk).expect("bulk span encoder");
+    coord.set_model_directory_resolver(Box::new(FixedDirectoryResolver(std::env::temp_dir())));
+    coord.install_span_encoder_maker(Some(Box::new(|_, _, _, _| Ok(Arc::new(StubSpanEncoder::new())))));
+    coord.span_encoder_for_lane(h, EncoderLane::Bulk, NOW_MILLIS).expect("bulk span encoder");
     #[cfg(feature = "cross-encoder")]
     {
-        coord.set_test_pair_scorer_maker(Box::new(|profile| Ok(Arc::new(StubPairScorer(profile.clone())))));
+        coord.install_pair_scorer_maker(Some(Box::new(|profile, _, _| Ok(Arc::new(StubPairScorer(profile.clone()))))));
         coord.pair_scorer_for(h, NOW_MILLIS, EncoderLane::Bulk).expect("bulk pair scorer");
     }
     coord.activate_fact_extractor(Arc::new(StubFactExtractor::new()), "close-completeness-recipe", h).expect("extractor");
@@ -84,7 +89,7 @@ fn register_stubs(coord: &mut EstateCoordinator, h: &EstateHandle) {
     coord.set_centroid_rebuild_progress_observer(h, Some(Arc::new(|_: &CentroidRebuildProgress| {})));
     coord.configure_duty_limits(h, DutyLimits { fact_extraction_batch: 4, ..DutyLimits::default() });
     coord.encode_unqueued_owed(h).expect("encode owed count");
-    coord.anomaly_sweep_owed_containers(h, NOW_MILLIS).expect("anomaly owed containers");
+    coord.anomaly_sweep_owed_containers(h, NOW_MILLIS).expect("anomaly owed containers").expect("listed");
     coord.reindex_corpus(h, NOW_MILLIS).expect("reindex");
     // A retrain begun and not yet recorded holds its entry census cursor.
     coord.basis_retrain_began(h);
@@ -117,11 +122,18 @@ fn file_and_sweep_facts(coord: &EstateCoordinator, h: &EstateHandle) {
     coord.subject_backfill_sweep(h, 10, NOW).expect_err("an unavailable producer ends the sweep");
 }
 
-/// One duty claimed (its lease is kept) and one left queued.
 fn queue_duties(coord: &EstateCoordinator, h: &EstateHandle) {
-    assert!(coord.enqueue_duty(h, DutyKind::RetrainBasis, NOW_MILLIS).expect("enqueue retrain"));
+    assert!(coord.enqueue_retrain_basis(h, RetrainBasisReason::CensusDebt, NOW_MILLIS).expect("enqueue retrain"));
     assert!(coord.enqueue_duty(h, DutyKind::FactsBackfill, NOW_MILLIS).expect("enqueue backfill"));
     assert!(!coord.claim_duty_jobs(h, DutyKind::RetrainBasis, NOW_MILLIS).expect("claim").is_empty());
+    coord.enqueue_retrain_basis(h, RetrainBasisReason::VocabularyDrift, NOW_MILLIS).expect("hold a retrain reason");
+}
+
+fn hold_facts_backfill_cursor(coord: &mut EstateCoordinator, h: &EstateHandle) {
+    set_facts_backfill_page_size_for_testing(Some(1));
+    let report = coord.drain_duty(h, DutyKind::FactsBackfill, NOW_MILLIS).expect("facts backfill drain");
+    set_facts_backfill_page_size_for_testing(None);
+    assert_eq!(report.remaining_debt, 1, "a full first page holds the facts backfill cursor");
 }
 
 fn qualification_policy() -> fact_extraction_kit::FactQualificationPolicy {

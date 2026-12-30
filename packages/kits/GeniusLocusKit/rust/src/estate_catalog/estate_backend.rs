@@ -9,9 +9,6 @@ pub enum EstateBackend {
     /// `estate.sqlite` and its sidecars inside the record's directory. The
     /// default; a catalog entry without a `backend` field means this.
     Sqlite,
-    /// A PostgreSQL database reached through the connection string. The
-    /// record's directory holds the manifest and the process marker; the
-    /// database files derived from the directory never exist for this backend.
     Postgresql { connection_string: String },
 }
 

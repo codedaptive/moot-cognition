@@ -1,3 +1,4 @@
+// codechi:test rit
 // Tests of the pool admission: every proposal kept below the ceiling, the deterministic drop above it.
 
 use super::*;

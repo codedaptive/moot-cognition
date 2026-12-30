@@ -35,7 +35,7 @@ impl EstateCoordinator {
                 .index_coverage_attestations()
                 .map_err(|e| GeniusLocusKitError::UnderlyingEstateFailure {
                     reason: format!(
-                        "create_composed_snapshot: index_coverage_attestations failed: {:?}",
+                        "create_composed_snapshot: index_coverage_attestations failed: {}",
                         e
                     ),
                 })?;

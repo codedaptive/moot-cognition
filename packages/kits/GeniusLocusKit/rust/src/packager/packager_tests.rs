@@ -1,3 +1,4 @@
+// codechi:test rit
 // packager/packager_tests.rs — golden pins A..F3: the never fast path, the three
 // gate verdicts, the cliff cutoff and the threshold defaults.
 // Over 150 lines: the golden pins of the packager's fast path, gate verdicts, cliff cutoff and threshold defaults; the conversion splits a test file only past 300 lines.

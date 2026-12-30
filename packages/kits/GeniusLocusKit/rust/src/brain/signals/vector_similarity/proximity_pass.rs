@@ -45,7 +45,7 @@ impl VectorSimilaritySignal {
         let probe_sample = vector_store
             .recent_item_ids(probe_limit)
             .map_err(|e| format!("{e:?}"))
-            .and_then(|ids| live.live_ids(ids).map_err(|e| format!("{e:?}")));
+            .and_then(|ids| live.live_ids(ids).map_err(|e| e.to_string()));
         let item_ids = match probe_sample {
             Ok(ids) => ids,
             Err(e) => {

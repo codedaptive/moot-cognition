@@ -1,3 +1,4 @@
+// codechi:test rit
 // AssociationRules labels: canonical label names, and the 64-label cap.
 use crate::association_rules_recipe::run_association_rules;
 use crate::association_rules_recipe::support::{

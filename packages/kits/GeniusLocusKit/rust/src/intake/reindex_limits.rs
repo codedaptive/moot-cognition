@@ -28,10 +28,10 @@ impl EstateCoordinator {
     /// The production default of the per-pass limit, `REINDEX_MAX_JOBS`,
     /// callable regardless of the `test-seams` feature flag. It is not the
     /// per-coordinator value (`reindex_max_jobs`), which a test can lower.
-    /// Callers outside the crate (AriaMcpKit's `run_reindex_missing_drawers`
-    /// and `import_json_seed`, VaultKit's `import_seed_windowed`) read it to
-    /// slice `sweep_reindex_missing`'s uncapped missing-job list into bounded
-    /// per-pass enqueue batches, until they move to `reindex_max_jobs`.
+    /// AriaMcpKit's `run_reindex_missing_drawers` and `import_json_seed` read
+    /// it to bound `sweep_reindex_missing`'s uncapped missing-job list per
+    /// pass. `enqueue_missing_drawers` reads the per-coordinator
+    /// `reindex_max_jobs()` instead.
     pub fn reindex_max_jobs_cap() -> usize {
         Self::REINDEX_MAX_JOBS
     }

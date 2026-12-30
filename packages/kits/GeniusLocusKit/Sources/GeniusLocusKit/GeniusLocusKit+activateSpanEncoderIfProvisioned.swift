@@ -25,10 +25,7 @@ public extension GeniusLocusKit {
     /// `seedIfAbsent` is `true` only from `wireSubstores` on a non-frozen
     /// open (provision and serve), after the Corpus (and, on a GLK estate,
     /// the VectorStore) is registered, so the encoder_models row is seeded
-    /// when absent and the rerank stage attaches to the store. The retries
-    /// from the span-encode duty (`runSpanEncodeBatch(handle:now:)`) and the
-    /// fact-vector pass (`encodeOwedFactVectors`) pass `false`: they read
-    /// the recorded row and never create one.
+    /// when absent and the rerank stage attaches to the store.
     func activateSpanEncoderIfProvisioned(for handle: EstateHandle, seedIfAbsent: Bool) async {
         guard let provisionedID = try? await provisionedEmbeddingProvider(for: handle),
               provisionedID == Self.encoderProviderID else {

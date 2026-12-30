@@ -144,3 +144,15 @@ impl lattice_lib::lattice_scoring::LatticeScorer for WindowScorer {
     fn score(&self, _: &lattice_lib::lattice_scoring::LatticeScoreRequest)
         -> Result<lattice_lib::lattice_scoring::LatticeScoreResult, String> { Err("fixture".into()) }
 }
+
+pub(super) struct RegisteredSpanEncoder(pub(super) corpus_kit::encoder::EncoderModelSpec);
+
+impl corpus_kit::encoder::SpanEncoder for RegisteredSpanEncoder {
+    fn spec(&self) -> &corpus_kit::encoder::EncoderModelSpec { &self.0 }
+    fn encode_query(&self, _text: &str) -> Result<Vec<f32>, corpus_kit::encoder::EncoderError> {
+        Ok(Vec::new())
+    }
+    fn encode_spans(&self, spans: &[&str]) -> Result<Vec<Vec<f32>>, corpus_kit::encoder::EncoderError> {
+        Ok(spans.iter().map(|_| Vec::new()).collect())
+    }
+}

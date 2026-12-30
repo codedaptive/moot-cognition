@@ -1,3 +1,4 @@
+// codechi:test rit
 //! What the by-id promotion's terminal-status guard refuses: a Won loser refuses the
 //! whole call and changes nothing, while an Active survivor that is not disqualified is
 //! still discarded. The guard matches the Swift port.

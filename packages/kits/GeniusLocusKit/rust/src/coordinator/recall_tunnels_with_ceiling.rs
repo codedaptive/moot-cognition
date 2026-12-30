@@ -46,7 +46,7 @@ impl EstateCoordinator {
         } else {
             let members = self
                 .wing_container_node_ids(handle, wing)
-                .map_err(|e| VerbDispatchError::from(remap("recall_tunnels", "", e)))?;
+                .map_err(|e| VerbDispatchError::from(remap("recallTunnels", "", e)))?;
             all_tree_edges
                 .into_iter()
                 .filter(|(_, child)| {
@@ -57,7 +57,7 @@ impl EstateCoordinator {
 
         let stored_tunnels: Vec<Tunnel> = estate
             .tunnels_from_wing_with_ceiling(wing, including_restricted)
-            .map_err(|e| VerbDispatchError::from(remap("recall_tunnels", "", e)))?;
+            .map_err(|e| VerbDispatchError::from(remap("recallTunnels", "", e)))?;
 
         // No tree edges → return stored tunnels only (proved by test
         // co_nt1_no_provider_behaviour_unchanged).

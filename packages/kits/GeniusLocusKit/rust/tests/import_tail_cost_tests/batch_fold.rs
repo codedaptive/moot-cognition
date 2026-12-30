@@ -1,3 +1,4 @@
+// codechi:test rit
 use super::support::{env, file, texts, wing_id};
 
 #[test]

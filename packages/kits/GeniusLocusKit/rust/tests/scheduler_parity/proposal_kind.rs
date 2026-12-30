@@ -1,3 +1,4 @@
+// codechi:test zut
 // ProposalKind wire strings: the named cases and the unknown-label fallback.
 
 use genius_locus_kit::SchedulerProposalKind as ProposalKind;

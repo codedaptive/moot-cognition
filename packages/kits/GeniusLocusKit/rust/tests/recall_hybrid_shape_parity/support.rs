@@ -128,7 +128,7 @@ impl EmbeddingProvider for WordBagProvider {
 }
 
 fn minilm_bag_config() -> EmbeddingModelConfig {
-    EmbeddingModelConfig::CandleNL { provider: Box::new(WordBagProvider) }
+    EmbeddingModelConfig::Pretrained { provider: Box::new(WordBagProvider) }
 }
 
 /// The estate's attached corpus over the word-bag model.

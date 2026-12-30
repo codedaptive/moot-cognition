@@ -4,6 +4,9 @@
 use persistence_kit::*;
 use std::sync::Arc;
 
+use crate::matrix::record_store::MatrixRecordError;
+
+mod attach;
 mod calibration;
 mod load;
 mod prune;
@@ -96,7 +99,9 @@ impl MatrixRecordStore {
             ],
         )
     }
-    pub fn prepare(&self) -> StorageResult<()> {
-        self.storage.migrate(&Self::schema_declaration())
+    /// Create the matrix tables when the storage does not hold them. For the
+    /// estate upgrade; an open estate uses `attach`.
+    pub fn prepare(&self) -> Result<(), MatrixRecordError> {
+        Ok(self.storage.open(&Self::schema_declaration())?)
     }
 }

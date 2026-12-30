@@ -1,4 +1,4 @@
-use genius_locus_kit::brain::duty_queue::DutyKind;
+use genius_locus_kit::brain::duty_queue::{DutyKind, RetrainBasisReason};
 use queuekit::{DrainLease, QueueBackend};
 
 use crate::duty_stream_support::{claimed, corpus, grow_corpus, open, queue, wall_now_ms, KIND, NOW};
@@ -138,7 +138,7 @@ fn degraded_retrain_stays_owed() {
     corpus(&mut coord, &handle, 8);
     assert!(coord.basis_retrain_owed(&handle).unwrap());
     coord.set_retraining_budget_override(Some(corpus_kit::RetrainingBudget::new(0, usize::MAX, None)));
-    assert!(coord.enqueue_duty(&handle, KIND, NOW).unwrap());
+    assert!(coord.enqueue_retrain_basis(&handle, RetrainBasisReason::CensusDebt, NOW).unwrap());
     let report = coord.drain_duty(&handle, KIND, NOW).unwrap();
     assert_eq!((report.jobs_run, report.units_paid, report.remaining_debt), (1, 0, 1));
     coord.enqueue_owed_duties(&handle, NOW).unwrap();

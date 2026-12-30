@@ -20,7 +20,7 @@ pub(super) fn ledger_state(storage: &dyn Storage) -> Result<EstateDatabaseState,
 }
 
 pub(super) fn storage_error(error: persistence_kit::StorageError) -> EstateFormatError {
-    EstateFormatError::Storage(format!("{error:?}"))
+    EstateFormatError::Storage(error.to_string())
 }
 
 fn stamped_state(storage: &dyn Storage) -> Result<EstateDatabaseState, EstateFormatError> {

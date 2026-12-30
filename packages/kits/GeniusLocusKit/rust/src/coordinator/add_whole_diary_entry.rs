@@ -28,6 +28,6 @@ impl EstateCoordinator {
         }
         estate
             .add_diary_entry(&stored)
-            .map_err(|e| VerbDispatchError::from(remap("add_whole_diary_entry", "", e)))
+            .map_err(|e| VerbDispatchError::from(remap("addDiaryEntry", "", e)))
     }
 }

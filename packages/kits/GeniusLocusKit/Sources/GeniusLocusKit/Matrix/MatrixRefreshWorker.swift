@@ -53,7 +53,7 @@ package actor MatrixRefreshWorker {
         let storage = self.storage, store = self.store, estateID = self.estateID
         statusValue.phase = .running; statusValue.reason = nil
         let work = Task.detached(priority: .utility) { () async throws -> MatrixTier? in
-            if !frozen { try await store.prepare() }
+            if !frozen { try await store.attach() }
             let recordsPresent = try await storage.currentSchemaVersion(for: MatrixRecordStore.schemaDeclaration.kitID) > 0
             let expected = recordsPresent ? try await store.activeGeneration(estateID: estateID) : nil
             var tier: MatrixTier?

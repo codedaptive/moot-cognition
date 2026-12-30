@@ -1,3 +1,4 @@
+// codechi:test rit
 // (g) NOVEC-1: candidate-lane presets drop a scoring column, never candidates.
 
 use genius_locus_kit::recall::{

@@ -32,6 +32,9 @@ impl EstateCoordinator {
             repaired_items: 0,
         };
         let estate = self.estate_for_verb(handle)?;
+        // The sweep reads recall traces: queued ones count, so drain them first.
+        // Epoch milliseconds to seconds for the drain's telemetry clock.
+        self.drain_recall_traces(handle, now_ms as f64 / 1000.0);
         let vector_store = match self.vector_store_for(handle) {
             Some(vs) => vs,
             None => return Ok(none),
@@ -53,13 +56,13 @@ impl EstateCoordinator {
 
             let all = estate
                 .all_drawers_bounded(None)
-                .map_err(|e| remap("consolidation_sweep_repair_prologue", "", e))?;
+                .map_err(|e| remap("consolidationSweepReport", "", e))?;
 
             for vague in all.iter().filter(|d| (d.operational_bitmap & DrawerFeatureFlags::IS_VAGUE) != 0) {
                 // Look up constituent IDs via the _consolidated_from tunnels.
                 let constituent_ids = estate
                     .constituent_ids_for_vague_item(&vague.id)
-                    .map_err(|e| remap("consolidation_sweep_repair_prologue", "", e))?;
+                    .map_err(|e| remap("consolidationSweepReport", "", e))?;
                 if constituent_ids.is_empty() {
                     continue;
                 }
@@ -100,12 +103,12 @@ impl EstateCoordinator {
                 if new_adj != vague.adjective_bitmap {
                     estate
                         .repair_adjective_bitmap(&vague.id, new_adj, now_ms)
-                        .map_err(|e| remap("consolidation_sweep_repair_prologue", "", e))?;
+                        .map_err(|e| remap("consolidationSweepReport", "", e))?;
                 }
                 if new_prov != vague.provenance {
                     estate
                         .repair_provenance_bitmap(&vague.id, new_prov, now_ms)
-                        .map_err(|e| remap("consolidation_sweep_repair_prologue", "", e))?;
+                        .map_err(|e| remap("consolidationSweepReport", "", e))?;
                 }
 
                 // Restamp every _consolidated_from tunnel for this vague drawer
@@ -134,7 +137,7 @@ impl EstateCoordinator {
         let now_iso = persistence_kit::timestamp::format_iso8601(now_ms);
         let recently_recalled: BTreeSet<String> = estate
             .recent_recall_traces(&recall_cutoff_iso, &now_iso)
-            .map_err(|e| remap("consolidation_sweep", "", e))?
+            .map_err(|e| remap("consolidationSweepReport", "", e))?
             .into_iter()
             .map(|t| t.target)
             .collect();
@@ -146,7 +149,7 @@ impl EstateCoordinator {
             let page_limit = std::cmp::min(500, config.max_candidates_per_sweep - examined);
             let page = estate
                 .active_drawers_after(cursor.as_deref(), page_limit)
-                .map_err(|e| remap("consolidation_sweep", "", e))?;
+                .map_err(|e| remap("consolidationSweepReport", "", e))?;
             if page.is_empty() {
                 break;
             }
@@ -187,8 +190,8 @@ impl EstateCoordinator {
         let live_pool_ids: std::collections::HashSet<String> = live
             .live_ids(pool.iter().map(|d| d.id.clone()).collect())
             .map_err(|e| VerbDispatchError::Verb(VerbError::UnderlyingEstateFailure {
-                verb: "consolidation_sweep_report".to_string(),
-                reason: format!("tombstone read: {e:?}"),
+                verb: "consolidationSweepReport".to_string(),
+                reason: format!("tombstone read: {e}"),
             }))?
             .into_iter()
             .collect();
@@ -197,7 +200,7 @@ impl EstateCoordinator {
             let stored = vector_store
                 .vectors_for_item(&drawer.id)
                 .map_err(|e| VerbDispatchError::Verb(VerbError::UnderlyingEstateFailure {
-                    verb: "consolidation_sweep_report".to_string(),
+                    verb: "consolidationSweepReport".to_string(),
                     reason: format!("vectors_for_item: {e:?}"),
                 }))?;
             if let Some(fp) = stored.iter().find(|v| v.model_id == DISTILLATION_LANE_MODEL_ID) {
@@ -287,8 +290,8 @@ impl EstateCoordinator {
             let matches = live
                 .nearest(&vector_store, probe, DISTILLATION_LANE_MODEL_ID, config.neighbor_probe_limit, synapsekit::engine::metric::DenseMetric::HAMMING)
                 .map_err(|e| VerbDispatchError::Verb(VerbError::UnderlyingEstateFailure {
-                    verb: "consolidation_sweep_report".to_string(),
-                    reason: format!("find_nearest: {e:?}"),
+                    verb: "consolidationSweepReport".to_string(),
+                    reason: format!("find_nearest: {e}"),
                 }))?;
             for m in matches {
                 if m.item_id == drawer.id {
@@ -342,7 +345,7 @@ impl EstateCoordinator {
         let off_pool_vec: Vec<&str> = off_pool_ids.iter().map(|s| s.as_str()).collect();
         let off_pool = estate
             .get_drawers(&off_pool_vec)
-            .map_err(|e| remap("consolidation_sweep", "", e))?;
+            .map_err(|e| remap("consolidationSweepReport", "", e))?;
         let mut fold_target_by_id: BTreeMap<String, locus_kit::drawer::Drawer> = off_pool
             .into_iter()
             .filter(|d| is_fold_target(d))
@@ -408,7 +411,7 @@ impl EstateCoordinator {
             };
             let existing = estate
                 .constituent_ids_for_vague_item(vague_id)
-                .map_err(|e| remap("consolidation_sweep", "", e))?;
+                .map_err(|e| remap("consolidationSweepReport", "", e))?;
             let mut enlarged: Vec<String> = existing.clone();
             for fid in folded {
                 if !enlarged.contains(fid) {
@@ -421,7 +424,7 @@ impl EstateCoordinator {
             let enlarged_refs: Vec<&str> = enlarged.iter().map(|s| s.as_str()).collect();
             let mut constituents = estate
                 .get_drawers(&enlarged_refs)
-                .map_err(|e| remap("consolidation_sweep", "", e))?;
+                .map_err(|e| remap("consolidationSweepReport", "", e))?;
             constituents.sort_by(|a, b| (a.filed_at, &a.id).cmp(&(b.filed_at, &b.id)));
             let (rendering, fingerprint) =
                 match Self::compose_and_distill(&constituents, config, render_limits) {
@@ -509,12 +512,12 @@ impl EstateCoordinator {
                     "consolidation-daemon",
                     now_ms,
                 )
-                .map_err(|e| remap("consolidation_sweep", "", e))?;
+                .map_err(|e| remap("consolidationSweepReport", "", e))?;
             if fingerprint != substrate_types::Fingerprint256::ZERO {
                 vector_store
                     .add_vector(&v2.id, &fingerprint, DISTILLATION_LANE_MODEL_ID, "1", now_ms)
                     .map_err(|e| VerbDispatchError::Verb(VerbError::UnderlyingEstateFailure {
-                        verb: "consolidation_sweep_report".to_string(),
+                        verb: "consolidationSweepReport".to_string(),
                         reason: format!("add_vector: {e:?}"),
                     }))?;
             }
@@ -626,12 +629,12 @@ impl EstateCoordinator {
                     "consolidation-daemon",
                     now_ms,
                 )
-                .map_err(|e| remap("consolidation_sweep", "", e))?;
+                .map_err(|e| remap("consolidationSweepReport", "", e))?;
             if fingerprint != substrate_types::Fingerprint256::ZERO {
                 vector_store
                     .add_vector(&vague.id, &fingerprint, DISTILLATION_LANE_MODEL_ID, "1", now_ms)
                     .map_err(|e| VerbDispatchError::Verb(VerbError::UnderlyingEstateFailure {
-                        verb: "consolidation_sweep_report".to_string(),
+                        verb: "consolidationSweepReport".to_string(),
                         reason: format!("add_vector: {e:?}"),
                     }))?;
             }

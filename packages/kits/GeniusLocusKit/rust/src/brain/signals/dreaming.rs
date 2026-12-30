@@ -1,7 +1,7 @@
 // brain/signals/dreaming.rs
 //
 // Architecture spec §11.2 row 1 / cookbook §15 — the dreaming daemon.
-// Weekly fires invoke a synchronous, no-argument cycle returning the count
+// Each fire invokes a synchronous, no-argument cycle returning the count
 // of proposals already persisted by the daemon's sink, or an error string.
 // Only diagnostics are emitted: the scheduler must not persist proposals again.
 //
@@ -18,8 +18,8 @@ use crate::brain::scheduler::api::*;
 pub struct DreamingSignal;
 
 impl DreamingSignal {
-    /// Default cadence in seconds (604 800 = 7 days).
-    pub const DEFAULT_CADENCE_SECONDS: u64 = 604_800;
+    /// Default cadence in seconds.
+    pub const DEFAULT_CADENCE_SECONDS: u64 = 86_400;
 
     /// Stable name surfaced in `SignalReport.name`.
     pub const SIGNAL_NAME: &'static str = "dreaming-daemon";
@@ -66,7 +66,7 @@ impl DreamingSignal {
 
     /// Build a diagnostic-only spec when no dreaming daemon is wired.
     ///
-    /// Each weekly fire reports that no cycle ran, rather than claiming a
+    /// Each fire reports that no cycle ran, rather than claiming a
     /// successful cycle with zero proposals. No daemon work is performed.
     pub fn default_spec() -> SignalSpec {
         SignalSpec {

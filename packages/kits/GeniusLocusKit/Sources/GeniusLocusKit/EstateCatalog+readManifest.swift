@@ -19,7 +19,7 @@ extension EstateCatalog {
         do {
             data = try Data(contentsOf: url)
         } catch {
-            throw EstateCatalogError.unreadableEstateManifest(url: url, detail: String(describing: error))
+            throw EstateCatalogError.unreadableEstateManifest(url: url, detail: error.localizedDescription)
         }
         // Strict shape: every top-level key must be one this version knows.
         // JSONDecoder ignores unknown keys, so they are checked here first. A
@@ -34,7 +34,7 @@ extension EstateCatalog {
         } catch let error as EstateCatalogError {
             throw error
         } catch {
-            throw EstateCatalogError.unreadableEstateManifest(url: url, detail: String(describing: error))
+            throw EstateCatalogError.unreadableEstateManifest(url: url, detail: error.localizedDescription)
         }
         let unknown = keys.subtracting(EstateManifest.allowedKeys).sorted()
         guard unknown.isEmpty else {
@@ -45,7 +45,7 @@ extension EstateCatalog {
         do {
             manifest = try JSONDecoder().decode(EstateManifest.self, from: data)
         } catch {
-            throw EstateCatalogError.unreadableEstateManifest(url: url, detail: String(describing: error))
+            throw EstateCatalogError.unreadableEstateManifest(url: url, detail: error.localizedDescription)
         }
         guard manifest.fileVersion == EstateManifest.currentFileVersion else {
             throw EstateCatalogError.unreadableEstateManifest(

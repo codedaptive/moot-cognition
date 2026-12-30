@@ -1,18 +1,3 @@
-// UndeclaredTableRefusingStorage.swift
-//
-// A GLK test-local `Storage` decorator that applies S-197's rule in this zone:
-// a row operation (read or write, through the storage's row store or a
-// transaction's) on a table that no `open`, `migrate` or `openExisting` on THIS
-// instance has declared is refused before it reaches the backend. The SQLite
-// backend under it still reads an undeclared table by storage class, so without
-// the decorator a test cannot tell a declared read from an undeclared one. A
-// gate wraps a NEW storage instance over an estate file written by an earlier
-// instance, because declarations are per instance (S-205 item 5): a gate on the
-// writing instance passes by accident. The Rust twin is
-// `UndeclaredTableRefusingStorage` in rust/tests/undeclared_table_refusal.rs.
-//
-// The decorator is test-only (S-220): production code has no seam for it.
-
 import Foundation
 import PersistenceKit
 import PersistenceKitTestSupport
@@ -148,16 +133,17 @@ private final class RefusingRowStore: RowStore, @unchecked Sendable {
     }
 }
 
-/// A forwarding `Storage` that declares a table only when `open`, `migrate` or
-/// `openExisting` succeeds on this instance, and refuses row operations on any
-/// other table. Every other member forwards unchanged.
 final class UndeclaredTableRefusingStorage: Storage, @unchecked Sendable {
     private let inner: any Storage
+    private let ladderDeclares: [SchemaDeclaration]
     let ledger = DeclaredTableLedger()
 
     /// Wrap `inner`, an instance on which nothing has been declared yet.
-    init(wrapping inner: any Storage) {
+    /// `migrateSchema` runs on the base storage, past this wrapper, so the
+    /// declarations a test expects it to register are given as `ladderDeclares`.
+    init(wrapping inner: any Storage, ladderDeclares: [SchemaDeclaration] = []) {
         self.inner = inner
+        self.ladderDeclares = ladderDeclares
     }
 
     var configuration: EstateConfiguration { inner.configuration }
@@ -178,9 +164,19 @@ final class UndeclaredTableRefusingStorage: Storage, @unchecked Sendable {
         ledger.declare(schema)
     }
 
+    func openExistingForUpgrade(schema: SchemaDeclaration) async throws {
+        try await inner.openExistingForUpgrade(schema: schema)
+        ledger.declare(schema)
+    }
+
     func migrate(to schema: SchemaDeclaration) async throws {
         try await inner.migrate(to: schema)
         ledger.declare(schema)
+    }
+
+    func schemaLadderBase() -> SchemaLadderBase? {
+        for schema in ladderDeclares { ledger.declare(schema) }
+        return inner.schemaLadderBase()
     }
 
     func tableExists(_ name: String) async throws -> Bool { try await inner.tableExists(name) }

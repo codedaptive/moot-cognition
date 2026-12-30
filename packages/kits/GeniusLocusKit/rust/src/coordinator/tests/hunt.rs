@@ -1,3 +1,4 @@
+// codechi:test rit
 //! The contradiction hunt: proposals, guards, dedup, borderline, ceiling and watermark.
 use super::*;
 use super::support::*;

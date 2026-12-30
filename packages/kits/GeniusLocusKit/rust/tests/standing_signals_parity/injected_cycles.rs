@@ -1,3 +1,4 @@
+// codechi:test rit
 // Signals that run an injected cycle and report its counts: maintenance,
 // decay sweep, by-reference validity, the end-of-day tournament and training.
 

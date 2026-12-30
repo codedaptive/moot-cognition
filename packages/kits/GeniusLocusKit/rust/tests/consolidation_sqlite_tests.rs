@@ -1,3 +1,4 @@
+// codechi:test rit
 // consolidation_sqlite_tests.rs — the consolidation cycle on a SQLite
 // (durable) estate backend.
 //

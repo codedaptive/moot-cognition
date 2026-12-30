@@ -1,3 +1,4 @@
+// codechi:test rit
 //! governor_injected_clock_tests.rs — the AutonomicGovernor reads wall time through an injected clock.
 //!
 //! Port of the Swift `clock: () -> Date` seam (AutonomicGovernor.swift:219), scope 1a of the

@@ -1,3 +1,4 @@
+// codechi:test rit
 //! governor_hardening_tests.rs — cap tests for graph topology and pool-reduce back-pressure.
 //!
 //! Findings covered:

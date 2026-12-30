@@ -1,14 +1,15 @@
 #if GLK_MIGRATION_V1_7_TO_V1_8
 
 import Foundation
+import GeniusLocusKitTestSupport
 import LocusKit
 import PersistenceKit
+import PersistenceKitSchemaMigrations
 import PersistenceKitInMemory
 import PersistenceKitSQLite
 import Testing
-import GeniusLocusKitMigrations
+@testable import GeniusLocusKitSchemaMigrations
 @testable import GeniusLocusKit
-@testable import GLKMigrationV1_7ToV1_8
 
 // GLK 1.7 → 1.8 capsule: the v1_8 stamp, the idempotent re-run, the unrecognised-value fallback
 // (G4-G6) and the chain from v1_7.
@@ -70,7 +71,7 @@ func chainFromV1_7EstateReachesCurrentFormat() async throws {
     let (kit, handle, storage) = try await makeEstate(stampedAt: .v1_7)
     let rawBefore = try? await kit.preferenceTable(for: handle).setting(EstatePreferenceKey.factExtraction.rawValue)
     #expect(rawBefore == nil, "key must be absent before the chain runs")
-    let prep = try await GLKMigrationCatalog.prepare(kit: kit, handle: handle, now: testNow, offlineUpgrade: true)
+    let prep = try await GLKMigrationCatalog.upgrade(kit: kit, handle: handle, admission: mintSchemaUpgradeAdmission(), queue: makeInMemoryQueue(), now: testNow)
     #expect(prep.format == .current)
     #expect(try await EstateFormatStore(storage: storage).readIfPresent() == .current)
     let rawAfter = try? await kit.preferenceTable(for: handle).setting(EstatePreferenceKey.factExtraction.rawValue)

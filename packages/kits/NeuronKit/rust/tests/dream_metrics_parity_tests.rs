@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Dream-cycle metric parity with Swift `DreamingDaemon`.
 //!
 //! Both ports report `neuronkit.dream.*` metrics through Intellectus at the

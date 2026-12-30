@@ -16,7 +16,7 @@ impl CorpusContentSource for LocusDrawerContentSource {
         let drawer = self
             .estate
             .drawer_by_id(id)
-            .map_err(|e| CorpusKitError::StoreUnavailable(format!("{e:?}")))?;
+            .map_err(|e| CorpusKitError::StoreUnavailable(e.to_string()))?;
         Ok(drawer.as_ref().and_then(Self::content_record))
     }
 
@@ -32,7 +32,7 @@ impl CorpusContentSource for LocusDrawerContentSource {
         let drawers = self
             .estate
             .get_drawers(ids)
-            .map_err(|e| CorpusKitError::StoreUnavailable(format!("{e:?}")))?;
+            .map_err(|e| CorpusKitError::StoreUnavailable(e.to_string()))?;
         Ok(drawers
             .iter()
             .filter_map(Self::content_record)
@@ -64,7 +64,7 @@ impl CorpusContentSource for LocusDrawerContentSource {
             let page = self
                 .estate
                 .active_drawers_after(cursor.as_deref(), page_size)
-                .map_err(|e| CorpusKitError::StoreUnavailable(format!("{e:?}")))?;
+                .map_err(|e| CorpusKitError::StoreUnavailable(e.to_string()))?;
             if page.is_empty() {
                 break;
             }
@@ -107,6 +107,6 @@ impl CorpusContentSource for LocusDrawerContentSource {
     ) -> Result<Vec<CorpusContentId>, CorpusKitError> {
         self.estate
             .active_corpus_content_ids_limited(limit)
-            .map_err(|e| CorpusKitError::StoreUnavailable(format!("{e:?}")))
+            .map_err(|e| CorpusKitError::StoreUnavailable(e.to_string()))
     }
 }

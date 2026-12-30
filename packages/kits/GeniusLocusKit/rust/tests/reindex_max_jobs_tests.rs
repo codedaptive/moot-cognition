@@ -1,3 +1,4 @@
+// codechi:test zit
 use genius_locus_kit::EstateCoordinator;
 
 #[test]

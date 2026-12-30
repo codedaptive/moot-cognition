@@ -1,3 +1,4 @@
+// codechi:test rit
 // encode_unqueued_owed_tests.rs — a drawer is never left unindexed and
 // unqueued, and the drain status never reads idle while one is.
 //

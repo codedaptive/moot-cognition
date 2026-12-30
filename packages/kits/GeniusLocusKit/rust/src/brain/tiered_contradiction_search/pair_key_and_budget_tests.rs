@@ -1,3 +1,4 @@
+// codechi:test zit
 // Tests of the tiered pair key, endpoint ordering, the `top_k` clamp, the
 // per-tier fetch budgets and the tier raw-value round trip.
 

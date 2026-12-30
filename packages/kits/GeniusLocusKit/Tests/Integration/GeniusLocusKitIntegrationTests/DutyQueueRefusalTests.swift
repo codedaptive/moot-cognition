@@ -48,7 +48,7 @@ func enqueueDutyReportsQueueFailure() async throws {
     let (kit, handle) = try await openEstate(owner: "duty-enqueue-failure")
     try await dropDutyQueueTable(kit: kit, handle: handle)
     await #expect(throws: GeniusLocusKitError.underlyingEstateFailure(
-        reason: "duty facts-backfill: pending count: backendUnavailable(detail: \"invalidQuery(detail: \\\"count: table queuekit_jobs not found\\\")\")")) {
+        reason: "duty facts-backfill: pending count: backendUnavailable(detail: \"invalid query: count: table queuekit_jobs not found\")")) {
         try await kit.enqueueDuty(.factsBackfill, in: handle, now: Date(timeIntervalSince1970: 1_700_000_000))
     }
     try await kit.close(handle)
@@ -59,7 +59,7 @@ func drainDutyReportsQueueFailure() async throws {
     let (kit, handle) = try await openEstate(owner: "duty-drain-failure")
     try await dropDutyQueueTable(kit: kit, handle: handle)
     await #expect(throws: GeniusLocusKitError.underlyingEstateFailure(
-        reason: "duty facts-backfill: drain: backendUnavailable(detail: \"invalidQuery(detail: \\\"query: table queuekit_jobs not found\\\")\")")) {
+        reason: "duty facts-backfill: drain: backendUnavailable(detail: \"invalid query: query: table queuekit_jobs not found\")")) {
         try await kit.drainDuty(.factsBackfill, in: handle, now: Date(timeIntervalSince1970: 1_700_000_000))
     }
     try await kit.close(handle)

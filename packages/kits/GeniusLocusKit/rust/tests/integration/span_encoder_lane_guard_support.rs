@@ -14,7 +14,8 @@ use genius_locus_kit::{EstateCoordinator, ModelDirectoryResolving};
 use locus_kit::drawer_operational::CaptureChannel;
 use locus_kit::estate_types::LatticeAnchor;
 use locus_kit::frames::CaptureFrame;
-use locus_kit::kg_fact::KGFactOrigin;
+use locus_kit::kg_fact::{KGFact, KGFactOrigin};
+use synapsekit::{SpanVectorRow, VectorStore};
 
 use crate::span_encoder_lane_support::NOW;
 
@@ -88,8 +89,19 @@ pub fn span_debt(coord: &EstateCoordinator, handle: &EstateHandle) -> usize {
     coord.estate_for(handle).unwrap().count_span_index_debt().unwrap()
 }
 
-/// A model directory for every model, so activation reaches its load; counts
-/// the lookups.
+pub fn file_named_fact(coord: &EstateCoordinator, handle: &EstateHandle, id: &str) {
+    coord.add_kg_fact_with_id_and_origin(handle, id, "alpha project", "is owned by", "the beta team", "", &KGFactOrigin::default(), NOW).unwrap();
+}
+
+pub fn fact_rows(store: &VectorStore, id: &str, model: &str) -> Vec<SpanVectorRow> {
+    store.span_vectors(&[id], model).unwrap().remove(id).unwrap_or_default()
+}
+
+pub fn stored_fact(coord: &EstateCoordinator, handle: &EstateHandle, id: &str) -> KGFact {
+    coord.estate_for(handle).unwrap().all_kg_facts_including_retired().unwrap()
+        .into_iter().find(|fact| fact.id == id).unwrap()
+}
+
 pub struct CountingModelResolver(pub Arc<AtomicUsize>);
 
 impl ModelDirectoryResolving for CountingModelResolver {

@@ -31,7 +31,7 @@ impl EstateCoordinator {
         )
         .map_err(|error| {
             remap(
-                "compute_dataset_signatures",
+                "computeDatasetSignatures",
                 &uuid_to_str(&handle.estate_uuid),
                 error,
             )

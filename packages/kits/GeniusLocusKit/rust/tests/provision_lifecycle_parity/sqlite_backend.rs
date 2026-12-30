@@ -1,3 +1,4 @@
+// codechi:test rit
 use std::sync::Arc;
 use crate::scratch::ScratchDir;
 use corpus_kit::corpus::EmbeddingModelConfig;

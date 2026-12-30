@@ -1,11 +1,11 @@
 // matrix/refresh/matrix_refresh_worker/request.rs — starts a refresh pass on its
 // own thread, or joins the active one.
-use persistence_kit::*;
 use std::sync::{atomic::Ordering, Arc, Condvar, Mutex};
 
 use super::super::{MatrixRefreshDisposition, MatrixRefreshLimits, MatrixRefreshTicket, Run};
 use super::MatrixRefreshWorker;
-use crate::matrix::record_store::{check_cancel, fail};
+use crate::matrix::record_store::{check_cancel, corrupt};
+use crate::matrix::MatrixRecordError;
 
 impl MatrixRefreshWorker {
     pub fn request(
@@ -13,14 +13,12 @@ impl MatrixRefreshWorker {
         now_millis: i64,
         limits: MatrixRefreshLimits,
         training_only: bool,
-    ) -> StorageResult<(MatrixRefreshDisposition, MatrixRefreshTicket)> {
+    ) -> Result<(MatrixRefreshDisposition, MatrixRefreshTicket), MatrixRecordError> {
         let mut state = self.state.lock().unwrap();
         check_cancel(&self.cancel)?;
         if let Some(run) = &state.active {
             if run.training && !training_only {
-                return Err(fail(
-                    "deferred: training pass in progress; retry full refresh",
-                ));
+                return Err(MatrixRecordError::PublicationConflict);
             }
             #[cfg(feature = "test-seams")]
             self.test_seams.note_coalesced();
@@ -46,8 +44,7 @@ impl MatrixRefreshWorker {
                 let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                     owner.compute(now_millis, limits, training_only)
                 }))
-                .unwrap_or_else(|_| Err(fail("refresh panicked")))
-                .map_err(|e| e.to_string());
+                .unwrap_or_else(|_| Err(corrupt("refresh panicked")));
                 let mut state = owner.state.lock().unwrap();
                 match &result {
                     Ok(Some(tier)) if !owner.cancel.load(Ordering::Acquire) => {
@@ -60,14 +57,15 @@ impl MatrixRefreshWorker {
                         state.status.reason =
                             Some("training gate dormant; no refresh performed".into());
                     }
-                    Err(reason) => {
-                        state.status.phase = if reason.contains("deferred:") {
-                            "deferred"
-                        } else {
-                            "failed"
+                    Err(error) => {
+                        state.status.phase = match error {
+                            MatrixRecordError::WorkingSetLimit(_)
+                            | MatrixRecordError::SourceChanged
+                            | MatrixRecordError::PublicationConflict => "deferred",
+                            _ => "failed",
                         }
                         .into();
-                        state.status.reason = Some(reason.clone());
+                        state.status.reason = Some(error.to_string());
                     }
                 }
                 state.active = None;
@@ -75,10 +73,11 @@ impl MatrixRefreshWorker {
                 work.done.notify_all();
             });
         if let Err(e) = spawned {
+            let error = MatrixRecordError::ThreadUnavailable(e.to_string());
             state.active = None;
             state.status.phase = "failed".into();
-            state.status.reason = Some(e.to_string());
-            return Err(fail(e.to_string()));
+            state.status.reason = Some(error.to_string());
+            return Err(error);
         }
         Ok((
             MatrixRefreshDisposition::Queued,

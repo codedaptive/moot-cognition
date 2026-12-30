@@ -1,17 +1,18 @@
 import Foundation
-import LatticeLib
 import Testing
 @testable import GeniusLocusKit
 
 @Suite("Fact extraction off")
 struct FactExtractionOffTests {
-@Test(arguments: ["fresh", "migrated", "on"])
+@Test(arguments: ["fresh", "migrated", "on", "rowDisabled"])
 func factExtractionIsOffForEveryEstate(_ estate: String) async throws {
     let (kit, handle) = try await factOffEstate(migrated: estate == "migrated")
     if estate == "on" {
         try await kit.provisionPreference(.factExtraction, .on, for: handle, now: factOffNow)
+    }
+    if estate == "rowDisabled" {
         try await kit.setWorkerPreferenceJSON(key: "feature_preference.fact-extraction",
-            value: #"{"taskId":"fact-extraction","enabled":true}"#, for: handle, now: factOffNow)
+            value: #"{"taskId":"fact-extraction","enabled":false}"#, for: handle, now: factOffNow)
     }
     if estate == "migrated" {
         #expect(try await kit.preferenceTable(for: handle).setting("fact_extraction") == "off")
@@ -36,17 +37,24 @@ func factExtractionIsOffForEveryEstate(_ estate: String) async throws {
     try await kit.close(handle)
 }
 
+@Test
+func factExtractionOpensWhenTheSetterEnablesIt() async throws {
+    let (kit, handle) = try await factOffEstate(migrated: false)
+    try await kit.setFactExtractionEnabled(true, for: handle, now: factOffNow)
+    _ = try await factOffCapture(kit, handle)
+    _ = try await kit.activateFactExtractor(FactOffExtractor(calls: FactOffCalls()), recipeID: "fact-off", for: handle)
+    let status = try await kit.factExtractionWorkStatus(handle, now: factOffNow)
+    #expect(status.disabled == 0)
+    #expect(status.workerReason != "featureDisabled")
+    try await kit.close(handle)
+}
+
 @Test(arguments: [false, true])
 func latticeScoresWithFactExtractionOff(_ storedOff: Bool) async throws {
     let (kit, handle) = try await factOffEstate(migrated: false)
     if storedOff { try await kit.provisionPreference(.factExtraction, .off, for: handle, now: factOffNow) }
     let source = try await factOffCapture(kit, handle)
-    let catalog = LatticeLabelCatalog(catalogID: "fact-off-catalog", latticeDigest: String(repeating: "a", count: 64),
-        language: "en", depth: 1, labels: [.init(code: "600", labelID: "fdc:600", descriptiveText: "Technology",
-            hierarchyPath: ["000", "600"])])
-    let policy = LatticeScorePolicy(catalogID: catalog.catalogID, policyRevision: "v1",
-        qualityRanks: ["test": 1], minimumScoreByProfile: ["test": 0.85])
-    try await kit.activateLatticeScorer(.init(scorer: FactOffScorer(), catalog: catalog, policy: policy), for: handle)
+    try await activateFactOffScorer(kit, handle)
     #expect(try await kit.enqueueDuty(.latticeScore, in: handle, now: factOffNow))
     let report = try await kit.drainDuty(.latticeScore, in: handle, now: factOffNow)
     #expect(report.unitsPaid == 1)

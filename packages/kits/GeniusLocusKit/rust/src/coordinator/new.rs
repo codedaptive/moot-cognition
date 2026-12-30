@@ -10,6 +10,7 @@ impl EstateCoordinator {
         Self {
             identity_folder: None,
             registry: HashMap::new(),
+            estate_open_flags: HashMap::new(),
             recall_stores: HashMap::new(),
             branches: HashMap::new(),
             grant_stores: HashMap::new(),
@@ -40,12 +41,12 @@ impl EstateCoordinator {
             encoder_compute_units: crate::encoder_compute_units::EncoderComputeUnits::default(),
             recall_settings: crate::recall_settings::RecallSettings::UNSET,
             recall_settings_handle: None,
-            encoder_lane_off_logged: HashSet::new(),
+            encoder_lane_off_logged: RefCell::new(HashSet::new()),
+            encoder_lane_off_lines: std::cell::Cell::new(0),
             fact_extractors: HashMap::new(),
             preferred_worker_configurations: HashMap::new(),
             local_execution_input_providers: HashMap::new(),
             fact_extractor_recipe_ids: HashMap::new(),
-            fact_extraction_permit: std::cell::Cell::new(false),
             #[cfg(test)]
             receiver_acceptance_fault: None,
             #[cfg(test)]
@@ -64,6 +65,7 @@ impl EstateCoordinator {
             centroid_dirty_marker_rivals_for_tests: Arc::default(),
             wing_lexicon_budget: std::sync::atomic::AtomicUsize::new(crate::wing_lexicon_duty::WING_LEXICON_MAX_DOCUMENTS),
             reindex_max_jobs: std::sync::atomic::AtomicUsize::new(Self::REINDEX_MAX_JOBS),
+            reindex_pass_start_hook_for_tests: None,
             sub_span_window_budget: std::sync::atomic::AtomicUsize::new(corpus_kit::SubSpanBudget::DEFAULT_MAX_WINDOWS),
             lexical_depth: std::sync::atomic::AtomicUsize::new(crate::span_rerank::LEXICAL_DEPTH),
             pair_scorers: RefCell::new(HashMap::new()),
@@ -83,17 +85,21 @@ impl EstateCoordinator {
             sync_engines: HashMap::new(),
             dreaming_queues: RefCell::new(HashMap::new()),
             duty_queued: std::cell::RefCell::new(HashMap::new()),
+            pending_retrain_reasons: RefCell::new(HashMap::new()),
             duty_claim_leases: RefCell::new(HashMap::new()),
             last_reindex_completed: RefCell::new(HashMap::new()),
             duty_limits: std::cell::RefCell::new(HashMap::new()),
             #[cfg(feature = "developer")]
             signal_logs: std::cell::RefCell::new(HashMap::new()),
             duty_census: std::cell::RefCell::new(HashMap::new()),
+            foreground_gate: Default::default(),
             anomaly_sweep_owed: std::cell::RefCell::new(HashMap::new()),
             fact_vector_cursors: RefCell::new(HashMap::new()),
             retired_fact_sweep_cursors: RefCell::new(HashMap::new()),
+            facts_backfill_cursors: RefCell::new(HashMap::new()),
             fact_vector_passes: RefCell::new(HashMap::new()),
             fact_vector_pass_serial: std::cell::Cell::new(0),
+            recall_trace_write_calm: RefCell::new(HashMap::new()),
             // Test seams start clear; only `inject_*` methods set them.
             #[cfg(any(test, feature = "test-seams"))]
             test_force_vector_hamming_error: std::cell::RefCell::new(None),
@@ -102,14 +108,17 @@ impl EstateCoordinator {
             #[cfg(any(test, feature = "test-seams"))]
             test_force_pool_get_drawers_error: std::cell::RefCell::new(None),
             #[cfg(any(test, feature = "test-seams"))]
-            test_pair_scorer_maker: std::cell::RefCell::new(None),
+            test_force_recall_trace_enqueue_error: std::cell::RefCell::new(None),
             #[cfg(any(test, feature = "test-seams"))]
-            test_bulk_span_encoder_maker: std::cell::RefCell::new(None),
+            test_force_recall_trace_insert_error: std::cell::RefCell::new(None),
             #[cfg(any(test, feature = "test-seams"))]
-            test_span_encoder_maker: std::cell::RefCell::new(None),
+            test_force_recall_trace_ack_loss: std::cell::Cell::new(false),
+            span_encoder_maker: std::cell::RefCell::new(None),
+            pair_scorer_maker: std::cell::RefCell::new(None),
             recall_fetch_caches: std::cell::RefCell::new(HashMap::new()),
             recall_generations: std::cell::RefCell::new(HashMap::new()),
             last_recall_read_counts: std::cell::RefCell::new(HashMap::new()),
+            room_rollup_watches: RefCell::new(HashMap::new()),
         }
     }
 }

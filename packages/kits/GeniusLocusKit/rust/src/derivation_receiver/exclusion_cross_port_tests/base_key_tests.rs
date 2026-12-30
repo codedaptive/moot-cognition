@@ -1,3 +1,4 @@
+// codechi:test rit
 //! The qualification base key computed from its identity inputs, and a configured receiver.
 
 use super::*;

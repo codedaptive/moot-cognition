@@ -10,34 +10,30 @@ import Synchronization
 
 extension EstateCatalog {
 
-    /// Read the catalog file. Throws when it is missing, unreadable, or empty.
     public static func load() throws -> EstateCatalog {
         let url = catalogURL
         let data: Data
         do {
             data = try Data(contentsOf: url)
         } catch {
-            throw EstateCatalogError.unreadableCatalog(url: url, detail: String(describing: error))
+            throw EstateCatalogError.unreadableCatalog(url: url, detail: error.localizedDescription)
         }
         let file: CatalogFile
         do {
             file = try JSONDecoder().decode(CatalogFile.self, from: data)
         } catch {
-            throw EstateCatalogError.unreadableCatalog(url: url, detail: String(describing: error))
+            throw EstateCatalogError.unreadableCatalog(url: url, detail: error.localizedDescription)
         }
         guard file.version == CatalogFile.currentVersion else {
             throw EstateCatalogError.unreadableCatalog(
                 url: url, detail: "unsupported catalog version \(file.version)")
         }
         guard !file.estates.isEmpty else { throw EstateCatalogError.emptyCatalog(url: url) }
-        guard file.defaultLocation.hasPrefix("/") else {
+        guard file.defaultLocation.unicodeScalars.first == "/" else {
             throw EstateCatalogError.unreadableCatalog(
                 url: url, detail: "defaultLocation must be an absolute path")
         }
         let mountedNames = file.mounted ?? []
-        // A mounted name must be a registered estate and appear once: the
-        // list is what a server starts, so a stale or repeated entry is
-        // refused with the file rather than skipped.
         for (index, name) in mountedNames.enumerated() {
             guard file.estates.contains(where: { $0.name == name }) else {
                 throw EstateCatalogError.unreadableCatalog(

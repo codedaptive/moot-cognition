@@ -20,13 +20,10 @@ import SynapseKit
 
 extension GeniusLocusKit {
 
-    /// An import tail's request for the basis retrain: on the resident the
-    /// retrain-basis duty is queued for the resident's own worker; on a stdio
-    /// serve nothing is queued and the caller asks through `mootx01 drain` or
-    /// `moot_reindex`. Returns whether a duty was queued.
     @discardableResult
     public func requestRetrainIfResident(_ handle: EstateHandle, now: Date) async -> Bool {
         guard serveTransport(for: handle) == .resident else { return false }
-        return (try? await enqueueDuty(.retrainBasis, in: handle, now: now)) ?? false
+        guard let sent = try? await enqueueRetrainBasis(reason: .censusDebt, in: handle, now: now) else { return false }
+        return sent || dutyQueued[handle]?.contains(.retrainBasis) == true
     }
 }

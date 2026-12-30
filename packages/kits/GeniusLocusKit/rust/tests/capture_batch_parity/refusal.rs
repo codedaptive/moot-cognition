@@ -1,3 +1,4 @@
+// codechi:test rit
 use genius_locus_kit::{VerbDispatchError, VerbError};
 use locus_kit::adjectives::State;
 

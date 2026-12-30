@@ -33,8 +33,8 @@ import SynapseKit
 /// itself orders dispatch by `SignalID.rawValue`, so registration
 /// order is a property of this helper rather than of the scheduler.
 ///
-/// Signal 7 (TemporalCausalitySignal, hourly T-population fold),
-/// signal 9 (TrainingSignal, hourly training-daemon tick) and the daily
+/// Signal 7 (TemporalCausalitySignal, T-population fold),
+/// signal 9 (TrainingSignal, training-daemon tick) and the daily
 /// EndOfDayTournamentSignal are the adaptive-recall trio. The host wraps
 /// `kit.runTemporalCausalityFold`, `kit.runTrainingTick` and
 /// `kit.endOfDayTournament` and passes them only while the estate's
@@ -192,7 +192,7 @@ public extension GeniusLocusKit {
         }
         specs.append(contentsOf: [
             // AnomalySweepSignal (signal 12, ENCODER_RERANK_CONTRACT §12):
-            // hourly sweep setting/clearing bit 26 (isAnomalous).
+            // sweep setting/clearing bit 26 (isAnomalous).
             AnomalySweepSignal.spec(anomalyCycle: anomalyCycle),
             // SpanEncodeSignal (ENCODER_RERANK_CONTRACT §10, signal 13):
             // REM-ALPHA drain encoding bit-27-clear drawers into int8 span vectors.
@@ -205,7 +205,7 @@ public extension GeniusLocusKit {
         if let contradictionSweepCycle {
             specs.append(ContradictionSweepSignal.spec(sweepCycle: contradictionSweepCycle))
         }
-        // Maintenance family: tombstone (hourly), decay (daily), by-reference (weekly).
+        // Maintenance family: tombstone, decay, by-reference.
         if let maintenanceCycle {
             specs.append(MaintenanceSignal.spec(maintenanceCycle: maintenanceCycle))
         }
@@ -215,8 +215,8 @@ public extension GeniusLocusKit {
         if let byReferenceCycle {
             specs.append(ByReferenceValiditySignal.spec(byReferenceCycle: byReferenceCycle))
         }
-        // Adaptive-recall trio: T-population fold (signal 7, hourly) and
-        // training-daemon tick (signal 9, hourly) keep the matrix tier learning;
+        // Adaptive-recall trio: T-population fold (signal 7) and
+        // training-daemon tick (signal 9) keep the matrix tier learning;
         // end-of-day tournament (daily) folds recall traces into recall_ratings.
         if let foldCycle {
             specs.append(TemporalCausalitySignal.spec(foldCycle: foldCycle))

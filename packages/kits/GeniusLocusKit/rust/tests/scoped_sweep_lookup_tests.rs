@@ -1,3 +1,4 @@
+// codechi:test rit
 // scoped_sweep_lookup_tests.rs — a sweep scoped with `among` reads the
 // drawers it was given and nothing else.
 //

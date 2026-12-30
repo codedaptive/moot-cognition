@@ -1,3 +1,4 @@
+// codechi:test rit
 // GroundedSynthesis recall and pool cap: recalled rows feed synthesis, an
 // empty estate yields an empty document, the cap truncates after rerank, a
 // zero cap is rejected and a huge cap does not truncate.

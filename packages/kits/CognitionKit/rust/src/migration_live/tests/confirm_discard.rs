@@ -1,3 +1,4 @@
+// codechi:test rit
 //! The confirmed discard (`confirm_migration_discard`): per-id outcomes, all-or-nothing
 //! refusal, unknown and duplicate ids, the empty list, and sorted outcomes.
 

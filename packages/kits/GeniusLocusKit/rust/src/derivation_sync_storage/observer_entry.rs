@@ -53,7 +53,7 @@ impl ObserverEntry {
                     Err(error) => {
                         (storage.inner.reporter)(&DerivationSyncFailure::AuthorizerError {
                             table: self.table.clone(), row_key: change.row_key,
-                            event: change.event, detail: format!("{error:?}"),
+                            event: change.event, detail: error.to_string(),
                         });
                         None
                     },
@@ -88,7 +88,7 @@ impl ObserverEntry {
                     let attempt = self.pending.get(&source).map_or(1,|retry|retry.attempt.saturating_add(1));
                     self.pending.insert(source.clone(),PendingRetraction::after_failure(attempt,Instant::now()));
                     (storage.inner.reporter)(&DerivationSyncFailure::RetractionLookupFailed {
-                        table: self.table.clone(), source_id: source, attempt, detail: format!("{error:?}"),
+                        table: self.table.clone(), source_id: source, attempt, detail: error.to_string(),
                     });
                 },
             }

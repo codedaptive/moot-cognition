@@ -34,7 +34,7 @@ impl EstateCoordinator {
             .get_drawers_matching_frame(ids, frame)
             .map_err(|e| {
                 VerbDispatchError::Verb(remap(
-                    "get_drawers_matching_frame",
+                    "getDrawers",
                     &uuid_to_str(&handle.estate_uuid),
                     e,
                 ))

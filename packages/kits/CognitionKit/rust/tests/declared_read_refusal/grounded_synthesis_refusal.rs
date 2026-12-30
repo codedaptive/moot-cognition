@@ -1,3 +1,4 @@
+// codechi:test rit
 use std::collections::HashMap;
 
 use cognition_kit::run_grounded_synthesis_with_provenance_gate_and_scoring;

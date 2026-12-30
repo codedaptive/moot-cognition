@@ -7,7 +7,7 @@ use super::FactExtractionBatchWork;
 use crate::brain::fact_extraction_workflow::{failure, stamp, work_id, Sweep};
 use crate::local_execution_eligibility::*;
 use crate::{
-    coordinator::{EstateCoordinator, GeniusLocusKitError},
+    coordinator::{EstateCoordinator, GeniusLocusKitError, VerbDispatchError},
     handle::EstateHandle,
 };
 
@@ -15,7 +15,11 @@ impl EstateCoordinator {
     pub(super) fn prepare_fact_extraction_selection(&self,handle:&EstateHandle,limit:usize,now:i64,request:LocalExecutionRequest,selection:Option<&[String]>)
         ->Result<Option<FactExtractionBatchWork>,GeniusLocusKitError> {
         let limit=if request==LocalExecutionRequest::ForegroundSingleSource {limit.min(1)}else{limit};
-        if !self.fact_extraction_permitted(handle).map_err(failure)? {return Ok(None)}
+        // The gate comes first: it resolves the handle (a stale one is
+        // `EstateNotOpen`) and answers a quiesced estate, so a refused gate
+        // returns no batch on a quiesced estate too (GENIUSLOCUSKIT_SPEC
+        // § FACT_EXTRACTION_DUTY, The gate (off by default)).
+        if !self.fact_extraction_permitted(handle)? {return Ok(None)}
         let Some(extractor) = self.fact_extractors.get(handle).cloned() else {
             return Ok(None);
         };
@@ -25,8 +29,14 @@ impl EstateCoordinator {
         if limit == 0 {
             return Ok(None);
         }
+        // A permitted batch writes (provider registration, checkpoints, facts),
+        // so a quiesced or draining estate is refused here, before the first write.
+        let estate = self.estate_for_verb(handle).map_err(|e| match e {
+            VerbDispatchError::EstateNotOpen { estate_uuid } => GeniusLocusKitError::EstateNotOpen { estate_uuid },
+            VerbDispatchError::EstateQuiesced { estate_uuid } => GeniusLocusKitError::EstateQuiesced { estate_uuid },
+            other => failure(other),
+        })?;
         self.refresh_fact_provider_registration(handle,now).map_err(failure)?;
-        let estate = self.estate_for_verb(handle).map_err(failure)?.clone();
         // Read once per batch, before the lease, so a floor the user sets applies from the next batch.
         // An unset floor takes the extractor's default (a judge package's `default_cut`), then the default.
         let confidence_floor = self.stored_fact_confidence_floor(handle).map_err(failure)?
@@ -112,6 +122,7 @@ impl EstateCoordinator {
         self.duty_batch_ran(handle, crate::brain::duty_queue::DutyKind::FactExtraction);
         Ok(Some(FactExtractionBatchWork { upgrades,upgrade_contexts,before_refusal_reset:None,
             cancellation: fact_extraction_kit::FactBatchCancellation::new(),
+            yield_gate: None,
             drawers,
             extractor,
             recipe_id,
@@ -121,7 +132,7 @@ impl EstateCoordinator {
             qualification_storage: self.storages.get(handle).cloned()
                 .ok_or(GeniusLocusKitError::EstateNotOpen { estate_uuid: handle.estate_uuid })?,
             checkpoints,
-            estate,
+            estate: estate.clone(),
             coordination: self.preferred_worker_context(handle,"fact-extraction").map_err(failure)?,
             execution_request:request, local_execution_input:self.local_execution_input_providers.get(handle).cloned(),
             local_mode:self.preferred_worker_context(handle,"fact-extraction").map_err(failure)?.map(|c|c.device.mode).unwrap_or(crate::preferred_worker::DeviceExecutionMode::Auto),

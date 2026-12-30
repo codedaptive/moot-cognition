@@ -1,3 +1,4 @@
+// codechi:test rit
 use corpus_kit::EmbeddingModelConfig;
 use genius_locus_kit::recall::{GLKRecallMode, GLKRecallRequest, GLKRecallScoring, RecallFallbackPolicy, RecallOrigin};
 use locus_kit::drawer_id_mint::set_sequential_drawer_ids;

@@ -107,7 +107,7 @@ struct OpenCheckRegistryTests {
         let storage = try #require(await kit.storages[handle])
         let models = EncoderModelStore(storage: storage)
         try await models.upsert(GeniusLocusKit.defaultEncoderModelRow(isActive: false))
-        try #require(await !kit.encoderLaneOffLogged.contains(handle))
+        try #require(await kit.encoderLaneOffLogged == [handle])
         await kit.withCloseWindow(handle) {
             await kit.activateSpanEncoder(for: handle, seedIfAbsent: false)
             #expect(await !kit.encoderLaneOffLogged.contains(handle))

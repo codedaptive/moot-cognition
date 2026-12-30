@@ -16,8 +16,8 @@ import LocusKit
 /// never pumps the engine on this category.
 public enum MaintenanceSignal {
 
-    /// Default cadence in seconds (3 600 = 1 hour).
-    public static let defaultCadenceSeconds: TimeInterval = 3_600
+    /// Default cadence in seconds.
+    public static let defaultCadenceSeconds: TimeInterval = 21_600
 
     /// Stable name surfaced in `SignalReport.name`.
     public static let signalName = "maintenance-daemon"

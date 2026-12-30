@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Contract 2.0.0 C17 end to end through the duty: the judge's confidence is
 //! the stored fact's confidence, the estate floor drops what is below it at
 //! store time, every extracted fact is stored provisional, and accept and
@@ -35,7 +36,7 @@ fn open(owner: &str) -> (EstateCoordinator, EstateHandle, Arc<InMemoryDrawerStor
     let store = Arc::new(InMemoryDrawerStore::new(NOW, None).unwrap());
     let handle = coordinator.open(Arc::clone(&store) as Arc<dyn DrawerStore>, OwnerCredentials::new(owner), 0, 100).unwrap();
     let storage = DrawerStore::storage(store.as_ref()).unwrap();
-    storage.open(&genius_locus_kit::hydration::composite_schema()).unwrap();
+    genius_locus_kit::hydration::open_estate_layout(storage.as_ref()).unwrap();
     storage.open(&DerivationStore::schema_declaration()).unwrap();
     storage.open(&locus_kit::fact_derivation_binding::FactDerivationBindingStore::schema_declaration()).unwrap();
     coordinator.permit_fact_extraction_for_testing(&handle, NOW).unwrap();

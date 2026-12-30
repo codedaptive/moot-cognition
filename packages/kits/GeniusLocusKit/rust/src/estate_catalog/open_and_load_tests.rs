@@ -1,3 +1,4 @@
+// codechi:test rit
 // Tests of the catalog's create, open, frozen open and load, and of the
 // configuration-directory seam.
 // Over 150 lines: the tests of the catalog's create, open, frozen open and load; the conversion splits a test file only past 300 lines.
@@ -10,6 +11,7 @@ use super::CatalogEntry;
 use super::EstateBackend;
 use super::EstateCatalog;
 use super::EstateCatalogError;
+use super::EstateCatalogNames;
 use super::EstateRecord;
 use super::EstateRecordKind;
 use super::normalize;
@@ -104,13 +106,35 @@ fn clearing_restores_the_platform_directory_for_that_thread() {
 
 #[test]
 fn open_creates_when_absent_and_loads_when_present() {
-    let s = configuration();
-    assert_eq!(EstateCatalog::configuration_directory(), s.dir);
-    assert_eq!(EstateCatalog::catalog_path(), s.dir.join("estatecatalog.json"));
-    assert!(!EstateCatalog::catalog_path().exists());
-    let first = EstateCatalog::open().unwrap();
-    assert_eq!(first.active().name, "default");
-    assert_eq!(EstateCatalog::open().unwrap(), first);
+    let mut failures = Vec::new();
+    for (row, flat_present) in [("pending legacy flat base", true), ("normal open", false)] {
+        let result = std::panic::catch_unwind(|| {
+            let s = configuration();
+            let flat = s.dir.join(EstateCatalogNames::DATABASE);
+            if flat_present { fs::write(&flat, b"flat").unwrap(); }
+            let before = listing(&s.dir);
+            assert_eq!(EstateCatalog::configuration_directory(), s.dir);
+            assert_eq!(EstateCatalog::catalog_path(), s.dir.join("estatecatalog.json"));
+            assert!(!EstateCatalog::catalog_path().exists());
+            if flat_present {
+                let error = EstateCatalog::open().unwrap_err();
+                assert_eq!(error, EstateCatalogError::MigrationRequired { flat: flat.clone() });
+                assert_eq!(error.to_string(), format!(
+                    "a pre-catalog estate at {} is not adopted into the catalog; run mootx01 upgrade with the estate stopped",
+                    flat.display()
+                ));
+                assert!(!EstateCatalog::catalog_path().exists());
+                assert_eq!(listing(&s.dir), before);
+                assert_eq!(fs::read(&flat).unwrap(), b"flat");
+            } else {
+                let first = EstateCatalog::open().unwrap();
+                assert_eq!(first.active().name, "default");
+                assert_eq!(EstateCatalog::open().unwrap(), first);
+            }
+        });
+        if result.is_err() { failures.push(row); }
+    }
+    assert!(failures.is_empty(), "failed rows: {failures:?}");
 }
 
 /// A frozen open with no catalog file returns the default catalog in

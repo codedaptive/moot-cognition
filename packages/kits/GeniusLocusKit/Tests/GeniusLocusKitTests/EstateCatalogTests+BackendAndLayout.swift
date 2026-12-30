@@ -1,7 +1,7 @@
-// EstateCatalogTests+BackendAndLayout.swift
-// EstateCatalogTests: the backend entry, registry operations leaving estate files alone, and flat-layout adoption on open (suite declared in EstateCatalogTests.swift).
-
 import Foundation
+#if GLK_MIGRATION_FLAT_LAYOUT_TO_CATALOG
+import GeniusLocusKitSchemaMigrations
+#endif
 import MootProductIdentity
 import Testing
 @testable import GeniusLocusKit
@@ -68,38 +68,23 @@ extension EstateCatalogTests {
         }
     }
 
-    #if GLK_MIGRATION_FLAT_LAYOUT_TO_CATALOG
-    // The flat-layout adoption runs inside the open (FlatLayoutMigration.swift
-    // has the move's own tests); the first two pin the seam: the first open of a
-    // machine holding a pre-catalog flat estate moves it into the default
-    // record's directory before any caller can open the database, and an
-    // open that finds both layouts populated refuses and touches nothing.
-    // The third pins that the frozen opens never run the adoption.
-    // The default key hook probes the Keychain read-only for accounts no
-    // estate has; nothing is minted.
-
-    @Test func openAdoptsAFlatEstateBeforeReturning() throws {
+    @Test func renameRewritesAPostgreSQLManifestName() throws {
         try withConfiguration { data in
-            for name in [EstateCatalogNames.database, EstateCatalogNames.databaseWAL, EstateCatalogNames.vectors] {
-                try Data(name.utf8).write(to: data.appendingPathComponent(name, isDirectory: false))
-            }
-            #expect(FlatLayoutMigration.pending(configurationDirectory: data))
+            var catalog = try catalogRegistering(
+                "pg", in: data, backend: .postgresql(connectionString: "postgresql://moot@db.example/estates"))
+            let record = try #require(catalog.record(named: "pg"))
+            try EstateCatalog.writeManifest(sampleManifest("pg"), to: record)
 
-            let catalog = try EstateCatalog.open()
-            let record = catalog.active
-            #expect(record.name == EstateCatalog.defaultName)
-            for name in [EstateCatalogNames.database, EstateCatalogNames.databaseWAL, EstateCatalogNames.vectors] {
-                #expect(FileManager.default.fileExists(atPath: record.directory.appendingPathComponent(name).path), "\(name) adopted")
-                #expect(!FileManager.default.fileExists(atPath: data.appendingPathComponent(name).path), "\(name) gone from the flat layout")
-            }
-            #expect(try Data(contentsOf: record.databaseURL) == Data(EstateCatalogNames.database.utf8))
-            #expect(!FlatLayoutMigration.pending(configurationDirectory: data))
-            // A second open has nothing to adopt and returns the same catalog.
-            #expect(try EstateCatalog.open().active == record)
+            try catalog.rename("pg", to: "warehouse")
+
+            #expect(try EstateCatalog.load().records.map(\.name) == ["default", "warehouse"])
+            let warehouse = try #require(catalog.record(named: "warehouse"))
+            #expect(try EstateCatalog.readManifest(of: warehouse) == sampleManifest("warehouse"))
         }
     }
 
-    @Test func openRefusesTwoDefaultEstatesAndTouchesNothing() throws {
+    #if GLK_MIGRATION_FLAT_LAYOUT_TO_CATALOG
+    @Test func openRefusesFlatLayoutAlongsideCatalogDatabaseWithoutWriting() throws {
         try withConfiguration { data in
             let record = try EstateCatalog.create().active
             try FileManager.default.createDirectory(at: record.directory, withIntermediateDirectories: true)
@@ -108,7 +93,7 @@ extension EstateCatalogTests {
             try Data("flat".utf8).write(to: flat)
             try Data("v".utf8).write(to: data.appendingPathComponent(EstateCatalogNames.vectors, isDirectory: false))
 
-            #expect(throws: EstateCatalogError.twoDefaultEstates(flat: flat, catalog: record.databaseURL)) {
+            #expect(throws: EstateCatalogError.migrationRequired(flat: flat)) {
                 try EstateCatalog.open()
             }
             #expect(try Data(contentsOf: flat) == Data("flat".utf8))

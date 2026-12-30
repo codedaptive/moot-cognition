@@ -1,3 +1,4 @@
+// codechi:test rit
 // The duty's restart scopes and its deferral order around provider upgrades.
 
 use std::sync::Arc;
@@ -81,7 +82,7 @@ fn a_source_at_its_partial_pass_bound_defers_before_the_upgrade_step() {
     let store = Arc::new(InMemoryDrawerStore::new(NOW, None).unwrap());
     let handle = kit.open(store.clone() as Arc<dyn DrawerStore>, OwnerCredentials::new("upgrade-order"), 0, 100).unwrap();
     let storage = DrawerStore::storage(store.as_ref()).unwrap();
-    storage.open(&crate::hydration::composite_schema()).unwrap();
+    crate::hydration::open_estate_layout(storage.as_ref()).unwrap();
     storage.open(&DerivationStore::schema_declaration()).unwrap();
     storage.open(&PreferredWorkerStore::schema_declaration()).unwrap();
     storage.open(&locus_kit::fact_derivation_binding::FactDerivationBindingStore::schema_declaration()).unwrap();

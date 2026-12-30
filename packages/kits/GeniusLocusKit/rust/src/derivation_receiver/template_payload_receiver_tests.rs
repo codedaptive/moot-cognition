@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Template payload storage and ineligible-source snapshots on the receiver.
 
 use crate::derivations::{DerivationIdentity, DerivationOutcome, DerivationResult, DerivationSourceSnapshot, SourceRevision};

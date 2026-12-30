@@ -1,6 +1,6 @@
 // verb_dispatch_error_display.rs: the text of `VerbDispatchError`. Swift has no such
-// union: each variant renders as the Swift `GeniusLocusKitError` or `VerbError` case it
-// stands for (GeniusLocusKitError+description.swift, Verbs/VerbError.swift).
+// union: each variant renders as the Swift `GeniusLocusKitError`, `VerbError` or
+// `EstateFormatError` case it stands for.
 
 use std::fmt;
 
@@ -24,6 +24,7 @@ impl fmt::Display for VerbDispatchError {
                 write!(f, "sourceDrawerID '{drawer_id}' names no drawer in this estate")
             }
             Self::FactNotProvisional { fact_id } => write!(f, "fact {fact_id} is not provisional"),
+            Self::EstateFormat(inner) => fmt::Display::fmt(inner, f),
         }
     }
 }

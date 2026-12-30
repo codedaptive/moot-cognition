@@ -3,16 +3,17 @@
 import CorpusKit
 import EngramLib
 import Foundation
+import GeniusLocusKitTestSupport
 import LocusKit
 import PersistenceKit
+import PersistenceKitSchemaMigrations
 import PersistenceKitInMemory
 import PersistenceKitSQLite
 @testable import SynapseKit
 import Testing
-import GeniusLocusKitMigrations
+@testable import GeniusLocusKitSchemaMigrations
 
 @testable import GeniusLocusKit
-@testable import GLKMigrationV1_6ToV1_7
 
 // WholeRecordFloatVacuumMigrationTests: the unstamped refusal, the SQLite sidecar rewritten and loaded
 // without a rebuild, and the chain from v1_5.
@@ -28,8 +29,8 @@ extension WholeRecordFloatVacuumMigrationTests {
         let kit = GeniusLocusKit()
         let handle = try await kit.open(
             storage: storage, owner: testOwner, identityKeyStore: InMemoryEstateIdentityKeyStore(), now: testNow)
-        await #expect(throws: GLKMigrationCatalogError.migrationRequired) {
-            try await GLKMigrationCatalog.prepare(kit: kit, handle: handle, now: testNow, offlineUpgrade: true)
+        await #expect(throws: GLKMigrationCatalogError.migrationRequired(cause: .unstamped)) {
+            try await GLKMigrationCatalog.upgrade(kit: kit, handle: handle, admission: mintSchemaUpgradeAdmission(), queue: makeInMemoryQueue(), now: testNow)
         }
         #expect(try await EstateFormatStore(storage: storage).readIfPresent() == nil)
         // The capsule never ran: no SynapseKit ledger row was created by it.
@@ -53,7 +54,7 @@ extension WholeRecordFloatVacuumMigrationTests {
         let before = try await orderedIDs(storage)
         let sidecar = try #require(VectorStore.defaultSidecarURL(for: storage))
 
-        let report = try await kit.runWholeRecordFloatVacuumMigration(handle: handle, now: testNow)
+        let report = try await kit.runWholeRecordFloatVacuumMigration(handle: handle, admission: mintSchemaUpgradeAdmission(), now: testNow)
         #expect(report.floatRows == 2 && report.graphRows == 1 && report.claimsReleased == 1)
         #expect(FileManager.default.fileExists(atPath: sidecar.path), "the capsule rewrites the binary sidecar")
 
@@ -78,7 +79,7 @@ extension WholeRecordFloatVacuumMigrationTests {
     func v1_5EstateRunsBothCapsulesToCurrent() async throws {
         let storage = inMemory()
         let (kit, handle) = try await makeEstate(storage: storage, stampedAt: .v1_5)
-        let prep = try await GLKMigrationCatalog.prepare(kit: kit, handle: handle, now: testNow, offlineUpgrade: true)
+        let prep = try await GLKMigrationCatalog.upgrade(kit: kit, handle: handle, admission: mintSchemaUpgradeAdmission(), queue: makeInMemoryQueue(), now: testNow)
         #expect(prep.format == .current)
         #expect(try await EstateFormatStore(storage: storage).readIfPresent() == .current)
         #expect(try await kindCount(storage, 1) == 0)

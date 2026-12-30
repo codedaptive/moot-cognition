@@ -55,6 +55,15 @@ struct CompositeSchemaSignatureTests {
             + PreferredWorkerStore.schemaDeclaration.version
         #expect(GeniusLocusKitSchema.version == expected)
         #expect(GeniusLocusKitSchema.estateSchemaDeclaration.version == expected)
+        #expect(GeniusLocusKitSchema.replicationDeclaration.version == expected)
+    }
+
+    @Test func openedCompositeOwnsNoTables() {
+        for composite in [GeniusLocusKitSchema.estateSchemaDeclaration,
+                          GeniusLocusKitSchema.historicalMigrationDeclaration(GeniusLocusKitSchema.preP14EstateSchemaDeclaration)] {
+            #expect(composite.kitID == "GeniusLocusKit")
+            #expect(composite.tables.isEmpty && composite.indices.isEmpty && composite.migrations.isEmpty)
+        }
     }
 
     /// Rust twin: `pre_p11_p06_p03_hold_across_locus_hops_after_v20`.
@@ -68,17 +77,18 @@ struct CompositeSchemaSignatureTests {
         #expect(preP11 - preP06 == WingLexiconStore.payloadSchemaDeclaration.version)
         #expect(preP06 - GeniusLocusKitSchema.preP03EstateSchemaDeclaration.version == 1 + FactDerivationBindingStore.schemaDeclaration.version)
         #expect(preP11 == GeniusLocusKitSchema.version - (locus - 20)
+            - (CorpusSchemaProfile.attachedDeclaration.version - 15)
             - (DerivationStore.schemaDeclaration.version - 1)
             - PreferredWorkerStore.schemaDeclaration.version - fcv)
     }
 
     @Test func compositeTableNamesAreUnique() {
-        let names = GeniusLocusKitSchema.estateSchemaDeclaration.tables.map(\.name)
+        let names = GeniusLocusKitSchema.replicationDeclaration.tables.map(\.name)
         #expect(Set(names).count == names.count, "duplicate table in composite schema")
     }
 
     @Test func compositeSignatureMatchesFrozenCrossPortFixture() throws {
-        let actual = GeniusLocusKitSchema.estateSchemaDeclaration.layoutSignatureText()
+        let actual = GeniusLocusKitSchema.replicationDeclaration.layoutSignatureText()
         // Maintainer regen: MOOT_REGEN_COMPOSITE_FIXTURE=1 rewrites the
         // fixture from THIS port; run the Rust twin the same way and verify
         // the two runs produce a byte-identical file before committing.

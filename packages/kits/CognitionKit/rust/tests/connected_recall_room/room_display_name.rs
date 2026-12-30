@@ -1,3 +1,4 @@
+// codechi:test rit
 //! The room of an anchor row and of a walk row is the display name; an unknown parent node gives `""`.
 
 use locus_kit::drawer_store::DrawerStore;

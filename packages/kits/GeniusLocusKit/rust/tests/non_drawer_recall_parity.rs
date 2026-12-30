@@ -7,7 +7,7 @@
 // +recallLearnedReferences.swift.
 //
 // B-10a posture: none of these recall methods set trace_limit — they route
-// through the internal read path (not recall_external), so no recall-trace rows
+// through the internal read path, so no recall-trace rows
 // touching RecallTraceStore.
 //
 // recall_learned_references: the `learn` write path is live — it derives the

@@ -1,3 +1,4 @@
+// codechi:test rit
 //! An update that changes only columns the derivation sync declaration excludes
 //! (`derivation_results.quality_rank`) leaves the derived observer with no
 //! outgoing change, even when its source drawer is gone; an update that also

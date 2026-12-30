@@ -1,5 +1,5 @@
 import Foundation
-import GeniusLocusKitMigrations
+import GeniusLocusKitSchemaMigrations
 import LocusKit
 import PersistenceKit
 import PersistenceKitSQLite
@@ -20,20 +20,23 @@ extension P14DerivationCoordinationMigrationTests {
         let names = Set(locus.tables.map(\.name))
         try await storage.open(schema: SchemaDeclaration(kitID: locus.kitID, version: 20,
             tables: old.tables.filter { names.contains($0.name) }, indices: locus.indices))
-        try await storage.open(schema: old)
+        let owned = names.union(EstateFormatStore.schemaDeclaration.tables.map(\.name))
+        try await storage.open(schema: SchemaDeclaration(kitID: old.kitID, version: old.version,
+            tables: old.tables.filter { !owned.contains($0.name) }, indices: old.indices.filter { !owned.contains($0.table) }))
         try await EstateFormatStore(storage: storage).stamp(.v1_13, now: now)
         return storage
     }
 
-    func historicalInMemory(compositeVersion: Int) async throws -> InMemoryStorage {
+    func historicalInMemory(compositeVersion: Int, locusVersion: Int = 20) async throws -> InMemoryStorage {
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
         let old = GeniusLocusKitSchema.preP14EstateSchemaDeclaration
         let locus = LocusKitSchema.schema
         let names = Set(locus.tables.map(\.name))
-        try await storage.open(schema: SchemaDeclaration(kitID: locus.kitID, version: 20,
+        try await storage.open(schema: SchemaDeclaration(kitID: locus.kitID, version: locusVersion,
             tables: old.tables.filter { names.contains($0.name) }, indices: locus.indices))
+        let owned = names.union(EstateFormatStore.schemaDeclaration.tables.map(\.name))
         try await storage.open(schema: SchemaDeclaration(kitID: old.kitID, version: compositeVersion,
-            tables: old.tables, indices: old.indices))
+            tables: old.tables.filter { !owned.contains($0.name) }, indices: old.indices.filter { !owned.contains($0.table) }))
         try await EstateFormatStore(storage: storage).stamp(.v1_13, now: now)
         return storage
     }

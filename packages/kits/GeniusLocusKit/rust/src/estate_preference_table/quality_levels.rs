@@ -39,6 +39,6 @@ impl EstatePreferenceTable {
             return Err(FactQualityLevelError::InvalidLevel { kind: kind.to_string(), value: level.to_string() });
         }
         self.write(&[(FactQualityLevelSetting::key(kind), level.to_string())], now_ms)
-            .map_err(|error| FactQualityLevelError::Storage(format!("{error:?}")))
+            .map_err(|error| FactQualityLevelError::Storage(error.to_string()))
     }
 }

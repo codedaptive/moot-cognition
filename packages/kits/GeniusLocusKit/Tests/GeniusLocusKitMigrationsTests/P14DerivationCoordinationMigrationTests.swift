@@ -1,7 +1,8 @@
 import Foundation
-import GeniusLocusKitMigrations
+import GeniusLocusKitSchemaMigrations
 import LocusKit
 import PersistenceKit
+import PersistenceKitSchemaMigrations
 import PersistenceKitSQLite
 import PersistenceKitInMemory
 import PersistenceKitTestSupport
@@ -16,7 +17,7 @@ struct P14DerivationCoordinationMigrationTests {
         try await fact("legacy", source: "", storage: storage)
         var migrationError: (any Error)?
         do {
-            try await DerivationCoordinationMigration.run(storage: storage, now: now)
+            try await DerivationCoordinationMigration.run(storage: storage, admission: mintSchemaUpgradeAdmission(), now: now)
         } catch {
             migrationError = error
         }
@@ -33,7 +34,7 @@ struct P14DerivationCoordinationMigrationTests {
         try await fact("legacy", source: "", storage: storage)
         var migrationError: (any Error)?
         do {
-            try await DerivationCoordinationMigration.run(storage: storage, now: now)
+            try await DerivationCoordinationMigration.run(storage: storage, admission: mintSchemaUpgradeAdmission(), now: now)
         } catch {
             migrationError = error
         }
@@ -52,15 +53,15 @@ struct P14DerivationCoordinationMigrationTests {
         let names = Set(locus.tables.map(\.name))
         try await storage.open(schema: SchemaDeclaration(kitID: locus.kitID, version: 20,
             tables: old.tables.filter { names.contains($0.name) }, indices: locus.indices))
-        // The 1.13 composite's tables exist, but under another kit id: no composite ledger.
+        let owned = names.union(EstateFormatStore.schemaDeclaration.tables.map(\.name))
         try await storage.open(schema: SchemaDeclaration(kitID: "Probe1_13CompositeTables", version: 1,
-            tables: old.tables.filter { !names.contains($0.name) },
-            indices: old.indices.filter { !names.contains($0.table) }))
+            tables: old.tables.filter { !owned.contains($0.name) },
+            indices: old.indices.filter { !owned.contains($0.table) }))
         try await EstateFormatStore(storage: storage).stamp(.v1_13, now: now)
         #expect(try await storage.currentSchemaVersion(for: GeniusLocusKitSchema.kitID) == 0)
         var migrationError: (any Error)?
         do {
-            try await DerivationCoordinationMigration.run(storage: storage, now: now)
+            try await DerivationCoordinationMigration.run(storage: storage, admission: mintSchemaUpgradeAdmission(), now: now)
         } catch {
             migrationError = error
         }
@@ -68,6 +69,26 @@ struct P14DerivationCoordinationMigrationTests {
         #expect(String(describing: error).contains("frozen schema requires migration"),
             "Unexpected error: \(String(describing: error))")
         #expect(try await EstateFormatStore(storage: storage).readIfPresent() == .v1_13)
+    }
+
+    @Test("a LocusKit layout below v20 is refused without a climb or a stamp", arguments: [
+        (stored: 10, refused: true, reached: 10, stamp: EstateFormatVersion.v1_13),
+        (stored: 19, refused: true, reached: 19, stamp: EstateFormatVersion.v1_13),
+        (stored: 20, refused: false, reached: 21, stamp: EstateFormatVersion.v1_14),
+    ])
+    func locusLayoutFloor(_ row: (stored: Int, refused: Bool, reached: Int, stamp: EstateFormatVersion)) async throws {
+        let storage = try await historicalInMemory(
+            compositeVersion: GeniusLocusKitSchema.preP14EstateSchemaDeclaration.version, locusVersion: row.stored)
+        var refused = false
+        do {
+            try await DerivationCoordinationMigration.run(storage: storage, admission: mintSchemaUpgradeAdmission(), now: now)
+        } catch let DerivationCoordinationMigration.Error.unsupportedFormat(found) {
+            #expect(found == .v1_13)
+            refused = true
+        }
+        #expect(refused == row.refused)
+        #expect(try await storage.currentSchemaVersion(for: LocusKitSchema.kitID) == row.reached)
+        #expect(try await EstateFormatStore(storage: storage).readIfPresent() == row.stamp)
     }
 
     @Test("old layouts exclude future columns and coordination tables")

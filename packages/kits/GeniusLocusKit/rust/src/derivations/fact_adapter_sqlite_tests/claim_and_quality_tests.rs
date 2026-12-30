@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Typed claims and quality: partial shape survivors, claim rebinding, and quality
 //! against completeness.
 

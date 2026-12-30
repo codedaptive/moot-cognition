@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Refusal text: a Won winner is reported with its status in lowercase, by id and by
 //! name, and an unknown id is reported in lowercase hyphenated form, as the Swift port does.
 

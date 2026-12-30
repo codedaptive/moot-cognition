@@ -1,3 +1,4 @@
+// codechi:test zit
 use genius_locus_kit::{
     EstateCoordinator, ProposeFrame, SchedulerProposalKind as ProposalKind, VerbDispatchError,
 };
@@ -14,7 +15,7 @@ use super::support::{capture_drawer, open_one, unregistered_handle, NOW};
 /// write a fact through the write surface, then read it back through the
 /// recall surface and assert field parity.
 ///
-/// B-10a: recall_proposals does not pass through recall_external — no trace rows.
+/// B-10a: recall_proposals is an internal read and writes no trace rows.
 #[test]
 fn recall_proposals_returns_filed_proposal() {
     let (coord, handle) = open_one();

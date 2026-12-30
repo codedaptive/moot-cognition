@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Per-source refusal of a source re-graded during inference: batch outcome, backoff and a
 //! reset that loses its checkpoint race.
 

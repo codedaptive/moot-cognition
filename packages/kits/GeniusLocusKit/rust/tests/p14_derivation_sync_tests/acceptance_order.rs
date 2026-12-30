@@ -1,3 +1,4 @@
+// codechi:test rit
 // Local acceptance: an accepted peer result settles the source under the same
 // recipe, and every declared delivery order waits for facts and acceptance.
 

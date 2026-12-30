@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Room resolution for `ReductionCandidate::from_hit`. Parity guard for the
 //! Swift `NeuronKit.ReductionCandidate.from(hit:coarseRank:nodeNames:)`.
 //!

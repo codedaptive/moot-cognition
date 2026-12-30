@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Caller-supplied telemetry timestamp (contract §B, Rust vectors V7, V8, V10).
 //!
 //! The telemetry `ts` on `neuronkit.tournament.bt_update` and

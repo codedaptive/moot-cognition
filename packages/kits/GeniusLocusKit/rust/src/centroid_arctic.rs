@@ -1,6 +1,5 @@
 //! Direct Arctic and container consumers over stored vectors.
 
-mod centroid_error;
 mod centroid_folds;
 mod centroid_rebuild;
 mod centroid_resources;

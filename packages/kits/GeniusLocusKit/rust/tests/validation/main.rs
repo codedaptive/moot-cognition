@@ -11,4 +11,5 @@ mod scratch;
 #[path = "../integration/finisher_estate.rs"]
 mod finisher_estate;
 
+mod duty_count_yields_to_search_tests;
 mod finisher_wal_peak_tests;

@@ -2,7 +2,7 @@
 //! "Dead lane"): a lane-fatal encode error turns the lane off for the rest of
 //! the open, every honour point sees it off, and a reopen brings it back.
 
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
 use corpus_kit::encoder::{EncoderError, PlacementUnit};
@@ -10,6 +10,7 @@ use genius_locus_kit::fact_vectors::FactProbe;
 use genius_locus_kit::{EncoderComputeUnits, EncoderLane, EncoderPlacementKind, EstateCoordinator};
 use locus_kit::kg_fact::KGFactOrigin;
 
+use crate::span_encoder_lane_guard_support::CountingModelResolver;
 use crate::span_encoder_lane_support::{
     capture_drawer, lane_detail, EstateStores, ScriptedSpanEncoder, ENCODER_LANES, FAKE_MODEL_ID, NOW,
 };
@@ -66,8 +67,8 @@ fn dead_lane_is_honoured_until_the_estate_reopens() {
     let rows: [(&str, bool); 9] = [
         ("registered encoder refuses with the cause", registered.encode_query("q") == dead),
         ("registered encoder keeps the dead model", registered.spec().model_id == FAKE_MODEL_ID),
-        ("no recall lane encoder", coord.span_encoder_for_lane(&handle, EncoderLane::Recall).is_none()),
-        ("no bulk lane encoder", coord.span_encoder_for_lane(&handle, EncoderLane::Bulk).is_none()),
+        ("no recall lane encoder", coord.span_encoder_for_lane(&handle, EncoderLane::Recall, NOW).is_none()),
+        ("no bulk lane encoder", coord.span_encoder_for_lane(&handle, EncoderLane::Bulk, NOW).is_none()),
         ("no span placement", !coord.encoder_placements(&handle).iter().any(|r| r.kind == EncoderPlacementKind::Span)),
         ("text probe reads nothing", coord.facts_nearest(&handle, &FactProbe::Text("alpha".into()), 5).unwrap().is_empty()),
         ("no encode reached the model after the death", calls.load(Ordering::SeqCst) == reached),
@@ -96,18 +97,19 @@ fn dead_lane_from_the_bulk_lane_load_names_its_step() {
     let mut coord = EstateCoordinator::new();
     let handle = stores.open(&mut coord);
     coord.set_encoder_compute_units(EncoderComputeUnits { compute: PlacementUnit::NeuralEngine, bulk: PlacementUnit::Cpu });
-    coord.set_test_bulk_span_encoder_maker(Box::new(|_, _| Err(EncoderError::DeadlineExceeded("load 30 s".into()))));
+    coord.install_span_encoder_maker(Some(Box::new(|_, _, _, _| Err(EncoderError::ModelDead("bulk dead".into())))));
     coord.install_span_encoder_for_testing(&handle, Arc::new(ScriptedSpanEncoder::live()));
+    coord.set_model_directory_resolver(Box::new(CountingModelResolver(Arc::new(AtomicUsize::new(0)))));
 
-    assert!(coord.span_encoder_for_lane(&handle, EncoderLane::Bulk).is_none());
+    assert!(coord.span_encoder_for_lane(&handle, EncoderLane::Bulk, NOW).is_none());
 
     for lane in ENCODER_LANES {
         assert_eq!(
             lane_detail(&coord, &handle, lane).as_deref(),
-            Some("encoder off: bulk lane load deadline exceeded (load 30 s)"),
+            Some("encoder off: bulk lane load model dead (bulk dead)"),
             "{lane}"
         );
     }
-    assert!(coord.span_encoder_for_lane(&handle, EncoderLane::Recall).is_none(), "the recall lane is off too");
+    assert!(coord.span_encoder_for_lane(&handle, EncoderLane::Recall, NOW).is_none(), "the recall lane is off too");
     coord.close(&handle).expect("close");
 }

@@ -23,7 +23,7 @@ struct StaleHandleSiblingTests {
             switch row.verb {
             case .reclaim: _ = try await kit.reclaimStaleDutyJobs(for: handle)
             case .drain: _ = try await kit.drainDuty(.retrainBasis, in: handle, now: now)
-            case .enqueueRetrain: _ = try await kit.enqueueDuty(.retrainBasis, in: handle, now: now)
+            case .enqueueRetrain: _ = try await kit.enqueueRetrainBasis(reason: .censusDebt, in: handle, now: now)
             case .enqueueFacts: _ = try await kit.enqueueDuty(.factsBackfill, in: handle, now: now)
             case .pay: _ = try await kit.payDutyUntilSettled(.retrainBasis, in: handle, now: now)
             case .rebuildAll: _ = try await kit.rebuildAllContainerCentroidLanes(handle, now: now)
@@ -70,7 +70,7 @@ struct StaleHandleSiblingTests {
                 switch verb {
                 case .reclaim: _ = try await kit.reclaimStaleDutyJobs(for: handle)
                 case .drain: _ = try await kit.drainDuty(.retrainBasis, in: handle, now: now)
-                case .enqueueRetrain: _ = try await kit.enqueueDuty(.retrainBasis, in: handle, now: now)
+                case .enqueueRetrain: _ = try await kit.enqueueRetrainBasis(reason: .censusDebt, in: handle, now: now)
                 case .enqueueFacts: _ = try await kit.enqueueDuty(.factsBackfill, in: handle, now: now)
                 case .pay: _ = try await kit.payDutyUntilSettled(.retrainBasis, in: handle, now: now)
                 }

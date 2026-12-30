@@ -1,3 +1,4 @@
+// codechi:test rit
 // FormalConcepts mining over an estate: an empty estate, cohorts yielding
 // concepts in support order, populated extents, and determinism.
 use crate::formal_concepts_recipe::run_formal_concepts;

@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Node topology provider registration and its read-once contract (CO-NT-1, 3 to 5).
 use super::*;
 use super::support::*;

@@ -19,6 +19,7 @@ public extension GeniusLocusKit {
     /// `Estate.activeTunnelsFrom(drawerId:)`.
     func activeTunnels(in handle: EstateHandle, from drawerId: String) async throws -> [Tunnel] {
         let estate = try estate(for: handle)
+        try requireMountedForRead(handle)
         return try await estate.activeTunnelsFrom(drawerId: drawerId)
     }
 
@@ -26,6 +27,7 @@ public extension GeniusLocusKit {
     /// `drawerId`. Delegates to `Estate.activeTunnelsTo(drawerId:)`.
     func activeTunnels(in handle: EstateHandle, to drawerId: String) async throws -> [Tunnel] {
         let estate = try estate(for: handle)
+        try requireMountedForRead(handle)
         return try await estate.activeTunnelsTo(drawerId: drawerId)
     }
 
@@ -41,6 +43,7 @@ public extension GeniusLocusKit {
         direction: TunnelReadDirection
     ) async throws -> [Tunnel] {
         let estate = try estate(for: handle)
+        try requireMountedForRead(handle)
         return try await estate.activeTunnels(kinds: kinds, touching: drawerIds, direction: direction)
     }
 }

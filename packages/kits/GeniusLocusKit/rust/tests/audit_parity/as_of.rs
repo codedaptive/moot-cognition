@@ -1,3 +1,4 @@
+// codechi:test rit
 //! As-of projection: historical state reconstructed across both tiers.
 
 use substrate_types::hlc::HLC;

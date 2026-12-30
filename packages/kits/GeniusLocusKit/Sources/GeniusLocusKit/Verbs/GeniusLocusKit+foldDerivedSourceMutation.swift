@@ -45,22 +45,30 @@ public extension GeniusLocusKit {
     /// the SSC facts and the corpus re-index have run).
     internal func foldDerivedSourceMutation(_ handle: EstateHandle, previous: Drawer?,
         current: Drawer?, now: Date) async throws {
-        try await foldWingLexiconMutation(handle, previous: previous, current: current, now: now)
-        guard let sourceID = current?.id ?? previous?.id else { return }
-        var centroidFailure: (any Error)?
-        if vectorStores[handle] != nil {
-            do {
-                try await foldCommittedSourceCentroids(handle, sourceID: sourceID,
-                    contentUnchanged: current != nil && previous?.content == current?.content, now: now)
-            } catch { centroidFailure = error }
+        do {
+            try await foldWingLexiconMutation(handle, previous: previous, current: current, now: now)
+            guard let sourceID = current?.id ?? previous?.id else { return }
+            var centroidFailure: (any Error)?
+            if vectorStores[handle] != nil {
+                do {
+                    try await foldCommittedSourceCentroids(handle, sourceID: sourceID,
+                        contentUnchanged: current != nil && previous?.content == current?.content, now: now)
+                } catch { centroidFailure = error }
+            }
+            if let current, let previous, previous.content != current.content,
+               let corpus = corpusKits[handle] {
+                await writeSSCFacts(handle: handle, drawer: current, now: now)
+                try await corpus.enqueueChange(.upsert(id: current.id, revision: 1,
+                    digest: CorpusContentDigest.digest(current.content)), cursor: nil, writeInstant: now)
+            }
+            if let centroidFailure { throw centroidFailure }
+        } catch let error as GeniusLocusKitError {
+            throw error
+        } catch let error as CancellationError {
+            throw error
+        } catch {
+            throw VerbError.underlyingEstateFailure(verb: "foldDerivedSourceMutation", reason: "\(error)")
         }
-        if let current, let previous, previous.content != current.content,
-           let corpus = corpusKits[handle] {
-            await writeSSCFacts(handle: handle, drawer: current, now: now)
-            try await corpus.enqueueChange(.upsert(id: current.id, revision: 1,
-                digest: CorpusContentDigest.digest(current.content)), cursor: nil, writeInstant: now)
-        }
-        if let centroidFailure { throw centroidFailure }
     }
 
     /// The centroid half of `foldDerivedSourceMutation`. An unchanged content

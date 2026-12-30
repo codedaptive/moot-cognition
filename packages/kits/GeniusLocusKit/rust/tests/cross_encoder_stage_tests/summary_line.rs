@@ -1,3 +1,4 @@
+// codechi:test zit
 // The report's `summary_line()` encoding for an applied and a degraded report.
 
 use genius_locus_kit::cross_encoder_stage::{reason, CrossEncoderReport, CrossEncoderStatus};

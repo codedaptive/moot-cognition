@@ -12,8 +12,8 @@ pub(super) fn sequenced_stamp(now: i64, sequence: i32) -> HLC {
         node_id: 0,
     }
 }
-pub(super) fn failure(error: impl std::fmt::Debug) -> GeniusLocusKitError {
+pub(super) fn failure(error: impl std::fmt::Display) -> GeniusLocusKitError {
     GeniusLocusKitError::UnderlyingEstateFailure {
-        reason: format!("{error:?}"),
+        reason: error.to_string(),
     }
 }

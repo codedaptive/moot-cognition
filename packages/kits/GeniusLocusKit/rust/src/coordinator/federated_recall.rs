@@ -144,7 +144,7 @@ impl EstateCoordinator {
                 .map_err(|_| GeniusLocusKitError::EstateNotOpen { estate_uuid: source.estate_uuid })?;
             let manifest = source_estate.manifest()
                 .map_err(|e| GeniusLocusKitError::UnderlyingEstateFailure {
-                    reason: format!("manifest read failed during grant signature check: {e:?}"),
+                    reason: format!("manifest read failed during grant signature check: {e}"),
                 })?;
             let pub_key_b64 = manifest.ed25519_public_key.ok_or_else(|| {
                 GeniusLocusKitError::UnderlyingEstateFailure {
@@ -155,7 +155,7 @@ impl EstateCoordinator {
             })?;
             let pub_key_bytes = b64.decode(&pub_key_b64)
                 .map_err(|e| GeniusLocusKitError::UnderlyingEstateFailure {
-                    reason: format!("Ed25519 public key base64 decode failed: {e:?}"),
+                    reason: format!("Ed25519 public key base64 decode failed: {e}"),
                 })?;
             // Reconstruct the canonical verification payload with the initial
             // budget (1.0).
@@ -287,7 +287,7 @@ impl EstateCoordinator {
             // returns no content.
             store.debit_budget(authorizing_grant.id, Self::BUDGET_DEBIT_PER_READ)
                 .map_err(|e| GeniusLocusKitError::UnderlyingEstateFailure {
-                    reason: format!("budget debit write failed — read refused (fail-closed): {e:?}"),
+                    reason: format!("budget debit write failed — read refused (fail-closed): {e}"),
                 })?;
         }
 

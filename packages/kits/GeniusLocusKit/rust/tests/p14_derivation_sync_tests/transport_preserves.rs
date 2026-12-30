@@ -1,3 +1,4 @@
+// codechi:test rit
 // Transport keeps what the producer filed: mixed results stay retrievable, and
 // inbound drawer rows carry this device's extraction bits.
 

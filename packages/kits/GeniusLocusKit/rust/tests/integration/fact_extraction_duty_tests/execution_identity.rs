@@ -30,7 +30,7 @@ fn sqlite_effective_execution_identity_reopens_completed_sources_only_when_chang
     let store=Arc::new(SqliteDrawerStore::from_path(path.to_str().unwrap(),NOW,None,5.0).unwrap());
     let mut coordinator=EstateCoordinator::new();
     let handle=coordinator.open(store.clone() as Arc<dyn DrawerStore>,OwnerCredentials::new("identity-duty"),0,100).unwrap();
-    store.storage().unwrap().open(&genius_locus_kit::hydration::composite_schema()).unwrap();
+    genius_locus_kit::hydration::open_estate_layout(store.storage().unwrap().as_ref()).unwrap();
     coordinator.permit_fact_extraction_for_testing(&handle,NOW).unwrap();
     let source=capture(&coordinator,&handle,SOURCE);
     for identity in ["native-q4/batch1/bank2","native-q8/batch1/bank2","native-q8/batch14/bank2","native-q8/batch14/bank3"] {

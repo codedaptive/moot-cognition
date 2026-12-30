@@ -1,3 +1,4 @@
+// codechi:test rit
 use crate::attached_corpus::register_attached;
 
 use super::support::{cap_frame, index_drawer, make_corpus, open_one, NOW};

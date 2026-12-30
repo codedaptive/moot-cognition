@@ -1,3 +1,4 @@
+// codechi:test zit
 // Tests of remove_manifest against the inspected record: lexically equal
 // directories match.
 

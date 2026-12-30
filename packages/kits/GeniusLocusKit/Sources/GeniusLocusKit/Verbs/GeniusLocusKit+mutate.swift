@@ -45,12 +45,13 @@ public extension GeniusLocusKit {
         try requireMounted(handle, verb: "mutate")
         let estate = try estate(for: handle)
         let previous = try await estate.drawerById(rowID: frame.rowID)
+        let current: Drawer?
         do {
             try await estate.mutate(rowID: frame.rowID, kind: frame.kind, payload: frame.payload, now: now)
-            let current = try await estate.drawerById(rowID: frame.rowID)
-            try await foldDerivedSourceMutation(handle, previous: previous, current: current, now: now)
+            current = try await estate.drawerById(rowID: frame.rowID)
         } catch {
             throw remap(verb: "mutate", estateID: handle.estateUUID.uuidString, error: error)
         }
+        try await foldDerivedSourceMutation(handle, previous: previous, current: current, now: now)
     }
 }

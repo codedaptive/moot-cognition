@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Scenarios 3 and 4: vague_recall hop-1 hides secret vague items and shows
 //! elevated ones (§D.3 ceiling).
 

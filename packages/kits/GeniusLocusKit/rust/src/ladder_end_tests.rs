@@ -1,3 +1,4 @@
+// codechi:test rit
 // ladder_end_tests.rs: every schema declaration the crate ships has a ladder ending at its version.
 
 use crate::hydration::*;
@@ -10,6 +11,7 @@ fn every_ladder_ends_at_its_declared_version() {
         ("MatrixRecordStore", crate::matrix::MatrixRecordStore::schema_declaration()),
         ("PreferredWorkerStore", crate::preferred_worker::PreferredWorkerStore::schema_declaration()),
         ("composite", composite_schema()),
+        ("replication", replication_schema()),
         ("pre quality rank", pre_quality_rank_composite_schema()),
         ("pre quality rank historical", historical_migration_schema(pre_quality_rank_composite_schema())),
         ("pre template mask", pre_template_mask_composite_schema()),

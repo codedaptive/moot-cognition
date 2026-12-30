@@ -9,7 +9,7 @@ pub(super) fn peer(path:&std::path::Path)->(EstateCoordinator,EstateHandle,Arc<S
     let store=Arc::new(SqliteDrawerStore::from_path(path.to_str().unwrap(),NOW,None,5.0).unwrap());
     let storage=store.storage().unwrap();let mut coord=EstateCoordinator::new();
     let handle=coord.open(store.clone() as Arc<dyn DrawerStore>,OwnerCredentials::new("sqlite-fact-contract"),0,100).unwrap();
-    storage.open(&crate::hydration::composite_schema()).unwrap();
+    crate::hydration::open_estate_layout(storage.as_ref()).unwrap();
     coord.permit_fact_extraction_for_testing(&handle,NOW).unwrap();
     (coord,handle,store,storage)
 }

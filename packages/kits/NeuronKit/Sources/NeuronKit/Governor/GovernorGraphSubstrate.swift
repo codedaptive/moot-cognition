@@ -31,7 +31,7 @@ struct GovernorGraphSubstrate: Sendable {
             registerGraphCache: { cache in await kit.registerGraphCache(cache, for: handle) },
             allDrawers: { try await kit.allDrawers(in: handle) },
             allTunnels: { try await kit.allTunnels(in: handle) },
-            recallKGFacts: { try await kit.recallKGFacts(handle) },
+            recallKGFacts: { try await kit.recallKGFactsBackground(handle) },
             estateNodeTree: { try await kit.estateNodeTree(in: handle) },
             auditTrail: { rowID in try await kit.auditTrail(in: handle, rowID: rowID) },
             setMeta: { key, value in try await kit.setMeta(in: handle, key: key, value: value) })

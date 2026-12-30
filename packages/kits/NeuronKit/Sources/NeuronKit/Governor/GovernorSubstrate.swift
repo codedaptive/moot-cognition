@@ -29,13 +29,12 @@ struct GovernorSubstrate: Sendable {
     /// The host's graph-analytics scan. Nil when the host injected no handler,
     /// so the cadence gate advances with no duty to run.
     let graphAnalytics: (@Sendable (Date) async throws -> Void)?
+    let topologyChangeSignature: @Sendable () async throws -> String
     /// The graph-centrality producer duty.
     let graphCentralityScan: @Sendable (Date) async throws -> Void
     /// The preference producer duty.
     let preferenceScan: @Sendable (Date) async throws -> Void
-    /// The topology snapshot duty, given the fingerprint to compare against.
-    /// Nil when the host injected no snapshot handler (no consumer to write to).
-    let topologySnapshot: (@Sendable (Date, String?) async throws -> TopologyInputsToken)?
+    let topologySnapshot: (@Sendable (Date, String?, Date?) async throws -> TopologySnapshotDutyOutcome)?
     /// Reclaims orphaned in-flight queue rows for streams whose drainer died.
     let sweepStaleInFlightJobs: @Sendable (Date) async -> Void
 
@@ -60,13 +59,15 @@ struct GovernorSubstrate: Sendable {
         if let handler = graphAnalyticsHandler {
             graphAnalytics = { now in try await handler(kit, handle, now) }
         }
-        var topologySnapshot: (@Sendable (Date, String?) async throws -> TopologyInputsToken)? = nil
+        var topologySnapshot: (@Sendable (Date, String?, Date?) async throws -> TopologySnapshotDutyOutcome)? = nil
         if let handler = topologyHandler {
-            topologySnapshot = { now, previousFingerprint in
-                try await AutonomicGovernor.topologySnapshotDuty(
-                    kit: kit, handle: handle, now: now,
+            topologySnapshot = { now, previousFingerprint, lastInputsReadAt in
+                try await AutonomicGovernor.topologySnapshotDutyImpl(
+                    substrate: .estate(kit: kit, handle: handle), now: now,
                     previousFingerprint: previousFingerprint,
                     previousSnapshotLoader: topologySnapshotLoader,
+                    lastInputsReadAt: lastInputsReadAt,
+                    inputsReadWindowMs: autonomicGovernorGraphWindowMs,
                     handler: handler)
             }
         }
@@ -74,6 +75,7 @@ struct GovernorSubstrate: Sendable {
             dreamingQueuePendingCount: { await kit.dreamingQueuePendingCount(for: handle) },
             signalTick: { now in try await kit.signalTick(in: handle, now: now) },
             graphAnalytics: graphAnalytics,
+            topologyChangeSignature: { try await kit.topologyChangeSignature(for: handle) },
             graphCentralityScan: { now in
                 try await AutonomicGovernor.graphCentralityScan(kit: kit, handle: handle, now: now)
             },

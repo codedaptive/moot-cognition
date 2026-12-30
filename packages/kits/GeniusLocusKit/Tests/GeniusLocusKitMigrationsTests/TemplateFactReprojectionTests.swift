@@ -1,9 +1,10 @@
 import FactExtractionKit
 import Foundation
 import GeniusLocusKit
-import GeniusLocusKitMigrations
+import GeniusLocusKitSchemaMigrations
 import LocusKit
 import PersistenceKit
+import PersistenceKitSchemaMigrations
 import PersistenceKitSQLite
 import Testing
 
@@ -16,7 +17,7 @@ import Testing
 /// v4 payload already carrying its projection, and the facts the pass must
 /// leave alone. A converted payload takes the installed library's digest; a
 /// payload only re-projected keeps its own. Rust twin:
-/// `rust-migrations/tests/template_fact_reprojection_tests.rs`.
+/// `rust/schema-migrations/tests/template_fact_reprojection_tests.rs`.
 @Suite("Template fact re-projection", .serialized)
 struct TemplateFactReprojectionTests {
     let now = Date(timeIntervalSince1970: 1_790_200_000)
@@ -67,14 +68,15 @@ struct TemplateFactReprojectionTests {
         let kit = GeniusLocusKit()
         let handle = try await kit.open(storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore(), now: now)
         _ = try await GLKMigrationCatalog.prepare(kit: kit, handle: handle, now: now)
-        let report = try await GLKMigrationCatalog.reprojectTemplateFacts(kit: kit, handle: handle, library: try Self.library())
+        let report = try await GLKMigrationCatalog.reprojectTemplateFacts(
+            kit: kit, handle: handle, admission: mintSchemaUpgradeAdmission(), library: try Self.library())
         #expect(report == Self.expectedFirst)
         try await kit.close(handle)
         await storage.close()
 
         let reopened = try SQLiteStorage(configuration: EstateConfiguration(estateID: UUID(),
             backend: .sqlite(url: url, busyTimeout: 5)))
-        try await reopened.openExisting(schema: GeniusLocusKitSchema.estateSchemaDeclaration)
+        try await GeniusLocusKitSchema.openEstateLayout(on: reopened)
         try expectCorrected(try await read(reopened), before: before)
         await reopened.close()
     }

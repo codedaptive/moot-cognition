@@ -1,3 +1,4 @@
+// codechi:test zit
 use super::support::{env, file, texts, Env, NOW};
 
 /// Drawer rows read by an import tail over `wings` wings of four sources
@@ -40,7 +41,7 @@ fn import_tail_reads_no_cohort_for_wings_past_its_limit() {
     assert_eq!(calls_twenty_four - calls_sixteen, 8, "eight deferred wings add one room query each");
     assert_eq!(rows_twenty_four - rows_sixteen, 8 * (4 + 4), "each adds its four sources and its room's four rows");
     assert_eq!(env.coordinator.duty_debt_at(&env.handle, DutyKind::WingLexicon, NOW).unwrap(), 8);
-    let paid = env.coordinator.pay_duty_until_settled_with(&env.handle, DutyKind::WingLexicon, NOW, |_| {}).unwrap();
+    let paid = env.coordinator.pay_duty_until_settled_with(&env.handle, DutyKind::WingLexicon, NOW, |_| {}).unwrap().units_paid;
     assert_eq!(paid, 8, "the drain builds every owed wing");
     assert_eq!(env.coordinator.duty_debt_at(&env.handle, DutyKind::WingLexicon, NOW).unwrap(), 0);
 }

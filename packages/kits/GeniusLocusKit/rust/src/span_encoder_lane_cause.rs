@@ -20,8 +20,8 @@ mod tests {
     #[test]
     fn span_encoder_lane_cause_names_the_step_and_the_variant() {
         let rows = [
-            ("encode", EncoderError::ModelDead("x".into()), "encode model dead (x)"),
-            ("load", EncoderError::DeadlineExceeded("load 30 s".into()), "load deadline exceeded (load 30 s)"),
+            ("encode", EncoderError::DeadlineExceeded("x".into()), "encode deadline exceeded (x)"),
+            ("load", EncoderError::ModelDead("m".into()), "load model dead (m)"),
             ("bulk lane load", EncoderError::ModelDead("m".into()), "bulk lane load model dead (m)"),
             ("encode", EncoderError::LoadFailed("bad".into()), "encode failed (encoder load failed: bad)"),
         ];

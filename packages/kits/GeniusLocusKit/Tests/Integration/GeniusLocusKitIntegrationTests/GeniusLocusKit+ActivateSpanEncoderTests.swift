@@ -32,7 +32,8 @@ private actor ActivationBuilds {
             for await _ in release {}
             return 8
         }
-        let task = Task { await kit.activateSpanEncoder(for: handle, seedIfAbsent: false) { spec, _ in await builds.make(spec) } }
+        await kit.installSpanEncoderMaker { spec, _, _, _ in await builds.make(spec) }
+        let task = Task { await kit.activateSpanEncoder(for: handle, seedIfAbsent: false) }
         var iterator = started.makeAsyncIterator()
         _ = await iterator.next()
         let generation = await kit.derivedRebuildGenerations[handle]
@@ -57,7 +58,8 @@ private actor ActivationBuilds {
             for await _ in release {}
             return 8
         }
-        let task = Task { await kit.activateSpanEncoder(for: handle, seedIfAbsent: false) { spec, _ in await builds.make(spec) } }
+        await kit.installSpanEncoderMaker { spec, _, _, _ in await builds.make(spec) }
+        let task = Task { await kit.activateSpanEncoder(for: handle, seedIfAbsent: false) }
         var iterator = started.makeAsyncIterator()
         _ = await iterator.next()
         await kit.fakeLaterOpen(handle)
@@ -74,9 +76,10 @@ private actor ActivationBuilds {
         let handle = try await kit.openFakeEstate(spec: .floor)
         await kit.setEncoderEnvironmentForActivationTest()
         await kit.setTestEncoderBatchRead { _ in 8 }
-        await kit.activateSpanEncoder(for: handle, seedIfAbsent: false) { spec, _ in
+        await kit.installSpanEncoderMaker { spec, _, _, _ in
             ScriptedSpanEncoder(spec: spec, failure: .modelDead("test"))
         }
+        await kit.activateSpanEncoder(for: handle, seedIfAbsent: false)
         let encoder = try #require(await kit.registeredSpanEncoder(for: handle))
         await #expect(throws: EncoderError.self) { try await encoder.encodeQuery("query") }
         #expect(await kit.registeredSpanEncoder(for: handle) is DeadSpanEncoderLane)
@@ -88,7 +91,8 @@ private actor ActivationBuilds {
         let handle = try await kit.openFakeEstate(spec: .floor)
         await kit.setEncoderEnvironmentForActivationTest()
         await kit.setTestEncoderBatchRead { _ in 8 }
-        await kit.activateSpanEncoder(for: handle, seedIfAbsent: false) { spec, _ in ScriptedSpanEncoder(spec: spec) }
+        await kit.installSpanEncoderMaker { spec, _, _, _ in ScriptedSpanEncoder(spec: spec) }
+        await kit.activateSpanEncoder(for: handle, seedIfAbsent: false)
         let encoder = try #require(await kit.registeredSpanEncoder(for: handle))
         #expect(!(encoder is DeadSpanEncoderLane))
         #expect(await kit.isSpanRerankRegistered(for: handle) == false)
@@ -104,7 +108,8 @@ private actor ActivationBuilds {
         // 7, not the default 30: the registered head must come from the manifest.
         try await kit.provisionEncoderHead(7, for: handle)
         #expect(await kit.isSpanRerankRegistered(for: handle) == false)
-        await kit.activateSpanEncoder(for: handle, seedIfAbsent: false) { spec, _ in ScriptedSpanEncoder(spec: spec) }
+        await kit.installSpanEncoderMaker { spec, _, _, _ in ScriptedSpanEncoder(spec: spec) }
+        await kit.activateSpanEncoder(for: handle, seedIfAbsent: false)
         let encoder = try #require(await kit.registeredSpanEncoder(for: handle))
         #expect(!(encoder is DeadSpanEncoderLane))
         #expect(await kit.isSpanRerankRegistered(for: handle) == true)

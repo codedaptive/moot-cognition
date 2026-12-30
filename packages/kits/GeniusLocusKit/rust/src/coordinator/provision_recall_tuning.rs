@@ -33,7 +33,7 @@ impl EstateCoordinator {
             .set_meta(Self::RECALL_TUNING_META_KEY, &json)
             .map_err(|e| VerbDispatchError::Verb(VerbError::UnderlyingEstateFailure {
                 verb: "provisionRecallTuning".to_string(),
-                reason: format!("provision_recall_tuning set_meta failed: {e:?}"),
+                reason: format!("provision_recall_tuning set_meta failed: {e}"),
             }))
     }
 }

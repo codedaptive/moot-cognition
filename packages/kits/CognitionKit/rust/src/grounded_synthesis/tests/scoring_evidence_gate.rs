@@ -1,3 +1,4 @@
+// codechi:test rit
 // GroundedSynthesis scoring-evidence gate: on an estate with no scoring
 // providers, hybrid grounding matches lexical-only grounding.
 use crate::grounded_synthesis::run_grounded_synthesis;

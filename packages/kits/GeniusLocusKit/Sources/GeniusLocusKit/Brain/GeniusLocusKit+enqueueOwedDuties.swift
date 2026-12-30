@@ -1,25 +1,24 @@
 import Foundation
-import CorpusKitProviders
-import LocusKit
-import MootProductIdentity
-import OSLog
-import QueueKit
-import SubstrateTypes
 
 public extension GeniusLocusKit {
-    /// Queue every resident duty the estate currently owes. Called from
-    /// `signalTick` so the resident's cadence pays debt through the queue.
-    /// The retrain is queued while the census says it is owed, unless the
-    /// last retrain on this open degraded (`lastReindexCompleted` false): a
-    /// degraded retrain stays owed but is not retried on every tick. A
-    /// completed retrain settles the census to 0 until a write dirties it.
+    /// Queue every resident duty the census says may be owed (`dutyOwedByCensus`) and whose
+    /// calm allows it (`dutyCalmAllowsQueue`), the signal tick's path.
     func enqueueOwedDuties(in handle: EstateHandle, now: Date) async throws {
+        _ = try estate(for: handle)
+        let openGeneration = derivedRebuildGenerations[handle]
+        try await foldDutyCensus(in: handle, now: now)
         for kind in DutyKind.residentDuties {
-            if kind == .retrainBasis {
-                guard lastReindexCompleted[handle] != false,
-                      try await dutyDebt(kind, in: handle, now: now) > 0 else { continue }
+            guard dutyQueued[handle]?.contains(kind) != true,
+                  try await dutyOwedByCensus(kind, in: handle),
+                  try await dutyCalmAllowsQueue(kind, in: handle, now: now) else { continue }
+            guard kind == .retrainBasis else {
+                _ = try await sendDutyJob(kind, in: handle, now: now, since: openGeneration)
+                continue
             }
-            _ = try await enqueueDuty(kind, in: handle, now: now)
+            guard isStillOpen(handle, since: openGeneration) else {
+                throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID)
+            }
+            try await enqueueRetrainBasis(reason: .censusDebt, in: handle, now: now)
         }
     }
 }

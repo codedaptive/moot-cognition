@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Characterises connected recall with an empty wing, including the complete
 //! ordered results. The Swift twin is `connectedRecallEmptyWingNormalCapture`
 //! in `Tests/CognitionKitTests/ConnectedRecallTests.swift`.

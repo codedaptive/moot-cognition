@@ -10,8 +10,8 @@ use uuid::Uuid;
 use super::estate_node_tree_assembler::{assemble, AssemblerChest, AssemblerRoom, AssemblerWing, Tally};
 use super::{EstateCoordinator, EstateHandle, EstateNodeTree, GeniusLocusKitError};
 
-fn failure(error: impl std::fmt::Debug) -> GeniusLocusKitError {
-    GeniusLocusKitError::UnderlyingEstateFailure { reason: format!("{error:?}") }
+fn failure(error: impl std::fmt::Display) -> GeniusLocusKitError {
+    GeniusLocusKitError::UnderlyingEstateFailure { reason: error.to_string() }
 }
 
 impl EstateCoordinator {

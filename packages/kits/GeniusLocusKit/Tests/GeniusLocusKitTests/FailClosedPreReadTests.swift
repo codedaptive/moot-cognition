@@ -4,10 +4,9 @@
 //
 // Each verb performs a query against storage before its main operation:
 // expunge queries "drawers", retireKGFact queries "kg_facts". A thrown read
-// error must surface as VerbError.underlyingEstateFailure (fail-closed) —
-// not silently treated as an absent-row/absent-fact condition. Nothing
-// previously tested the thrown-error branch because the in-memory backend
-// never throws; FaultingStorage provides the seam.
+// error must surface as VerbError.underlyingStorageFailure (fail-closed) —
+// not silently treated as an absent-row/absent-fact condition.
+// FaultingStorage injects the read failure.
 //
 // P1 — expunge: arm fault on "drawers" → call expunge → error must contain
 //      the fault marker, not the absent-row marker → disarm → drawer survives.
@@ -25,7 +24,7 @@ import PersistenceKitInMemory
 import PersistenceKitTestSupport
 @testable import GeniusLocusKit
 
-@Suite("Fail-closed pre-read — storage faults surface as estate failures")
+@Suite("Fail-closed pre-read — storage faults retain their class")
 struct FailClosedPreReadTests {
 
     /// Fixed timestamp shared across tests — 2026-01-01T00:00:00Z.
@@ -34,7 +33,7 @@ struct FailClosedPreReadTests {
     // MARK: - P1: expunge pre-read fault closes fail
 
     /// A storage fault thrown during expunge's pre-read of the "drawers" table
-    /// must propagate as VerbError.underlyingEstateFailure (fail-closed). The
+    /// must propagate as VerbError.underlyingStorageFailure (fail-closed). The
     /// error must carry the injected fault marker and must NOT resemble the
     /// absent-row error path (which carries "drawer not found"). After disarming
     /// the fault the drawer must survive non-tombstoned.
@@ -81,6 +80,12 @@ struct FailClosedPreReadTests {
         cell.disarm()
 
         let err = try #require(thrownError, "expunge must throw when the pre-read faults")
+        guard case let .underlyingStorageFailure(_, errorClass, reason)? = err as? VerbError else {
+            Issue.record("expected storage failure, got \(err)")
+            return
+        }
+        #expect(errorClass == .backendUnavailable)
+        #expect(reason.contains("INJECTED_FAULT"))
         let desc = String(describing: err)
 
         // The fault marker must be present — this distinguishes the storage-fault
@@ -108,7 +113,7 @@ struct FailClosedPreReadTests {
     // MARK: - P2: retireKGFact pre-read fault closes fail
 
     /// A storage fault thrown during retireKGFact's pre-read of the "kg_facts"
-    /// table must propagate as VerbError.underlyingEstateFailure (fail-closed).
+    /// table must propagate as VerbError.underlyingStorageFailure (fail-closed).
     /// The error must carry the injected fault marker and must NOT resemble the
     /// absent-fact error path (which carries "kgFact not found"). After disarming
     /// the fault the fact must survive active.
@@ -166,6 +171,12 @@ struct FailClosedPreReadTests {
         cell.disarm()
 
         let err = try #require(thrownError, "retireKGFact must throw when the pre-read faults")
+        guard case let .underlyingStorageFailure(_, errorClass, reason)? = err as? VerbError else {
+            Issue.record("expected storage failure, got \(err)")
+            return
+        }
+        #expect(errorClass == .backendUnavailable)
+        #expect(reason.contains("INJECTED_FAULT"))
         let desc = String(describing: err)
 
         // The fault marker must be present.

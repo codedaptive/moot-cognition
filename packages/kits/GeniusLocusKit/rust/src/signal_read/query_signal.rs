@@ -2,7 +2,7 @@
 // router and the RI estate lane.
 // Kept whole past 150 lines: the router is one function, and cutting it is a logic edit.
 
-use super::{SignalKind, SignalReadCoverage, SignalReadError, SignalReadItem, SignalReadReceipt,
+use super::{signal_underlying, SignalKind, SignalReadCoverage, SignalReadError, SignalReadItem, SignalReadReceipt,
     SignalReadRequest, SignalReadResult, SignalScope, SignalSelector};
 use crate::{EstateCoordinator, EstateHandle};
 
@@ -18,7 +18,7 @@ impl EstateCoordinator {
         use std::collections::{HashMap, HashSet};
 
         let estate = self.estate_for_verb(handle)
-            .map_err(|error| SignalReadError::Underlying(format!("{error:?}")))?;
+            .map_err(signal_underlying)?;
         if request.mode != "only" { return Err(SignalReadError::InvalidMode(request.mode)); }
         if !(1..=256).contains(&request.limit) { return Err(SignalReadError::InvalidLimit(request.limit)); }
         if let Some(budget) = request.budget {
@@ -46,7 +46,7 @@ impl EstateCoordinator {
             let mut frame = RecallFrame::new(vec![request.filter.clone()]);
             frame.hydration_level = HydrationLevel::Structured;
             let admitted = estate.get_drawers_matching_frame(&ids, &frame)
-                .map_err(|error| SignalReadError::Underlying(format!("{error:?}")))?.admissible;
+                .map_err(signal_underlying)?.admissible;
             let visible: std::collections::HashSet<_> = admitted.iter().map(|source| source.id.as_str()).collect();
             if ids.iter().any(|id| !visible.contains(id.as_str())) {
                 return Ok(SignalReadResult { result_kind: "terms".into(), items: vec![],
@@ -114,17 +114,17 @@ impl EstateCoordinator {
         // lane. Batching bounds hydrated rows; the final source hydration below
         // rechecks access before returning verbatim content.
         let mut source_ids: Vec<_> = corpus.indexed_source_ids()
-            .map_err(|error| SignalReadError::Underlying(format!("{error:?}")))?.into_iter().collect();
+            .map_err(signal_underlying)?.into_iter().collect();
         source_ids.sort();
         let mut admitted = HashSet::new();
         for batch in source_ids.chunks(256) {
             let rows = estate.get_drawers_matching_frame(batch, &frame)
-                .map_err(|error| SignalReadError::Underlying(format!("{error:?}")))?;
+                .map_err(signal_underlying)?;
             admitted.extend(rows.admissible.into_iter().map(|row| row.id));
         }
         let Some((generation, outcome, incomplete_generation)) = corpus.query_stored_signal(
             &request.query, model_id, frontier, &admitted)
-            .map_err(|error| SignalReadError::Underlying(format!("{error:?}")))? else {
+            .map_err(signal_underlying)? else {
             return Ok(result("missing", Some("no_published_provider"), None, vec![], false, 0));
         };
         let Some(generation) = generation else {
@@ -135,7 +135,7 @@ impl EstateCoordinator {
                 frame.hydration_level = HydrationLevel::Full;
                 let candidate_ids: Vec<_> = candidates.iter().map(|(id, _)| id.clone()).collect();
                 let filtered = estate.get_drawers_matching_frame(&candidate_ids, &frame)
-                    .map_err(|error| SignalReadError::Underlying(format!("{error:?}")))?;
+                    .map_err(signal_underlying)?;
                 let by_id: HashMap<_, _> = filtered.admissible.into_iter().map(|row| (row.id.clone(), row)).collect();
                 let items = candidates.into_iter().filter_map(|(id, score)| {
                     by_id.get(&id).map(|drawer| SignalReadItem {

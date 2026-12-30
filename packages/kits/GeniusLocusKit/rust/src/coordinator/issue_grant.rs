@@ -126,7 +126,7 @@ impl EstateCoordinator {
         // Persist the grant. A storage failure is fatal to the issue and is
         // reported as itself (`StorageFailure`); the caller may retry.
         store.insert(&grant)
-            .map_err(|e| GrantError::StorageFailure(format!("{e:?}")))?;
+            .map_err(|e| GrantError::StorageFailure(e.to_string()))?;
 
         // Emit the grant-issued audit entry now that the grant is persisted
         // and the scope key is in custody, so the estate's unified chain

@@ -1,3 +1,4 @@
+// codechi:test rit
 // Vector 6 (K-327): a lane built with `new` carries no GC probe, so its sweep
 // reclaims nothing.
 

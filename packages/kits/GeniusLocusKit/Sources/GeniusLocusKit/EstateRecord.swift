@@ -67,10 +67,6 @@ public struct EstateRecord: Sendable, Codable, Equatable {
         kind == .registered ? name : directory.path
     }
 
-    /// Every file the estate owns, in a fixed order. Deletion, copy and
-    /// inventory walk this list and nothing else. For a PostgreSQL record
-    /// only the manifest and the process marker can exist; the rest are
-    /// derived names that no process creates, and walkers skip absent files.
     public var ownedFileURLs: [URL] {
         [manifestURL, pidURL,
          databaseURL, databaseWALURL, databaseSHMURL,

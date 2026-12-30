@@ -16,7 +16,7 @@ use super::{map_brain_kind_to_substrate, remap, uuid_to_str, EstateCoordinator, 
 use crate::verbs::SystemStateProposeFrame;
 
 /// Error-domain verb name, shared with the Swift twin's remap.
-const VERB: &str = "propose_system_state";
+const VERB: &str = "proposeSystemState";
 
 impl EstateCoordinator {
     /// File `frame` as a pending proposal straight into the estate's drawer

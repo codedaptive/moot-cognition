@@ -92,9 +92,8 @@ struct EncoderLaneOffTests {
         #expect(factLane.detail == "encoder off: no active encoder recorded")
         #expect(try await registry.active() == nil, "a retry never seeds the registry")
 
-        // 5. Record the bundled encoder: the next retry requests exactly it.
         #expect(try await kit.seedDefaultEncoderModelIfAbsent(for: handle) == true)
-        _ = try await kit.runSpanEncodeBatch(handle: handle, now: Self.now)
+        await kit.activateSpanEncoderIfProvisioned(for: handle, seedIfAbsent: false)
         #expect(Array(spy.requested.dropFirst(requestedBefore)) == [EncoderModelSeed.modelID])
         #expect(try await lane(kit, handle, DrainStatus.spanEncodeName).detail == "encoder not loaded")
 
@@ -147,27 +146,26 @@ struct EncoderLaneOffTests {
         await kit.setModelDirectoryResolver(SpyResolver())
         let url = scratchURL(prefix: "glk-encoder-act")
         let newDatabase = try newEstateDatabase(at: url)
+        let owner = OwnerCredentials(ownerIdentifier: "encoder-lane-off-once")
+        let initial = try await kit.provision(newDatabase: newDatabase, storage: try sqliteStorageAt(url),
+                                              owner: owner, params: glkParams(estateName: "EncoderLaneOffOnceEstate"),
+                                              now: Self.now)
+        try await kit.close(initial)
         let storage = try sqliteStorageAt(url)
-        let handle = try await kit.provision(newDatabase: newDatabase, storage: storage,
-                                             owner: OwnerCredentials(ownerIdentifier: "encoder-lane-off-once"),
-                                             params: glkParams(estateName: "EncoderLaneOffOnceEstate"), now: Self.now)
-        // The open seeded and found the bundled row: nothing recorded yet.
-        #expect(await !kit.encoderLaneOffLogged.contains(handle))
+        let handle = try await kit.open(storage: storage, owner: owner,
+                                        identityKeyStore: InMemoryEstateIdentityKeyStore(), now: Self.now)
+        try #require(await !kit.encoderLaneOffLogged.contains(handle))
         let registry = EncoderModelStore(storage: storage)
         try await registry.upsert(GeniusLocusKit.defaultEncoderModelRow(isActive: false))
         try #require(try await registry.active() == nil)
 
-        // Two retries on the open handle: recorded, and only once.
         await kit.activateSpanEncoder(for: handle, seedIfAbsent: false)
         await kit.activateSpanEncoder(for: handle, seedIfAbsent: false)
         #expect(await kit.encoderLaneOffLogged == [handle])
 
-        // Close clears it.
         try await kit.close(handle)
         #expect(await !kit.encoderLaneOffLogged.contains(handle))
 
-        // A retry that reaches the closed handle (storage gone) must not
-        // record it: the once-set would otherwise hold a handle past close.
         await kit.activateSpanEncoder(for: handle, seedIfAbsent: false)
         #expect(await !kit.encoderLaneOffLogged.contains(handle),
                 "a handle whose storage is gone is never recorded in the lane-off set")
@@ -178,13 +176,15 @@ struct EncoderLaneOffTests {
         let gate = RegistryFailSwitch()
         let kit = GeniusLocusKit()
         await kit.setModelDirectoryResolver(SpyResolver())
-        let inner = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-        let handle = try await kit.provision(newDatabase: try await newEstateDatabase(inner),
-                                             storage: FailingRegistryStorage(inner: inner, failing: gate),
-                                             owner: OwnerCredentials(ownerIdentifier: "encoder-close-race"),
-                                             params: glkParams(estateName: "EncoderCloseRaceEstate"),
-                                             embeddingModels: [.deterministic], now: Self.now)
-        #expect(await !kit.encoderLaneOffLogged.contains(handle))
+        let url = scratchURL(prefix: "glk-encoder-close-race")
+        let owner = OwnerCredentials(ownerIdentifier: "encoder-close-race")
+        let initial = try await kit.provision(newDatabase: try newEstateDatabase(at: url), storage: try sqliteStorageAt(url),
+                                              owner: owner, params: glkParams(estateName: "EncoderCloseRaceEstate"),
+                                              now: Self.now)
+        try await kit.close(initial)
+        let handle = try await kit.open(storage: FailingRegistryStorage(inner: try sqliteStorageAt(url), failing: gate),
+                                        owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore(), now: Self.now)
+        try #require(await !kit.encoderLaneOffLogged.contains(handle))
 
         // Park the activation inside its registry read, then close the estate
         // while it is suspended there.

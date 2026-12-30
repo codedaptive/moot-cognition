@@ -36,7 +36,7 @@ impl EstateCoordinator {
         // this verb, so this is the one door for the facts write.
         crate::intake::write_ssc_facts(estate, &drawer, now);
         self.fold_wing_lexicon_mutation(handle, None, Some(&drawer), now)
-            .map_err(|e| VerbError::UnderlyingEstateFailure { verb: "capture".into(), reason: format!("{e:?}") })?;
+            .map_err(|e| VerbError::UnderlyingEstateFailure { verb: "capture".into(), reason: e.to_string() })?;
         Ok(drawer)
     }
 }

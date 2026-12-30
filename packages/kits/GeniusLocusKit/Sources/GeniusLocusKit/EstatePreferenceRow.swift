@@ -16,8 +16,6 @@ public enum EstatePreferenceRow: String, Sendable, CaseIterable, Equatable {
     case factJudge = "fact_extraction.judge"
     /// The finder router's threshold mode, `bins` or `curves`.
     case factThresholdMode = "fact_extraction.threshold_mode"
-    /// The finder member receipt bypass, `on` or `off`; unset is off
-    /// (`FactReceiptBypass`). Never in `config.json`, so not in `movedFromSettings`.
     case factReceiptBypass = "fact_extraction.receipt_bypass"
     /// The Tiny extractor's preferred compute unit, `gpu` or `neural_engine`;
     /// unset is `gpu`. The compute ladder still applies below it. Never in

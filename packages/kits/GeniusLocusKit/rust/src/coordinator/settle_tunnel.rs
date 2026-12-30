@@ -21,6 +21,6 @@ impl EstateCoordinator {
         let estate = self.estate_for_verb(handle)?;
         estate
             .respond_to_tunnel(tunnel_id, accept, changed_by, reason, now)
-            .map_err(|e| remap("settle_tunnel", &uuid_to_str(&handle.estate_uuid), e).into())
+            .map_err(|e| remap("settleTunnel", &uuid_to_str(&handle.estate_uuid), e).into())
     }
 }

@@ -1,7 +1,7 @@
 // Tests for the GLK 1.8 → 1.9 preference-seed migration capsule: G1, G2, G2b, G2c,
 // G3, the chain from v1_8 and the chest switches (the cross-reference below says
-// where each is). G1: a 1.8 estate gains the five seeded preference keys and the
-// recall_ratings table and is stamped v1_9. G2: an existing "off" value survives
+// where each is). G1: a 1.8 estate gains the five seeded preference keys
+// and is stamped v1_9. G2: an existing "off" value survives
 // the capsule, whether the preferences table holds it or an older build left it in
 // the manifest for the upgrade's fold.
 //
@@ -12,21 +12,21 @@
 import Foundation
 import LocusKit
 import PersistenceKit
+import PersistenceKitSchemaMigrations
 import PersistenceKitInMemory
 import PersistenceKitSQLite
 import Testing
-import GeniusLocusKitMigrations
+@testable import GeniusLocusKitSchemaMigrations
 @testable import GeniusLocusKit
-@testable import GLKMigrationV1_8ToV1_9
 
 // G1 is here; G2, G2b and G2c are in PreferenceSeedMigrationTests+PreservedValues.swift, G3, the chain
 // and the chest switches in PreferenceSeedMigrationTests+ExtractorChainAndChest.swift, and the estate maker
 // in PreferenceSeedMigrationTestsSupport.swift.
 
-// MARK: - G1 a 1.8 estate gains five keys, the table and the v1_9 stamp
+// MARK: - G1 a 1.8 estate gains five keys and the v1_9 stamp
 
-@Test("G1: migration seeds the five preference keys, creates recall_ratings and stamps v1_9")
-func migrationSeedsFivePreferencesCreatesTableAndStampsV1_9() async throws {
+@Test("G1: migration seeds the five preference keys and stamps v1_9")
+func migrationSeedsFivePreferencesAndStampsV1_9() async throws {
     let (kit, handle, storage) = try await makeEstate()
 
     // Every seeded key must be absent before the capsule runs.
@@ -38,10 +38,8 @@ func migrationSeedsFivePreferencesCreatesTableAndStampsV1_9() async throws {
     #expect(!GeniusLocusKit.preferenceSeedKeys.contains(.factExtraction))
     #expect(!GeniusLocusKit.preferenceSeedKeys.contains(.factExtractor),
             "fact_extractor is not seeded; absent reads as .nuextract by default")
-    #expect(try await storage.currentSchemaVersion(for: "GLKRecallRatings") == 0,
-            "recall_ratings must not exist before migration")
 
-    try await kit.runPreferenceSeedMigration(handle: handle, now: testNow)
+    try await kit.runPreferenceSeedMigration(handle: handle, admission: mintSchemaUpgradeAdmission(), now: testNow)
 
     // Each key is now physically present as "on".
     for key in GeniusLocusKit.preferenceSeedKeys {

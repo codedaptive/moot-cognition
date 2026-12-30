@@ -1,7 +1,8 @@
 import Foundation
-import GeniusLocusKitMigrations
+import GeniusLocusKitSchemaMigrations
 import LocusKit
 import PersistenceKit
+import PersistenceKitSchemaMigrations
 import PersistenceKitSQLite
 import PersistenceKitInMemory
 import PersistenceKitTestSupport
@@ -30,7 +31,7 @@ extension P14DerivationCoordinationMigrationTests {
         let hold = WriteHold(table: "kg_facts", failAfterRelease: true)
         let held = FaultingStorage(wrapping: storage, cell: FaultCell(table: "none"), hold: hold)
         let now = self.now
-        let migration = Task { try await DerivationCoordinationMigration.run(storage: held, now: now) }
+        let migration = Task { try await DerivationCoordinationMigration.run(storage: held, admission: mintSchemaUpgradeAdmission(), now: now) }
         await hold.waitUntilReached()
         let probe = Task {
             _ = try await storage.rowStore.insert(table: "probe_items",
@@ -69,7 +70,7 @@ extension P14DerivationCoordinationMigrationTests {
         let storage = try await historical(directory.appendingPathComponent("estate.sqlite"))
         try await fact("bound", source: "source", storage: storage)
         let resultID = try await bind("bound", source: "source", storage: storage)
-        try await DerivationCoordinationMigration.run(storage: BlockHandleOnlyStorage(wrapping: storage), now: now)
+        try await DerivationCoordinationMigration.run(storage: BlockHandleOnlyStorage(wrapping: storage), admission: mintSchemaUpgradeAdmission(), now: now)
         #expect(try await row("bound", storage)["derivation_result_id"] == .text(resultID))
     }
 }

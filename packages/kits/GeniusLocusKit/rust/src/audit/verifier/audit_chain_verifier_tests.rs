@@ -1,3 +1,4 @@
+// codechi:test rit
 // audit/verifier/audit_chain_verifier_tests.rs — AV-1..AV-3: empty, clean and
 // tampered logs through the chain verifier.
 

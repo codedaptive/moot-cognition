@@ -49,7 +49,6 @@ extension StandingSignalsTests {
                    "considered=\(tick.passResult.transitionsConsidered)"
         }
 
-        // Register the signal and tick past its hourly cadence.
         let id = try await kit.registerStandingSignal(spec, in: handle, now: t0)
         try await kit.signalTick(
             in: handle,

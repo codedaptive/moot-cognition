@@ -2,13 +2,6 @@ import CorpusKit
 
 extension SpanEncodeDuty {
 
-    /// The batch step of `_encodeBatch`: one `encodeSpans` call over
-    /// `allTexts` (ADR-028 E1; the encoder chunks the list itself). Returns
-    /// nil with no call when `allTexts` is empty, and nil when the call fails
-    /// or returns the wrong count, so the caller encodes each drawer on its
-    /// own and one bad drawer costs itself, not the batch. A lane-fatal error
-    /// (`SpanEncoderLaneFault`) is rethrown instead: a drawer's own call
-    /// would only reach the dead model again, so every drawer stays owed.
     static func encodeSpanBatch(_ allTexts: [String], encoder: any SpanEncoder) async throws -> [[Float]]? {
         guard !allTexts.isEmpty else { return nil }
         do {

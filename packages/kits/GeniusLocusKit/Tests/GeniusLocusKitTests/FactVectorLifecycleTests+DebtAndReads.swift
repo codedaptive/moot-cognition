@@ -65,7 +65,7 @@ extension FactVectorLifecycleTests {
         #expect(retired.adjectiveBitmap & 0x3F >= 16, "precondition: the fact is retired")
 
         // And the sweep finds nothing left to do.
-        _ = try await kit.runSpanEncodeBatch(handle: handle, encoder: nil, store: store, now: Self.now)
+        _ = try await kit.runSpanEncodeBatch(handle: handle, encoder: StubEncoder(), store: store, now: Self.now)
         #expect(try await rows(store, "fact-raced").isEmpty)
         #expect(try await estate.countRetiredFactVectorHolders() == 0)
     }

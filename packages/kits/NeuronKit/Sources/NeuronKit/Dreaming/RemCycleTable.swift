@@ -52,7 +52,7 @@ public struct RemCycleEntry: Sendable {
     /// Human-readable name for log messages (e.g. "REM-ALPHA").
     public let name: String
     /// Default cadence in seconds (documentation; the daemon's due-check is
-    /// authoritative). 30 s / 86400 s / 604800 s / 1209600 s.
+    /// authoritative). 300 s / 86400 s / 604800 s / 1209600 s.
     public let cadenceSecs: Double
     /// Discriminant the driver switches on to call the right daemon method.
     public let kind: RemCycleKind
@@ -70,7 +70,7 @@ public struct RemCycleEntry: Sendable {
 public let remCycleTable: [RemCycleEntry] = [
     RemCycleEntry(
         name: "REM-ALPHA",
-        cadenceSecs: 30,
+        cadenceSecs: 300,
         kind: .alpha
     ),
     RemCycleEntry(

@@ -1,3 +1,4 @@
+// codechi:test zit
 //! REM-THETA consolidation-cycle and dispatch-table tests.
 //!
 //! Covers:
@@ -106,7 +107,14 @@ fn table_first_entry_is_alpha() {
     let t = rem_cycle_table();
     assert_eq!(t[0].kind, RemCycleKind::Alpha);
     assert_eq!(t[0].name, "REM-ALPHA");
-    assert_eq!(t[0].cadence_secs, 30.0);
+    assert_eq!(t[0].cadence_secs, 300.0);
+}
+
+/// NEURONKIT_SPEC § 9 C-1: the default REM-ALPHA tick interval is 300 s.
+/// Swift twin: `defaultPolicyAlphaTickIs300Seconds`.
+#[test]
+fn default_policy_alpha_tick_is_300_s() {
+    assert_eq!(DreamingPolicy::default().tick_interval_ms, 300_000);
 }
 
 #[test]

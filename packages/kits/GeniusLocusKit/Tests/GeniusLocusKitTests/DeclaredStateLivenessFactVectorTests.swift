@@ -168,7 +168,7 @@ struct DeclaredStateSweepFactVectorTests {
         }
         #expect(paidBefore == Set(0..<64), "precondition: every fact is filed with bit 14 set")
 
-        _ = try await kit.runFactVectorBatch(handle: handle, encoder: nil, store: store, limit: 1000, now: now)
+        _ = try await kit.runFactVectorBatch(handle: handle, encoder: DrainStubEncoder(), store: store, limit: 1000, now: now)
 
         var cleared = Set<Int>()
         var rowsGone = Set<Int>()

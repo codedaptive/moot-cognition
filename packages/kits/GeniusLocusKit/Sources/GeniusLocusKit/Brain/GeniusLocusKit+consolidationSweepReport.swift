@@ -53,6 +53,7 @@ extension GeniusLocusKit {
         defer { bumpRecallGeneration(handle) }
         let none = ConsolidationSweepReport(newVagueItems: 0, foldIns: 0, foldInRejections: 0, repairedItems: 0)
         let estate = try estate(for: handle)
+        await drainRecallTraces(handle)
         // Snapshot the host-installed policy once for every rendering in this sweep,
         // including defrag, which regenerates by invoking the same sweep.
         let renderLimits = dutyLimits(for: handle).referenceExpansionLimits

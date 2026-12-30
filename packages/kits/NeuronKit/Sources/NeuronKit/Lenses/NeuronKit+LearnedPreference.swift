@@ -10,14 +10,6 @@ extension NeuronKit {
     /// the synthetic baseline and surfaces as `MOOTx01Error.selfPairing`.
     public static let preferenceBaselineSentinel = "PREFERENCE_BASELINE"
 
-    /// Maximum number of preference records (rooms) the dense Bradley-Terry
-    /// fitter will accept. Each record becomes a competitor; the fitter
-    /// allocates O(n²) matrices and runs O(n²) sweeps, so an unbounded room
-    /// count is a CPU/memory-exhaustion vector (rooms are attacker-creatable
-    /// via capture). 200 is far above any legitimate estate's distinct-room
-    /// cardinality while keeping the dense fit bounded. `Bias.run` truncates
-    /// to the highest-signal rooms before calling; this guard also protects
-    /// direct callers.
     public static let maxPreferenceRooms = 200
 
     /// Fit a Bradley-Terry preference over rooms from per-room curation records

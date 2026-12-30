@@ -1,3 +1,4 @@
+// codechi:test zit
 // decode_row_tests.rs — fail-closed tests of GrantStore::decode_row's `issued_at` handling.
 
 use uuid::Uuid;

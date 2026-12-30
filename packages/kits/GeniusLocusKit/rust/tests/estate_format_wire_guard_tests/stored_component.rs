@@ -1,3 +1,4 @@
+// codechi:test rit
 // ---------------------------------------------------------------------------
 // 1b. Stored components: the u32 range
 // Past 150 lines: the u32-range probe (`Component`, `StoredProbe` and their helpers, about 140

@@ -9,6 +9,8 @@ mod preferred_worker_context;
 mod provider_registration;
 mod provider_upgrade_store;
 mod provider_upgrades;
+mod set_fact_extraction_enabled;
+mod store_feature_preference;
 mod worker_configuration;
 mod worker_preferences;
 

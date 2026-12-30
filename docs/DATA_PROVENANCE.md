@@ -3,10 +3,10 @@
 
 This venue contains package source loaded by the public-library publisher.
 
-- Venue release: `v1.1.9`
+- Venue release: `v1.2.0`
 - Canonical source repository: `mootx01-ee`
-- Canonical source commit: `8c2f79240631437d40050dd0a45a9443931aba5c`
-- Source snapshot date: `2026-12-12T07:58:13-06:00`
+- Canonical source commit: `d178a5af4da369be5ebf84c1d378e150a2e596cc`
+- Source snapshot date: `2026-12-29T15:07:07-06:00`
 - Publisher: `scripts/lib_publish/publish-libraries.py`
 - Venue license: Apache-2.0, subject to any exception recorded in
   [`LICENSES_THIRD_PARTY.md`](LICENSES_THIRD_PARTY.md)
@@ -30,14 +30,15 @@ This venue contains package source loaded by the public-library publisher.
 | [`packages/kits/NeuronKit/Tests/NeuronKitTests/Fixtures/reduction_vectors.json`](../packages/kits/NeuronKit/Tests/NeuronKitTests/Fixtures/reduction_vectors.json) | test/conformance vector | `8988913693045201ffd87929043b894709257462a7fd198f405410e302c71ccd` |
 | [`packages/kits/GeniusLocusKit/Tests/Conformance/composed_recall_vectors.json`](../packages/kits/GeniusLocusKit/Tests/Conformance/composed_recall_vectors.json) | test/conformance vector | `5bc5951043bbea3d64da71d44b465aa2c0fee7d04f103dedfd975a54986d8e22` |
 | [`packages/kits/GeniusLocusKit/Tests/Conformance/cross_encoder_pool_pick_fixture.json`](../packages/kits/GeniusLocusKit/Tests/Conformance/cross_encoder_pool_pick_fixture.json) | test/conformance vector | `7c953d56f8a9bdd23816ff0d6efb9bbdaadf45981766c8fbee68501ece9e8b18` |
-| [`packages/kits/GeniusLocusKit/Tests/Conformance/estate_open_posture_fixture.json`](../packages/kits/GeniusLocusKit/Tests/Conformance/estate_open_posture_fixture.json) | test/conformance vector | `a4647427ef3140b1cf08ac6b1bd3191ca07b369c1e5bb81f1b67d40229628cf7` |
+| [`packages/kits/GeniusLocusKit/Tests/Conformance/estate_database_state_display_vectors.json`](../packages/kits/GeniusLocusKit/Tests/Conformance/estate_database_state_display_vectors.json) | test/conformance vector | `718c4355776ab2250c91221e3cd312c980b9139a0ac8672d522d21dc75668b28` |
+| [`packages/kits/GeniusLocusKit/Tests/Conformance/estate_open_posture_fixture.json`](../packages/kits/GeniusLocusKit/Tests/Conformance/estate_open_posture_fixture.json) | test/conformance vector | `d726b3d1ca617f1c5902bfdc96ecb7c0872bdfd098b1014dc1d8e0bb7e2ae92c` |
 | [`packages/kits/GeniusLocusKit/Tests/Conformance/fact_review_v1.json`](../packages/kits/GeniusLocusKit/Tests/Conformance/fact_review_v1.json) | test/conformance vector | `12b205051b397ab6813066c63866d90f5026a4e1775af740ae947722c7ebd49b` |
 | [`packages/kits/GeniusLocusKit/Tests/Conformance/fact_vector_facts_for_memory_fixture.json`](../packages/kits/GeniusLocusKit/Tests/Conformance/fact_vector_facts_for_memory_fixture.json) | test/conformance vector | `f10506581c64d52155998ed6c127f5112287439dda2527b6dcafd47efc2964f8` |
 | [`packages/kits/GeniusLocusKit/Tests/Conformance/fact_vector_facts_like_fact_fixture.json`](../packages/kits/GeniusLocusKit/Tests/Conformance/fact_vector_facts_like_fact_fixture.json) | test/conformance vector | `3ed8aff0c79e1adcb34ae369d59e6becf8cc30de798d4c6e09df40bf51b04c0d` |
 | [`packages/kits/GeniusLocusKit/Tests/Conformance/fact_vector_lexical_fixture.json`](../packages/kits/GeniusLocusKit/Tests/Conformance/fact_vector_lexical_fixture.json) | test/conformance vector | `a88831519c2b3c28f720e8f45972917551c2318714d9340f31dfba3659c19f9a` |
 | [`packages/kits/GeniusLocusKit/Tests/Conformance/fact_vector_memories_for_fact_fixture.json`](../packages/kits/GeniusLocusKit/Tests/Conformance/fact_vector_memories_for_fact_fixture.json) | test/conformance vector | `f0e57b726ebd2e1598a09d0e94d4d60e1055913d42a55c82724b8040eacb4bb2` |
 | [`packages/kits/GeniusLocusKit/Tests/Conformance/fact_vector_nearest_fixture.json`](../packages/kits/GeniusLocusKit/Tests/Conformance/fact_vector_nearest_fixture.json) | test/conformance vector | `66b8dff37e146f27beb355d5f4f3ff7b2ca9103e3fa73fedb4c990a9a888ebe2` |
-| [`packages/kits/GeniusLocusKit/Tests/Conformance/genius_locus_kit_error_text_vectors.json`](../packages/kits/GeniusLocusKit/Tests/Conformance/genius_locus_kit_error_text_vectors.json) | test/conformance vector | `b17a9482a4b5e93e41103f88ab4084f64fef7967aa18cbbf0b25d3e0e78df214` |
+| [`packages/kits/GeniusLocusKit/Tests/Conformance/genius_locus_kit_error_text_vectors.json`](../packages/kits/GeniusLocusKit/Tests/Conformance/genius_locus_kit_error_text_vectors.json) | test/conformance vector | `cd5d4a6d4fb2d795d469f54e2c66fdafabc747e7a8c93c1b9deed6d5ad2e97c0` |
 | [`packages/kits/GeniusLocusKit/Tests/Conformance/grant_wire_form_vectors.json`](../packages/kits/GeniusLocusKit/Tests/Conformance/grant_wire_form_vectors.json) | test/conformance vector | `3afe17ac2d9fd1d633616f2e130ae2801d97dcce8fc033b773f2118fa0a84e6c` |
 | [`packages/kits/GeniusLocusKit/Tests/Conformance/packager_golden_pins.json`](../packages/kits/GeniusLocusKit/Tests/Conformance/packager_golden_pins.json) | test/conformance vector | `7e9e7dbd14d4aee15f3caccc82cd96f899618b1a917438d901afad790d24c72d` |
 | [`packages/kits/GeniusLocusKit/Tests/Conformance/recall_explainer_fixture.json`](../packages/kits/GeniusLocusKit/Tests/Conformance/recall_explainer_fixture.json) | test/conformance vector | `3c558833dfcbbcd2a359301e02b30c881329657fa4f463b999488bd67653b4ba` |

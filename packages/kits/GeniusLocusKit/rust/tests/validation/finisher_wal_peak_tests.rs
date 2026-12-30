@@ -40,7 +40,7 @@ fn wal_sizes(dir: &std::path::Path) -> Vec<(String, u64)> {
 fn finisher_duties_keep_every_wal_within_its_bound() {
     // Six rooms of 1,000 drawers: every room is past the chest capacity (500), so the re-bin
     // has work, and the anomaly sweep scores the chests it leaves.
-    let mut estate = FinisherEstate::provision(6_000, 6, BOUND_PAGES);
+    let mut estate = FinisherEstate::provision(6_000, 6, BOUND_PAGES, false);
 
     let peaks = Arc::new(Mutex::new(BTreeMap::<String, u64>::new()));
     let stop = Arc::new(AtomicBool::new(false));

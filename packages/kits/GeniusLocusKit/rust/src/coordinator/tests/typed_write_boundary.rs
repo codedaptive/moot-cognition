@@ -1,3 +1,4 @@
+// codechi:test rit
 //! The typed write boundary: capture, settle, the fixed FDC key and handle refusals.
 use super::*;
 use super::support::*;
@@ -123,6 +124,36 @@ fn typed_write_boundary_rejects_quiesced_and_stale_handles() {
         .stamp_fdc_recalculation_floor(&handle, "stale")
         .expect_err("stale stamp must fail");
     assert!(matches!(err, VerbDispatchError::EstateNotOpen { .. }));
+
+    // The fact-extraction gate answers a quiesced estate, but the batches it
+    // guards write, so they refuse one. The row is enabled and the extractor
+    // activated before quiescing, so only the quiesce can stop the batch.
+    let (mut coord, handle) = open_one();
+    coord.permit_fact_extraction_for_testing(&handle, NOW).expect("permit");
+    let extractor = WindowExtractor(fact_extraction_kit::FactExtractorModelSpec {
+        provider_id: "fixture".into(), model_id: "fixture".into(), model_version: "1".into(),
+        schema_version: "kgfact-extraction-v1".into(), extractor_kind: fact_extraction_kit::FactExtractorKind::SpecializedModel,
+        maximum_input_characters: 16000, maximum_facts_per_source: 8,
+    });
+    coord.activate_fact_extractor(Arc::new(extractor), "recipe", &handle).expect("activate");
+    coord.quiesce(&handle).expect("quiesce");
+    let err = coord.prepare_fact_extraction_batch(&handle, 16, NOW).err().expect("quiesced fact batch must fail");
+    assert_eq!(err, GeniusLocusKitError::EstateQuiesced { estate_uuid: handle.estate_uuid });
+    let err = coord.prepare_provider_upgrade_batch(&handle, "lattice-score", 16, NOW).expect_err("quiesced upgrade batch must fail");
+    assert!(err.contains("is quiesced and not accepting new work"), "upgrade batch error: {err}");
+
+    // With no row the gate refuses first, so a quiesced estate gets no batch,
+    // not a refusal (GENIUSLOCUSKIT_SPEC § FACT_EXTRACTION_DUTY, The gate (off by default)).
+    let (mut coord, handle) = open_one();
+    let extractor = WindowExtractor(fact_extraction_kit::FactExtractorModelSpec {
+        provider_id: "fixture".into(), model_id: "fixture".into(), model_version: "1".into(),
+        schema_version: "kgfact-extraction-v1".into(), extractor_kind: fact_extraction_kit::FactExtractorKind::SpecializedModel,
+        maximum_input_characters: 16000, maximum_facts_per_source: 8,
+    });
+    coord.activate_fact_extractor(Arc::new(extractor), "recipe", &handle).expect("activate");
+    coord.quiesce(&handle).expect("quiesce");
+    let got = coord.prepare_fact_extraction_batch(&handle, 16, NOW);
+    assert!(matches!(got, Ok(None)), "gate-refused quiesced batch: {:?}", got.map(|work| work.is_some()));
 }
 
 #[test]
@@ -156,4 +187,32 @@ fn compute_dataset_signatures_at_stamps_the_container_fingerprint_with_the_calle
             && row.get("room") == Some(&TypedValue::Text("dataset room".to_string()))
     }).expect("the dataset room's fingerprint row");
     assert_eq!(room.get("updatedAt"), Some(&TypedValue::Timestamp(1_700_000_005_000)));
+}
+
+// The fact-extraction reads answer a quiesced estate as Swift's do; the Rust
+// batches they guard refuse it (typed_write_boundary_rejects_quiesced_and_stale_handles).
+// Each row: whether the fact-extraction row is written enabled before
+// quiescing, and the eligibility report. With no row the gate reports
+// Disabled/"featureDisabled"; with the row enabled, no preferred-worker
+// configuration and no input provider, a background batch is
+// Runnable/"legacyHostAdmission" with the 32-source batch limit.
+#[test]
+fn fact_extraction_reads_answer_on_a_quiesced_estate() {
+    use crate::local_execution_eligibility::{DutyEligibility, LocalExecutionReport, LocalExecutionRequest};
+
+    let rows = [
+        ("no row", false, LocalExecutionReport { eligibility: DutyEligibility::Disabled, reason: "featureDisabled", maximum_sources: 0 }),
+        ("row enabled", true, LocalExecutionReport { eligibility: DutyEligibility::Runnable, reason: "legacyHostAdmission", maximum_sources: 32 }),
+    ];
+    for (row, permit, expected_report) in rows {
+        let (mut coord, handle) = open_one();
+        if permit {
+            coord.permit_fact_extraction_for_testing(&handle, NOW).expect("permit");
+        }
+        coord.quiesce(&handle).expect("quiesce");
+        let report = coord
+            .local_execution_eligibility(&handle, "fact-extraction", LocalExecutionRequest::BackgroundBatch)
+            .unwrap_or_else(|e| panic!("{row}: eligibility on a quiesced estate: {e:?}"));
+        assert_eq!(report, expected_report, "{row}: eligibility");
+    }
 }

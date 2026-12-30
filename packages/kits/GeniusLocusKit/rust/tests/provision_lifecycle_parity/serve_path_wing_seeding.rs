@@ -1,3 +1,4 @@
+// codechi:test rit
 // Past 150 lines: its three T19-T21 tests run 37 to 54 lines each, moved whole.
 
 use std::sync::Arc;

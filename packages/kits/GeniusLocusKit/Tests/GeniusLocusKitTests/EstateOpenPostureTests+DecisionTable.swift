@@ -30,8 +30,6 @@ extension EstateOpenPostureTests {
         let expected: String
         /// Absent means false (the fixture's description).
         let encryptionPending: Bool?
-        /// The record's own estate.json beside the database: "absent", "encrypted"
-        /// or "plaintext". When omitted, falls back to declaresPlaintext.
         let manifest: String?
     }
     private struct PostureFixture: Decodable { let rows: [PostureRow] }
@@ -46,10 +44,15 @@ extension EstateOpenPostureTests {
             .appendingPathComponent("estate_open_posture_fixture.json")
     }
 
-    /// The name of an outcome as the shared fixture spells it.
-    private func outcomeName(_ run: () throws -> (encryption: EstateEncryptionConfig, posture: EstateOpenPosture.Posture)) -> String {
+    private func outcomeName(_ run: () throws -> (encryption: EstateEncryptionConfig, posture: EstateOpenPosture.Posture,
+                                                  declaration: EstateManifest.Encryption?)) -> String {
         do {
-            switch try run().posture {
+            let result = try run()
+            switch result.posture {
+            case .off:
+                #expect(result.encryption.mode == .off)
+                #expect(result.encryption.keyIdentifier == nil)
+                return "off"
             case .newEncrypted: return "newEncrypted"
             case .newPlaintextDeclared: return "newPlaintextDeclared"
             case .existingEncrypted: return "existingEncrypted"
@@ -66,6 +69,11 @@ extension EstateOpenPostureTests {
             case .manifestRefused: return "manifestRefused"
             case .estateFileHasOtherLinks: return "estateFileHasOtherLinks"
             case .preEncryptionOrphan: return "preEncryptionOrphan"
+            case .newEstateRefused: return "newEstateRefused"
+            case .estateEncryptionOff: return "estateEncryptionOff"
+            case .plaintextDeclared: return "plaintextDeclared"
+            case .keyConflict: return "keyConflict"
+            case .declarationContradictsEncryptedFile: return "declarationContradictsEncryptedFile"
             }
         } catch {
             return "\(error)"
@@ -174,15 +182,32 @@ extension EstateOpenPostureTests {
                 guard let encryption = EstateManifest.Encryption(rawValue: declared) else {
                     Issue.record("\(row.id): unknown manifest \(declared)"); continue
                 }
-                let record = EstateRecord(name: "estate", directory: directory,
+                let record = EstateRecord(name: directory.lastPathComponent, directory: directory,
                                           kind: row.registered ? .registered : .transient)
                 try EstateCatalog.writeManifest(EstateManifest(
                     name: record.name, schemaVersion: GeniusLocusKitSchema.version, formatVersion: .current,
                     encryption: encryption, created: "2026-09-08T00:00:00Z"), to: record)
                 outcome = outcomeName { try EstateOpenPosture.resolve(for: record, custody: custody) }
+                if row.expected == "off" {
+                    let direct = try EstateOpenPosture.resolveWithKeyOrigin(databaseURL: databaseURL, registered: row.registered,
+                                                                            manifest: .off, custody: custody)
+                    let fromRecord = try EstateOpenPosture.resolveWithKeyOrigin(for: record, custody: custody)
+                    #expect(direct.encryption.mode == .off, "row \(row.id): URL encryption")
+                    #expect(direct.posture == .off, "row \(row.id): URL posture")
+                    #expect(direct.keyOrigin == nil, "row \(row.id): URL key origin")
+                    #expect(fromRecord.encryption.mode == .off, "row \(row.id): record encryption")
+                    #expect(fromRecord.posture == .off, "row \(row.id): record posture")
+                    #expect(fromRecord.keyOrigin == nil, "row \(row.id): record key origin")
+                    #if !MOOTX01_HARNESS_KEYFILE
+                    #expect(estateKeyItemCount(for: databaseURL, custody: custody) == (row.key ? 1 : 0),
+                            "row \(row.id): custody item count")
+                    #endif
+                    #expect(try EstateOpenPosture.encryptionPending(for: record, custody: custody) == false,
+                            "row \(row.id): record encryption pending")
+                }
             }
             #expect(outcome == row.expected, "row \(row.id)")
-            if row.expected.hasPrefix("existing") || row.expected.hasPrefix("new") {
+            if row.expected.hasPrefix("existing") || row.expected.hasPrefix("new") || row.expected == "off" {
                 let pending = try EstateOpenPosture.encryptionPending(databaseURL: databaseURL, registered: row.registered, custody: custody)
                 #expect(pending == (row.encryptionPending ?? false), "row \(row.id): encryption pending")
             }

@@ -15,6 +15,6 @@ impl EstateCoordinator {
         handle: &EstateHandle,
     ) -> Result<Vec<locus_kit::diary_entry::DiaryEntry>, VerbDispatchError> {
         let estate = self.estate_for_verb(handle)?;
-        estate.all_diary_entries().map_err(|e| remap("recall_diary_entries", "", e).into())
+        estate.all_diary_entries().map_err(|e| remap("recallDiaryEntries", "", e).into())
     }
 }

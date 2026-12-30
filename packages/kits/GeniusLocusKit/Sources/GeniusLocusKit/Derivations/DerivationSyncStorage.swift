@@ -17,7 +17,7 @@ public final class DerivationSyncStorage: Storage, OutboundSyncAuthorizing, Send
         GLKLog.kit.error("derivation sync: \(String(describing: failure), privacy: .public)")
     }
 
-    let base: any Storage
+    package let base: any Storage
     private let sourceAccess: SourceAccess
     let reportFailure: FailureReporter
     /// Test-only notification after a stream's reporting and observer tasks have finished.

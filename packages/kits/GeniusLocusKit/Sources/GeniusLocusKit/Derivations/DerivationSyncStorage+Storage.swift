@@ -17,15 +17,12 @@ extension DerivationSyncStorage {
     public var datasetStore: any DatasetStore { get throws { try base.datasetStore } }
     public var observer: any StorageObserver { DerivedObserver(base: base.observer, owner: self) }
     public func open(schema: SchemaDeclaration) async throws { try await base.open(schema: schema) }
-    /// Forwarded so the base registers the existing declaration; the protocol
-    /// default throws `featureGated("readOnlySchemaRegistration")`.
     public func openExisting(schema: SchemaDeclaration) async throws { try await base.openExisting(schema: schema) }
-    /// Forwarded so the answer is the base's catalog lookup; the protocol
-    /// default throws `featureGated("tableExists")`.
+    public func openExistingForUpgrade(schema: SchemaDeclaration) async throws {
+        try await base.openExistingForUpgrade(schema: schema)
+    }
     public func tableExists(_ name: String) async throws -> Bool { try await base.tableExists(name) }
-    /// Reads the base's no-tables fact exactly once, preserving `true`, `false`
-    /// and any thrown error unchanged, rather than inheriting the protocol's
-    /// `featureGated("hasNoTables")` default.
+    public func databaseHasUserTables() async throws -> Bool { try await base.databaseHasUserTables() }
     public func hasNoTables() async throws -> Bool { try await base.hasNoTables() }
     /// Forwarded so the answer is the base's ledger read (`.absent` or
     /// `.version(n)`); the protocol default throws

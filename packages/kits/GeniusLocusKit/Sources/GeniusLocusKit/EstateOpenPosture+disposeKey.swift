@@ -38,7 +38,7 @@ extension EstateOpenPosture {
     #if canImport(Security) && canImport(PersistenceKitSQLite)
     /// Dispose an estate's key through the supplied custody, returning failures.
     @discardableResult
-    static func disposeKey(databaseURL: URL, custody: any EstateKeyCustody = KeychainEstateKeyCustody()) -> [Swift.Error] {
+    static func disposeKey(databaseURL: URL, custody: any GLKEstateKeyCustody = KeychainEstateKeyCustody()) -> [Swift.Error] {
         var failures: [Swift.Error] = []
         for accessGroup in lookupAccessGroups {
             do {

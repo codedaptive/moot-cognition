@@ -1,7 +1,3 @@
-// brain/duty_queue/estate_coordinator_pay_duty.rs — the coordinator's duty
-// settle loop entry points without a caller clock; the loop itself is in
-// estate_coordinator_pay_duty_clocked.rs.
-
 use super::{DutyDrainReport, DutyKind};
 use crate::coordinator::{EstateCoordinator, GeniusLocusKitError};
 use crate::EstateHandle;
@@ -10,14 +6,17 @@ impl EstateCoordinator {
     /// The settle loop: enqueue and drain until the duty owes nothing, or a
     /// batch makes no progress and, for fact extraction, no retry is due
     /// within 120 s; a duty that is not debt-driven stops after any
-    /// progress. Returns the units paid in total. A stale handle
-    /// (closed or never opened) fails with `EstateNotOpen`.
-    pub fn pay_duty_until_settled(&mut self, handle: &EstateHandle, kind: DutyKind, now_millis: i64) -> Result<usize, GeniusLocusKitError> {
+    /// progress. Returns the settle's total report, as
+    /// `pay_duty_until_settled_clocked` folds it. A stale handle (closed or
+    /// never opened) fails with `EstateNotOpen`.
+    pub fn pay_duty_until_settled(&mut self, handle: &EstateHandle, kind: DutyKind, now_millis: i64)
+        -> Result<DutyDrainReport, GeniusLocusKitError> {
         self.pay_duty_until_settled_with(handle, kind, now_millis, |_| {})
     }
 
     /// The settle loop with a per-batch observer: `progress` sees every batch
-    /// that ran, so a finisher can report each one. It is
+    /// that ran, so a finisher can report each one. Returns the settle's
+    /// total report. It is
     /// `pay_duty_until_settled_clocked` with no caller clock: the loop's
     /// instant starts at `now_millis` and advances by every wait it sleeps
     /// (lease waits and fact-extraction retry waits). A stale handle (closed
@@ -25,7 +24,7 @@ impl EstateCoordinator {
     pub fn pay_duty_until_settled_with(
         &mut self, handle: &EstateHandle, kind: DutyKind, now_millis: i64,
         progress: impl FnMut(&DutyDrainReport),
-    ) -> Result<usize, GeniusLocusKitError> {
+    ) -> Result<DutyDrainReport, GeniusLocusKitError> {
         self.pay_duty_until_settled_clocked(handle, kind, now_millis, None, progress)
     }
 }

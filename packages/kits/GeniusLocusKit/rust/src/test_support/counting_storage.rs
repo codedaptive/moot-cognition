@@ -20,8 +20,10 @@ impl Storage for CountingStorage {
     fn observer(&self) -> Arc<dyn StorageObserver> { self.inner.observer() }
     fn open(&self, schema: &SchemaDeclaration) -> StorageResult<()> { self.inner.open(schema) }
     fn open_existing(&self, schema: &SchemaDeclaration) -> StorageResult<()> { self.inner.open_existing(schema) }
+    fn open_existing_for_upgrade(&self, schema: &SchemaDeclaration) -> StorageResult<()> { self.inner.open_existing_for_upgrade(schema) }
     fn table_exists(&self, name: &str) -> StorageResult<bool> { self.inner.table_exists(name) }
     fn has_no_tables(&self) -> StorageResult<bool> { self.inner.has_no_tables() }
+    fn database_has_user_tables(&self) -> StorageResult<bool> { self.inner.database_has_user_tables() }
     fn schema_ledger_version_for(&self, kit_id: &str) -> StorageResult<persistence_kit::SchemaLedgerVersion> { self.inner.schema_ledger_version_for(kit_id) }
     fn close(&self) -> StorageResult<()> { self.inner.close() }
     fn current_schema_version(&self) -> StorageResult<i32> { self.inner.current_schema_version() }

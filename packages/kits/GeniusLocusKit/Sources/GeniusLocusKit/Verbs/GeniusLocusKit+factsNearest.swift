@@ -34,7 +34,7 @@ public extension GeniusLocusKit {
         case .vector(let vector):
             u = vector
         case .text(let text):
-            guard let encoder = await spanEncoder(for: handle, lane: .recall) else { return [] }
+            guard let encoder = spanEncoders[handle], !(encoder is DeadSpanEncoderLane) else { return [] }
             u = try await watchedSpanEncoder(encoder, for: handle, openGeneration: openGeneration).encodeQuery(text)
         }
         // Fact-keyed rows sit outside CorpusKit's content domain, so no tombstone filter.

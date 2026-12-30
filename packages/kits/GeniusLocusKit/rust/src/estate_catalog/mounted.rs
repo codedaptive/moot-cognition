@@ -2,7 +2,6 @@
 
 use super::EstateCatalog;
 use super::EstateCatalogError;
-use super::EstateRecordKind;
 
 impl EstateCatalog {
     // MARK: Mounted estates
@@ -49,7 +48,7 @@ impl EstateCatalog {
     /// `UnknownName` unless a registered record carries this name. A transient
     /// record of the same name does not count.
     fn require_registered(&self, name: &str) -> Result<(), EstateCatalogError> {
-        if self.records.iter().any(|r| r.kind == EstateRecordKind::Registered && r.name == name) {
+        if self.registered_position(name).is_some() {
             Ok(())
         } else {
             Err(EstateCatalogError::UnknownName(name.to_string()))

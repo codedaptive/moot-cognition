@@ -3,11 +3,12 @@
 
 use persistence_kit::*;
 
-use crate::matrix::record_store::helpers::{fail, Values};
+use crate::matrix::record_store::helpers::{corrupt, Values};
+use crate::matrix::record_store::MatrixRecordError;
 
-pub fn string(v: &Values, key: &str) -> StorageResult<String> {
+pub fn string(v: &Values, key: &str) -> Result<String, MatrixRecordError> {
     match v.get(key) {
         Some(TypedValue::Text(s)) => Ok(s.clone()),
-        _ => Err(fail(format!("invalid {key}"))),
+        _ => Err(corrupt(format!("invalid {key}"))),
     }
 }

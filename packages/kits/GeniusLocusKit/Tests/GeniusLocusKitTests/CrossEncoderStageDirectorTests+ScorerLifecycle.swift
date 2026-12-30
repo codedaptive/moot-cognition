@@ -18,26 +18,14 @@ import GeniusLocusKitTestSupport
 extension CrossEncoderStageDirectorTests {
 
 #if MOOTX01_CROSS_ENCODER
-    /// Two concurrent first-applies against an EMPTY scorer slot go through the
-    /// `testPairScorerMaker` seam. Because the seam is synchronous and
-    /// `pairScorer(profile:for:now:holding:lane:)` runs under the actor, the slot
-    /// check and insert happen without a suspension point between them: exactly one of the two concurrent
-    /// `scoreCrossColumn` calls wins the empty slot and loads (coldLoad ==
-    /// true), while the other hits the already-filled slot (coldLoad == false).
-    /// The factory is therefore called exactly once. — W6-4.
     @Test("two concurrent applies on an empty slot cold-load exactly once, factory called once")
     func concurrentFirstAppliesOnEmptySlot() async throws {
         let (kit, handle) = try await openEstate(owner: "ce-concurrent-empty")
-
-        // No model directory setup needed: the testPairScorerMaker seam
-        // intercepts before the resolver is consulted, matching Rust's
-        // coordinator which also checks the seam before model_directory_resolver.
-        // A simple class counter is safe here: the actor guarantees the factory
-        // closure is called from within the actor context (no concurrent access).
+        await kit.setModelDirectoryResolver(FixedDirectoryResolver(directory: URL(fileURLWithPath: "/test-model")))
         final class CallCount: @unchecked Sendable { var value = 0 }
         let counter = CallCount()
         let log = ScoreLog()
-        await kit.setTestPairScorerMaker { _, _ in
+        await kit.installPairScorerMaker { _, _, _ in
             counter.value += 1
             return FakePairScorer(favored: "none", log: log, failing: false)
         }
@@ -69,11 +57,11 @@ extension CrossEncoderStageDirectorTests {
     @Test("the bulk lane shares the recall scorer while the units match and gets its own when they differ")
     func bulkLaneScorer() async throws {
         let (kit, handle) = try await openEstate(owner: "ce-bulk-lane")
-        // Each built scorer is tagged by its build number through `favored`.
+        await kit.setModelDirectoryResolver(FixedDirectoryResolver(directory: URL(fileURLWithPath: "/test-model")))
         final class Built: @unchecked Sendable { var count = 0 }
         let built = Built()
         let log = ScoreLog()
-        await kit.setTestPairScorerMaker { _, _ in
+        await kit.installPairScorerMaker { _, _, _ in
             built.count += 1
             return FakePairScorer(favored: "scorer-\(built.count)", log: log, failing: false)
         }

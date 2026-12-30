@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Governor wiring for the production performance-health duty.
 //!
 //! Both governors install `EstatePerformanceHealthDuty`; scoped maintenance

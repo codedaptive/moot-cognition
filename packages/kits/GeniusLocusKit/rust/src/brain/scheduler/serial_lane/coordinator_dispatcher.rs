@@ -84,7 +84,7 @@ impl Dispatcher for CoordinatorDispatcher {
         match coordinator.propose(&self.handle, verb_frame, now_ms) {
             Ok(_) => Ok(true),
             Err(VerbDispatchError::Verb(VerbError::NotSupportedByEstate { .. })) => Ok(false),
-            Err(e) => Err(format!("{e:?}")),
+            Err(e) => Err(e.to_string()),
         }
     }
 
@@ -120,7 +120,7 @@ impl Dispatcher for CoordinatorDispatcher {
         match coordinator.associate(&self.handle, verb_frame, now_ms) {
             Ok(_) => Ok(true),
             Err(VerbDispatchError::Verb(VerbError::NotSupportedByEstate { .. })) => Ok(false),
-            Err(e) => Err(format!("{e:?}")),
+            Err(e) => Err(e.to_string()),
         }
     }
 }

@@ -22,6 +22,36 @@ actor FatalFallbackEncoder: SpanEncoder {
     }
 }
 
+actor QuiescingBatchEncoder: SpanEncoder {
+    nonisolated let spec = EncoderModelSpec(modelID: "deferred-test", modelVersion: "v1", dim: 2,
+                                           queryPrefix: "", docPrefix: "", pooling: .mean, tokenizerHash: "test",
+                                           windowWords: 4, overlapDivisor: 2, maxSpans: 4, maxSequence: 256)
+    let kit: GeniusLocusKit
+    let handle: EstateHandle
+    let draining: Bool
+    private(set) var batches = 0
+
+    init(kit: GeniusLocusKit, handle: EstateHandle, draining: Bool) {
+        self.kit = kit
+        self.handle = handle
+        self.draining = draining
+    }
+
+    func encodeQuery(_ text: String) async throws -> [Float] { [0.5, 0.5] }
+
+    func encodeSpans(_ spans: [String]) async throws -> [[Float]] {
+        batches += 1
+        if batches == 1 {
+            if draining {
+                await kit.forceMountState(.draining, for: handle)
+            } else {
+                try await kit.quiesce(handle)
+            }
+        }
+        return spans.map { _ in [0.5, 0.5] }
+    }
+}
+
 extension SpanEncoderLaneIntegrationGuardTests {
     func countingKit(owner: String) async throws -> (GeniusLocusKit, EstateHandle, LocusKit.Estate, FactDebtCountingStorage) {
         let credentials = OwnerCredentials(ownerIdentifier: owner)

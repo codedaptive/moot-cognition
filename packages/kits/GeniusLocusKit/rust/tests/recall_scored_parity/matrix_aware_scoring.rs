@@ -1,3 +1,4 @@
+// codechi:test rit
 // GROUP F (F-1 to F-2): UnionBest + MatrixAware with and without a
 // registered MatrixTier.
 // Past 150 lines: these two GROUP F scoring tests (44 and 61 lines), moved whole.

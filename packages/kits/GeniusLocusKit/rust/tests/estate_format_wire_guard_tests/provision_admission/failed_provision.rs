@@ -1,3 +1,4 @@
+// codechi:test zit
 //! Provisions that do not finish: an old backing is refused, and a wiring
 //! failure keeps the admitted stamps and closes the estate.
 
@@ -49,10 +50,7 @@ fn glk_provision_refuses_an_old_backing_stamp_and_does_not_upgrade_it() {
         .map(|_| ());
     match outcome {
         Err(GeniusLocusKitError::UnderlyingEstateFailure { reason }) => {
-            assert!(
-                reason.contains("backing database is neither new nor current"),
-                "an old backing is refused as neither new nor current, got {reason}"
-            );
+            assert_eq!(reason, "backing database is neither new nor current: stamped 1.17");
         }
         other => panic!("an old backing must be refused, got {other:?}"),
     }

@@ -1,3 +1,4 @@
+// codechi:test rit
 // budget_and_revoke_tests.rs — GrantStore unit tests of the budget debit, the
 // native timestamp writes and revocation-time parsing.
 

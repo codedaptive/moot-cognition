@@ -166,7 +166,7 @@ public extension GeniusLocusKit {
             )
         } catch {
             throw GeniusLocusKitError.underlyingEstateFailure(
-                reason: "LocusKit.Estate.create failed: \(error)"
+                reason: "LocusKit.Estate.create failed: \(errorText(error))"
             )
         }
 
@@ -215,25 +215,17 @@ public extension GeniusLocusKit {
         let backingStorage = corpusStorage?.storage ?? storage
         let formatStorage = params.kind == .locusOnly ? storage : backingStorage
         do {
-            // Fresh construction installs the current local derivation layout
-            // on the new source, and on a new backing store; a current backing
-            // store is attached. Historical estates enter through the optional
-            // migration catalog; this constructor never advances an older
-            // format stamp (step 0 refused every other state).
             let sourceFormatStore = EstateFormatStore(storage: storage)
             let formatStore = EstateFormatStore(storage: formatStorage)
             // The format store is the source for LocusOnly, which is new.
             let formatStorageIsNew = params.kind == .locusOnly || backingIsNew
             if params.kind == .glk && formatStorageIsNew {
-                try await formatStorage.open(schema: GeniusLocusKitSchema.estateSchemaDeclaration)
+                if corpusStorage != nil && !Self.isSameInstance(backingStorage, storage) {
+                    try await GeniusLocusKitSchema.openBackingLayout(on: backingStorage)
+                } else {
+                    try await GeniusLocusKitSchema.openEstateLayout(on: formatStorage)
+                }
             }
-            // Coordination is installed on both physical stores. Composite
-            // table creation alone does not install the per-kit schema ledger.
-            // A current (stamped) backing store's declarations are attached with
-            // `openExisting`: no DDL and no write. It refuses a ledger other
-            // than the declaration's version ("requires migration") and a
-            // missing table or column ("incomplete"), and registers the tables
-            // on this storage instance so the reads after it are declared.
             if formatStorageIsNew {
                 try await formatStorage.open(schema: PreferredWorkerStore.schemaDeclaration)
             } else {
@@ -277,11 +269,9 @@ public extension GeniusLocusKit {
                 backingStorage: backingStorage, embeddingModels: embeddingModels,
                 now: createdAt)
         } catch {
-            // Sub-store wiring failed. The estate is open but partially wired.
-            // Close it to avoid a half-wired zombie in the registry, then rethrow.
             try? await close(handle)
             throw GeniusLocusKitError.underlyingEstateFailure(
-                reason: "sub-store wiring failed for kind '\(params.kind.rawValue)': \(error)"
+                reason: "sub-store wiring failed for kind '\(params.kind.rawValue)': \(errorText(error))"
             )
         }
 
@@ -307,10 +297,9 @@ public extension GeniusLocusKit {
         do {
             try await seedDefaultWings(for: handle, now: createdAt)
         } catch {
-            // Close the half-seeded estate to avoid a zombie in the registry.
             try? await close(handle)
             throw GeniusLocusKitError.underlyingEstateFailure(
-                reason: "default wing seeding failed: \(error)"
+                reason: "default wing seeding failed: \(errorText(error))"
             )
         }
 

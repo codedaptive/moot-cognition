@@ -17,11 +17,14 @@ public extension GeniusLocusKit {
     /// 2. Computes a `RecallPlan` — effective mode and frontier-K.
     /// 3. Dispatches to the lane named in `request.mode`.
     /// 4. Returns a `GLKRecallResult` carrying the plan, hits, and provenance.
-    /// 5. If the handle is non-frozen, `request.origin == .external` and the result
-    ///    has ≥ 2 distinct drawer ids, enqueues a dreaming item onto the estate's
-    ///    The enqueue is a non-fatal side effect — any failure is logged and
-    ///    the recall result is returned unchanged. Only external-origin scored recall
-    ///    enqueues dreaming items (B-10a): internal reads (dreaming, signals, recipes,
+    /// 5. If the handle is non-frozen and `request.origin == .external`, queues the
+    ///    surfaced hits' reward-trace rows as one job on the estate's
+    ///    traces leave the reply path"); the background writer and the readers'
+    ///    drain move them into `recall_trace`. A failed trace enqueue is the
+    ///    `recall.trace_write_failed` degraded stage; the hits are unchanged.
+    ///    When the result also has ≥ 2 distinct drawer ids it enqueues a dreaming
+    ///    whose failure is only logged. Only external-origin scored recall
+    ///    queues either job (B-10a): internal reads (dreaming, signals, recipes,
     ///    migration, benchmarks) never enqueue.
     ///
     /// - Parameters:
@@ -29,7 +32,7 @@ public extension GeniusLocusKit {
     ///   - request: The fully-specified recall request.
     ///   - now: The caller's instant (GENIUSLOCUSKIT_SPEC I-8). The idle
     ///     cross-encoder release, the lanes, the trace rows' `recalledAt` and
-    ///     the dreaming enqueue all run at it.
+    ///     both enqueues all run at it.
     /// - Returns: A `GLKRecallResult` with hits ordered as the active lane produced them.
     /// - Throws: `GeniusLocusKitError.estateNotOpen` if `handle` is stale.
     func recall(
@@ -224,15 +227,15 @@ public extension GeniusLocusKit {
             result = admitted
         }
 
-        // Trace and enqueue only non-frozen external-origin scored recalls.
-        // Frozen reads skip both side effects without changing hits, route or
-        // degraded stages. Internal reads never enqueue: doing so would feed
-        // dreaming, signals and recipes back into the dreaming pipeline.
+        // Queue traces and the dreaming item only for non-frozen external-origin
+        // scored recalls. Frozen reads skip both side effects without changing
+        // hits, route or degraded stages. Internal reads never enqueue: doing so
+        // would feed dreaming, signals and recipes back into the dreaming pipeline.
         //
         // The dreaming enqueue also requires ≥ 2 distinct surfaced drawer ids;
-        // one drawer makes no co-recall pair for the REM-ALPHA drainer.
-        // `enqueueDreamingItem` catches and logs enqueue failures internally.
-        // Both writes use the caller's instant, `now`.
+        // one drawer makes no co-recall pair for the REM-ALPHA drainer. Its
+        // outcome is logged inside `enqueueDreamingItem` and not reported.
+        // Both jobs carry the caller's instant, `now`.
         var finalResult = result
         // Inject the fired route key so callers can see which route, if any,
         // transformed this request. nil when no route fired (the common case).
@@ -240,11 +243,12 @@ public extension GeniusLocusKit {
             finalResult = finalResult.replacing(route: key)
         }
         if request.origin == .external, !matrixFrozenHandles.contains(handle) {
-            // Reward-cycle trace write: covers the hits the caller receives,
+            // Reward-cycle trace rows: cover the hits the caller receives,
             // with door/composition/laneRanks attribution. traceLimit caps the
-            // write to the caller's limit when a recipe passes a coarse pool.
-            // A trace fault is non-fatal: surfaced on degradedStages as
-            // "recall.trace_write_failed".
+            // rows to the caller's limit when a recipe passes a coarse pool.
+            // They are queued, not written, so the reply never waits on the
+            // estate's transaction gate. A failed enqueue is non-fatal:
+            // surfaced on degradedStages as "recall.trace_write_failed".
             let budget = request.traceLimit ?? request.limit
             let surfaced = finalResult.hits.prefix(max(0, budget))
             if !surfaced.isEmpty {
@@ -260,17 +264,13 @@ public extension GeniusLocusKit {
                         composition: composition,
                         laneRanks: RecallTraceItem.packLaneRanks(finalResult.laneRanks[hit.id] ?? [:]))
                 }
-                do {
-                    try await estate.insertRecallTraces(Array(items), now: now)
-                } catch {
-                    GLKLog.kit.error(
-                        "RecallDirector: reward-cycle trace write failed: \(error, privacy: .public)")
+                if await enqueueRecallTraceJob(items: Array(items), handle: handle, now: now) == .failed {
                     finalResult = finalResult.replacing(
                         degradedStages: finalResult.degradedStages + ["recall.trace_write_failed"])
                 }
             }
 
-            await enqueueDreamingItem(drawers: finalResult.drawers, handle: handle, now: now)
+            _ = await enqueueDreamingItem(drawers: finalResult.drawers, handle: handle, now: now)
         }
 
         return finalResult

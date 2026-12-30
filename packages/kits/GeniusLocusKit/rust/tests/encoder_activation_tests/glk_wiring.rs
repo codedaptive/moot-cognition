@@ -1,3 +1,4 @@
+// codechi:test rit
 // GLK substore wiring: the read-preserving wire keeps stale receipts and the
 // query tiers, and a real model directory registers the rerank stage.
 
@@ -32,6 +33,8 @@ fn readonly_glk_wiring_preserves_stale_receipts_and_keeps_query_tiers() {
         .expect("current format");
     coord.wire_glk_substores(&handle, Arc::clone(&backing), default_ensemble(), NOW)
         .expect("live preparation");
+    assert!(coord.corpus_handle(&handle).expect("live corpus")
+        .run_provider_train_duty(NOW).expect("run provider training"));
 
     let mut configuration = BTreeMap::new();
     configuration.insert("singleton_id".to_string(), TypedValue::Int(1));
@@ -48,7 +51,7 @@ fn readonly_glk_wiring_preserves_stale_receipts_and_keeps_query_tiers() {
     }
     let expected_configuration = rows(&backing, "corpus_provider_configuration");
     let expected_claims = rows(&backing, "vector_rep_claims");
-    assert!(!expected_claims.is_empty(), "live preparation must create vector claims");
+    assert!(!expected_claims.is_empty(), "provider training must create vector claims");
 
     coord.wire_glk_substores_readonly(&handle, Arc::clone(&backing), default_ensemble(), NOW + 1_000)
         .expect("read-preserving wire");

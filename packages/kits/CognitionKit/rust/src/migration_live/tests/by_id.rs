@@ -1,3 +1,4 @@
+// codechi:test rit
 //! The by-id promotion (`confirm_migration_promotion_by_id`) promotes the winner, and
 //! reports an untracked discard id as Unknown without failing the promotion.
 

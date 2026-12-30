@@ -73,7 +73,7 @@ impl Fixture {
             drawers.push(capture(&coord, &handle, &format!("invoice archive receipt number {i}"), OLD));
         }
         let corpus = attached_corpus(&coord, &handle, vec![
-            EmbeddingModelConfig::CandleNL { provider: Box::new(LexicalProvider) },
+            EmbeddingModelConfig::Pretrained { provider: Box::new(LexicalProvider) },
         ]);
         for drawer in &drawers {
             corpus.index_content(&drawer.id, NOW).expect("index real drawer text");

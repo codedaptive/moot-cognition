@@ -56,5 +56,6 @@ final class CommitCountingStorage: Storage, @unchecked Sendable {
     func renameSchemaKit(from oldKitID: String, to newKitID: String) async throws -> SchemaKitRenameOutcome {
         try await inner.renameSchemaKit(from: oldKitID, to: newKitID)
     }
+    func schemaLadderBase() -> SchemaLadderBase? { inner.schemaLadderBase() }
     func migrate(to schema: SchemaDeclaration) async throws { try await inner.migrate(to: schema) }
 }

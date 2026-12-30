@@ -1,3 +1,4 @@
+// codechi:test rit
 //! `DerivationStore` selection, discard and missing-pointer tests.
 //! Over 150 lines: the tests of `DerivationStore` selection, discard and missing pointers; the conversion splits a test file only past 300 lines.
 

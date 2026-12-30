@@ -45,8 +45,7 @@ extension EncodeDrainNearRealtimeTests {
         }
     }
 
-    func provisionGLKEstate() async throws -> (GeniusLocusKit, EstateHandle) {
-        let kit = GeniusLocusKit()
+    func provisionGLKEstate(kit: GeniusLocusKit = GeniusLocusKit()) async throws -> (GeniusLocusKit, EstateHandle) {
         let owner = OwnerCredentials(ownerIdentifier: "owner-near-realtime-tests")
         let config = EstateConfiguration(estateID: UUID(), backend: .inMemory)
         let storage = InMemoryStorage(configuration: config)

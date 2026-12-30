@@ -1,3 +1,4 @@
+// codechi:test zit
 use genius_locus_kit::{AssociateFrame, EstateCoordinator, VerbDispatchError};
 
 use super::support::{capture_drawer, open_one, unregistered_handle, NOW};
@@ -9,7 +10,7 @@ use super::support::{capture_drawer, open_one, unregistered_handle, NOW};
 /// An association created via `associate` appears in `recall_associations`.
 ///
 /// Mirrors the round-trip pattern in Swift VerbSurfaceTests for associations.
-/// B-10a: recall_associations does not pass through recall_external — no trace rows.
+/// B-10a: recall_associations is an internal read and writes no trace rows.
 #[test]
 fn recall_associations_returns_filed_association() {
     let (coord, handle) = open_one();

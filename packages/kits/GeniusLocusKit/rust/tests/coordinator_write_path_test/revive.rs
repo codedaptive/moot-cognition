@@ -1,3 +1,4 @@
+// codechi:test rit
 // The revive verb round-trip through the GLK dispatch surface.
 
 use genius_locus_kit::{VerbDispatchError, VerbError};

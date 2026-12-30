@@ -1,3 +1,4 @@
+// codechi:test rit
 // Tests of RecallHit::span_text.
 
 use super::{RecallHit, RecallScoreVector};

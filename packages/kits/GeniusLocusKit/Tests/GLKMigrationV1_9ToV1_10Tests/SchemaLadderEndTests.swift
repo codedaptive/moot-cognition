@@ -1,6 +1,6 @@
 import Testing
 import PersistenceKit
-@testable import GLKMigrationV1_9ToV1_10
+@testable import GeniusLocusKitSchemaMigrations
 
 /// Every schema declaration this target ships has a migration ladder that ends
 /// exactly at its declared version (PERSISTENCEKIT_SPEC I-7,

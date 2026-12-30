@@ -1,3 +1,4 @@
+// codechi:test zit
 //! Shared fact review vectors (contract 2.0.0 C17), run by both ports (Swift:
 //! `Tests/GeniusLocusKitTests/FactReviewConformanceTests.swift`). The duty's
 //! `operational_bitmap` section runs as a unit test beside

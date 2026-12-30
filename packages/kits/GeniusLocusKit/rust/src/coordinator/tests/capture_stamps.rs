@@ -1,3 +1,4 @@
+// codechi:test zit
 //! Capture and proposal stamps come from the caller's `now`.
 use super::support::*;
 

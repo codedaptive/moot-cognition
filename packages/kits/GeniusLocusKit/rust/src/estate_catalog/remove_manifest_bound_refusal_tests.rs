@@ -1,3 +1,4 @@
+// codechi:test rit
 // Tests of remove_manifest against the inspected record: mismatches and refusal order.
 // Over 150 lines: the tests of remove_manifest's mismatch and refusal-order cases; the conversion splits a test file only past 300 lines.
 

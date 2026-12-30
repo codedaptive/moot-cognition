@@ -1,3 +1,4 @@
+// codechi:test rit
 // Past 150 lines: its four tests and the cohort and centroid helpers only they use.
 
 use std::collections::{BTreeMap, BTreeSet};

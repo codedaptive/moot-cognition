@@ -1,3 +1,4 @@
+// codechi:test rit
 // GROUP H (H-1 to H-6): each mode+scoring combo that falls back names its
 // fallback as a degraded stage; the implemented combos record none. The
 // vector-store-only cases: with no corpus registered, a registered vector

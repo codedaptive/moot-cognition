@@ -1,3 +1,4 @@
+// codechi:test zit
 // autonomic_governor/load_dreaming_policy_tests.rs
 //
 // Unit test of `load_dreaming_policy`, in memory with no estate.
@@ -23,7 +24,7 @@ fn load_dreaming_policy_resolves_each_read_result() {
         min_success_rate: 0.6,
         min_confidence: 0.7,
         min_attempts: 3,
-        tick_interval_ms: 30_000,
+        tick_interval_ms: 300_000,
         event_observation_threshold: 1,
         beta_prune_window_secs: 1_209_600.0,
     };

@@ -46,12 +46,9 @@ extension EstatePreferenceTableTests {
         #expect(EstatePreferenceRow.allCases.map(\.rawValue) == [
             "recall.effort", "recall.candidate_pick", "fact_extraction.judge", "fact_extraction.threshold_mode",
             "fact_extraction.receipt_bypass", "fact_extraction.extractor_unit", "fact_judge_jev.key", "fact_judge_jev.switch"])
-        // The receipt bypass row reads back as written and never moved from config.json. Rust twin:
-        // `set_read_back_overwrite_and_remove_with_the_swift_keys`.
         try await table.set(.factReceiptBypass, to: "on", now: fixedNow)
         #expect(try await table.value(.factReceiptBypass) == "on")
         #expect(!EstatePreferenceRow.movedFromSettings.contains { $0.row == .factReceiptBypass })
-        // The extractor unit row likewise.
         try await table.set(.factExtractorUnit, to: "neural_engine", now: fixedNow)
         #expect(try await table.value(.factExtractorUnit) == "neural_engine")
         #expect(!EstatePreferenceRow.movedFromSettings.contains { $0.row == .factExtractorUnit })

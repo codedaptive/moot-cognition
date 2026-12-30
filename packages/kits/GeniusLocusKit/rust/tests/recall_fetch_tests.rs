@@ -1,3 +1,4 @@
+// codechi:test rit
 // recall_fetch_tests.rs — the FETCH stage of the union-best recall
 // (RECALL-PLAN-01 § 3): the read counts the fetch records at its read sites
 // against the read-count contract, on a four-drawer estate with a corpus, a
@@ -81,7 +82,7 @@ fn estate() -> (EstateCoordinator, genius_locus_kit::handle::EstateHandle, Vec<S
     let mut coord = EstateCoordinator::new();
     let store: Arc<dyn DrawerStore> = Arc::new(InMemoryDrawerStore::new(NOW, None).unwrap());
     let h = coord.open(store, OwnerCredentials::new("owner-fetch"), 0, 100).expect("open estate");
-    let corpus = attached_corpus(&coord, &h, vec![EmbeddingModelConfig::CandleNL { provider: Box::new(WordBag) }]);
+    let corpus = attached_corpus(&coord, &h, vec![EmbeddingModelConfig::Pretrained { provider: Box::new(WordBag) }]);
     let vector_store = Arc::new(VectorStore::open(storage()).expect("VectorStore::open"));
     let mut ids = Vec::new();
     for (i, content) in ["doc0 queryword alpha", "doc1 queryword beta beta", "doc2 gamma delta", "doc3 epsilon"].iter().enumerate() {
@@ -131,7 +132,7 @@ fn discrimination_factor(cosines: &[f32]) -> f32 {
     let store: Arc<dyn DrawerStore> = Arc::new(InMemoryDrawerStore::new(NOW, None).unwrap());
     let handle = coord.open(store, OwnerCredentials::new("spread"), 0, 100).unwrap();
     let configs = cosines.iter().zip(["spread-first", "spread-second"]).map(|(&low_cosine, id)|
-        EmbeddingModelConfig::CandleNL { provider: Box::new(SpreadProvider { id, low_cosine }) }).collect();
+        EmbeddingModelConfig::Pretrained { provider: Box::new(SpreadProvider { id, low_cosine }) }).collect();
     let corpus = attached_corpus(&coord, &handle, configs);
     let mut ids = Vec::new();
     for text in ["high document", "low document"] {

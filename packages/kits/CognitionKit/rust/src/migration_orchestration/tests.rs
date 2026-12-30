@@ -1,3 +1,4 @@
+// codechi:test zit
 //! Fixtures SEAM-1..3 and the guards. Minted ids are deterministic:
 //! "branch-<plan>" and "drawer-<branchID>-<index>".
 use super::*;

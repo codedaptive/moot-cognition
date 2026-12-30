@@ -70,4 +70,8 @@ pub enum GeniusLocusKitError {
     /// A read-under-grant audit write was given a drawer id that is not a
     /// hyphenated UUID; nothing was written.
     MalformedDrawerId { drawer_id: String },
+
+    /// `enqueue_duty` was given `DutyKind::RetrainBasis`, which only
+    /// `enqueue_retrain_basis` queues, with a reason. Nothing was queued.
+    RetrainBasisReasonRequired,
 }

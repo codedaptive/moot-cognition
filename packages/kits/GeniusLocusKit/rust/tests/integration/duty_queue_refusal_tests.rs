@@ -5,11 +5,11 @@ use genius_locus_kit::{GeniusLocusKitError, SubjectProducer, SubjectProducerErro
 use locus_kit::drawer_operational::CaptureChannel;
 use locus_kit::estate_types::LatticeAnchor;
 use locus_kit::frames::CaptureFrame;
-use persistence_kit::{EstateConfiguration, Migration, SchemaDeclaration, SchemaOperation, SqliteStorage, Storage};
+use persistence_kit::{EstateConfiguration, SqliteStorage};
 use queuekit::QueueBackend;
 use substrate_types::hlc::HLCGenerator;
 
-use crate::duty_stream_support::{open, queue, NOW};
+use crate::duty_stream_support::{drop_stored_table, open, queue, NOW};
 
 #[test]
 fn enqueue_duty_refused_stamp_throws_counter_exhausted() {
@@ -49,12 +49,7 @@ fn drain_duty_pays_batch_when_done_reply_fails() {
         fn pipeline_version(&self) -> &str { "duty-test" }
         fn subject_for_content(&self, _: &str) -> Result<String, SubjectProducerError> {
             let storage = SqliteStorage::new(self.0.clone()).expect("open queue SQLite");
-            storage.open(&SchemaDeclaration::new("duty-queue-failure-fixture", 0, vec![])).unwrap();
-            storage.migrate(&SchemaDeclaration::new("duty-queue-failure-fixture", 1, vec![])
-                .with_migrations(vec![Migration {
-                    from_version: 0, to_version: 1,
-                    operations: vec![SchemaOperation::DropTable { name: "queuekit_jobs".into() }],
-                }])).expect("drop queue table");
+            drop_stored_table("queuekit_jobs", &storage);
             Ok("Test subject".into())
         }
     }

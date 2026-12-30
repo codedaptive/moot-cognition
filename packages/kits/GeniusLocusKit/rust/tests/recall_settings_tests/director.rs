@@ -1,3 +1,4 @@
+// codechi:test rit
 use std::sync::{Arc, Mutex};
 
 use corpus_kit::encoder::{CrossEncoderEffort, CrossEncoderProfile, EncoderError, PairScorer, RerankDirective};

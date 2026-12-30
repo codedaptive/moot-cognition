@@ -1,3 +1,4 @@
+// codechi:test zit
 // Theorem 7: first-class memory corrections.
 
 use genius_locus_kit::audit::{AuditProjectionFold, AuditTier, UnifiedAuditLog, UnifiedAuditValue, UnifiedAuditVerb};

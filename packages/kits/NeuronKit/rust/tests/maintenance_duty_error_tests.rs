@@ -1,3 +1,4 @@
+// codechi:test rit
 //! `neuronkit.perf_health.duty_error` twin (NEURONKIT_SPEC § 12.6.2).
 //!
 //! Swift `MaintenanceDaemon` reports `neuronkit.perf_health.duty_error` (value

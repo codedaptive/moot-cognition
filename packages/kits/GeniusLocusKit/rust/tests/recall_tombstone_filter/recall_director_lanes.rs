@@ -1,3 +1,4 @@
+// codechi:test rit
 use engram_lib::Engram;
 use genius_locus_kit::recall::GLKRecallMode;
 use genius_locus_kit::WriteMode;

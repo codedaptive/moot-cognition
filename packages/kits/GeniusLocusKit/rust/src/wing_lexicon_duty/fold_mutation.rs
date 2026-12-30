@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use crate::signal_read::SignalReadError;
+use crate::signal_read::{signal_underlying, SignalReadError};
 use crate::{EstateCoordinator, EstateHandle};
 use corpus_kit_providers::wing_lexicon_store::WingLexiconStore;
 
@@ -11,7 +11,7 @@ impl EstateCoordinator {
         previous: Option<&locus_kit::drawer::Drawer>, current: Option<&locus_kit::drawer::Drawer>, now_millis: i64)
         -> Result<(), SignalReadError> {
         let Some(corpus) = self.corpus_for(handle) else { return Ok(()); };
-        let estate = self.estate_for(handle).map_err(|e| SignalReadError::Underlying(format!("{e:?}")))?;
+        let estate = self.estate_for(handle).map_err(signal_underlying)?;
         if estate.has_source_mutation_observer() { return Ok(()); }
         let (storage, _, _) = corpus.scoped_lsa_resources();
         let store = WingLexiconStore::new(storage.clone());
@@ -20,7 +20,7 @@ impl EstateCoordinator {
             let Some(nodes) = estate.node_store() else { return Ok(None); };
             let mut id = uuid::Uuid::parse_str(&row.parent_node_id).ok();
             while let Some(node_id) = id {
-                let Some(node) = nodes.get_node(node_id).map_err(|e| SignalReadError::Underlying(format!("{e:?}")))? else { break; };
+                let Some(node) = nodes.get_node(node_id).map_err(signal_underlying)? else { break; };
                 if node.depth == 1 { return Ok(Some(node.id.to_string())); }
                 id = node.parent_id;
             }

@@ -7,11 +7,7 @@
 //! backend. These attempts are recorded whether they succeed, fail, or have their
 //! errors swallowed by the caller, including refusals caught with `let _ =` or
 //! `try?`. `dataset_store` returns an unwrapped handle: operations through that
-//! handle are not recorded. Reads (`query`,
-//! `query_projected`, `count`, the version reads, `table_exists`, `get`,
-//! `exists`, `size`, `list_keys`, `iterate`, `events_for_row`,
-//! `row_ids_with_audit_verbs`) and the no-write declaration registration
-//! `open_existing` are forwarded and not recorded.
+//! handle are not recorded.
 //!
 //! The log proves what the code ATTEMPTED. `DiskState` proves what reached the
 //! files: the main database and its `-wal` are compared byte for byte, presence

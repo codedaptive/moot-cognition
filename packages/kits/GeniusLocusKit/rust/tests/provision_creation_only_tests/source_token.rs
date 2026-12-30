@@ -1,3 +1,4 @@
+// codechi:test rit
 // The source's token: a store that exposes no storage, and a token minted for
 // another database, are refused before any write.
 

@@ -1,3 +1,4 @@
+// codechi:test zit
 // (e) frontierK override and the RecallShape accessors.
 
 use std::collections::HashMap;

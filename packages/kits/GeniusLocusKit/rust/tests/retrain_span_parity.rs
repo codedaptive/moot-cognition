@@ -1,3 +1,4 @@
+// codechi:test rit
 //! The basis retrain is visible (GLK-RETRAIN-VISIBLE-01), twin of Swift
 //! `RetrainSpanTests`: `reindex_corpus` opens the derived-rebuild span for
 //! its length and closes it on every exit path, records each progress
@@ -27,14 +28,14 @@ use uuid::Uuid;
 
 const ROOM: &str = "retrain-span";
 
-fn provision() -> (EstateCoordinator, EstateHandle) {
+pub(crate) fn provision() -> (EstateCoordinator, EstateHandle) {
     let (coord, handle, _) = provision_with_store();
     (coord, handle)
 }
 
 /// `provision`, also returning the drawer store so a test can reopen the
 /// same estate into the same coordinator.
-fn provision_with_store() -> (EstateCoordinator, EstateHandle, Arc<dyn DrawerStore>) {
+pub(crate) fn provision_with_store() -> (EstateCoordinator, EstateHandle, Arc<dyn DrawerStore>) {
     let storage = Arc::new(InMemoryStorage::with_estate(Uuid::new_v4()));
     let new_database = crate::new_database::new_database(storage.as_ref());
     let store: Arc<dyn DrawerStore> =
@@ -127,6 +128,49 @@ fn retrain_opens_the_span_reports_progress_and_closes_it() {
     let totals: std::collections::HashSet<usize> = seen.iter().map(|p| p.total).collect();
     assert!(totals.len() == 1 && *totals.iter().next().unwrap() >= 12, "one document total, at least the 12 captured: {totals:?}");
     assert!(seen.windows(2).all(|w| w[0].done <= w[1].done), "done never goes backwards");
+}
+
+#[test]
+fn reindex_runs_queued_provider_training() {
+    use genius_locus_kit::brain::duty_queue::{DutyKind, RetrainBasisReason};
+    const NOW: i64 = 1_750_000_001_000;
+    type Run = fn(&mut EstateCoordinator, &EstateHandle);
+    let rows: [(&str, Vec<EmbeddingModelConfig>, Run, bool); 3] = [
+        ("no reindex", vec![EmbeddingModelConfig::Deterministic], |_, _| {}, true),
+        ("completed reindex", vec![EmbeddingModelConfig::Deterministic],
+            |coord, handle| assert!(coord.reindex_corpus(handle, NOW).unwrap()), false),
+        ("retrain-basis duty", corpus_kit_providers::default_ensemble(), |coord, handle| {
+            assert!(coord.corpus_handle(handle).unwrap().basis_retrain_owed().unwrap(), "the duty row owes a basis retrain");
+            assert!(coord.enqueue_retrain_basis(handle, RetrainBasisReason::CensusDebt, NOW).unwrap());
+            assert_eq!(coord.drain_duty(handle, DutyKind::RetrainBasis, NOW).unwrap().units_paid, 1);
+        }, false),
+    ];
+    for (case, models, run, pending) in rows {
+        let (mut coord, handle) = provision();
+        let corpus = crate::attached_corpus::attached_corpus(&coord, &handle, models);
+        crate::attached_corpus::register_attached(&mut coord, &handle, Arc::clone(&corpus));
+        run(&mut coord, &handle);
+        assert_eq!(corpus.run_provider_train_duty(NOW + 1_000).unwrap(), pending, "{case}");
+    }
+}
+
+#[test]
+fn degraded_retrain_runs_queued_provider_training() {
+    use genius_locus_kit::brain::duty_queue::{DutyKind, RetrainBasisReason};
+    const NOW: i64 = 1_750_000_001_000;
+    let (mut coord, handle) = provision();
+    let corpus = crate::attached_corpus::attached_corpus(&coord, &handle, corpus_kit_providers::default_ensemble());
+    crate::attached_corpus::register_attached(&mut coord, &handle, Arc::clone(&corpus));
+    assert!(corpus.provider_train_owed().unwrap(), "provisioning queued a provider-train job");
+    coord.set_retraining_budget_override(Some(corpus_kit::RetrainingBudget::new(1, usize::MAX, None)));
+    assert!(!coord.reindex_corpus(&handle, NOW).unwrap(), "the document limit keeps the serving basis");
+    assert!(!corpus.run_provider_train_duty(NOW + 1_000).unwrap(), "no provider-train job is left queued");
+    assert!(!corpus.basis_retrain_owed().unwrap(), "the provider training trained the basis");
+    assert_eq!(coord.duty_debt_at(&handle, DutyKind::RetrainBasis, NOW).unwrap(), 1, "the degraded retrain stays owed");
+    coord.set_retraining_budget_override(None);
+    assert!(coord.enqueue_retrain_basis(&handle, RetrainBasisReason::CensusDebt, NOW).unwrap());
+    let report = coord.drain_duty(&handle, DutyKind::RetrainBasis, NOW).unwrap();
+    assert_eq!((report.units_paid, report.remaining_debt), (1, 0), "a completed retrain settles the degraded one");
 }
 
 #[test]

@@ -1,3 +1,4 @@
+// codechi:test rit
 // Duplicate transport and restart keep one projection, a stronger empty result
 // replaces machine facts only, and a corrupt part is invalid.
 

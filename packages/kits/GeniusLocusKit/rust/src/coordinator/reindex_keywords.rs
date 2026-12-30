@@ -23,8 +23,8 @@ impl EstateCoordinator {
         };
         corpus.reindex_keywords().map(Some).map_err(|e| {
             VerbDispatchError::Verb(VerbError::UnderlyingEstateFailure {
-                verb: "reindex_keywords".to_string(),
-                reason: format!("{e:?}"),
+                verb: "reindexKeywords".to_string(),
+                reason: e.to_string(),
             })
         })
     }

@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Dataset filing: quiesced refusal and table cleanup after a failed append.
 use super::*;
 use super::support::*;

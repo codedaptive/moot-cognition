@@ -35,8 +35,6 @@ import Synchronization
 import Testing
 @testable import GeniusLocusKit
 import LocusKit
-import PersistenceKit
-import PersistenceKitInMemory
 import IntellectusLib
 import SubstrateTypes
 @testable import NeuronKit
@@ -106,17 +104,6 @@ private func f1ResetIntellectus() {
 struct GovernorSessionIDTests {
 
     // MARK: - Infrastructure (as in DreamingAlphaGateTests)
-
-    /// Open a fresh in-memory estate and return (kit, handle).
-    private func makeEstate() async throws -> (GeniusLocusKit, EstateHandle) {
-        let kit = GeniusLocusKit()
-        let owner = OwnerCredentials(ownerIdentifier: "governor-session-id-test")
-        let config = EstateConfiguration(estateID: UUID(), backend: .inMemory)
-        let storage = InMemoryStorage(configuration: config)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: captureNow)
-        let handle = try await kit.open(storage: storage, owner: owner, now: captureNow)
-        return (kit, handle)
-    }
 
     /// Capture one drawer into the estate and return its row id.
     @discardableResult
@@ -255,7 +242,8 @@ struct GovernorSessionIDTests {
     @Test("F1: a governor REM-ALPHA tick writes a dreamed tunnel without Think")
     func f1GovernorTickWritesDreamWithoutThink() async throws {
         let (kit, handle, now) = try await withWarmSharedEstateLock {
-            let (kit, handle) = try await makeEstate()
+            let (kit, handle) = try await makeGovernorEstate(
+                ownerIdentifier: "governor-session-id-test", now: captureNow)
             let first = try await capture(kit, handle, content: "REM-ALPHA session-id content A")
             let second = try await capture(kit, handle, content: "REM-ALPHA session-id content B")
             // One fixed instant drives the recalls, the used marks and the tick, so
@@ -303,7 +291,8 @@ struct GovernorSessionIDTests {
     @Test("default sessionIDSource: a REM-ALPHA fire stamps a lowercase hyphenated UUID")
     func defaultSourceStampsLowercaseHyphenatedUUID() async throws {
         try await withWarmSharedEstateLock {
-            let (kit, handle) = try await makeEstate()
+            let (kit, handle) = try await makeGovernorEstate(
+                ownerIdentifier: "governor-session-id-test", now: captureNow)
             try await capture(kit, handle, content: "REM-ALPHA session-id content A")
             try await capture(kit, handle, content: "REM-ALPHA session-id content B")
             try await fireRecall(kit, handle, now: captureNow)

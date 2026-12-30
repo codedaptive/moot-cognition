@@ -6,7 +6,8 @@
 // AnomalySweepSignal); span-encode drain (signal 13, SpanEncodeSignal,
 // ENCODER_RERANK_CONTRACT §10); distilled fact extraction (signal 14,
 // FactExtractionSignal); preference-gated contradiction sweep
-// (ContradictionSweepSignal).
+// (ContradictionSweepSignal); the background recall-trace writer
+// (RecallTraceWriteSignal, registered by the host, not in the default set).
 //
 // Each signal is a thin factory that produces a `SignalSpec` carrying its
 // name, cadence, and emit semantics. The conformance gate in
@@ -29,6 +30,7 @@ pub mod default_set;
 pub mod dreaming;
 pub mod end_of_day_tournament;
 pub mod maintenance;
+pub mod recall_trace_write;
 pub mod span_encode;
 pub mod fact_extraction;
 pub mod temporal_causality;
@@ -48,6 +50,7 @@ pub use default_set::{
 pub use dreaming::DreamingSignal;
 pub use end_of_day_tournament::EndOfDayTournamentSignal;
 pub use maintenance::MaintenanceSignal;
+pub use recall_trace_write::RecallTraceWriteSignal;
 pub use span_encode::SpanEncodeSignal;
 pub use fact_extraction::FactExtractionSignal;
 pub use temporal_causality::TemporalCausalitySignal;

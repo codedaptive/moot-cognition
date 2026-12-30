@@ -46,7 +46,7 @@ extension EstateCatalog {
     /// Throws `unknownName` unless a registered record carries this name. A
     /// transient record of the same name does not count.
     private func requireRegistered(_ name: String) throws {
-        guard records.contains(where: { $0.kind == .registered && $0.name == name }) else {
+        guard registeredPosition(named: name) != nil else {
             throw EstateCatalogError.unknownName(name)
         }
     }

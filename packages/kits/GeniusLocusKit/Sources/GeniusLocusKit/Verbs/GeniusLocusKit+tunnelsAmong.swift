@@ -11,10 +11,9 @@ public extension GeniusLocusKit {
     /// read's `filedAt` then id order: one batched outgoing read over `ids`
     /// (every tunnel with both ends in the set has its source in it).
     func tunnelsAmong(_ handle: EstateHandle, ids: [String], kinds: Set<TunnelKind>) async throws -> [Tunnel] {
-        guard !ids.isEmpty, !kinds.isEmpty else {
-            _ = try estate(for: handle)
-            return []
-        }
+        _ = try estate(for: handle)
+        try requireMountedForRead(handle)
+        guard !ids.isEmpty, !kinds.isEmpty else { return [] }
         let members = Set(ids.map { $0.lowercased() })
         return try await activeTunnels(in: handle, kinds: kinds, touching: ids, direction: .outgoing)
             .filter { tunnel in

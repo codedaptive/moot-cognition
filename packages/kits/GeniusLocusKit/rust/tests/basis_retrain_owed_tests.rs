@@ -1,3 +1,4 @@
+// codechi:test rit
 // basis_retrain_owed_tests.rs — a handle not in the registry answers false (spec B-2).
 // Swift twin: Tests/Integration/GeniusLocusKitIntegrationTests/StaleHandleSiblingTests+Defaults.swift.
 

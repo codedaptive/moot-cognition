@@ -98,7 +98,6 @@ fn governor_by_reference_drift_keeps_system_state_proposal() {
 
 #[test]
 fn quiesced_governor_does_not_register_producer_caches() {
-    // The governor's maintenance cycle emits perf-health metrics; stay out of other tests' captures.
     let _shared = super::serial::shared();
     let mut estate = DreamStateEstate::open();
     estate.seed_used_pair();
@@ -110,7 +109,8 @@ fn quiesced_governor_does_not_register_producer_caches() {
         u64::MAX, pool.join("pool"), pool.join("table"),
     );
     let report = governor.tick(UNIX_EPOCH + Duration::from_secs(1_700_000_000));
-    assert!(report.graph_centrality_fired && report.preference_fired);
+    assert!(report.preference_fired);
+    assert!(!report.graph_centrality_fired);
     {
         let mut guard = coord.lock().unwrap();
         assert!(guard.graph_cache(&estate.handle).is_none());

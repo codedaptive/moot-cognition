@@ -27,6 +27,9 @@ pub enum EstateCatalogError {
     RecordMismatch { name: String, expected_directory: PathBuf, actual_directory: PathBuf },
     /// The active estate (index zero) cannot be removed; make another active first.
     CannotRemoveActive(String),
+    /// Removing this registered estate would leave the catalog with no registered
+    /// record; a transient record at the head does not count.
+    CannotRemoveLastRegistered(String),
     /// The default estate (index zero) is always mounted and cannot be unmounted.
     CannotUnmountDefault(String),
     /// `--db <value>` named an estate that is not registered and gave no path.
@@ -35,12 +38,16 @@ pub enum EstateCatalogError {
     NotAvailableInThisVersion { operation: String },
     /// `estate.json` is missing, unreadable, or names a different estate.
     UnreadableEstateManifest { path: PathBuf, detail: String },
+    /// A pre-catalog estate's database is at `flat`, directly in the
+    /// configuration directory, and `mootx01 upgrade` has not adopted it.
+    MigrationRequired { flat: PathBuf },
     /// Something is at the estate's database path (a file, a directory or a
     /// symbolic link, dangling or not), so its manifest is kept.
     DatabaseFilePresent { path: PathBuf },
     /// The estate is not a SQLite estate, so the files in its directory cannot
     /// show whether it holds data; its manifest is kept.
     NotSqliteEstate(String),
+    InsideInstallTree { path: PathBuf, tree: PathBuf },
 }
 
 impl fmt::Display for EstateCatalogError {
@@ -60,6 +67,8 @@ impl fmt::Display for EstateCatalogError {
                        expected_directory.display(), actual_directory.display()),
             CannotRemoveActive(name) =>
                 write!(f, "'{name}' is the active estate and cannot be removed; activate another estate first"),
+            CannotRemoveLastRegistered(name) =>
+                write!(f, "cannot remove '{name}': it is the only registered estate"),
             CannotUnmountDefault(name) =>
                 write!(f, "'{name}' is the default estate and is always mounted; it cannot be unmounted"),
             UnregisteredWithoutPath(value) =>
@@ -67,10 +76,16 @@ impl fmt::Display for EstateCatalogError {
             NotAvailableInThisVersion { operation } => write!(f, "{operation} is not available in this version"),
             UnreadableEstateManifest { path, detail } =>
                 write!(f, "estate manifest at {} is unreadable: {detail}", path.display()),
+            MigrationRequired { flat } =>
+                write!(f, "a pre-catalog estate at {} is not adopted into the catalog; run mootx01 upgrade with the estate stopped",
+                       flat.display()),
             DatabaseFilePresent { path } =>
                 write!(f, "the estate database at {} is present; the manifest is kept", path.display()),
             NotSqliteEstate(name) =>
                 write!(f, "'{name}' is not a SQLite estate; the manifest is kept"),
+            InsideInstallTree { path, tree } =>
+                write!(f, "refused: {} is inside {}, which uninstall removes; choose a path outside it",
+                       path.display(), tree.display()),
         }
     }
 }

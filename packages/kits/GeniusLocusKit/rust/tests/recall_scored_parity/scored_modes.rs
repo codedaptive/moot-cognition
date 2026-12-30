@@ -1,3 +1,4 @@
+// codechi:test rit
 // GROUP B (B-7 to B-10): scored recall ranking, the hybrid and unionBest
 // modes, and plain recall after a scored recall.
 // Past 150 lines: GROUP B's four tests (B-7 alone 69 lines) are one lettered group, kept in one

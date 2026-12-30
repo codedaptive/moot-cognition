@@ -1,3 +1,4 @@
+// codechi:test rit
 //! The learn verb and the non-drawer recall surfaces (CO-10 to CO-16).
 use super::*;
 use super::support::*;

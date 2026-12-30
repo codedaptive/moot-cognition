@@ -1,3 +1,4 @@
+// codechi:test rit
 // recall_router_tests.rs
 //
 // Two gates for the recall router (recall_router.rs), driven from the shared

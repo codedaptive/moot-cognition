@@ -13,7 +13,7 @@ impl EstateCoordinator {
         self.estate_for_verb(handle)?;
         self.preference_table(handle).map_err(|e| VerbDispatchError::Verb(VerbError::UnderlyingEstateFailure {
             verb: "preferenceTable".to_string(),
-            reason: format!("{e:?}"),
+            reason: e.to_string(),
         }))
     }
 }

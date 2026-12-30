@@ -6,9 +6,10 @@ import Testing
 import FactExtractionKit
 import LocusKit
 import PersistenceKit
+import PersistenceKitSchemaMigrations
 import PersistenceKitSQLite
 @testable import GeniusLocusKit
-import GeniusLocusKitMigrations
+import GeniusLocusKitSchemaMigrations
 import GeniusLocusKitTestSupport
 
 @Suite("Reopen: preferences, post-prepare passes and every kind read declared tables", .scratchDirectory)
@@ -47,8 +48,7 @@ struct ReopenDeclaredTablesTests {
         let kit = GeniusLocusKit()
         let handle = try await kit.open(storage: storage, owner: reopenOwner,
                                         identityKeyStore: InMemoryEstateIdentityKeyStore(), now: reopenNow)
-        let preparation = try await GLKMigrationCatalog.prepare(kit: kit, handle: handle, now: reopenNow,
-                                                                offlineUpgrade: true)
+        let preparation = try await GLKMigrationCatalog.upgrade(kit: kit, handle: handle, admission: mintSchemaUpgradeAdmission(), queue: makeInMemoryQueue(), now: reopenNow)
         #expect(preparation.format == .current)
         _ = try await DerivationQualityRankBackfill.run(storage: storage)
         _ = try await DerivationOutcomeSpellingBackfill.run(storage: storage)
@@ -116,18 +116,21 @@ struct ReopenDeclaredTablesTests {
         let estateID = UUID()
         let resultID = try await historical1_13(at: url, estateID: estateID)
 
-        let storage = try reopened(url, estateID: estateID)
-        try await DerivationCoordinationMigration.run(storage: storage, now: reopenNow)
+        let storage = try reopened(url, estateID: estateID,
+                                   ladderDeclares: [LocusKitSchema.schema, PreferredWorkerStore.schemaDeclaration])
+        try await DerivationCoordinationMigration.run(
+            storage: storage, admission: mintSchemaUpgradeAdmission(), now: reopenNow)
         #expect(storage.ledger.refused.isEmpty, "refused: \(storage.ledger.refused)")
         #expect(try await EstateFormatStore(storage: storage).readIfPresent() == .v1_14)
+        #expect(try await storage.currentSchemaVersion(for: LocusKitSchema.kitID) == 21)
         let fact = try #require(try await storage.rowStore.query(table: "kg_facts",
             where: .eq(Column(table: "kg_facts", name: "id"), .text("bound")), orderBy: [], limit: 1, offset: nil).first)
         #expect(fact["derivation_result_id"] == .text(resultID))
         await storage.close()
     }
 
-    /// A real 1.13 layout (LocusKit v20 and the frozen 1.13 composite), with one
-    /// fact bound to a staged result, written on its own instance and closed.
+    /// A real 1.13 layout (LocusKit v20, derivations v1, the other 1.13
+    /// components and the 1.13 composite version), with one fact bound to a staged result, written on its own instance and closed.
     private func historical1_13(at url: URL, estateID: UUID) async throws -> String {
         let storage = try sqlite(at: url, estateID: estateID)
         let old = GeniusLocusKitSchema.preP14EstateSchemaDeclaration
@@ -135,7 +138,12 @@ struct ReopenDeclaredTablesTests {
         let names = Set(locus.tables.map(\.name))
         try await storage.open(schema: SchemaDeclaration(kitID: locus.kitID, version: 20,
             tables: old.tables.filter { names.contains($0.name) }, indices: locus.indices))
-        try await storage.open(schema: old)
+        try await storage.open(schema: GeniusLocusKitSchema.derivationsV1Declaration)
+        let opened = [locus.kitID, DerivationStore.schemaDeclaration.kitID, PreferredWorkerStore.schemaDeclaration.kitID]
+        for component in GeniusLocusKitSchema.componentDeclarations where !opened.contains(component.kitID) {
+            try await storage.open(schema: component)
+        }
+        try await storage.open(schema: GeniusLocusKitSchema.historicalMigrationDeclaration(old))
         try await EstateFormatStore(storage: storage).stamp(.v1_13, now: reopenNow)
         let table = try #require(old.tables.first { $0.name == "kg_facts" })
         var values: [String: TypedValue] = [:]

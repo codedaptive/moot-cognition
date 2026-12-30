@@ -230,7 +230,7 @@ extension FactVectorLifecycleTests {
         // The reopened estate's own duty batch sweeps the holder, over a
         // vector store on the estate's storage (the reopen registers none).
         let reopenedStore = VectorStore(storage: storage)
-        _ = try await kit.runFactVectorBatch(handle: reopened, encoder: nil, store: reopenedStore,
+        _ = try await kit.runFactVectorBatch(handle: reopened, encoder: StubEncoder(), store: reopenedStore,
                                              limit: 10, now: Self.now)
         #expect(try await rows(reopenedStore, "fact-bit-held").isEmpty, "the sweep deletes the rows")
         #expect(try #require(try await kgStore.getKGFact(id: "fact-bit-held")).isFactVectorsIndexed == false)

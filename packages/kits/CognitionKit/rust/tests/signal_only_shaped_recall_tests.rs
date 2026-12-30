@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Recipe parity for explicit signals. Four behaviours are pinned: a missing signal is
 //! returned as unavailable without a balanced fallback; an invalid signal mode propagates
 //! rather than being treated as an unknown preset; balanced and unknown presets keep direct

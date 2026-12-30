@@ -1,15 +1,14 @@
 // centroid_arctic/centroid_test_seams.rs — the container-centroid test seams.
 
-use crate::signal_read::SignalReadError;
+use crate::signal_read::{signal_underlying, SignalReadError};
 use crate::{EstateCoordinator, EstateHandle};
-use super::centroid_error::centroid_error;
 
 impl EstateCoordinator {
     /// The checkpoint store the centroid fold reads and writes, so a test can snapshot and rewind
     /// the lane checkpoints.
     #[cfg(any(test, feature = "test-seams"))]
     pub fn centroid_checkpoint_store_for_tests(&self, handle: &EstateHandle) -> Result<queuekit::QueueCheckpointStore, SignalReadError> {
-        self.fact_checkpoints(handle).map_err(centroid_error)
+        self.fact_checkpoints(handle).map_err(signal_underlying)
     }
     /// Checkpoint rows (lane rows and member rows) read by the container-centroid fold so far
     /// (test seam).

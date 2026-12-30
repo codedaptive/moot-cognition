@@ -11,7 +11,7 @@ let package = Package(
     products: [
         .library(name: "CognitionKit", targets: ["CognitionKit"]),
         .library(name: "GeniusLocusKit", targets: ["GeniusLocusKit"]),
-        .library(name: "GeniusLocusKitMigrations", targets: ["GeniusLocusKitMigrations"]),
+        .library(name: "GeniusLocusKitSchemaMigrations", targets: ["GeniusLocusKitSchemaMigrations"]),
         .library(name: "glk-scale-qual", targets: ["GLKScaleQual"]),
         .library(name: "NeuronKit", targets: ["NeuronKit"])
     ],
@@ -20,7 +20,7 @@ let package = Package(
         .trait(name: "CrossEncoder", description: "Compile the cross-encoder scorer load (PairScorerFactory over Core AI) behind the retrieval-time rerank stage. Off by default in the kit; enabled by the product targets. Defines MOOTX01_CROSS_ENCODER."),
         .trait(name: "Developer", description: "Compile developer mode: the recall signal log and its configuration. Defines MOOTX01_DEVELOPER. Never enabled by a shipping build."),
         .trait(name: "MigrationAppContainerToCatalog", description: "Compile the app-container to catalog-layout capsule (moves a pre-catalog app estate from <Application Support>/mootx01/mootx01.sqlite into databases/default/estate.sqlite)."),
-        .trait(name: "MigrationFlatLayoutToCatalog", description: "Compile the flat-layout to catalog-layout adoption in EstateCatalog.open (moves a pre-catalog estate from the configuration directory into databases/default/)."),
+        .trait(name: "MigrationFlatLayoutToCatalog", description: "Compile the flat-layout to catalog-layout adoption for offline upgrade (moves a pre-catalog estate from the configuration directory into databases/default/)."),
         .trait(name: "MigrationFloor1_0", description: "Support estates as old as GLK format 1.0.", enabledTraits: ["MigrationAppContainerToCatalog", "MigrationFlatLayoutToCatalog", "MigrationV1_0ToV1_1", "MigrationV1_10ToV1_11", "MigrationV1_11ToV1_12", "MigrationV1_12ToV1_13", "MigrationV1_13ToV1_14", "MigrationV1_14ToV1_15", "MigrationV1_15ToV1_16", "MigrationV1_16ToV1_17", "MigrationV1_17ToV1_18", "MigrationV1_18ToV1_19", "MigrationV1_4ToV1_5", "MigrationV1_5ToV1_6", "MigrationV1_6ToV1_7", "MigrationV1_7ToV1_8", "MigrationV1_8ToV1_9", "MigrationV1_9ToV1_10"]),
         .trait(name: "MigrationFloor1_1", description: "Support estates as old as GLK format 1.1 (skips the 1.0->1.1 shared-content capsule; compiles the 1.4->1.5, 1.5->1.6, 1.6->1.7, 1.7->1.8 and 1.8->1.9 capsules).", enabledTraits: ["MigrationAppContainerToCatalog", "MigrationFlatLayoutToCatalog", "MigrationV1_10ToV1_11", "MigrationV1_11ToV1_12", "MigrationV1_12ToV1_13", "MigrationV1_13ToV1_14", "MigrationV1_14ToV1_15", "MigrationV1_15ToV1_16", "MigrationV1_16ToV1_17", "MigrationV1_17ToV1_18", "MigrationV1_18ToV1_19", "MigrationV1_4ToV1_5", "MigrationV1_5ToV1_6", "MigrationV1_6ToV1_7", "MigrationV1_7ToV1_8", "MigrationV1_8ToV1_9", "MigrationV1_9ToV1_10"]),
         .trait(name: "MigrationFloor1_10", description: "Support estate format 1.10.", enabledTraits: ["MigrationV1_10ToV1_11", "MigrationV1_11ToV1_12", "MigrationV1_12ToV1_13", "MigrationV1_13ToV1_14", "MigrationV1_14ToV1_15", "MigrationV1_15ToV1_16", "MigrationV1_16ToV1_17", "MigrationV1_17ToV1_18", "MigrationV1_18ToV1_19"]),
@@ -59,10 +59,10 @@ let package = Package(
         .default(enabledTraits: ["MigrationAppContainerToCatalog", "MigrationFlatLayoutToCatalog", "MigrationV1_0ToV1_1", "MigrationV1_10ToV1_11", "MigrationV1_11ToV1_12", "MigrationV1_12ToV1_13", "MigrationV1_13ToV1_14", "MigrationV1_14ToV1_15", "MigrationV1_15ToV1_16", "MigrationV1_16ToV1_17", "MigrationV1_17ToV1_18", "MigrationV1_18ToV1_19", "MigrationV1_4ToV1_5", "MigrationV1_5ToV1_6", "MigrationV1_6ToV1_7", "MigrationV1_7ToV1_8", "MigrationV1_8ToV1_9", "MigrationV1_9ToV1_10"])
     ],
     dependencies: [
-        .package(url: "https://github.com/codedaptive/moot-core.git", exact: "1.1.9"),
-        .package(url: "https://github.com/codedaptive/moot-memory.git", exact: "1.1.9", traits: [.defaults, .trait(name: "AppleEncoders", condition: .when(traits: ["AppleEncoders"]))]),
-        .package(url: "https://github.com/codedaptive/moot-semantics.git", exact: "1.1.9"),
-        .package(url: "https://github.com/codedaptive/moot-system.git", exact: "1.1.9")
+        .package(url: "https://github.com/codedaptive/moot-core.git", exact: "1.2.0"),
+        .package(url: "https://github.com/codedaptive/moot-memory.git", exact: "1.2.0", traits: [.defaults, .trait(name: "AppleEncoders", condition: .when(traits: ["AppleEncoders"]))]),
+        .package(url: "https://github.com/codedaptive/moot-semantics.git", exact: "1.2.0"),
+        .package(url: "https://github.com/codedaptive/moot-system.git", exact: "1.2.0")
     ],
     targets: [
         .target(
@@ -83,178 +83,83 @@ let package = Package(
         ),
         .target(
             name: "GLKScaleQual",
-            dependencies: ["GeniusLocusKit", "GeniusLocusKitMigrations", .product(name: "CorpusKit", package: "moot-memory"), .product(name: "CorpusKitProviders", package: "moot-memory"), .product(name: "CorpusKitWholeRecordDense", package: "moot-memory"), .product(name: "LocusKit", package: "moot-memory"), .product(name: "PersistenceKit", package: "moot-system"), .product(name: "PersistenceKitSQLite", package: "moot-system")],
+            dependencies: [.product(name: "PersistenceKitSchemaMigrations", package: "moot-system"), "GeniusLocusKit", "GeniusLocusKitSchemaMigrations", .product(name: "CorpusKit", package: "moot-memory"), .product(name: "CorpusKitProviders", package: "moot-memory"), .product(name: "CorpusKitWholeRecordDense", package: "moot-memory"), .product(name: "LocusKit", package: "moot-memory"), .product(name: "PersistenceKit", package: "moot-system"), .product(name: "PersistenceKitSQLite", package: "moot-system")],
             path: "packages/kits/GeniusLocusKit/Sources/GLKScaleQual",
             swiftSettings: [.define("GLK_MIGRATION_V1_0_TO_V1_1", .when(traits: ["MigrationV1_0ToV1_1"])), .define("MOOTX01_CROSS_ENCODER", .when(traits: ["CrossEncoder"]))]
         ),
         .target(
-            name: "GLKMigrationV1_0ToV1_1",
-            dependencies: ["GeniusLocusKit", .product(name: "MootProductIdentity", package: "moot-core"), .product(name: "CorpusKit", package: "moot-memory"), .product(name: "CorpusKitProviders", package: "moot-memory"), .product(name: "LocusKit", package: "moot-memory"), .product(name: "PersistenceKit", package: "moot-system"), .product(name: "SynapseKit", package: "moot-memory"), .product(name: "SubstrateTypes", package: "moot-core")],
-            path: "packages/kits/GeniusLocusKit/Sources/GLKMigrationV1_0ToV1_1"
-        ),
-        .target(
-            name: "GLKMigrationV1_4ToV1_5",
-            dependencies: ["GeniusLocusKit", .product(name: "MootProductIdentity", package: "moot-core"), .product(name: "PersistenceKit", package: "moot-system"), .product(name: "SynapseKit", package: "moot-memory")],
-            path: "packages/kits/GeniusLocusKit/Sources/GLKMigrationV1_4ToV1_5",
-            swiftSettings: [.define("GLK_MIGRATION_V1_4_TO_V1_5", .when(traits: ["MigrationV1_4ToV1_5"]))]
-        ),
-        .target(
-            name: "GLKMigrationV1_5ToV1_6",
-            dependencies: ["GeniusLocusKit", .product(name: "MootProductIdentity", package: "moot-core"), .product(name: "CorpusKit", package: "moot-memory"), .product(name: "PersistenceKit", package: "moot-system")],
-            path: "packages/kits/GeniusLocusKit/Sources/GLKMigrationV1_5ToV1_6",
-            swiftSettings: [.define("GLK_MIGRATION_V1_5_TO_V1_6", .when(traits: ["MigrationV1_5ToV1_6"]))]
-        ),
-        .target(
-            name: "GLKMigrationV1_6ToV1_7",
-            dependencies: ["GeniusLocusKit", .product(name: "MootProductIdentity", package: "moot-core"), .product(name: "CorpusKit", package: "moot-memory"), .product(name: "PersistenceKit", package: "moot-system"), .product(name: "SynapseKit", package: "moot-memory")],
-            path: "packages/kits/GeniusLocusKit/Sources/GLKMigrationV1_6ToV1_7",
-            swiftSettings: [.define("GLK_MIGRATION_V1_6_TO_V1_7", .when(traits: ["MigrationV1_6ToV1_7"])), .define("MOOTX01_CROSS_ENCODER", .when(traits: ["CrossEncoder"]))]
-        ),
-        .target(
-            name: "GLKMigrationV1_7ToV1_8",
-            dependencies: ["GeniusLocusKit", .product(name: "MootProductIdentity", package: "moot-core"), .product(name: "PersistenceKit", package: "moot-system")],
-            path: "packages/kits/GeniusLocusKit/Sources/GLKMigrationV1_7ToV1_8",
-            swiftSettings: [.define("GLK_MIGRATION_V1_7_TO_V1_8", .when(traits: ["MigrationV1_7ToV1_8"]))]
-        ),
-        .target(
-            name: "GLKMigrationV1_8ToV1_9",
-            dependencies: ["GeniusLocusKit", .product(name: "LocusKit", package: "moot-memory"), .product(name: "MootProductIdentity", package: "moot-core"), .product(name: "PersistenceKit", package: "moot-system")],
-            path: "packages/kits/GeniusLocusKit/Sources/GLKMigrationV1_8ToV1_9",
-            swiftSettings: [.define("GLK_MIGRATION_V1_8_TO_V1_9", .when(traits: ["MigrationV1_8ToV1_9"]))]
-        ),
-        .target(
-            name: "GLKMigrationV1_9ToV1_10",
-            dependencies: ["GeniusLocusKit", .product(name: "PersistenceKit", package: "moot-system")],
-            path: "packages/kits/GeniusLocusKit/Sources/GLKMigrationV1_9ToV1_10"
-        ),
-        .target(
-            name: "GLKMigrationV1_10ToV1_11",
-            dependencies: ["GeniusLocusKit", .product(name: "LocusKit", package: "moot-memory"), .product(name: "PersistenceKit", package: "moot-system")],
-            path: "packages/kits/GeniusLocusKit/Sources/GLKMigrationV1_10ToV1_11"
-        ),
-        .target(
-            name: "GLKMigrationV1_11ToV1_12",
-            dependencies: ["GeniusLocusKit", .product(name: "CorpusKitProviders", package: "moot-memory"), .product(name: "PersistenceKit", package: "moot-system")],
-            path: "packages/kits/GeniusLocusKit/Sources/GLKMigrationV1_11ToV1_12"
-        ),
-        .target(
-            name: "GLKMigrationV1_13ToV1_14",
-            dependencies: ["GeniusLocusKit", .product(name: "LocusKit", package: "moot-memory"), .product(name: "PersistenceKit", package: "moot-system")],
-            path: "packages/kits/GeniusLocusKit/Sources/GLKMigrationV1_13ToV1_14"
-        ),
-        .target(
-            name: "GLKMigrationV1_14ToV1_15",
-            dependencies: ["GeniusLocusKit", .product(name: "LocusKit", package: "moot-memory"), .product(name: "PersistenceKit", package: "moot-system")],
-            path: "packages/kits/GeniusLocusKit/Sources/GLKMigrationV1_14ToV1_15"
-        ),
-        .target(
-            name: "GLKMigrationV1_15ToV1_16",
-            dependencies: ["GeniusLocusKit", .product(name: "PersistenceKit", package: "moot-system")],
-            path: "packages/kits/GeniusLocusKit/Sources/GLKMigrationV1_15ToV1_16"
-        ),
-        .target(
-            name: "GLKMigrationV1_16ToV1_17",
-            dependencies: ["GeniusLocusKit", .product(name: "PersistenceKit", package: "moot-system")],
-            path: "packages/kits/GeniusLocusKit/Sources/GLKMigrationV1_16ToV1_17"
-        ),
-        .target(
-            name: "GLKMigrationV1_17ToV1_18",
-            dependencies: ["GeniusLocusKit", .product(name: "CorpusKit", package: "moot-memory"), .product(name: "PersistenceKit", package: "moot-system")],
-            path: "packages/kits/GeniusLocusKit/Sources/GLKMigrationV1_17ToV1_18"
-        ),
-        .target(
-            name: "GLKMigrationV1_18ToV1_19",
-            dependencies: ["GeniusLocusKit", .product(name: "PersistenceKit", package: "moot-system")],
-            path: "packages/kits/GeniusLocusKit/Sources/GLKMigrationV1_18ToV1_19"
-        ),
-        .target(
-            name: "GLKMigrationV1_12ToV1_13",
-            dependencies: ["GeniusLocusKit", .product(name: "LocusKit", package: "moot-memory"), .product(name: "PersistenceKit", package: "moot-system")],
-            path: "packages/kits/GeniusLocusKit/Sources/GLKMigrationV1_12ToV1_13"
-        ),
-        .target(
-            name: "GLKMigrationAppContainerToCatalog",
-            dependencies: ["GeniusLocusKit", .product(name: "MootProductIdentity", package: "moot-core")],
-            path: "packages/kits/GeniusLocusKit/Sources/GLKMigrationAppContainerToCatalog"
-        ),
-        .target(
-            name: "GeniusLocusKitMigrations",
-            dependencies: ["GeniusLocusKit", .product(name: "FactExtractionKit", package: "moot-memory"), .product(name: "LocusKit", package: "moot-memory"), .product(name: "MootProductIdentity", package: "moot-core"), .product(name: "PersistenceKit", package: "moot-system"), .target(name: "GLKMigrationV1_0ToV1_1", condition: .when(traits: ["MigrationV1_0ToV1_1"])), .target(name: "GLKMigrationV1_4ToV1_5", condition: .when(traits: ["MigrationV1_4ToV1_5"])), .target(name: "GLKMigrationV1_5ToV1_6", condition: .when(traits: ["MigrationV1_5ToV1_6"])), .target(name: "GLKMigrationV1_6ToV1_7", condition: .when(traits: ["MigrationV1_6ToV1_7"])), .target(name: "GLKMigrationV1_7ToV1_8", condition: .when(traits: ["MigrationV1_7ToV1_8"])), .target(name: "GLKMigrationV1_8ToV1_9", condition: .when(traits: ["MigrationV1_8ToV1_9"])), .target(name: "GLKMigrationV1_9ToV1_10", condition: .when(traits: ["MigrationV1_9ToV1_10"])), .target(name: "GLKMigrationV1_10ToV1_11", condition: .when(traits: ["MigrationV1_10ToV1_11"])), .target(name: "GLKMigrationV1_11ToV1_12", condition: .when(traits: ["MigrationV1_11ToV1_12"])), .target(name: "GLKMigrationV1_13ToV1_14", condition: .when(traits: ["MigrationV1_13ToV1_14"])), .target(name: "GLKMigrationV1_14ToV1_15", condition: .when(traits: ["MigrationV1_14ToV1_15"])), .target(name: "GLKMigrationV1_15ToV1_16", condition: .when(traits: ["MigrationV1_15ToV1_16"])), .target(name: "GLKMigrationV1_16ToV1_17", condition: .when(traits: ["MigrationV1_16ToV1_17"])), .target(name: "GLKMigrationV1_17ToV1_18", condition: .when(traits: ["MigrationV1_17ToV1_18"])), .target(name: "GLKMigrationV1_18ToV1_19", condition: .when(traits: ["MigrationV1_18ToV1_19"])), .target(name: "GLKMigrationV1_12ToV1_13", condition: .when(traits: ["MigrationV1_12ToV1_13"])), .target(name: "GLKMigrationAppContainerToCatalog", condition: .when(traits: ["MigrationAppContainerToCatalog"]))],
-            path: "packages/kits/GeniusLocusKit/Sources/GeniusLocusKitMigrations",
-            swiftSettings: [.define("GLK_MIGRATION_V1_9_TO_V1_10", .when(traits: ["MigrationV1_9ToV1_10"])), .define("GLK_MIGRATION_V1_10_TO_V1_11", .when(traits: ["MigrationV1_10ToV1_11"])), .define("GLK_MIGRATION_V1_11_TO_V1_12", .when(traits: ["MigrationV1_11ToV1_12"])), .define("GLK_MIGRATION_V1_13_TO_V1_14", .when(traits: ["MigrationV1_13ToV1_14"])), .define("GLK_MIGRATION_V1_14_TO_V1_15", .when(traits: ["MigrationV1_14ToV1_15"])), .define("GLK_MIGRATION_V1_15_TO_V1_16", .when(traits: ["MigrationV1_15ToV1_16"])), .define("GLK_MIGRATION_V1_16_TO_V1_17", .when(traits: ["MigrationV1_16ToV1_17"])), .define("GLK_MIGRATION_V1_17_TO_V1_18", .when(traits: ["MigrationV1_17ToV1_18"])), .define("GLK_MIGRATION_V1_18_TO_V1_19", .when(traits: ["MigrationV1_18ToV1_19"])), .define("GLK_MIGRATION_V1_12_TO_V1_13", .when(traits: ["MigrationV1_12ToV1_13"])), .define("GLK_MIGRATION_V1_0_TO_V1_1", .when(traits: ["MigrationV1_0ToV1_1"])), .define("GLK_MIGRATION_V1_4_TO_V1_5", .when(traits: ["MigrationV1_4ToV1_5"])), .define("GLK_MIGRATION_V1_5_TO_V1_6", .when(traits: ["MigrationV1_5ToV1_6"])), .define("GLK_MIGRATION_V1_6_TO_V1_7", .when(traits: ["MigrationV1_6ToV1_7"])), .define("GLK_MIGRATION_V1_7_TO_V1_8", .when(traits: ["MigrationV1_7ToV1_8"])), .define("GLK_MIGRATION_V1_8_TO_V1_9", .when(traits: ["MigrationV1_8ToV1_9"])), .define("GLK_MIGRATION_APP_CONTAINER_TO_CATALOG", .when(traits: ["MigrationAppContainerToCatalog"]))]
+            name: "GeniusLocusKitSchemaMigrations",
+            dependencies: [.product(name: "PersistenceKitInMemory", package: "moot-system"), .product(name: "PersistenceKitPostgreSQL", package: "moot-system"), .product(name: "PersistenceKitSQLite", package: "moot-system"), "GeniusLocusKit", .product(name: "ConvergenceKitSchemaMigrations", package: "moot-system"), .product(name: "CorpusKit", package: "moot-memory"), .product(name: "CorpusKitProviders", package: "moot-memory"), .product(name: "CorpusKitSchemaMigrations", package: "moot-memory"), .product(name: "FactExtractionKit", package: "moot-memory"), .product(name: "LocusKit", package: "moot-memory"), .product(name: "LocusKitSchemaMigrations", package: "moot-memory"), .product(name: "MootProductIdentity", package: "moot-core"), .product(name: "PersistenceKit", package: "moot-system"), .product(name: "PersistenceKitSchemaMigrations", package: "moot-system"), .product(name: "QueueKit", package: "moot-system"), .product(name: "SubstrateTypes", package: "moot-core"), .product(name: "SynapseKit", package: "moot-memory")],
+            path: "packages/kits/GeniusLocusKit/Sources/GeniusLocusKitSchemaMigrations",
+            swiftSettings: [.define("GLK_MIGRATION_FLAT_LAYOUT_TO_CATALOG", .when(traits: ["MigrationFlatLayoutToCatalog"])), .define("MOOTX01_CROSS_ENCODER", .when(traits: ["CrossEncoder"])), .define("GLK_MIGRATION_V1_9_TO_V1_10", .when(traits: ["MigrationV1_9ToV1_10"])), .define("GLK_MIGRATION_V1_10_TO_V1_11", .when(traits: ["MigrationV1_10ToV1_11"])), .define("GLK_MIGRATION_V1_11_TO_V1_12", .when(traits: ["MigrationV1_11ToV1_12"])), .define("GLK_MIGRATION_V1_13_TO_V1_14", .when(traits: ["MigrationV1_13ToV1_14"])), .define("GLK_MIGRATION_V1_14_TO_V1_15", .when(traits: ["MigrationV1_14ToV1_15"])), .define("GLK_MIGRATION_V1_15_TO_V1_16", .when(traits: ["MigrationV1_15ToV1_16"])), .define("GLK_MIGRATION_V1_16_TO_V1_17", .when(traits: ["MigrationV1_16ToV1_17"])), .define("GLK_MIGRATION_V1_17_TO_V1_18", .when(traits: ["MigrationV1_17ToV1_18"])), .define("GLK_MIGRATION_V1_18_TO_V1_19", .when(traits: ["MigrationV1_18ToV1_19"])), .define("GLK_MIGRATION_V1_12_TO_V1_13", .when(traits: ["MigrationV1_12ToV1_13"])), .define("GLK_MIGRATION_V1_0_TO_V1_1", .when(traits: ["MigrationV1_0ToV1_1"])), .define("GLK_MIGRATION_V1_4_TO_V1_5", .when(traits: ["MigrationV1_4ToV1_5"])), .define("GLK_MIGRATION_V1_5_TO_V1_6", .when(traits: ["MigrationV1_5ToV1_6"])), .define("GLK_MIGRATION_V1_6_TO_V1_7", .when(traits: ["MigrationV1_6ToV1_7"])), .define("GLK_MIGRATION_V1_7_TO_V1_8", .when(traits: ["MigrationV1_7ToV1_8"])), .define("GLK_MIGRATION_V1_8_TO_V1_9", .when(traits: ["MigrationV1_8ToV1_9"])), .define("GLK_MIGRATION_APP_CONTAINER_TO_CATALOG", .when(traits: ["MigrationAppContainerToCatalog"]))]
         ),
         .target(
             name: "GeniusLocusKit",
             dependencies: [.product(name: "AriaLexiconLib", package: "moot-semantics"), .product(name: "SubstrateKernel", package: "moot-core"), .product(name: "SubstrateTypes", package: "moot-core"), .product(name: "MootProductIdentity", package: "moot-core"), .product(name: "EstateEncryption", package: "moot-system"), .product(name: "LocusKit", package: "moot-memory"), .product(name: "SynapseKit", package: "moot-memory"), .product(name: "CorpusKit", package: "moot-memory"), .product(name: "CorpusKitProviders", package: "moot-memory"), .product(name: "CorpusKitWholeRecordDense", package: "moot-memory"), .product(name: "PersistenceKit", package: "moot-system"), .product(name: "PersistenceKitInMemory", package: "moot-system"), .product(name: "PersistenceKitReplication", package: "moot-system"), .product(name: "PersistenceKitSQLite", package: "moot-system"), .product(name: "QueueKit", package: "moot-system"), .product(name: "SubstrateML", package: "moot-core"), .product(name: "ContextDistillLib", package: "moot-core"), .product(name: "FactExtractionKit", package: "moot-memory"), .product(name: "ModelRuntimeKit", package: "moot-system"), .product(name: "IntellectusLib", package: "moot-core"), .product(name: "ConvergenceKit", package: "moot-system"), .product(name: "EideticLib", package: "moot-semantics"), .product(name: "LatticeLib", package: "moot-semantics")],
             path: "packages/kits/GeniusLocusKit/Sources/GeniusLocusKit",
-            swiftSettings: [.define("APPLE_ENCODERS", .when(traits: ["AppleEncoders"])), .define("MOOTX01_CROSS_ENCODER", .when(traits: ["CrossEncoder"])), .define("MOOTX01_DEVELOPER", .when(traits: ["Developer"])), .define("GLK_MIGRATION_FLAT_LAYOUT_TO_CATALOG", .when(traits: ["MigrationFlatLayoutToCatalog"]))]
+            swiftSettings: [.define("APPLE_ENCODERS", .when(traits: ["AppleEncoders"])), .define("MOOTX01_CROSS_ENCODER", .when(traits: ["CrossEncoder"])), .define("MOOTX01_DEVELOPER", .when(traits: ["Developer"]))]
         ),
         .target(
             name: "GeniusLocusKitTestSupport",
-            dependencies: ["GeniusLocusKit", .product(name: "PersistenceKit", package: "moot-system"), .product(name: "LocusKit", package: "moot-memory"), .product(name: "PersistenceKitInMemory", package: "moot-system"), .product(name: "CorpusKit", package: "moot-memory"), .product(name: "PersistenceKitSQLite", package: "moot-system"), .product(name: "SynapseKit", package: "moot-memory")],
+            dependencies: ["GeniusLocusKit", .product(name: "PersistenceKit", package: "moot-system"), .product(name: "SubstrateTypes", package: "moot-core"), .product(name: "LocusKit", package: "moot-memory"), .product(name: "PersistenceKitInMemory", package: "moot-system"), .product(name: "CorpusKit", package: "moot-memory"), .product(name: "PersistenceKitSQLite", package: "moot-system"), .product(name: "QueueKit", package: "moot-system"), .product(name: "SQLCipher", package: "moot-system"), .product(name: "SynapseKit", package: "moot-memory")],
             path: "packages/kits/GeniusLocusKit/Tests/GeniusLocusKitTestSupport"
         ),
         .testTarget(
             name: "GeniusLocusKitSyncTests",
-            dependencies: ["GeniusLocusKit", "GeniusLocusKitMigrations", "GeniusLocusKitTestSupport", .product(name: "LocusKit", package: "moot-memory"), .product(name: "LatticeLib", package: "moot-semantics"), .product(name: "FactExtractionKit", package: "moot-memory"), .product(name: "PersistenceKit", package: "moot-system"), .product(name: "PersistenceKitInMemory", package: "moot-system"), .product(name: "SubstrateTypes", package: "moot-core"), .product(name: "ConvergenceKit", package: "moot-system"), .product(name: "ConvergenceKitCloudKit", package: "moot-system"), .product(name: "ConvergenceKitCloudKitTestSupport", package: "moot-system")],
+            dependencies: ["GeniusLocusKit", "GeniusLocusKitSchemaMigrations", "GeniusLocusKitTestSupport", .product(name: "LocusKit", package: "moot-memory"), .product(name: "LatticeLib", package: "moot-semantics"), .product(name: "FactExtractionKit", package: "moot-memory"), .product(name: "PersistenceKit", package: "moot-system"), .product(name: "PersistenceKitInMemory", package: "moot-system"), .product(name: "SubstrateTypes", package: "moot-core"), .product(name: "ConvergenceKit", package: "moot-system"), .product(name: "ConvergenceKitCloudKit", package: "moot-system"), .product(name: "ConvergenceKitCloudKitTestSupport", package: "moot-system")],
             path: "packages/kits/GeniusLocusKit/Tests/GeniusLocusKitSyncTests"
         ),
         .testTarget(
             name: "GeniusLocusKitTests",
-            dependencies: [.product(name: "ModelRuntimeKit", package: "moot-system"), "GeniusLocusKit", "GeniusLocusKitMigrations", "GeniusLocusKitTestSupport", .product(name: "FactExtractionKit", package: "moot-memory"), .product(name: "FactExtractionKitProviders", package: "moot-memory"), .product(name: "AriaLexiconLib", package: "moot-semantics"), .product(name: "SubstrateKernel", package: "moot-core"), .product(name: "SubstrateTypes", package: "moot-core"), .product(name: "LocusKit", package: "moot-memory"), .product(name: "LocusKitEstateFixture", package: "moot-memory"), .product(name: "SynapseKit", package: "moot-memory"), .product(name: "CorpusKit", package: "moot-memory"), .product(name: "CorpusKitWholeRecordDense", package: "moot-memory"), .product(name: "PersistenceKit", package: "moot-system"), .product(name: "PersistenceKitInMemory", package: "moot-system"), .product(name: "PersistenceKitReplication", package: "moot-system"), .product(name: "PersistenceKitSQLite", package: "moot-system"), .product(name: "PersistenceKitPostgreSQL", package: "moot-system"), .product(name: "PersistenceKitTestSupport", package: "moot-system"), .product(name: "QueueKit", package: "moot-system"), .product(name: "SubstrateML", package: "moot-core"), .product(name: "IntellectusLib", package: "moot-core"), .product(name: "ConvergenceKit", package: "moot-system"), .product(name: "ConvergenceKitNone", package: "moot-system")],
+            dependencies: ["GeniusLocusKit", .product(name: "PersistenceKitSchemaMigrations", package: "moot-system"), "GeniusLocusKitSchemaMigrations", "GeniusLocusKitTestSupport", .product(name: "FactExtractionKit", package: "moot-memory"), .product(name: "FactExtractionKitProviders", package: "moot-memory"), .product(name: "AriaLexiconLib", package: "moot-semantics"), .product(name: "SubstrateKernel", package: "moot-core"), .product(name: "SubstrateTypes", package: "moot-core"), .product(name: "LocusKit", package: "moot-memory"), .product(name: "LocusKitEstateFixture", package: "moot-memory"), .product(name: "SynapseKit", package: "moot-memory"), .product(name: "CorpusKit", package: "moot-memory"), .product(name: "CorpusKitWholeRecordDense", package: "moot-memory"), .product(name: "PersistenceKit", package: "moot-system"), .product(name: "PersistenceKitInMemory", package: "moot-system"), .product(name: "PersistenceKitReplication", package: "moot-system"), .product(name: "PersistenceKitSQLite", package: "moot-system"), .product(name: "PersistenceKitPostgreSQL", package: "moot-system"), .product(name: "PersistenceKitTestSupport", package: "moot-system"), .product(name: "QueueKit", package: "moot-system"), .product(name: "SubstrateML", package: "moot-core"), .product(name: "IntellectusLib", package: "moot-core"), .product(name: "ConvergenceKit", package: "moot-system"), .product(name: "ConvergenceKitNone", package: "moot-system")],
             path: "packages/kits/GeniusLocusKit/Tests/GeniusLocusKitTests",
             swiftSettings: [.define("APPLE_ENCODERS", .when(traits: ["AppleEncoders"])), .define("MOOTX01_CROSS_ENCODER", .when(traits: ["CrossEncoder"])), .define("MOOTX01_DEVELOPER", .when(traits: ["Developer"])), .define("GLK_MIGRATION_FLAT_LAYOUT_TO_CATALOG", .when(traits: ["MigrationFlatLayoutToCatalog"]))]
         ),
         .testTarget(
             name: "GeniusLocusKitMigrationsTests",
-            dependencies: ["GeniusLocusKit", "GeniusLocusKitMigrations", "GeniusLocusKitTestSupport", .product(name: "CorpusKit", package: "moot-memory"), .product(name: "FactExtractionKit", package: "moot-memory"), .product(name: "LocusKit", package: "moot-memory"), .product(name: "PersistenceKit", package: "moot-system"), .product(name: "PersistenceKitInMemory", package: "moot-system"), .product(name: "PersistenceKitSQLite", package: "moot-system"), .product(name: "PersistenceKitTestSupport", package: "moot-system"), .product(name: "SQLCipher", package: "moot-system")],
-            path: "packages/kits/GeniusLocusKit/Tests/GeniusLocusKitMigrationsTests"
-        ),
-        .testTarget(
-            name: "GLKMigrationV1_0ToV1_1Tests",
-            dependencies: ["GeniusLocusKit", "GeniusLocusKitMigrations", .target(name: "GLKMigrationV1_0ToV1_1", condition: .when(traits: ["MigrationV1_0ToV1_1"])), .product(name: "CorpusKit", package: "moot-memory"), .product(name: "CorpusKitProviders", package: "moot-memory"), .product(name: "CorpusKitWholeRecordDense", package: "moot-memory"), .product(name: "LocusKit", package: "moot-memory"), .product(name: "PersistenceKit", package: "moot-system"), .product(name: "PersistenceKitInMemory", package: "moot-system"), .product(name: "PersistenceKitSQLite", package: "moot-system"), .product(name: "SynapseKit", package: "moot-memory")],
-            path: "packages/kits/GeniusLocusKit/Tests/GLKMigrationV1_0ToV1_1Tests",
-            swiftSettings: [.define("GLK_MIGRATION_V1_0_TO_V1_1", .when(traits: ["MigrationV1_0ToV1_1"])), .define("MOOTX01_CROSS_ENCODER", .when(traits: ["CrossEncoder"]))]
+            dependencies: ["GeniusLocusKit", "GeniusLocusKitSchemaMigrations", .product(name: "PersistenceKitSchemaMigrations", package: "moot-system"), "GeniusLocusKitTestSupport", .product(name: "CorpusKit", package: "moot-memory"), .product(name: "FactExtractionKit", package: "moot-memory"), .product(name: "LocusKit", package: "moot-memory"), .product(name: "LocusKitSchemaMigrations", package: "moot-memory"), .product(name: "PersistenceKit", package: "moot-system"), .product(name: "PersistenceKitInMemory", package: "moot-system"), .product(name: "PersistenceKitSQLite", package: "moot-system"), .product(name: "PersistenceKitTestSupport", package: "moot-system"), .product(name: "SQLCipher", package: "moot-system")],
+            path: "packages/kits/GeniusLocusKit/Tests/GeniusLocusKitMigrationsTests",
+            swiftSettings: [.define("GLK_MIGRATION_FLAT_LAYOUT_TO_CATALOG", .when(traits: ["MigrationFlatLayoutToCatalog"])), .define("GLK_MIGRATION_V1_0_TO_V1_1", .when(traits: ["MigrationV1_0ToV1_1"]))]
         ),
         .testTarget(
             name: "GLKMigrationV1_4ToV1_5Tests",
-            dependencies: ["GeniusLocusKit", "GeniusLocusKitMigrations", .target(name: "GLKMigrationV1_4ToV1_5", condition: .when(traits: ["MigrationV1_4ToV1_5"])), .product(name: "LocusKit", package: "moot-memory"), .product(name: "PersistenceKit", package: "moot-system"), .product(name: "PersistenceKitInMemory", package: "moot-system"), .product(name: "PersistenceKitSQLite", package: "moot-system"), .product(name: "SynapseKit", package: "moot-memory")],
+            dependencies: ["GeniusLocusKitTestSupport", "GeniusLocusKit", "GeniusLocusKitSchemaMigrations", .product(name: "PersistenceKitSchemaMigrations", package: "moot-system"), .product(name: "LocusKit", package: "moot-memory"), .product(name: "PersistenceKit", package: "moot-system"), .product(name: "PersistenceKitInMemory", package: "moot-system"), .product(name: "PersistenceKitSQLite", package: "moot-system"), .product(name: "SynapseKit", package: "moot-memory")],
             path: "packages/kits/GeniusLocusKit/Tests/GLKMigrationV1_4ToV1_5Tests",
             swiftSettings: [.define("GLK_MIGRATION_V1_4_TO_V1_5", .when(traits: ["MigrationV1_4ToV1_5"])), .define("GLK_MIGRATION_V1_0_TO_V1_1", .when(traits: ["MigrationV1_0ToV1_1"]))]
         ),
         .testTarget(
             name: "GLKMigrationV1_5ToV1_6Tests",
-            dependencies: ["GeniusLocusKit", "GeniusLocusKitMigrations", .target(name: "GLKMigrationV1_5ToV1_6", condition: .when(traits: ["MigrationV1_5ToV1_6"])), .product(name: "CorpusKit", package: "moot-memory"), .product(name: "LocusKit", package: "moot-memory"), .product(name: "PersistenceKit", package: "moot-system"), .product(name: "PersistenceKitInMemory", package: "moot-system"), .product(name: "PersistenceKitSQLite", package: "moot-system")],
+            dependencies: ["GeniusLocusKitTestSupport", "GeniusLocusKit", "GeniusLocusKitSchemaMigrations", .product(name: "PersistenceKitSchemaMigrations", package: "moot-system"), .product(name: "CorpusKit", package: "moot-memory"), .product(name: "LocusKit", package: "moot-memory"), .product(name: "PersistenceKit", package: "moot-system"), .product(name: "PersistenceKitInMemory", package: "moot-system"), .product(name: "PersistenceKitSQLite", package: "moot-system")],
             path: "packages/kits/GeniusLocusKit/Tests/GLKMigrationV1_5ToV1_6Tests",
             swiftSettings: [.define("GLK_MIGRATION_V1_5_TO_V1_6", .when(traits: ["MigrationV1_5ToV1_6"])), .define("GLK_MIGRATION_V1_4_TO_V1_5", .when(traits: ["MigrationV1_4ToV1_5"])), .define("GLK_MIGRATION_V1_6_TO_V1_7", .when(traits: ["MigrationV1_6ToV1_7"]))]
         ),
         .testTarget(
             name: "GLKMigrationV1_6ToV1_7Tests",
-            dependencies: ["GeniusLocusKit", "GeniusLocusKitMigrations", .target(name: "GLKMigrationV1_6ToV1_7", condition: .when(traits: ["MigrationV1_6ToV1_7"])), .product(name: "CorpusKit", package: "moot-memory"), .product(name: "LocusKit", package: "moot-memory"), .product(name: "PersistenceKit", package: "moot-system"), .product(name: "PersistenceKitInMemory", package: "moot-system"), .product(name: "PersistenceKitSQLite", package: "moot-system"), .product(name: "SynapseKit", package: "moot-memory")],
+            dependencies: ["GeniusLocusKitTestSupport", "GeniusLocusKit", "GeniusLocusKitSchemaMigrations", .product(name: "PersistenceKitSchemaMigrations", package: "moot-system"), .product(name: "CorpusKit", package: "moot-memory"), .product(name: "LocusKit", package: "moot-memory"), .product(name: "PersistenceKit", package: "moot-system"), .product(name: "PersistenceKitInMemory", package: "moot-system"), .product(name: "PersistenceKitSQLite", package: "moot-system"), .product(name: "SynapseKit", package: "moot-memory")],
             path: "packages/kits/GeniusLocusKit/Tests/GLKMigrationV1_6ToV1_7Tests",
             swiftSettings: [.define("GLK_MIGRATION_V1_6_TO_V1_7", .when(traits: ["MigrationV1_6ToV1_7"])), .define("GLK_MIGRATION_V1_5_TO_V1_6", .when(traits: ["MigrationV1_5ToV1_6"])), .define("MOOTX01_CROSS_ENCODER", .when(traits: ["CrossEncoder"]))]
         ),
         .testTarget(
             name: "GLKMigrationV1_7ToV1_8Tests",
-            dependencies: ["GeniusLocusKit", "GeniusLocusKitMigrations", .target(name: "GLKMigrationV1_7ToV1_8", condition: .when(traits: ["MigrationV1_7ToV1_8"])), .product(name: "PersistenceKit", package: "moot-system"), .product(name: "PersistenceKitInMemory", package: "moot-system"), .product(name: "PersistenceKitSQLite", package: "moot-system")],
+            dependencies: ["GeniusLocusKitTestSupport", "GeniusLocusKit", "GeniusLocusKitSchemaMigrations", .product(name: "PersistenceKitSchemaMigrations", package: "moot-system"), .product(name: "PersistenceKit", package: "moot-system"), .product(name: "PersistenceKitInMemory", package: "moot-system"), .product(name: "PersistenceKitSQLite", package: "moot-system")],
             path: "packages/kits/GeniusLocusKit/Tests/GLKMigrationV1_7ToV1_8Tests",
             swiftSettings: [.define("GLK_MIGRATION_V1_7_TO_V1_8", .when(traits: ["MigrationV1_7ToV1_8"]))]
         ),
         .testTarget(
             name: "GLKMigrationV1_8ToV1_9Tests",
-            dependencies: ["GeniusLocusKit", "GeniusLocusKitMigrations", .target(name: "GLKMigrationV1_8ToV1_9", condition: .when(traits: ["MigrationV1_8ToV1_9"])), .product(name: "PersistenceKit", package: "moot-system"), .product(name: "PersistenceKitInMemory", package: "moot-system"), .product(name: "PersistenceKitSQLite", package: "moot-system")],
+            dependencies: ["GeniusLocusKitTestSupport", "GeniusLocusKit", "GeniusLocusKitSchemaMigrations", .product(name: "PersistenceKitSchemaMigrations", package: "moot-system"), .product(name: "PersistenceKit", package: "moot-system"), .product(name: "PersistenceKitInMemory", package: "moot-system"), .product(name: "PersistenceKitSQLite", package: "moot-system")],
             path: "packages/kits/GeniusLocusKit/Tests/GLKMigrationV1_8ToV1_9Tests",
             swiftSettings: [.define("GLK_MIGRATION_V1_8_TO_V1_9", .when(traits: ["MigrationV1_8ToV1_9"]))]
         ),
         .testTarget(
             name: "GLKMigrationV1_9ToV1_10Tests",
-            dependencies: ["GeniusLocusKit", .target(name: "GLKMigrationV1_9ToV1_10", condition: .when(traits: ["MigrationV1_9ToV1_10"])), .product(name: "PersistenceKit", package: "moot-system"), .product(name: "PersistenceKitSQLite", package: "moot-system"), .product(name: "LocusKit", package: "moot-memory")],
+            dependencies: ["GeniusLocusKit", "GeniusLocusKitSchemaMigrations", .product(name: "PersistenceKitSchemaMigrations", package: "moot-system"), .product(name: "PersistenceKit", package: "moot-system"), .product(name: "PersistenceKitSQLite", package: "moot-system"), .product(name: "LocusKit", package: "moot-memory")],
             path: "packages/kits/GeniusLocusKit/Tests/GLKMigrationV1_9ToV1_10Tests",
             swiftSettings: [.define("GLK_MIGRATION_V1_9_TO_V1_10", .when(traits: ["MigrationV1_9ToV1_10"]))]
         ),
         .testTarget(
             name: "GLKMigrationAppContainerToCatalogTests",
-            dependencies: ["GeniusLocusKit", .target(name: "GLKMigrationAppContainerToCatalog", condition: .when(traits: ["MigrationAppContainerToCatalog"]))],
+            dependencies: ["GeniusLocusKit", "GeniusLocusKitSchemaMigrations", .product(name: "PersistenceKitSchemaMigrations", package: "moot-system")],
             path: "packages/kits/GeniusLocusKit/Tests/GLKMigrationAppContainerToCatalogTests",
             swiftSettings: [.define("GLK_MIGRATION_APP_CONTAINER_TO_CATALOG", .when(traits: ["MigrationAppContainerToCatalog"]))]
         ),

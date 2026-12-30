@@ -1,3 +1,4 @@
+// codechi:test zit
 use neuron_kit::dreaming_cycle::{DreamingDaemonState, DreamingPolicy, DreamingPolicyLoadError};
 use neuron_kit::{
     DreamingPolicyStore, DreamingStateSaveGate,

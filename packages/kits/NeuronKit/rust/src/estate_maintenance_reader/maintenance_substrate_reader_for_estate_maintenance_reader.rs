@@ -20,6 +20,6 @@ impl<'a> MaintenanceSubstrateReader for EstateMaintenanceReader<'a> {
     /// and the audit verdict from a read-only chain verification (see module comment).
     /// Returns the first failed coordinator read's `VerbDispatchError`.
     fn scan(&self) -> Result<MaintenanceScan, VerbDispatchError> {
-        build_scan(self.coordinator, self.handle, self.now, self.scan_cap)
+        build_scan(self.coordinator, self.handle, self.now_ms, self.scan_cap)
     }
 }

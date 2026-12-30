@@ -157,7 +157,7 @@ extension FactVectorLifecycleTests {
         await #expect(throws: (any Error).self, "the lane read throws, so the delete throws") {
             try await kit.deleteFactVectors(handle, store: store, factID: "fact-unread")
         }
-        let batch = try await kit.runFactVectorBatch(handle: handle, encoder: nil, store: store,
+        let batch = try await kit.runFactVectorBatch(handle: handle, encoder: StubEncoder(), store: store,
                                                      limit: 4, now: Self.now)
         #expect(batch.reclaimed == 0 && batch.failed == 1, "the sweep counts the holder failed")
         #expect(try #require(try await kgStore.getKGFact(id: "fact-unread")).isFactVectorsIndexed,
@@ -166,7 +166,7 @@ extension FactVectorLifecycleTests {
                 "the sweep still selects it")
 
         await registry.set(.read)
-        let retry = try await kit.runFactVectorBatch(handle: handle, encoder: nil, store: store,
+        let retry = try await kit.runFactVectorBatch(handle: handle, encoder: StubEncoder(), store: store,
                                                      limit: 4, now: Self.now)
         #expect(retry.reclaimed == 1 && retry.failed == 0, "a later sweep reclaims it")
         #expect(try await rows(store, "fact-unread").isEmpty)
@@ -198,7 +198,7 @@ extension FactVectorLifecycleTests {
         await #expect(throws: (any Error).self, "no lane is known, so the delete throws") {
             try await kit.deleteFactVectors(handle, store: store, factID: "fact-laneless")
         }
-        let batch = try await kit.runFactVectorBatch(handle: handle, encoder: nil, store: store,
+        let batch = try await kit.runFactVectorBatch(handle: handle, encoder: StubEncoder(), store: store,
                                                      limit: 4, now: Self.now)
         #expect(batch.reclaimed == 0 && batch.failed == 1, "the sweep counts the holder failed")
         #expect(try await rows(store, "fact-laneless").count == 2, "its rows are still there")

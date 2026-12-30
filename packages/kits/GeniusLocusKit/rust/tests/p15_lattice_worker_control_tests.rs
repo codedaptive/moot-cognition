@@ -1,3 +1,4 @@
+// codechi:test rit
 use std::{collections::{BTreeMap,BTreeSet},sync::Arc};
 use genius_locus_kit::{EstateCoordinator,EstateHandle,preferred_worker::*,preferred_worker_control::*,derivations::DerivationStore};
 use genius_locus_kit::lattice_suggestion_adapter::LatticeScorePolicy;
@@ -9,7 +10,7 @@ fn fixture()->(EstateCoordinator,EstateHandle) {
     let store=Arc::new(InMemoryDrawerStore::new(NOW,None).unwrap());let mut kit=EstateCoordinator::new();
     let handle=kit.open(store.clone() as Arc<dyn DrawerStore>,OwnerCredentials::new("p15-filing"),0,100).unwrap();
     let storage=DrawerStore::storage(store.as_ref()).unwrap();
-    storage.open(&genius_locus_kit::hydration::composite_schema()).unwrap();
+    genius_locus_kit::hydration::open_estate_layout(storage.as_ref()).unwrap();
     storage.open(&DerivationStore::schema_declaration()).unwrap();
     storage.open(&PreferredWorkerStore::schema_declaration()).unwrap();
     (kit,handle)
@@ -127,7 +128,7 @@ fn non_ascii_local_device_id_is_refused_when_set() {
         authorized_scope_ref: "scope".into(), catalog: vec![], resource_class: WorkerResourceClass::Desktop,
         policy: CoordinationPolicy::default() };
     let error = kit.configure_preferred_worker(&handle, configuration(NON_ASCII_DEVICE)).unwrap_err();
-    assert!(error.contains("InvalidManifest") && error.contains("localDeviceId"), "{error}");
+    assert!(error.contains("invalid manifest field") && error.contains("localDeviceId"), "{error}");
     kit.configure_preferred_worker(&handle, configuration("bobs-mac")).unwrap();
 }
 
@@ -162,7 +163,7 @@ fn non_ascii_lattice_ids_are_refused_at_activation() {
         policy.minimum_score_by_profile.insert(scorer.profile.into(), 0.85);
         let error = kit.activate_lattice_scorer(&handle, LatticeScorerActivation { scorer: Arc::new(scorer),
             catalog: catalog(), policy }).unwrap_err();
-        assert!(error.contains("InvalidManifest") && error.contains(setting), "{error}");
+        assert!(error.contains("invalid manifest field") && error.contains(setting), "{error}");
     }
     kit.activate_lattice_scorer(&handle, LatticeScorerActivation { scorer: Arc::new(ascii),
         catalog: catalog(), policy: policy() }).unwrap();
@@ -185,12 +186,12 @@ fn non_ascii_lattice_policy_ids_are_refused_at_activation() {
     policy_named.catalog_id = named.catalog_id.clone();
     let error = kit.activate_lattice_scorer(&handle, LatticeScorerActivation { scorer: scorer(),
         catalog: named, policy: policy_named }).unwrap_err();
-    assert!(error.contains("InvalidManifest") && error.contains("catalogId"), "{error}");
+    assert!(error.contains("invalid manifest field") && error.contains("catalogId"), "{error}");
     let mut revised = policy();
     revised.policy_revision = "re\u{301}vision-v1".into();
     let error = kit.activate_lattice_scorer(&handle, LatticeScorerActivation { scorer: scorer(),
         catalog: catalog(), policy: revised }).unwrap_err();
-    assert!(error.contains("InvalidManifest") && error.contains("policyRevision"), "{error}");
+    assert!(error.contains("invalid manifest field") && error.contains("policyRevision"), "{error}");
     kit.activate_lattice_scorer(&handle, LatticeScorerActivation { scorer: scorer(),
         catalog: catalog(), policy: policy() }).unwrap();
 }
@@ -212,7 +213,7 @@ fn invalid_accepted_artifact_is_rescored(stored_kind: &str, stored_bytes: impl F
     let store=Arc::new(InMemoryDrawerStore::new(NOW,None).unwrap());let mut kit=EstateCoordinator::new();
     let handle=kit.open(store.clone() as Arc<dyn DrawerStore>,OwnerCredentials::new("p15-filing"),0,100).unwrap();
     let storage=DrawerStore::storage(store.as_ref()).unwrap();
-    storage.open(&genius_locus_kit::hydration::composite_schema()).unwrap();
+    genius_locus_kit::hydration::open_estate_layout(storage.as_ref()).unwrap();
     storage.open(&DerivationStore::schema_declaration()).unwrap();
     storage.open(&PreferredWorkerStore::schema_declaration()).unwrap();
     // The stored result's profile ranks 5, the scorer's 1.

@@ -95,6 +95,23 @@ extension EstateCatalogTests {
         #expect(FileManager.default.fileExists(atPath: outer.appendingPathComponent(EstateCatalog.fileName).path))
     }
 
+    @Test(arguments: [false, true])
+    func openRefusesFlatLayoutWithoutWriting(catalogPresent: Bool) throws {
+        try withConfiguration { data in
+            if catalogPresent { _ = try EstateCatalog.create() }
+            let flat = data.appendingPathComponent("estate.sqlite")
+            try Data("flat".utf8).write(to: flat)
+            let before = try listing(data)
+            let error = try #require(throws: EstateCatalogError.self) { try EstateCatalog.open() }
+            #expect(error == .migrationRequired(flat: flat))
+            #expect(error.description.contains("mootx01 upgrade"))
+            #expect(try listing(data) == before)
+            #expect(try Data(contentsOf: flat) == Data("flat".utf8))
+            #expect(!FileManager.default.fileExists(atPath: data.appendingPathComponent("databases").path))
+            if !catalogPresent { #expect(!FileManager.default.fileExists(atPath: EstateCatalog.catalogURL.path)) }
+        }
+    }
+
     @Test func openCreatesWhenAbsentAndLoadsWhenPresent() throws {
         try withConfiguration { data in
             #expect(EstateCatalog.configurationDirectory == data)

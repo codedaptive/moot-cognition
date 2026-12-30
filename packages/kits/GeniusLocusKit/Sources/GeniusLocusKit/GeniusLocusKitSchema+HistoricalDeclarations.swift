@@ -59,7 +59,7 @@ extension GeniusLocusKitSchema {
     public static var preP03EstateSchemaDeclaration: SchemaDeclaration {
         SchemaDeclaration(
             kitID: kitID,
-            version: version - locusHopsAfterPreP14 - PreferredWorkerStore.schemaDeclaration.version - DerivationStore.schemaDeclaration.version
+            version: version - locusHopsAfterPreP14 - corpusHopsAfterV15 - PreferredWorkerStore.schemaDeclaration.version - DerivationStore.schemaDeclaration.version
                 - FactDerivationBindingStore.schemaDeclaration.version
                 - WingLexiconStore.payloadSchemaDeclaration.version
                 - FactCanonicalValueStore.schemaDeclaration.version,
@@ -76,7 +76,7 @@ extension GeniusLocusKitSchema {
     public static var preP11EstateSchemaDeclaration: SchemaDeclaration {
         SchemaDeclaration(
             kitID: kitID,
-            version: version - locusHopsAfterPreP14 - derivationHopsAfterV1 - PreferredWorkerStore.schemaDeclaration.version
+            version: version - locusHopsAfterPreP14 - corpusHopsAfterV15 - derivationHopsAfterV1 - PreferredWorkerStore.schemaDeclaration.version
                 - FactCanonicalValueStore.schemaDeclaration.version,
             tables: preP14LocusTables + vectorKitTables + claimsTables + corpusKitTables
                 + EstateFormatStore.schemaDeclaration.tables + grantsTables + matrixRecordsTables
@@ -94,7 +94,7 @@ extension GeniusLocusKitSchema {
     public static var preP06EstateSchemaDeclaration: SchemaDeclaration {
         SchemaDeclaration(
             kitID: kitID,
-            version: version - locusHopsAfterPreP14 - derivationHopsAfterV1 - PreferredWorkerStore.schemaDeclaration.version
+            version: version - locusHopsAfterPreP14 - corpusHopsAfterV15 - derivationHopsAfterV1 - PreferredWorkerStore.schemaDeclaration.version
                 - WingLexiconStore.payloadSchemaDeclaration.version - FactCanonicalValueStore.schemaDeclaration.version,
             tables: preP14LocusTables + vectorKitTables + claimsTables + corpusKitTables
                 + EstateFormatStore.schemaDeclaration.tables + grantsTables + matrixRecordsTables

@@ -1,3 +1,4 @@
+// codechi:test rit
 // ssc_facts_backfill.rs — the upgrade-time SSC facts backfill (contract
 // sheet §6): rows whose `ssc_facts` column is NULL get their facts written
 // once; rows that already carry facts, and rows whose content anchors

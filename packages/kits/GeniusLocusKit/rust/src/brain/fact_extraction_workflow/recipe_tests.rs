@@ -1,3 +1,4 @@
+// codechi:test rit
 // The extraction recipe id's injective encoding: the shared fixture
 // `P14-fact-workflow-recipe.json` pins the bytes each port writes over one set
 // of inputs, and the collision groups it lists must give distinct ids.

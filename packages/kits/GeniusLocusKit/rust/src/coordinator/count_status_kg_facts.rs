@@ -13,6 +13,6 @@ impl EstateCoordinator {
         let estate = self.estate_for_verb(handle)?;
         estate
             .count_status_kg_facts()
-            .map_err(|e| remap("count_status_kg_facts", &uuid_to_str(&handle.estate_uuid), e).into())
+            .map_err(|e| remap("countStatusKGFacts", &uuid_to_str(&handle.estate_uuid), e).into())
     }
 }

@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Recipe-switch selection and discard of unaccepted staged results, with their retry.
 //! Over 150 lines: the tests of recipe-switch selection and discard of unaccepted staged results; the conversion splits a test file only past 300 lines.
 

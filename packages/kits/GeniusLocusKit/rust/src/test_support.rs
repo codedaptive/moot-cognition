@@ -5,6 +5,10 @@ mod attached_corpus;
 mod cohort_records;
 mod counting_storage;
 mod drawer_reads;
+#[cfg(test)]
+mod counting_storage_tests;
+#[cfg(test)]
+pub(crate) mod upgrade_recorder;
 
 pub use attached_corpus::attached_corpus;
 pub use cohort_records::cohort_records;

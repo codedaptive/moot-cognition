@@ -1,3 +1,4 @@
+// codechi:test rit
 // Transferred classifier suggestions and qualification negatives, and recovery
 // after a failed post-apply hook.
 

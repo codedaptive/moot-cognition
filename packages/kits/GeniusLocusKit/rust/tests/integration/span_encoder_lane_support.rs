@@ -158,22 +158,21 @@ pub const ENCODER_LANES: [&str; 2] = [DrainStatus::SPAN_ENCODE_NAME, DrainStatus
 /// but no substores wired, so no vector store is registered.
 pub fn open_estate_without_vector_store() -> (EstateCoordinator, EstateHandle) {
     let mut coord = EstateCoordinator::new();
+    coord.set_model_directory_resolver(Box::new(CountingModelResolver(Arc::new(AtomicUsize::new(0)))));
     let storage = Arc::new(InMemoryStorage::with_estate(Uuid::new_v4()));
     let drawers = Arc::new(InMemoryDrawerStore::with_storage(storage, NOW, None).unwrap());
     let handle = coord.open(drawers, OwnerCredentials::new("span-encoder-lane"), 0, i64::MAX).expect("open");
     coord.provision_embedding_provider(&handle, EstateCoordinator::ENCODER_PROVIDER_ID).expect("provider");
     assert!(coord.seed_default_encoder_model_if_absent(&handle).expect("seed"));
-    coord.set_model_directory_resolver(Box::new(CountingModelResolver(Arc::new(AtomicUsize::new(0)))));
     (coord, handle)
 }
 
-/// Set the test maker of `coord` to load a live `ScriptedSpanEncoder`.
 pub fn live_maker(coord: &mut EstateCoordinator) {
-    coord.set_test_span_encoder_maker(Box::new(|_, _| Ok(Arc::new(ScriptedSpanEncoder::live()) as Arc<dyn SpanEncoder>)));
+    coord.install_span_encoder_maker(Some(Box::new(|_, _, _, _| Ok(Arc::new(ScriptedSpanEncoder::live()) as Arc<dyn SpanEncoder>))));
 }
 
 /// Install `encoder` through the seam and return what the recall lane now holds.
 pub fn install_and_read(coord: &mut EstateCoordinator, handle: &EstateHandle, encoder: Arc<dyn SpanEncoder>) -> Arc<dyn SpanEncoder> {
     coord.install_span_encoder_for_testing(handle, encoder);
-    coord.span_encoder_for_lane(handle, EncoderLane::Recall).expect("a registered encoder")
+    coord.span_encoder_for_lane(handle, EncoderLane::Recall, NOW).expect("a registered encoder")
 }

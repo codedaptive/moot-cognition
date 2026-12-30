@@ -1,3 +1,4 @@
+// codechi:test rit
 use std::{collections::BTreeMap, sync::Arc};
 
 use genius_locus_kit::derivations::{DerivationIdentity, DerivationStore, SourceRevision, WorkKey};
@@ -47,6 +48,21 @@ fn carries_binding_protocol_by_estate_format() {
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn acceptance_pointer_storage_fault_keeps_error() {
+    use persistence_kit::test_support::{FaultCell, FaultingStorage};
+    use persistence_kit::StorageError;
+    let inner: Arc<dyn Storage> = Arc::new(InMemoryStorage::with_estate(Uuid::new_v4()));
+    inner.open(&DerivationStore::schema_declaration()).unwrap();
+    let cell = FaultCell::for_table("derivation_acceptance");
+    let storage: Arc<dyn Storage> = Arc::new(FaultingStorage::new(inner, cell.clone()));
+    cell.arm(StorageError::BackendUnavailable { reason: "injected".into() });
+    let source = GlkFactDerivationAcceptanceSource::new(storage);
+    assert_eq!(source.acceptance_pointer("work"), Err(LocusKitError::Storage(
+        StorageError::BackendUnavailable { reason: "injected".into() }
+    )));
 }
 
 #[test]

@@ -40,6 +40,8 @@ pub mod lattice_suggestion_adapter;
 pub mod lattice_scoring;
 pub mod runtime_lattice_scorer;
 pub use brain::fact_extraction_duty::FactExtractionBatchResult;
+pub use brain::foreground_gate::ForegroundGate;
+pub use brain::foreground_ticket::ForegroundTicket;
 
 // distillation_converter.rs: the product's one choice of read-time converter.
 mod distillation_converter;
@@ -68,8 +70,6 @@ pub use estate_database_classifier::{EstateDatabaseState, NewEstateDatabase};
 pub use coordinator::EstateBackingStorage;
 pub mod estate_preference;
 pub mod estate_preference_table;
-pub mod manifest_preference_fold;
-pub mod preference_table_migration;
 pub use estate_preference::*;
 pub mod branches;
 pub mod coordinator;
@@ -108,6 +108,10 @@ mod dead_span_encoder_lane;
 pub use cross_encoder_lifecycle::{CrossEncoderLaneState, CrossEncoderTimings};
 pub use encoder_placement::{EncoderPlacementKind, EncoderPlacementReport, EncoderPlacementUnit};
 pub use encoder_compute_units::{EncoderComputeUnits, EncoderLane};
+mod span_encoder_maker;
+pub use span_encoder_maker::SpanEncoderMaker;
+mod pair_scorer_maker;
+pub use pair_scorer_maker::PairScorerMaker;
 // The recall effort and candidate pick server settings (`recall` section of
 // config.json).
 pub mod recall_settings;
@@ -238,7 +242,7 @@ pub use coordinator::{
 };
 pub use fan_out::{EstateRecallContribution, LatticeRegion};
 pub use handle::EstateHandle;
-pub use estate_open_posture::{EstateOpenPosture, EstateOpenPostureError, EstateOpenPostureKeyOrigin, EstateOpenPostureKind, ENCRYPTION_PENDING_NOTICE};
+pub use estate_open_posture::{EstateDeclarationClearError, EstateOpenPosture, EstateOpenPostureError, EstateOpenPostureKeyOrigin, EstateOpenPostureKind, EstatePostureMismatch, ENCRYPTION_PENDING_NOTICE};
 pub use estate_catalog::{
     EstateBackend, EstateCatalog, EstateCatalogError, EstateCatalogNames, EstateManifest,
     EstateManifestEncryption, EstateRecord, EstateRecordKind, EstateSelector,

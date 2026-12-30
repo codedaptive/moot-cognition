@@ -24,10 +24,6 @@ pub trait SpanVectorWriter: Send + Sync {
     fn end_batch(&self) -> Result<(), String> {
         Ok(())
     }
-    /// Write several drawers' span sets as ONE storage transaction, all or nothing, each exactly
-    /// as `write_span_vectors` would. The batch's drawers go through this so a span batch pays one
-    /// commit (and on SQLite one WAL autocheckpoint check) instead of one per drawer. A writer with
-    /// no batch form writes the drawers one by one.
     fn write_span_vectors_batch(&self, writes: &[SpanVectorWrite]) -> Result<(), String> {
         for write in writes {
             self.write_span_vectors(&write.item_id, &write.model_id, &write.model_version, &write.spans)?;

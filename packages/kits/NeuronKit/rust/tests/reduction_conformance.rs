@@ -1,3 +1,4 @@
+// codechi:test rit
 //! REDUCTION CONFORMANCE. Reads the fixture
 //!
 //!   packages/kits/NeuronKit/Tests/NeuronKitTests/Fixtures/reduction_vectors.json

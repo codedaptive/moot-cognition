@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Expunge deletes a staged fact-extraction checkpoint of its source.
 use super::*;
 use super::support::*;

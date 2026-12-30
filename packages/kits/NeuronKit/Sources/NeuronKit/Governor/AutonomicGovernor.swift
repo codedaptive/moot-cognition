@@ -14,10 +14,7 @@ import SubstrateTypes
 /// Private to this file — callers use the module-level `logger` symbol defined here.
 private let logger = Logger(subsystem: NeuronKitLogging.subsystem, category: "NeuronKit")
 
-/// A governor failure goes to OSLog AND to stderr. The daemon's stderr is
-/// the file an operator or a harness keeps per process; OSLog on an unsigned
-/// build is not reliably retained, so stderr is the durable record.
-private func governorError(_ message: String) {
+func governorError(_ message: String) {
     logger.error("\(message, privacy: .public)")
     FileHandle.standardError.write(Data((message + "\n").utf8))
 }
@@ -51,7 +48,7 @@ private func governorError(_ message: String) {
 /// error (which would busy-spin). `stop()` then waits for the in-flight duties.
 ///
 /// POLICY: cadence policy is loaded from the estate manifest on start; spec
-/// defaults (dreaming 30 s, maintenance 5 min) apply when nothing is stored.
+/// defaults (dreaming 300 s, maintenance 5 min) apply when nothing is stored.
 ///
 /// AUTO-REINDEX: the public init constructs the DreamingDaemon with an
 /// `EstateCorpusGrowthProbe`, so distributional embedding bases are retrained
@@ -74,29 +71,15 @@ public actor AutonomicGovernor {
     /// Base loop granularity in milliseconds — the sampling resolution for the
     /// daemons' own (longer) cadences, not a cadence itself.
     private let baseTickMs: Int
-    /// How often graph analytics fire (host-injected handler). Default 10 minutes;
-    /// pass 0 in tests to fire on every tick. When `graphAnalyticsHandler` is nil,
-    /// the cadence gate still advances (so the interval resets correctly), but the
-    /// duty is a no-op.
     private let graphAnalyticsIntervalMs: Int
-    /// Wall-clock instant of the most recent graphAnalytics dispatch.
-    /// Nil on first tick so the scan fires immediately at startup.
+    private let graphAnalyticsGate = GraphAnalyticsChangeGate()
     private var lastGraphAnalyticsFired: Date? = nil
-    /// How often the graph-centrality producer (graphCentralityScan) fires —
-    /// computes per-drawer eigenvalue centrality and registers the GraphCache
-    /// the recall `graph` column reads. Default 10 minutes (same cadence as
-    /// graph analytics — both ride the estate structure graph); pass 0 in
-    /// tests to fire on every tick.
     private let graphCentralityIntervalMs: Int
-    /// Wall-clock instant of the most recent graphCentralityScan dispatch.
-    /// Nil on first tick so the producer fires immediately at startup (the
-    /// `graph` column is live from the first cadence, not after a delay).
     private var lastGraphCentralityFired: Date? = nil
     /// How often the preference producer (preferenceScan) fires — fits per-drawer
     /// Bradley-Terry preference strengths from the recall-trace reward history and
     /// registers the PreferenceStore the recall `preference` column reads. Default
-    /// 10 minutes (same cadence as the graph-centrality producer — both ride
-    /// estate-wide reads); pass 0 in tests to fire on every tick.
+    /// 10 minutes; pass 0 in tests to fire on every tick.
     private let preferenceIntervalMs: Int
     /// Wall-clock instant of the most recent preferenceScan dispatch. Nil on first
     /// tick so the producer fires immediately at startup (the `preference` column
@@ -124,15 +107,8 @@ public actor AutonomicGovernor {
     /// from the stats store's live monitoring flag, so a moot-mgr on/off flip
     /// takes effect at the next cadence without restart.
     private let topologyGate: (@Sendable () async -> Bool)?
-    /// Stable `fingerprint` of the most recent COMPUTED topology snapshot inputs.
-    /// When the next due cadence yields the same fingerprint, the duty skips the
-    /// Louvain/centrality math, the encode, and the store write — the stored
-    /// snapshot is still current (generatedTs therefore means "when the content or
-    /// coordinate frame last changed", not "when the duty last ran"). Seeded on
-    /// the first duty from the persisted fingerprint (via
-    /// `topologyFingerprintLoader`) so the skip holds across process restarts,
-    /// then updated after every recompute.
     private var lastTopologyFingerprint: String? = nil
+    private var lastTopologyInputsReadAt: Date? = nil
     /// Minimum spacing between PoolReducer (novel-token merge-back) passes, in
     /// milliseconds. Default 0 — NEAR-REALTIME: considered every tick. The reducer
     /// seeds, reconciles and loads the artifact before scanning; the governor
@@ -178,8 +154,8 @@ public actor AutonomicGovernor {
         kit: GeniusLocusKit,
         handle: EstateHandle,
         baseTickMs: Int = 5000,
-        graphAnalyticsIntervalMs: Int = 600_000,
-        graphCentralityIntervalMs: Int = 600_000,
+        graphAnalyticsIntervalMs: Int = autonomicGovernorGraphWindowMs,
+        graphCentralityIntervalMs: Int = autonomicGovernorGraphWindowMs,
         preferenceIntervalMs: Int = 600_000,
         topologyCadenceMs: Int = autonomicGovernorDefaultTopologyCadenceMs(),
         poolReduceCadenceMs: Int = autonomicGovernorDefaultPoolReduceCadenceMs(),
@@ -366,9 +342,6 @@ public actor AutonomicGovernor {
     /// The tick loop behind `run()`. Checks the stop flag and the task
     /// cancellation between ticks only, so a tick in progress always completes.
     private func runLoop() async {
-        // Load persisted cadence policy once (best-effort; an empty store leaves
-        // the defaults in place: dreaming 30 s, the SPEC's C-1 `tickIntervalMs`
-        // 30 000, and maintenance 5 min, a default the SPEC does not hold).
         do { try await dreaming.loadPersistedPolicy() }
         catch { governorError("AutonomicGovernor: dreaming policy load failed: \(error)") }
         do { try await maintenance.loadPersistedPolicy() }
@@ -478,47 +451,8 @@ public actor AutonomicGovernor {
             governorError("AutonomicGovernor: signalTick error: \(error)")
         }
 
-        // Graph analytics: fire on the configured interval (default 10 min).
-        // The host injects the handler (substrate.graphAnalytics) which performs
-        // CognitionKit's Keystones + Constellation scan per wing. When the
-        // handler is nil no scan runs but the cadence gate still advances so
-        // the interval resets correctly. First tick fires immediately
-        // (lastGraphAnalyticsFired is nil). The scan runs as a tracked duty
-        // Task (handler is nonisolated) so tick() returns without stalling.
-        let graphAnalyticsElapsed = lastGraphAnalyticsFired.map {
-            now.timeIntervalSince($0) * 1000 >= Double(graphAnalyticsIntervalMs)
-        } ?? true
-
-        if graphAnalyticsElapsed {
-            lastGraphAnalyticsFired = now
-            if let handler = substrate.graphAnalytics {
-                stopRegistry.spawnDuty { [now, handler] in
-                    do { try await handler(now) }
-                    catch { governorError("AutonomicGovernor: graphAnalytics error: \(error)") }
-                }
-            }
-        }
-
-        // Graph-centrality producer: compute per-drawer eigenvalue centrality
-        // and register the GraphCache the recall `graph` column reads. Same
-        // cadence shape as graph analytics (default 10 min, 0 = every tick).
-        // First tick fires immediately (lastGraphCentralityFired is nil) so the
-        // `graph` column is live from startup rather than dark for one cadence.
-        // The scan runs as a tracked duty Task (graphCentralityScan is a
-        // nonisolated static func — the actor executor is released at its first
-        // await, so tick() returns without stalling). Errors are logged and
-        // never propagated to tick().
-        let graphCentralityElapsed = lastGraphCentralityFired.map {
-            now.timeIntervalSince($0) * 1000 >= Double(graphCentralityIntervalMs)
-        } ?? true
-
-        if graphCentralityElapsed {
-            lastGraphCentralityFired = now
-            stopRegistry.spawnDuty { [now, scan = substrate.graphCentralityScan] in
-                do { try await scan(now) }
-                catch { governorError("AutonomicGovernor: graphCentralityScan error: \(error)") }
-            }
-        }
+        let graphAnalyticsFired = await graphAnalyticsTick(now: now)
+        let graphCentralityFired = await graphCentralityTick(now: now)
 
         // Preference producer: fit per-drawer Bradley-Terry preference strengths
         // from the recall-trace reward history and register the PreferenceStore
@@ -542,39 +476,7 @@ public actor AutonomicGovernor {
             }
         }
 
-        // Topology snapshot duty: estate-read + NeuronKit.graphTopology + encode + store write.
-        // Fires on first tick (lastTopologySnapshotFired is nil) and then on every
-        // MOOTX01_TOPOLOGY_CADENCE_SECONDS interval (default 300 s). When no handler
-        // is wired (no stats store configured), the elapsed flag is still tracked so
-        // the interval resets correctly. Two cheap escapes before the expensive work:
-        //   1. topologyGate (the live monitoring flag): false skips the interval
-        //      entirely — no estate read, no math ("off is free").
-        //   2. The inputs dirty token inside the duty: an unchanged estate skips
-        //      the math/encode/write and keeps the stored snapshot current.
-        let topologyElapsed = lastTopologySnapshotFired.map {
-            now.timeIntervalSince($0) * 1000 >= Double(topologyCadenceMs)
-        } ?? true
-
-        if topologyElapsed {
-            lastTopologySnapshotFired = now
-            if let duty = substrate.topologySnapshot {
-                // The duty is nonisolated — actor executor released at first await.
-                stopRegistry.spawnDuty { [now, duty, topologyGate] in
-                    if let gate = topologyGate, !(await gate()) { return }
-                    // Seed the comparison fingerprint, loading the persisted one once
-                    // so the first post-restart duty skips the recompute when the
-                    // estate is unchanged.
-                    let previousFingerprint = await self.topologyFingerprintForDuty()
-
-                    do {
-                        let token = try await duty(now, previousFingerprint)
-                        await self.recordTopologyInputsToken(token)
-                    } catch {
-                        governorError("AutonomicGovernor: topologySnapshotDuty error: \(error)")
-                    }
-                }
-            }
-        }
+        let topologyFired = await topologySnapshotTick(now: now)
 
         // GC sweep: reclaim orphaned in-flight (cur) queue rows for streams
         // whose drainer has died without the daemon restarting (mid-run worker
@@ -659,16 +561,64 @@ public actor AutonomicGovernor {
         return GovernorReport(
             dreamingFired: dreamingFired,
             signalsTicked: signalsTicked,
-            graphAnalyticsFired: graphAnalyticsElapsed,
-            graphCentralityFired: graphCentralityElapsed,
+            graphAnalyticsFired: graphAnalyticsFired,
+            graphCentralityFired: graphCentralityFired,
             preferenceFired: preferenceElapsed,
-            topologySnapshotFired: topologyElapsed,
+            topologySnapshotFired: topologyFired,
             poolReduceFired: poolReduceFired,
             tableSwapped: tableSwapped,
             tableVersion: WordClassTableCache.version,
             gcSweepFired: gcSweepElapsed,
             hnswReclaimFired: hnswReclaimFired
         )
+    }
+
+    private func graphAnalyticsTick(now: Date) async -> Bool {
+        guard lastGraphAnalyticsFired.map({ now.timeIntervalSince($0) * 1000 >= Double(graphAnalyticsIntervalMs) }) ?? true,
+              let signature = await Self.gateSignature("graphAnalytics", read: substrate.topologyChangeSignature)
+        else { return false }
+        lastGraphAnalyticsFired = now
+        if let handler = substrate.graphAnalytics, await graphAnalyticsGate.admit(signature) {
+            stopRegistry.spawnDuty { [now, handler] in
+                do { try await handler(now) }
+                catch { governorError("AutonomicGovernor: graphAnalytics error: \(error)") }
+            }
+        }
+        return true
+    }
+
+    private func graphCentralityTick(now: Date) async -> Bool {
+        guard lastGraphCentralityFired.map({ now.timeIntervalSince($0) * 1000 >= Double(graphCentralityIntervalMs) }) ?? true,
+              await Self.gateSignature("graphCentralityScan", read: substrate.topologyChangeSignature) != nil
+        else { return false }
+        lastGraphCentralityFired = now
+        stopRegistry.spawnDuty { [now, scan = substrate.graphCentralityScan] in
+            do { try await scan(now) }
+            catch { governorError("AutonomicGovernor: graphCentralityScan error: \(error)") }
+        }
+        return true
+    }
+
+    private func topologySnapshotTick(now: Date) async -> Bool {
+        guard lastTopologySnapshotFired.map({ now.timeIntervalSince($0) * 1000 >= Double(topologyCadenceMs) }) ?? true
+        else { return false }
+        guard let duty = substrate.topologySnapshot, await topologyGate?() ?? true else {
+            lastTopologySnapshotFired = now
+            return true
+        }
+        guard await Self.gateSignature("topologySnapshotDuty", read: substrate.topologyChangeSignature) != nil
+        else { return false }
+        lastTopologySnapshotFired = now
+        stopRegistry.spawnDuty { [now, duty] in
+            let (previousFingerprint, lastInputsReadAt) = await self.topologyStateForDuty()
+            do {
+                let outcome = try await duty(now, previousFingerprint, lastInputsReadAt)
+                await self.recordTopologySnapshotOutcome(outcome)
+            } catch {
+                governorError("AutonomicGovernor: topologySnapshotDuty error: \(error)")
+            }
+        }
+        return true
     }
 
     // MARK: - Caps
@@ -849,27 +799,22 @@ public actor AutonomicGovernor {
         try await substrate.setMeta(NeuronKitManifestKey.centralityCount, currentSig)
     }
 
-    /// Record the stable inputs fingerprint of the last computed (or
-    /// confirmed-current) topology snapshot. Actor-isolated write-back from the
-    /// duty Task. The host persists the same fingerprint beside the snapshot via
-    /// the handler, so this in-memory value and the on-disk one stay in lockstep.
-    private func recordTopologyInputsToken(_ token: TopologyInputsToken) {
-        lastTopologyFingerprint = token.fingerprint
+    private func recordTopologySnapshotOutcome(_ outcome: TopologySnapshotDutyOutcome) {
+        lastTopologyFingerprint = outcome.token.fingerprint
         topologyFingerprintLoaded = true
+        if let inputsReadAt = outcome.inputsReadAt {
+            lastTopologyInputsReadAt = inputsReadAt
+        }
     }
 
-    /// Return the fingerprint to compare this duty against, loading the persisted
-    /// one once so the first post-restart duty skips the `graphTopology`
-    /// recompute when the estate is unchanged. After the first load (or the first
-    /// recompute) this returns the in-memory value with no further I/O.
-    private func topologyFingerprintForDuty() async -> String? {
+    private func topologyStateForDuty() async -> (String?, Date?) {
         if !topologyFingerprintLoaded {
             topologyFingerprintLoaded = true
             if lastTopologyFingerprint == nil, let loader = topologyFingerprintLoader {
                 lastTopologyFingerprint = await loader()
             }
         }
-        return lastTopologyFingerprint
+        return (lastTopologyFingerprint, lastTopologyInputsReadAt)
     }
 
     // MARK: - Test-facing accessors

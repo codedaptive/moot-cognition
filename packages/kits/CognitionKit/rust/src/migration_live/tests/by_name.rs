@@ -1,3 +1,4 @@
+// codechi:test rit
 //! The by-name promotion (`confirm_migration_promotion`): it promotes the winner,
 //! refuses a disqualified plan, and refuses a plan the report never produced.
 

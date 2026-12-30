@@ -1,3 +1,4 @@
+// codechi:test rit
 //! The by-name promotion refuses a Won or Merged loser, as the by-id promotion does.
 //! The refusal names the loser with the by-id text. It runs before the winner is
 //! promoted, so a refused call leaves every status unchanged.

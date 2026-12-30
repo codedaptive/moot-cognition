@@ -17,7 +17,7 @@ impl EstateCoordinator {
         if !feature.enabled || feature.upgrade_policy.mode!=ProviderUpgradeMode::SelectedSources {return Ok(vec![])}
         let Some(config)=self.preferred_worker_configurations.get(handle) else {return Ok(vec![])};
         let storage=self.storages.get(handle).cloned().ok_or("estate not open")?;
-        let queue=ProviderUpgradeStore::new(self.fact_checkpoints(handle).map_err(|e|format!("{e:?}"))?);
+        let queue=ProviderUpgradeStore::new(self.fact_checkpoints(handle).map_err(|e|e.to_string())?);
         let derivations=crate::derivations::DerivationStore::new(storage);
         let mut tickets=vec![];
         for work in queue.slice(&feature.upgrade_policy,task_id,limit,now)? {
@@ -36,7 +36,7 @@ impl EstateCoordinator {
         if !feature.enabled || feature.upgrade_policy.mode!=ProviderUpgradeMode::SelectedSources {return Ok(0)}
         let Some(config)=self.preferred_worker_configurations.get(handle) else {return Ok(0)};
         let storage=self.storages.get(handle).cloned().ok_or("estate not open")?;
-        let queue=ProviderUpgradeStore::new(self.fact_checkpoints(handle).map_err(|e|format!("{e:?}"))?);
+        let queue=ProviderUpgradeStore::new(self.fact_checkpoints(handle).map_err(|e|e.to_string())?);
         let derivations=crate::derivations::DerivationStore::new(storage);let mut count=0;
         for work in &feature.upgrade_policy.work_keys {
             if !self.provider_upgrade_source_is_current(handle,work)? {continue}
@@ -56,7 +56,7 @@ impl EstateCoordinator {
         let Some(accepted)=crate::derivations::DerivationStore::new(storage).accepted(&ticket.work_key).map_err(|e|e.to_string())? else {return Ok(None)};
         let Some(target)=provider_upgrade_target(&accepted,&context.configuration,&feature) else {return Ok(None)};
         if target!=ticket.target_profile {return Ok(None)}
-        let queue=ProviderUpgradeStore::new(self.fact_checkpoints(handle).map_err(|e|format!("{e:?}"))?);
+        let queue=ProviderUpgradeStore::new(self.fact_checkpoints(handle).map_err(|e|e.to_string())?);
         if queue.ticket(&ticket.id)?.map_or(true,|t|t.state!=ProviderUpgradeState::Pending) {return Ok(None)}
         context.configuration.catalog=vec![target.clone()];context.feature.desired_quality_profile=Some(target.quality_profile_id);
         Ok(Some(context))
@@ -70,13 +70,13 @@ impl EstateCoordinator {
             if accepted.package_id!=ticket.target_profile.package_id || accepted.provider_recipe_id!=ticket.target_profile.provider_recipe_id
                 || accepted.quality_profile_id!=ticket.target_profile.quality_profile_id {return Err("upgrade replacement has not been accepted".into())}
         }
-        ProviderUpgradeStore::new(self.fact_checkpoints(handle).map_err(|e|format!("{e:?}"))?).finish(&ticket.id,state,now)
+        ProviderUpgradeStore::new(self.fact_checkpoints(handle).map_err(|e|e.to_string())?).finish(&ticket.id,state,now)
     }
     pub fn provider_upgrade_source_is_current(&self,handle:&EstateHandle,work:&WorkKey)->Result<bool,String> {
         let estate_id=uuid::Uuid::from_bytes(handle.estate_uuid).to_string();
         if work.source_revision.estate_id!=estate_id {return Ok(false)}
-        let estate=self.estate_for_verb(handle).map_err(|e|format!("{e:?}"))?;
-        let sources=estate.get_drawers(&[work.source_revision.source_id.as_str()]).map_err(|e|format!("{e:?}"))?;
+        let estate=self.estate_for_verb(handle).map_err(|e|e.to_string())?;
+        let sources=estate.get_drawers(&[work.source_revision.source_id.as_str()]).map_err(|e|e.to_string())?;
         // Every upgrade task first requires a fact-extraction source (live;
         // active cluster or superseded), then its own revision check.
         let Some(source)=sources.first().filter(|source|source.is_fact_extraction_source()) else {return Ok(false)};

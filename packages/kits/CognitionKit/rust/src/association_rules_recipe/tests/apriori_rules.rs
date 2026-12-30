@@ -1,3 +1,4 @@
+// codechi:test rit
 // AprioriRules recipe: an empty estate, GLK's mined rules surfaced unchanged,
 // and its capability in the shipped set.
 use crate::association_rules_recipe::run_apriori_rules;

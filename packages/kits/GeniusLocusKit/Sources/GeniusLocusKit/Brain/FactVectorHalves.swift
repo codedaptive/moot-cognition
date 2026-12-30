@@ -27,10 +27,6 @@
 //
 //   - filed           → bit clear (masked on insert); the capture verb pays it
 //                       inline when an encoder is registered, else it is owed;
-//   - owed            → the span-encode duty's fact batch pays it after the
-//                       drawer batch (`runFactVectorBatch`), and the reindex
-//                       pass pays all of it (`encodeOwedFactVectors`), which
-//                       every import tail runs;
 //   - retired         → every LocusKit retire sets the bit on the retired
 //                       row (the fact may hold rows under any encoder lane);
 //                       the retire verb then deletes the rows and clears it;

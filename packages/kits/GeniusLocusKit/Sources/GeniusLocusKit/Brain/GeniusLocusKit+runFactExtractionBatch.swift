@@ -21,9 +21,10 @@ public extension GeniusLocusKit {
         guard isStillOpen(handle, since: openGeneration) else {
             throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID)
         }
-        // Published facts owe their two span vectors and are not in the audit
-        // log: the span-encode census takes its next count fresh.
-        if result.factsFiled > 0 { dutyBatchRan(.spanEncode, in: handle) }
+        if result.factsFiled > 0 {
+            dutyBatchRan(.spanEncode, in: handle)
+            try await noteFactsPublished(in: handle)
+        }
         return result
     }
 }

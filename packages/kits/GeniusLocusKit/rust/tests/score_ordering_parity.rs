@@ -1,3 +1,4 @@
+// codechi:test rit
 // score_ordering_parity.rs
 //
 // Cross-port parity test for the Score-Transparent Ordering contract

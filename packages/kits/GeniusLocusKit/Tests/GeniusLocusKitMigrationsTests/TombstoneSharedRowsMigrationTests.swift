@@ -1,9 +1,11 @@
 import CorpusKit
 import Foundation
+import GeniusLocusKitTestSupport
 @testable import GeniusLocusKit
-import GeniusLocusKitMigrations
+import GeniusLocusKitSchemaMigrations
 import LocusKit
 import PersistenceKit
+import PersistenceKitSchemaMigrations
 import PersistenceKitInMemory
 import PersistenceKitSQLite
 import Testing
@@ -12,7 +14,7 @@ import Testing
 /// before it recorded bit 16 gains the bit, so CorpusKit's release sweep, which
 /// reads `sharedRowsRetainedContentIDs()`, deletes whatever shared-family rows
 /// the removal kept. The Rust twin is
-/// rust-migrations/tests/tombstone_shared_rows_migration_tests.rs.
+/// rust/schema-migrations/tests/tombstone_shared_rows_migration_tests.rs.
 @Suite("1.17 → 1.18 tombstone shared-rows migration")
 struct TombstoneSharedRowsMigrationTests {
     private let now = Date(timeIntervalSince1970: 1_790_400_000)
@@ -43,7 +45,7 @@ struct TombstoneSharedRowsMigrationTests {
         #expect(try await indexState.sharedRowsRetainedContentIDs() == ["marked"])
 
         let later = now.addingTimeInterval(60)
-        let report = try await TombstoneSharedRowsMigration.run(storage: storage, now: later)
+        let report = try await TombstoneSharedRowsMigration.run(storage: storage, admission: mintSchemaUpgradeAdmission(), now: later)
         #expect(report.marked == 1)
         let legacy = try #require(try await indexState.state(for: "legacy"))
         #expect(legacy.isRemoved && legacy.isSharedRowsRetained)
@@ -54,7 +56,7 @@ struct TombstoneSharedRowsMigrationTests {
                 "the release sweep now reads the legacy tombstone")
         #expect(try await EstateFormatStore(storage: storage).readIfPresent() == .v1_18)
 
-        let again = try await TombstoneSharedRowsMigration.run(storage: storage, now: later.addingTimeInterval(1))
+        let again = try await TombstoneSharedRowsMigration.run(storage: storage, admission: mintSchemaUpgradeAdmission(), now: later.addingTimeInterval(1))
         #expect(again.marked == 0, "a 1.18 stamp is a no-op")
         #expect(try await indexState.state(for: "legacy") == legacy)
     }
@@ -65,7 +67,7 @@ struct TombstoneSharedRowsMigrationTests {
             let (storage, indexState) = try await estate(at: stamp)
             let before = try await indexState.allStates()
             await #expect(throws: TombstoneSharedRowsMigration.Error.unsupportedFormat(stamp)) {
-                try await TombstoneSharedRowsMigration.run(storage: storage, now: now)
+                try await TombstoneSharedRowsMigration.run(storage: storage, admission: mintSchemaUpgradeAdmission(), now: now)
             }
             #expect(try await indexState.allStates() == before, "\(stamp): no row is written")
             #expect(try await EstateFormatStore(storage: storage).readIfPresent() == stamp)
@@ -115,8 +117,8 @@ struct TombstoneSharedRowsMigrationTests {
         let indexState = CorpusIndexStateStore(storage: storage)
         let live = try #require(try await indexState.state(for: "live"))
 
-        let preparation = try await GLKMigrationCatalog.prepare(
-            kit: kit, handle: handle, now: now.addingTimeInterval(60), offlineUpgrade: true)
+        let preparation = try await GLKMigrationCatalog.upgrade(
+            kit: kit, handle: handle, admission: mintSchemaUpgradeAdmission(), queue: makeInMemoryQueue(), now: now.addingTimeInterval(60))
         #expect(preparation.format == EstateFormatVersion(major: 1, minor: 19))
         let legacy = try #require(try await indexState.state(for: "legacy"))
         #expect(legacy.operationalBitmap == 65_537,

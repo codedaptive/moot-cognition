@@ -1,3 +1,4 @@
+// codechi:test rit
 // The merge, WAL checkpoint, maintenance and write-bracket forwards: each
 // reaches the recording base with the caller's arguments.
 

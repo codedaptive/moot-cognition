@@ -1,9 +1,11 @@
 mod alpha_retrain_duty_claim_tests;
+mod provider_train_after_retrain_tests;
 mod retrain_outcome_record_tests;
 mod theta_retrain_duty_claim_support;
 mod theta_retrain_duty_claim_tick;
 mod theta_retrain_enqueue_refusal_tests;
 
+use genius_locus_kit::brain::duty_queue::RetrainBasisReason;
 use theta_retrain_duty_claim_support::{Estate, KIND, NOW};
 
 #[test]
@@ -12,7 +14,7 @@ fn theta_retrain_skips_when_claim_lease_held_elsewhere() {
     {
         let coord = estate.coord.lock().unwrap();
         assert!(coord.basis_retrain_owed(&estate.handle).unwrap());
-        assert!(coord.enqueue_duty(&estate.handle, KIND, NOW).unwrap());
+        assert!(coord.enqueue_retrain_basis(&estate.handle, RetrainBasisReason::VocabularyDrift, NOW).unwrap());
     }
     let lease = estate.claim_lease();
     assert!(lease.try_acquire(queuekit::wall_now_secs()));
@@ -34,7 +36,7 @@ fn theta_retrain_skips_when_claim_lease_aged_before_the_tick() {
     {
         let coord = estate.coord.lock().unwrap();
         assert!(coord.basis_retrain_owed(&estate.handle).unwrap());
-        assert!(coord.enqueue_duty(&estate.handle, KIND, NOW).unwrap());
+        assert!(coord.enqueue_retrain_basis(&estate.handle, RetrainBasisReason::VocabularyDrift, NOW).unwrap());
     }
     let lease = estate.claim_lease();
     // A lease stamped 16 seconds ago models waiting over the 15-second TTL for TELEMETRY_LOCK; the tick re-stamps it once it holds the lock.

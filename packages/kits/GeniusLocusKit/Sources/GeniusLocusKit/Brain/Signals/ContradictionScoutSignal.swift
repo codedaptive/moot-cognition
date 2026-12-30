@@ -23,20 +23,17 @@ import Foundation
 ///     let spec = ContradictionScoutSignal.spec { now in
 ///         let report = try await kit.huntContradictions(
 ///             in: handle, modelID: modelID,
-///             filedAfter: now.addingTimeInterval(-ContradictionScoutSignal.defaultCadenceSeconds * 4),
+///             filedAfter: now.addingTimeInterval(-ContradictionScoutSignal.huntLookbackSeconds),
 ///             now: now)
 ///         return (report.proposed.count, report.borderline.count)
 ///     }
-///
-/// Cadence: hourly. Content does not change on the five-minute tempo of
-/// vector-proximity maintenance, and the pass re-examines a bounded
-/// recent window, so an hourly fire keeps proposals timely without
-/// re-screening the same pairs every few minutes (the durable
-/// contradicts-tunnel dedup makes re-screens cheap but pointless).
 public enum ContradictionScoutSignal {
 
-    /// Default cadence in seconds (3600 = hourly).
-    public static let defaultCadenceSeconds: TimeInterval = 3_600
+    /// Default cadence in seconds.
+    public static let defaultCadenceSeconds: TimeInterval = 86_400
+
+    /// One cadence, so every drawer filed since the previous fire is screened once against all its neighbours.
+    public static let huntLookbackSeconds: TimeInterval = defaultCadenceSeconds
 
     /// Stable name surfaced in `SignalReport.name`.
     public static let signalName = "contradiction-scout"

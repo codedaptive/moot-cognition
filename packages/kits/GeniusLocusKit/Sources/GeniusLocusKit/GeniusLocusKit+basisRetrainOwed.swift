@@ -20,8 +20,6 @@ import SynapseKit
 
 extension GeniusLocusKit {
 
-    /// Whether the estate's corpus owes a basis retrain (never trained, or
-    /// grown past the gate since training); false for a locus-only estate.
     /// A handle not in the registry (closed, never opened on this kit, or
     /// mid-close) answers false without throwing; it mounts no queue. The
     /// registry is checked before the Corpus because close drops the Corpus
@@ -32,6 +30,7 @@ extension GeniusLocusKit {
     /// `estateNotOpen` first.
     public func basisRetrainOwed(for handle: EstateHandle) async throws -> Bool {
         guard registry[handle] != nil, let corpus = corpusKits[handle] else { return false }
+        if lastReindexCompleted[handle] == false { return true }
         return try await corpus.basisRetrainOwed()
     }
 }

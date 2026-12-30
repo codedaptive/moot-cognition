@@ -1,6 +1,6 @@
 // brain/signals/contradiction_sweep.rs
 //
-// Hourly tiered conflict-tunnel proposer. Fires one
+// Tiered conflict-tunnel proposer. Fires one
 // `EstateCoordinator::propose_conflict_tunnels` pass per tick and surfaces
 // the proposed-tunnel count as a diagnostic. Single concurrency,
 // diagnostic-only emission, injected closure for the live cycle.
@@ -23,8 +23,8 @@ use crate::brain::scheduler::api::*;
 pub struct ContradictionSweepSignal;
 
 impl ContradictionSweepSignal {
-    /// Hourly cadence in seconds (3 600 = 1 hour).
-    pub const DEFAULT_CADENCE_SECONDS: u64 = 3_600;
+    /// Default cadence in seconds.
+    pub const DEFAULT_CADENCE_SECONDS: u64 = 86_400;
 
     /// Stable name surfaced in `SignalReport.name`.
     pub const SIGNAL_NAME: &'static str = "contradiction-sweep";

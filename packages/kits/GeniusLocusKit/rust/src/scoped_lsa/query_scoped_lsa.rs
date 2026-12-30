@@ -2,7 +2,7 @@
 // LSA source read.
 
 use crate::{EstateCoordinator, EstateHandle};
-use crate::signal_read::{SignalKind, SignalReadCoverage, SignalReadError, SignalReadItem,
+use crate::signal_read::{signal_underlying, SignalKind, SignalReadCoverage, SignalReadError, SignalReadItem,
     SignalReadReceipt, SignalReadResult, SignalScope, SignalSelector};
 use corpus_kit_providers::scoped_lsa::ScopedLsaIndex;
 use locus_kit::filter::{Filter, HydrationLevel, RecallFrame};
@@ -21,7 +21,7 @@ impl EstateCoordinator {
         if expected_generation.is_some() && wing_ids.len() != 1 {
             return Err(SignalReadError::Underlying("scoped LSA generation mismatch".into()));
         }
-        let estate = self.estate_for(handle).map_err(|e| SignalReadError::Underlying(format!("{e:?}")))?;
+        let estate = self.estate_for(handle).map_err(signal_underlying)?;
         let corpus = self.corpus_for(handle).ok_or_else(|| SignalReadError::Underlying("no corpus".into()))?;
         let (storage, vectors, _) = corpus.scoped_lsa_resources();
         let index = ScopedLsaIndex::new(storage, vectors);
@@ -38,7 +38,7 @@ impl EstateCoordinator {
             let candidate_ids: Vec<String> = cohort.iter().map(|row| row.id.clone()).collect();
             for batch in candidate_ids.chunks(256) {
                 let rows = estate.get_drawers_matching_frame(batch, &frame)
-                    .map_err(|e| SignalReadError::Underlying(format!("{e:?}")))?;
+                    .map_err(signal_underlying)?;
                 allowed.extend(rows.admissible.into_iter().map(|row| row.id));
             }
             if let Some(read) = index.query_wing_lsa(query, wing_id, frontier, &cohort, Some(&allowed))
@@ -61,7 +61,7 @@ impl EstateCoordinator {
         frame.hydration_level = HydrationLevel::Full;
         let ids: Vec<String> = ranked.iter().map(|row| row.0.clone()).collect();
         let drawers = estate.get_drawers_matching_frame(&ids, &frame)
-            .map_err(|e| SignalReadError::Underlying(format!("{e:?}")))?;
+            .map_err(signal_underlying)?;
         let by_id: HashMap<_, _> = drawers.admissible.into_iter().map(|row| (row.id.clone(), row)).collect();
         let items: Vec<_> = ranked.into_iter().filter_map(|(id, score)| {
             by_id.get(&id).map(|drawer| SignalReadItem {

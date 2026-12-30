@@ -1,29 +1,10 @@
-// CreationEntryTests.swift
-//
-// The creation stamp is only for S-195's new state (S-195, S-210, S-213,
-// K-742). Entry points: `GLKMigrationCatalog.createCurrentLayout` and
-// `GLKMigrationCatalog.prepare` (online and `offlineUpgrade: true`), on
-// InMemory and SQLite estates created and opened as every host opens them
-// (`LocusKit.Estate.create`, then `kit.open`).
-//
-// - G1: a database the classifier read as new before the store opened takes
-//   the current layout: stamp current, the six current-layout schemas
-//   registered, `migrated == false`.
-// - G2: an initialized database with no stamp row is `migrationRequired` from
-//   prepare, online and offline, and nothing is written: no stamp, no
-//   derivation, binding, lexicon, canonical value or worker schema.
-// - G4: a token taken before a stamp was written cannot be spent: the creation
-//   entry refuses with `notNewDatabase` and writes nothing.
-//
-// The Rust twin is rust-migrations/tests/creation_entry_tests.rs.
-
 import Foundation
 import Testing
 import LocusKit
 import PersistenceKit
 import PersistenceKitInMemory
 import PersistenceKitSQLite
-import GeniusLocusKitMigrations
+import GeniusLocusKitSchemaMigrations
 @testable import GeniusLocusKit
 
 @Suite("Creation entry: the stamp only for a new database (S-195, S-213)", .scratchDirectory)
@@ -75,7 +56,7 @@ struct CreationEntryTests {
 
     @Test("the refusals name their remedy")
     func refusalsNameTheirRemedy() {
-        #expect(GLKMigrationCatalogError.migrationRequired.description
+        #expect(GLKMigrationCatalogError.migrationRequired(cause: .unstamped).description
             == "estate is initialized but carries no format stamp; run mootx01 upgrade with the estate stopped")
         #expect(GLKMigrationCatalogError.notNewDatabase(found: .v1_17).description
             == "estate format 1.17 is already stamped; only a new database takes the current layout")

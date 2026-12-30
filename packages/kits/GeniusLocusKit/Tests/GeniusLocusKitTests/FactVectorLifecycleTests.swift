@@ -140,8 +140,10 @@ struct FactVectorLifecycleTests {
         let estate = try await kit.estate(for: handle)
         #expect(try await estate.countFactVectorDebt() == 1)
 
+        let encoder = StubEncoder()
+        await kit.registerSpanEncoder(encoder, for: handle)
         let paid = try await kit.runSpanEncodeBatch(
-            handle: handle, encoder: StubEncoder(), store: store, now: Self.now)
+            handle: handle, encoder: encoder, store: store, now: Self.now)
         #expect(paid >= 1)
 
         let lane = try await factLane(kit, handle)

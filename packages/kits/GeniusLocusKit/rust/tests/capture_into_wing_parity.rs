@@ -1,3 +1,4 @@
+// codechi:test rit
 // capture_into_wing_parity.rs — GLK-level capture-into-wing conformance.
 //
 // Mirrors `CaptureIntoWingTests.swift` (GeniusLocusKitTests). Asserts that

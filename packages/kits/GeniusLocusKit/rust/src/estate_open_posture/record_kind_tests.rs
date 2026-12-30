@@ -1,3 +1,4 @@
+// codechi:test rit
 // Tests of the record kind, backend, link-count and manifest gates.
 // Over 150 lines: the tests of the record kind, backend, link-count and manifest gates; the conversion splits a test file only past 300 lines.
 
@@ -20,15 +21,12 @@ use super::EstateOpenPostureError;
 use super::EstateOpenPostureKind;
 use super::test_support::*;
 
-/// The keyed open the posture prepares: a new registered estate gets its
-/// key, `SqliteStorage` (with the same scratch backup) creates the file
-/// encrypted, and the second resolve reads it as an existing encrypted estate.
 #[test]
 fn a_new_registered_estate_opens_keyed_and_reopens_as_encrypted() {
     let dir = scratch("keyed-open");
     let db = dir.join("estate.sqlite");
     let backup = scratch_backup(&dir);
-    assert_eq!(EstateOpenPosture::resolve_file(&db, true, None, Some(&backup)).unwrap().kind,
+    assert_eq!(EstateOpenPosture::resolve_file(&db, true, None, Some(&backup)).unwrap().0.kind,
                EstateOpenPostureKind::NewEncrypted);
     let config = EstateConfiguration::new(uuid::Uuid::new_v4(), BackendConfiguration::Sqlite {
         path: db.to_string_lossy().into_owned(), busy_timeout_secs: 5.0,
@@ -38,7 +36,7 @@ fn a_new_registered_estate_opens_keyed_and_reopens_as_encrypted() {
     storage.close().unwrap();
     drop(storage);
     assert_eq!(detect_estate_file_state(&db), EstateFileState::Ciphertext, "the estate was created encrypted");
-    assert_eq!(EstateOpenPosture::resolve_file(&db, true, None, Some(&backup)).unwrap().kind,
+    assert_eq!(EstateOpenPosture::resolve_file(&db, true, None, Some(&backup)).unwrap().0.kind,
                EstateOpenPostureKind::ExistingEncrypted);
 }
 
@@ -47,18 +45,16 @@ fn a_transient_or_declared_plaintext_estate_mints_nothing() {
     let dir = scratch("plaintext");
     let db = dir.join("estate.sqlite");
     let backup = scratch_backup(&dir);
-    let transient = EstateOpenPosture::resolve_file(&db, false, None, Some(&backup)).unwrap();
+    let (transient, _, _) = EstateOpenPosture::resolve_file(&db, false, None, Some(&backup)).unwrap();
     assert_eq!(transient.kind, EstateOpenPostureKind::NewPlaintextDeclared);
-    let declared = EstateOpenPosture::resolve_file(&db, true, Some(EstateManifestEncryption::Plaintext), Some(&backup)).unwrap();
+    let (declared, config, _) = EstateOpenPosture::resolve_file(&db, true, Some(EstateManifestEncryption::Plaintext), Some(&backup)).unwrap();
     assert_eq!(declared.kind, EstateOpenPostureKind::NewPlaintextDeclared);
     assert!(declared.is_plaintext());
-    assert_eq!(declared.manifest_encryption(), EstateManifestEncryption::Plaintext);
+    assert_eq!(EstateManifestEncryption::for_config(&config), EstateManifestEncryption::Plaintext);
     assert!(!dir.join(INSTALL_KEY_FILE).exists(), "no key for a plaintext estate");
     assert_eq!(backup_records(&dir), 0);
 }
 
-/// The transient-ciphertext row with a key file beside the database.
-/// A shipping build refuses it; the harness build takes the key file.
 #[test]
 fn a_transient_ciphertext_estate_is_refused_even_with_a_key_file() {
     let dir = scratch("transient-ciphertext");
@@ -68,12 +64,11 @@ fn a_transient_ciphertext_estate_is_refused_even_with_a_key_file() {
     let backup = scratch_backup(&dir);
     let result = EstateOpenPosture::resolve_file(&db, false, None, Some(&backup));
     if cfg!(feature = "harness-keyfile") {
-        assert_eq!(result.unwrap().kind, EstateOpenPostureKind::ExistingEncrypted);
+        assert_eq!(result.unwrap().0.kind, EstateOpenPostureKind::ExistingEncrypted);
     } else {
         assert!(matches!(result, Err(EstateOpenPostureError::EncryptedEstateKeyMissing { .. })),
                 "a transient estate has no custody; the key file beside it is not consulted");
-        // The registered record beside the same bytes uses the key.
-        assert_eq!(EstateOpenPosture::resolve_file(&db, true, None, Some(&backup)).unwrap().kind,
+        assert_eq!(EstateOpenPosture::resolve_file(&db, true, None, Some(&backup)).unwrap().0.kind,
                    EstateOpenPostureKind::ExistingEncrypted);
     }
 }
@@ -95,13 +90,15 @@ fn an_empty_estate_file_with_a_second_hard_link_is_refused_with_the_other_links_
     std::fs::hard_link(&db, dir.join("another-name.sqlite")).unwrap();
     assert_eq!(detect_estate_file_state(&db), EstateFileState::Ciphertext, "premise: R-55 classifies it ciphertext");
     for registered in [true, false] {
-        let error = EstateOpenPosture::resolve_file(&db, registered, None, Some(&backup))
-            .expect_err("an estate file with other links is refused, never opened");
-        assert!(matches!(&error, EstateOpenPostureError::EstateFileHasOtherLinks { database } if database == &db),
-                "the R-55 refusal, not the missing-key one: {error:?}");
-        let text = error.to_string();
-        assert!(text.contains(&db.display().to_string()), "the refusal names the path: {text}");
-        assert!(text.contains("has other links"), "the R-55 text (registered {registered}): {text}");
+        for manifest in [None, Some(EstateManifestEncryption::Off)] {
+            let error = EstateOpenPosture::resolve_file(&db, registered, manifest, Some(&backup))
+                .expect_err("an estate file with other links is refused, never opened");
+            assert!(matches!(&error, EstateOpenPostureError::EstateFileHasOtherLinks { database } if database == &db),
+                    "registered {registered}, manifest {manifest:?}: {error:?}");
+            let text = error.to_string();
+            assert!(text.contains(&db.display().to_string()), "the refusal names the path: {text}");
+            assert!(text.contains("has other links"), "registered {registered}, manifest {manifest:?}: {text}");
+        }
     }
     assert_eq!(std::fs::read(dir.join(INSTALL_KEY_FILE)).unwrap(), key, "the key is untouched");
     assert_eq!(backup_records(&dir), 1, "no second backup record: nothing was minted");
@@ -115,17 +112,12 @@ fn a_postgresql_record_has_no_file_posture() {
     assert!(matches!(EstateOpenPosture::resolve(&record), Err(EstateOpenPostureError::BackendHasNoDatabaseFile { .. })));
 }
 
-/// The manifest gate: a refused manifest refuses the open with the
-/// catalog's error inside; an absent manifest is not a refusal; a
-/// symbolic link among the estate files is refused with or without one.
 #[test]
 fn a_refused_manifest_refuses_the_open_and_an_absent_one_does_not() {
     let dir = scratch("manifest-gate");
     let record = EstateRecord::with("scratch", dir.join("scratch"), EstateRecordKind::Transient, EstateBackend::Sqlite);
     std::fs::create_dir_all(&record.directory).unwrap();
-    // Absent manifest, absent database: plaintext, nothing refused.
-    assert_eq!(EstateOpenPosture::resolve(&record).unwrap().kind, EstateOpenPostureKind::NewPlaintextDeclared);
-    // A manifest carrying a redirect key: refused, typed, with the catalog's detail.
+    assert_eq!(EstateOpenPosture::resolve(&record).unwrap().0.kind, EstateOpenPostureKind::NewPlaintextDeclared);
     std::fs::write(record.manifest_path(),
         r#"{"fileVersion":1,"name":"scratch","schemaVersion":1,"formatVersion":{"major":1,"minor":8},"encryption":"plaintext","created":"2026-09-08T00:00:00Z","path":"/elsewhere"}"#).unwrap();
     match EstateOpenPosture::resolve(&record) {
@@ -133,15 +125,12 @@ fn a_refused_manifest_refuses_the_open_and_an_absent_one_does_not() {
             assert!(detail.contains("path"), "{detail}"),
         other => panic!("expected ManifestRefused, got {other:?}"),
     }
-    // A manifest for another estate: refused too.
     std::fs::write(record.manifest_path(),
         r#"{"fileVersion":1,"name":"other","schemaVersion":1,"formatVersion":{"major":1,"minor":8},"encryption":"plaintext","created":"2026-09-08T00:00:00Z"}"#).unwrap();
     assert!(matches!(EstateOpenPosture::resolve(&record), Err(EstateOpenPostureError::ManifestRefused(_))));
-    // A correct manifest declaring plaintext: read.
     std::fs::write(record.manifest_path(),
         r#"{"fileVersion":1,"name":"scratch","schemaVersion":1,"formatVersion":{"major":1,"minor":8},"encryption":"plaintext","created":"2026-09-08T00:00:00Z"}"#).unwrap();
     assert_eq!(EstateOpenPosture::manifest_encryption_of(&record).unwrap(), Some(EstateManifestEncryption::Plaintext));
-    // No manifest but a symlinked database: refused by the same gate.
     std::fs::remove_file(record.manifest_path()).unwrap();
     let elsewhere = dir.join("elsewhere.sqlite");
     std::fs::write(&elsewhere, b"x").unwrap();

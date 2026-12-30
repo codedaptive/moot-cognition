@@ -18,6 +18,9 @@ mod restart_scope;
 mod source_status;
 mod sweep;
 mod work_status;
+mod work_status_until;
+#[cfg(feature = "test-seams")]
+mod work_status_until_for_testing;
 mod workflow_recipe;
 mod workflow_recipe_source;
 

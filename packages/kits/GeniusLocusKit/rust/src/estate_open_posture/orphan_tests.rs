@@ -1,5 +1,7 @@
+// codechi:test zit
 // Tests of the R-93 and T13 pre-encryption orphan refusals.
 
+use crate::estate_catalog::EstateManifestEncryption;
 use crate::estate_catalog::EstateRecord;
 use super::EstateOpenPosture;
 use super::EstateOpenPostureError;
@@ -61,12 +63,14 @@ fn r93_the_orphan_refusal_is_the_pre_encryption_orphan_variant() {
     std::fs::write(&aside, ORPHAN_ASIDE_BYTES).unwrap();
     let backup = scratch_backup(&dir);
 
-    let error = EstateOpenPosture::resolve_file_with_key_origin(&db, true, None, Some(&backup))
-        .expect_err("a registered open beside an orphaned aside is refused");
-    assert!(matches!(&error, EstateOpenPostureError::PreEncryptionOrphan { database, recovery }
-        if database == &db && recovery == &aside.display().to_string()),
-        "the refusal is PreEncryptionOrphan carrying the database and the aside's path text, got {error:?}");
-    assert_orphan_refusal_wrote_nothing(&dir, &db, &aside);
+    for manifest in [None, Some(EstateManifestEncryption::Off)] {
+        let error = EstateOpenPosture::resolve_file_with_key_origin(&db, true, manifest, Some(&backup))
+            .expect_err("a registered open beside an orphaned aside is refused");
+        assert!(matches!(&error, EstateOpenPostureError::PreEncryptionOrphan { database, recovery }
+            if database == &db && recovery == &aside.display().to_string()),
+            "manifest {manifest:?}: {error:?}");
+        assert_orphan_refusal_wrote_nothing(&dir, &db, &aside);
+    }
 }
 
 /// T13, EstateEncryption Caller duty 12: a registered estate whose canonical

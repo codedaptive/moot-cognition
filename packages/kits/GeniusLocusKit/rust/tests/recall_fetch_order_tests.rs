@@ -1,3 +1,4 @@
+// codechi:test rit
 // recall_fetch_order_tests.rs — the union-best fetch's lexical order against
 // the frame (decision record
 // docs/decisions/DECISION_RECALL_FETCH_ADMISSIBILITY_ORDER_2026-10-04.md).
@@ -125,7 +126,7 @@ fn open_estate(owner: &str, estate_rows: &[Row])
     let h = coord.open(store, OwnerCredentials::new(owner), 0, 100).expect("open");
     // The corpus needs one model; this one opts out of the float lane, so the
     // dense lane is dark and no lane but the lexical one ranks a row.
-    let corpus = attached_corpus(&coord, &h, vec![EmbeddingModelConfig::CandleNL { provider: Box::new(FloatOptOutProvider) }]);
+    let corpus = attached_corpus(&coord, &h, vec![EmbeddingModelConfig::Pretrained { provider: Box::new(FloatOptOutProvider) }]);
     let mut tags = HashMap::new();
     let mut rooms = HashMap::new();
     for (i, row) in estate_rows.iter().enumerate() {

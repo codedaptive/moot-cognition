@@ -2,7 +2,7 @@
 
 import Foundation
 import GeniusLocusKit
-import GLKMigrationAppContainerToCatalog
+import GeniusLocusKitSchemaMigrations
 import Testing
 
 // Shared setup for the AppContainerLayoutMigrationTests suite: the scratch container, the default record,

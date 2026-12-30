@@ -24,6 +24,7 @@ public extension GeniusLocusKit {
         sourceDrawerIDEq: String? = nil
     ) async throws -> [KGFact] {
         let estate = try estate(for: handle)
+        try requireMountedForRead(handle)
         return try await estate.kgFacts(subjectEq: subjectEq, sourceDrawerIDEq: sourceDrawerIDEq)
     }
 }

@@ -1,3 +1,4 @@
+// codechi:test zit
 // lifecycle_tests.rs — branch lifecycle unit tests: derive, capture isolation,
 // promote, merge, branch-of-branch, discard and the tracked-branch lookup.
 

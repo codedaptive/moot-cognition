@@ -1,14 +1,3 @@
-// GeniusLocusKit+turnSpanEncoderLaneOff.swift
-//
-// The dead span-encoder lane. A lane-fatal error (SpanEncoderLaneFault: a
-// CorpusKit call overran its bound, or the model is dead) from a load, a
-// bulk load, the duty, the fact-vector paths or a recall query turns the
-// estate's span-encoder lane off for the rest of the open: the registry
-// holds a `DeadSpanEncoderLane` marker, the rerank stage and the bulk
-// encoder are dropped, recall runs lexical-only and nothing loads again
-// beside the stuck call. Close drops the marker with the rest of
-// `spanEncoders`, so the next open loads a new live model.
-
 import CorpusKit
 
 extension GeniusLocusKit {

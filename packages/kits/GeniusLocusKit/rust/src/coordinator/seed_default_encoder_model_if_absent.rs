@@ -23,7 +23,7 @@ impl EstateCoordinator {
         Self::seed_default_encoder_model_in(&registry).map_err(|e| {
             VerbDispatchError::Verb(VerbError::UnderlyingEstateFailure {
                 verb: "seedDefaultEncoderModelIfAbsent".to_string(),
-                reason: format!("{e:?}"),
+                reason: e.to_string(),
             })
         })
     }

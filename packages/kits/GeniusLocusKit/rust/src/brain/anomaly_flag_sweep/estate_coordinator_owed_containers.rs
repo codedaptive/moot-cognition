@@ -1,6 +1,3 @@
-// brain/anomaly_flag_sweep/estate_coordinator_owed_containers.rs — the
-// coordinator's list of containers owed a scoring (the duty's debt).
-
 use std::collections::{BTreeMap, BTreeSet};
 use engram_lib::chest_placement;
 use queuekit::HLC;
@@ -9,26 +6,16 @@ use super::{containers_of, AnomalyContainer};
 use crate::{coordinator::{EstateCoordinator, GeniusLocusKitError}, handle::EstateHandle};
 
 impl EstateCoordinator {
-    /// The containers owed a scoring: fold every audit event since the
-    /// cursor into container dirtiness (a write to any drawer dirties its
-    /// container; a room's re-bin event dirties every container of that
-    /// room), then list the containers that are dirty or have never been
-    /// scored, skipping any at or above `chest_placement::CAPACITY` (owed a
-    /// re-bin, not a scoring). This is the duty's debt count and its work list.
     pub fn anomaly_sweep_owed_containers(
         &self,
         handle: &EstateHandle,
         now: i64,
-    ) -> Result<Vec<AnomalyContainer>, GeniusLocusKitError> {
+    ) -> Result<Option<Vec<AnomalyContainer>>, GeniusLocusKitError> {
         let estate = self.estate_for_verb(handle).map_err(failure)?;
         let checkpoints = self.fact_checkpoints(handle)?;
         let stream = stream();
-        // The container joins the retained owed set of this open.
-        let note_owed = |container: &AnomalyContainer| {
-            self.anomaly_sweep_owed.borrow_mut().entry(*handle).or_default().insert(container);
-        };
+        let note_owed = |container: &AnomalyContainer| self.owe_anomaly_sweep_container(handle, container);
 
-        // The roster rows, read once per open (before the tree is listed): container -> dirty.
         let listed_already = self.anomaly_sweep_owed.borrow().get(handle).map(|o| o.listed).unwrap_or(false);
         let known: Option<BTreeMap<String, bool>> = if listed_already {
             None
@@ -41,11 +28,6 @@ impl EstateCoordinator {
             }
             Some(rows)
         };
-        // 0. With no cursor and no clean roster row, the listing below owes every container
-        //    the audit history could name (each is dirty or has no row), so the history adds
-        //    nothing. The cursor starts at the last instant before `now` instead of folding
-        //    the whole history. A clean row is not owed by the listing, so a write after it
-        //    is seen only in the history, and that estate folds it.
         let mut cursor_data = checkpoints.read(&cursor_id(), &stream).map_err(failure)?;
         if cursor_data.is_none() && known.as_ref().is_some_and(|rows| rows.values().all(|dirty| *dirty)) {
             let head = serde_json::to_vec(&Cursor { physical_time: now - 1, logical_count: i32::MAX, node_id: i32::MAX })
@@ -56,7 +38,6 @@ impl EstateCoordinator {
                 cursor_data = checkpoints.read(&cursor_id(), &stream).map_err(failure)?;
             }
         }
-        // 1. Fold new audit events into dirty containers, advancing the cursor.
         let mut after: Option<HLC> = match &cursor_data {
             Some(data) => {
                 let c: Cursor = serde_json::from_slice(data).map_err(failure)?;
@@ -68,8 +49,6 @@ impl EstateCoordinator {
         while folds < 8 {
             let events = estate.audit_events(after, AUDIT_FOLD).map_err(failure)?;
             let Some(last) = events.last() else { break };
-            // Audit rows carry the drawer UUID as a u128; drawer ids are the
-            // hyphenated spelling in either letter case, so every spelling is asked for.
             let mut ids: BTreeSet<String> = BTreeSet::new();
             for event in &events {
                 ids.extend(locus_kit::id_binding::id_spellings(&uuid::Uuid::from_u128(event.row_id.0)));
@@ -78,19 +57,17 @@ impl EstateCoordinator {
             let drawers = estate.get_drawers(&id_refs).map_err(failure)?;
             let parents: Vec<String> = drawers.iter().map(|d| d.parent_node_id.clone()).collect::<BTreeSet<_>>().into_iter().collect();
             let names = estate.resolve_drawer_node_names(&parents).unwrap_or_default();
+            let mut page_owed = Vec::new();
             for parent in &parents {
+                if self.duty_count_gives_way() { return Ok(None); }
                 let Some((wing, room)) = names.get(parent) else { continue };
                 let container = AnomalyContainer { node_id: parent.clone(), wing: wing.clone(), room: room.clone() };
                 mark_container_dirty(&checkpoints, &container, now)?;
-                // The container's own live count, one indexed COUNT, so a container at capacity is
-                // marked but not owed a scoring; the room's other containers are not listed.
                 let count = estate.live_drawer_count(parent).map_err(failure)?;
                 if count < chest_placement::CAPACITY {
-                    note_owed(&container);
+                    page_owed.push(container);
                 }
             }
-            // A re-bin's one event names the room node: every container of
-            // that room changed membership.
             let drawer_ids: BTreeSet<String> = drawers.iter().map(|d| d.id.to_lowercase()).collect();
             for event in &events {
                 if event.verb != locus_kit::estate_verbs::CHEST_REBIN_VERB {
@@ -104,12 +81,14 @@ impl EstateCoordinator {
                 let Some((wing, room)) = names.get(&room_id) else { continue };
                 self.anomaly_sweep_room_listings.set(self.anomaly_sweep_room_listings.get() + 1);
                 for (container, count) in containers_of(estate, wing, room).map_err(failure)? {
+                    if self.duty_count_gives_way() { return Ok(None); }
                     mark_container_dirty(&checkpoints, &container, now)?;
                     if count < chest_placement::CAPACITY {
-                        note_owed(&container);
+                        page_owed.push(container);
                     }
                 }
             }
+            page_owed.iter().for_each(note_owed);
             let next = serde_json::to_vec(&Cursor {
                 physical_time: last.hlc.physical_time,
                 logical_count: last.hlc.logical_count,
@@ -127,24 +106,22 @@ impl EstateCoordinator {
             }
         }
 
-        // 2. Once per open: owed = dirty or never scored, and under capacity,
-        //    listed from the tree into the retained set.
-        //    The rows were read before the fold: a container the fold marked dirty is already in
-        //    the set when it is under capacity, and skipped here when it is not.
         if let Some(known) = known {
+            let mut listed = Vec::new();
             for entry in estate.room_level_fingerprints().map_err(failure)? {
+                if self.duty_count_gives_way() {
+                    return Ok(None);
+                }
                 self.anomaly_sweep_room_listings.set(self.anomaly_sweep_room_listings.get() + 1);
                 for (container, count) in containers_of(estate, &entry.wing, &entry.room).map_err(failure)? {
-                    if count >= chest_placement::CAPACITY {
-                        continue;
-                    }
-                    if *known.get(&container.node_id.to_lowercase()).unwrap_or(&true) {
-                        note_owed(&container);
+                    if count < chest_placement::CAPACITY && *known.get(&container.node_id.to_lowercase()).unwrap_or(&true) {
+                        listed.push(container);
                     }
                 }
             }
+            listed.iter().for_each(note_owed);
             self.anomaly_sweep_owed.borrow_mut().entry(*handle).or_default().listed = true;
         }
-        Ok(self.anomaly_sweep_owed.borrow().get(handle).map(|o| o.containers()).unwrap_or_default())
+        Ok(Some(self.anomaly_sweep_owed.borrow().get(handle).map(|o| o.containers()).unwrap_or_default()))
     }
 }

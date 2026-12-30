@@ -1,3 +1,4 @@
+// codechi:test rit
 // GROUP F (locus internal reads): a failed LocusKit recall internal read
 // surfaces a named `locus.*` degraded stage; a genuine empty recall does not.
 // Past 150 lines: these five GROUP F locus-read tests are one behaviour, kept in one file.

@@ -1,3 +1,4 @@
+// codechi:test rit
 //! The post-import drain pays each derived-signal duty in work that grows
 //! with the estate, not with the estate times the number of batches:
 //! - the attached content source resolves a batch of ids in one drawer query
@@ -82,7 +83,7 @@ fn settle(env: &mut Env, kind: DutyKind, cap: usize) -> usize {
     env.coordinator.pay_duty_until_settled_with(&env.handle, kind, NOW, |_| {
         batches += 1;
         assert!(batches <= cap, "{kind:?}: the settle loop ran {batches} batches and does not end");
-    }).unwrap()
+    }).unwrap().units_paid
 }
 
 #[test]

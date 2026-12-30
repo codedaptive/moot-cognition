@@ -5,7 +5,7 @@ import LocusKit
 import PersistenceKit
 import PersistenceKitInMemory
 import Testing
-import GeniusLocusKitMigrations
+import GeniusLocusKitSchemaMigrations
 import GeniusLocusKitTestSupport
 @_spi(Testing) @testable import GeniusLocusKit
 

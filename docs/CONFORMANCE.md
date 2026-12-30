@@ -2,7 +2,7 @@
 # Conformance
 
 This document records the executable conformance surface shipped in
-`moot-cognition` `v1.1.9`, generated from canonical source commit `8c2f79240631437d40050dd0a45a9443931aba5c`.
+`moot-cognition` `v1.2.0`, generated from canonical source commit `d178a5af4da369be5ebf84c1d378e150a2e596cc`.
 It replaces the venue-bootstrap placeholder; package source is loaded.
 
 ## Release gates
@@ -23,8 +23,8 @@ its loaded packages pass; this inventory does not stand in for their output.
 | Package | Swift test sources | Rust test sources | Named conformance/vector evidence |
 |---|---:|---:|---:|
 | `CognitionKit` | 154 | 90 | 11 |
-| `NeuronKit` | 131 | 72 | 10 |
-| `GeniusLocusKit` | 893 | 790 | 37 |
+| `NeuronKit` | 145 | 82 | 10 |
+| `GeniusLocusKit` | 1001 | 884 | 37 |
 
 ## Named agreement evidence
 

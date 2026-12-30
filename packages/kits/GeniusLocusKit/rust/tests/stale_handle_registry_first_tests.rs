@@ -1,3 +1,4 @@
+// codechi:test rit
 // stale_handle_registry_first_tests.rs — the duty census, the fact-extraction
 // work status and the reindex sweep resolve the handle through the registry
 // first, so a handle not in it (closed, never opened) answers EstateNotOpen
@@ -103,7 +104,7 @@ fn fact_extraction_work_status_refuses_stale_handle() {
 fn sweep_reindex_missing_refuses_stale_handle() {
     let mut failures = Vec::new();
     for state in ["closed", "never opened", "mid-close"] {
-        let (mut coord, handle) = stale(state);
+        let (coord, handle) = stale(state);
         let got = coord.sweep_reindex_missing(&handle, None, NOW).map(|found| found.is_some());
         if !matches!(got, Err(VerbDispatchError::EstateNotOpen { estate_uuid }) if estate_uuid == handle.estate_uuid) {
             failures.push(format!("{state}: got {got:?}"));

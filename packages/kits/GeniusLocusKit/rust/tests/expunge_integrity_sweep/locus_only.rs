@@ -1,3 +1,4 @@
+// codechi:test rit
 //! S3: on a locusOnly estate the sweep closes the audit gap with nothing to
 //! re-delete.
 

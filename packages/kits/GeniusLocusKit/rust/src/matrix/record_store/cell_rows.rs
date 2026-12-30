@@ -4,8 +4,8 @@
 use base64::{engine::general_purpose::STANDARD, Engine};
 use persistence_kit::*;
 
-use crate::matrix::record_store::helpers::{fail, text, values, Values};
-use crate::matrix::record_store::string;
+use crate::matrix::record_store::helpers::{corrupt, text, values, Values};
+use crate::matrix::record_store::{string, MatrixRecordError};
 use crate::audit::UnifiedAuditValue;
 use crate::matrix::{MatrixTier, MatrixValueCoord};
 
@@ -19,21 +19,21 @@ fn parts(c: &MatrixValueCoord) -> [String; 3] {
     };
     [c.field_path.clone(), kind.into(), value]
 }
-pub(super) fn coord(v: &Values, prefix: &str) -> StorageResult<MatrixValueCoord> {
+pub(super) fn coord(v: &Values, prefix: &str) -> Result<MatrixValueCoord, MatrixRecordError> {
     let payload = string(v, &format!("{prefix}_value"))?;
     let value = match string(v, &format!("{prefix}_kind"))?.as_str() {
         "null" => UnifiedAuditValue::Null,
-        "bitmap" => UnifiedAuditValue::Bitmap(payload.parse().map_err(|_| fail("invalid bitmap"))?),
+        "bitmap" => UnifiedAuditValue::Bitmap(payload.parse().map_err(|_| corrupt("invalid bitmap"))?),
         "integer" => {
-            UnifiedAuditValue::Integer(payload.parse().map_err(|_| fail("invalid integer"))?)
+            UnifiedAuditValue::Integer(payload.parse().map_err(|_| corrupt("invalid integer"))?)
         }
         "string" => UnifiedAuditValue::StringValue(payload),
         "bytes" => UnifiedAuditValue::Bytes(
             STANDARD
                 .decode(payload)
-                .map_err(|_| fail("invalid bytes"))?,
+                .map_err(|_| corrupt("invalid bytes"))?,
         ),
-        _ => return Err(fail("invalid coordinate kind")),
+        _ => return Err(corrupt("invalid coordinate kind")),
     };
     Ok(MatrixValueCoord::new(
         string(v, &format!("{prefix}_field"))?,

@@ -1,27 +1,24 @@
 import Foundation
-import GeniusLocusKitMigrations
+import GeniusLocusKitSchemaMigrations
 import LocusKit
 import PersistenceKit
+import PersistenceKitSchemaMigrations
 import PersistenceKitSQLite
 import Testing
 
 /// The 1.14 → 1.15 template-mask capsule (ADR-037). Rust twin:
-/// `rust-migrations/tests/template_mask_migration_tests.rs`.
+/// `rust/schema-migrations/tests/template_mask_migration_tests.rs`.
 @Suite("1.14 → 1.15 template mask migration", .serialized)
 struct TemplateMaskMigrationTests {
     private let now = Date(timeIntervalSince1970: 1_790_200_000)
 
-    /// A format-`stamp` estate: LocusKit ledger at 21 and the frozen 1.14
-    /// composite, with one fact written before the template mask existed.
-    private func historical(_ url: URL, stamp: EstateFormatVersion) async throws -> SQLiteStorage {
+    private func historical(
+        _ url: URL, stamp: EstateFormatVersion, locusVersion: Int = 21
+    ) async throws -> SQLiteStorage {
         let storage = try SQLiteStorage(configuration: EstateConfiguration(estateID: UUID(),
             backend: .sqlite(url: url, busyTimeout: 5)))
         let frozen = GeniusLocusKitSchema.preTemplateMaskEstateSchemaDeclaration
-        let locus = LocusKitSchema.schema
-        let names = Set(locus.tables.map(\.name))
-        try await storage.open(schema: SchemaDeclaration(kitID: locus.kitID, version: 21,
-            tables: frozen.tables.filter { names.contains($0.name) }, indices: locus.indices))
-        try await storage.open(schema: frozen)
+        try await openHistoricalLayout(frozen, locusVersion: locusVersion, on: storage)
         try await EstateFormatStore(storage: storage).stamp(stamp, now: now)
         let table = try #require(frozen.tables.first { $0.name == "kg_facts" })
         var values: [String: TypedValue] = [:]
@@ -57,7 +54,7 @@ struct TemplateMaskMigrationTests {
         let frozen = GeniusLocusKitSchema.preTemplateMaskEstateSchemaDeclaration
         #expect(frozen.version == GeniusLocusKitSchema.preQualityRankEstateSchemaDeclaration.version - 1)
         #expect(!frozen.tables.first { $0.name == "kg_facts" }!.columns.contains { $0.name == "template_bitmap" })
-        #expect(GeniusLocusKitSchema.estateSchemaDeclaration.tables.first { $0.name == "kg_facts" }!
+        #expect(GeniusLocusKitSchema.replicationDeclaration.tables.first { $0.name == "kg_facts" }!
             .columns.contains { $0.name == "template_bitmap" })
     }
 
@@ -70,11 +67,9 @@ struct TemplateMaskMigrationTests {
         let old = try await historical(url, stamp: .v1_14)
         let before = try await legacy(old)
         #expect(before["template_bitmap"] == nil)
-        try await TemplateMaskMigration.run(storage: old, now: now)
+        try await TemplateMaskMigration.run(storage: old, admission: mintSchemaUpgradeAdmission(), now: now)
         await old.close()
-        // Read the upgraded file through a fresh storage: the row read above
-        // is held by the storage's present-read cache, which a schema
-        // migration does not evict.
+        // Read the upgraded file through a fresh storage, as the next open does.
         let storage = try SQLiteStorage(configuration: EstateConfiguration(estateID: UUID(),
             backend: .sqlite(url: url, busyTimeout: 5)))
         // The capsule's target is the frozen 1.15 layout; 1.15 → 1.16 follows.
@@ -82,13 +77,37 @@ struct TemplateMaskMigrationTests {
         let after = try await legacy(storage)
         #expect(after["template_bitmap"] == .bitmap(0) || after["template_bitmap"] == .int(0))
         for (key, value) in before.values { #expect(after[key] == value, "\(key)") }
-        #expect(try await storage.currentSchemaVersion(for: LocusKitSchema.kitID) == LocusKitSchema.version)
+        #expect(try await storage.currentSchemaVersion(for: LocusKitSchema.kitID) == 22)
         #expect(try await storage.currentSchemaVersion(for: GeniusLocusKitSchema.kitID)
             == GeniusLocusKitSchema.preQualityRankEstateSchemaDeclaration.version)
         #expect(try await EstateFormatStore(storage: storage).readIfPresent() == .v1_15)
-        try await TemplateMaskMigration.run(storage: storage, now: now.addingTimeInterval(1))
+        try await TemplateMaskMigration.run(storage: storage, admission: mintSchemaUpgradeAdmission(), now: now.addingTimeInterval(1))
         #expect(try await storage.rowStore.count(table: "kg_facts", where: nil) == 1)
         #expect(try await EstateFormatStore(storage: storage).readIfPresent() == .v1_15)
+        await storage.close()
+    }
+
+    @Test("a LocusKit layout below v21 is refused without a climb or a stamp", arguments: [
+        (stored: 10, refused: true, reached: 10, stamp: EstateFormatVersion.v1_14),
+        (stored: 20, refused: true, reached: 20, stamp: EstateFormatVersion.v1_14),
+        (stored: 21, refused: false, reached: 22, stamp: EstateFormatVersion.v1_15),
+    ])
+    func locusLayoutFloor(_ row: (stored: Int, refused: Bool, reached: Int, stamp: EstateFormatVersion)) async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let storage = try await historical(directory.appendingPathComponent("estate.sqlite"),
+                                           stamp: .v1_14, locusVersion: row.stored)
+        var refused = false
+        do {
+            try await TemplateMaskMigration.run(storage: storage, admission: mintSchemaUpgradeAdmission(), now: now)
+        } catch let TemplateMaskMigration.Error.unsupportedFormat(found) {
+            #expect(found == .v1_14)
+            refused = true
+        }
+        #expect(refused == row.refused)
+        #expect(try await storage.currentSchemaVersion(for: LocusKitSchema.kitID) == row.reached)
+        #expect(try await EstateFormatStore(storage: storage).readIfPresent() == row.stamp)
         await storage.close()
     }
 
@@ -98,7 +117,7 @@ struct TemplateMaskMigrationTests {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
         let storage = try await historical(directory.appendingPathComponent("estate.sqlite"), stamp: .v1_13)
-        await #expect(throws: TemplateMaskMigration.Error.self) { try await TemplateMaskMigration.run(storage: storage, now: now) }
+        await #expect(throws: TemplateMaskMigration.Error.self) { try await TemplateMaskMigration.run(storage: storage, admission: mintSchemaUpgradeAdmission(), now: now) }
         #expect(try await legacy(storage)["template_bitmap"] == nil)
         #expect(try await storage.currentSchemaVersion(for: LocusKitSchema.kitID) == 21)
         #expect(try await EstateFormatStore(storage: storage).readIfPresent() == .v1_13)

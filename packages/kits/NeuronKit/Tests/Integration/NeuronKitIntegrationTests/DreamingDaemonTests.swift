@@ -523,7 +523,8 @@ struct DreamingDaemonTests {
                 reader: reader,
                 sink: sink,
                 policyStore: InMemoryDreamingPolicyStore(),
-                triggerMode: .timer
+                triggerMode: .timer,
+                policy: DreamingPolicy(tickIntervalMs: 30_000)
             )
             // First pump always fires in timer mode (no prior tick).
             let first = try await d.pump(now: t0, sessionID: "test-cycle")

@@ -11,8 +11,8 @@ use super::AssociationEdgeChecker;
 use crate::brain::scheduler::api::*;
 use crate::live_content_filter::LiveContentFilter;
 
-/// Vector-similarity standing signal: scans the estate's `VectorStore` every
-/// five minutes and emits one `Associate` frame per drawer pair whose
+/// Vector-similarity standing signal: scans the estate's `VectorStore` on
+/// each fire and emits one `Associate` frame per drawer pair whose
 /// vectors fall within the proximity threshold, plus a scan-summary
 /// diagnostic.
 ///
@@ -23,8 +23,8 @@ use crate::live_content_filter::LiveContentFilter;
 pub struct VectorSimilaritySignal;
 
 impl VectorSimilaritySignal {
-    /// Default cadence in seconds (300 = 5 minutes). Cookbook §15.2.
-    pub const DEFAULT_CADENCE_SECONDS: u64 = 300;
+    /// Default cadence in seconds.
+    pub const DEFAULT_CADENCE_SECONDS: u64 = 3_600;
 
     /// Stable name surfaced in `SignalReport.name`.
     pub const SIGNAL_NAME: &'static str = "vector-similarity";
@@ -48,7 +48,7 @@ impl VectorSimilaritySignal {
     ///
     /// The VectorStore is captured by the emit closure (via `Arc`) and
     /// queried via `recent_item_ids` + `get_vector` + `find_nearest` on
-    /// each five-minute pass. An empty store produces zero candidate pairs
+    /// each pass. An empty store produces zero candidate pairs
     /// and emits only a scan-summary diagnostic.
     ///
     /// - `vector_store`: the estate's `VectorStore`, wrapped in `Arc` so

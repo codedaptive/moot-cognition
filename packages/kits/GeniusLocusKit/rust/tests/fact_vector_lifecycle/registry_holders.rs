@@ -1,3 +1,4 @@
+// codechi:test rit
 // A retired holder whose encoder lanes cannot be read (registry unreadable,
 // or no lane known) keeps its rows and its bit 14.
 // Past 150 lines: the scripted-registry fake (a full `RowStore` and `Storage` impl) serves only
@@ -214,7 +215,7 @@ fn an_unreadable_registry_leaves_the_holder() {
     assert_eq!(rows(&store, "fact-unread", MODEL_ID).len(), 2);
 
     mode.store(REGISTRY_FAIL, Ordering::SeqCst);
-    let batch = coord.run_fact_vector_batch(&h, None, &store, 4, NOW).expect("batch");
+    let batch = coord.run_fact_vector_batch(&h, Some(&StubEncoder::new()), &store, 4, NOW).expect("batch");
     assert_eq!((batch.reclaimed, batch.failed), (0, 1), "the sweep counts the holder failed");
     assert!(stored_fact(&coord, &h, "fact-unread").is_fact_vectors_indexed(), "bit 14 stays set");
     assert_eq!(
@@ -224,7 +225,7 @@ fn an_unreadable_registry_leaves_the_holder() {
     );
 
     mode.store(REGISTRY_READ, Ordering::SeqCst);
-    let retry = coord.run_fact_vector_batch(&h, None, &store, 4, NOW).expect("retry");
+    let retry = coord.run_fact_vector_batch(&h, Some(&StubEncoder::new()), &store, 4, NOW).expect("retry");
     assert_eq!((retry.reclaimed, retry.failed), (1, 0), "a later sweep reclaims it");
     assert!(rows(&store, "fact-unread", MODEL_ID).is_empty());
     assert_eq!(coord.estate_for(&h).unwrap().count_retired_fact_vector_holders().unwrap(), 0);
@@ -243,7 +244,7 @@ fn a_laneless_holder_keeps_its_bit() {
     assert_eq!(coord.estate_for(&h).unwrap().count_retired_fact_vector_holders().unwrap(), 1, "the retire set bit 14");
     mode.store(REGISTRY_EMPTY, Ordering::SeqCst);
 
-    let batch = coord.run_fact_vector_batch(&h, None, &store, 4, NOW).expect("batch");
+    let batch = coord.run_fact_vector_batch(&h, Some(&StubEncoder::new()), &store, 4, NOW).expect("batch");
     assert_eq!((batch.reclaimed, batch.failed), (0, 1), "the sweep counts the holder failed");
     assert_eq!(rows(&store, "fact-laneless", MODEL_ID).len(), 2, "its rows are still there");
     assert!(stored_fact(&coord, &h, "fact-laneless").is_fact_vectors_indexed(), "bit 14 stays set");

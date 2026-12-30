@@ -1,3 +1,4 @@
+// codechi:test zit
 // A stale handle (closed, or never opened) is refused by the paged fact-pass steps and by the
 // deferral's begin and end before any read or write. Twin of Swift
 // `FactVectorLifecycleTests+StaleHandle.swift`.

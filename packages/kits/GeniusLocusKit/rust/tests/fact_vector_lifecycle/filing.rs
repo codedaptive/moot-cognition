@@ -1,3 +1,4 @@
+// codechi:test rit
 // Filing a fact: owed without an encoder and paid by the duty, paid inline
 // with one, and returned as inserted with bit 14 clear.
 

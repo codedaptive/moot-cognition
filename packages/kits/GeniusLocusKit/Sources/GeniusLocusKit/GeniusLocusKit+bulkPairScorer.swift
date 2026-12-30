@@ -28,22 +28,16 @@ public extension GeniusLocusKit {
         }
 #if MOOTX01_CROSS_ENCODER
         let unit = encoderComputeUnits.unit(for: .bulk), context = runtimeAccountingContext
-        let seam = testPairScorerMaker
-        let directory = modelDirectoryResolver.encoderModelDirectory(for: profile.modelID)
-        guard seam != nil || directory != nil else {
+        let maker = pairScorerMaker
+        guard let directory = modelDirectoryResolver.encoderModelDirectory(for: profile.modelID) else {
             return .unavailable(CrossEncoderStage.Reason.modelUnavailable)
         }
         let openGeneration = derivedRebuildGenerations[handle] // read before any await
         // The slot is set before the first suspension, so a second bulk request awaits this load.
         let task = Task<(any PairScorer)?, Never> {
             do {
-                let scorer: any PairScorer
-                if let seam {
-                    scorer = try seam(profile, FileManager.default.temporaryDirectory)
-                } else {
-                    scorer = try await PairScorerFactory.make(
-                        profile: profile, modelDirectory: directory!, runtimeAccounting: context, computeUnit: unit)
-                }
+                let scorer = try await Self.makePairScorer(
+                    profile: profile, unit: unit, directory: directory, maker: maker, runtimeAccounting: context)
                 let placement = await scorer.computePlacement()?.description ?? "default"
                 GLKLog.kit.notice(
                     "cross encoder: \(profile.modelID, privacy: .public) bulk lane requested \(unit.rawValue, privacy: .public), loaded on \(placement, privacy: .public) (estate: \(handle.estateUUID, privacy: .public))"

@@ -1,3 +1,4 @@
+// codechi:test rit
 // The access pin's held-output check: each kind of inference output counts as
 // held on its own.
 

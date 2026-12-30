@@ -50,8 +50,8 @@ impl EstateCoordinator {
                 synapsekit::engine::metric::DenseMetric::HAMMING,
             )
             .map_err(|e| VerbDispatchError::Verb(VerbError::UnderlyingEstateFailure {
-                verb: "vague_recall".to_string(),
-                reason: format!("find_nearest: {e:?}"),
+                verb: "vagueRecall".to_string(),
+                reason: format!("find_nearest: {e}"),
             }))?;
         if matches.is_empty() {
             return Ok(empty);
@@ -59,7 +59,7 @@ impl EstateCoordinator {
         let match_ids: Vec<&str> = matches.iter().map(|m| m.item_id.as_str()).collect();
         let fetched = estate
             .get_drawers(&match_ids)
-            .map_err(|e| remap("vague_recall", "", e))?;
+            .map_err(|e| remap("vagueRecall", "", e))?;
         let by_id: std::collections::BTreeMap<String, locus_kit::drawer::Drawer> =
             fetched.into_iter().map(|d| (d.id.clone(), d)).collect();
         let primary_candidates: Vec<_> = matches.iter().filter_map(|m| by_id.get(&m.item_id))
@@ -101,7 +101,7 @@ impl EstateCoordinator {
         'hydration: for hit in &vague_hits {
             let ids = estate
                 .constituent_ids_for_vague_item(&hit.id)
-                .map_err(|e| remap("vague_recall", "", e))?;
+                .map_err(|e| remap("vagueRecall", "", e))?;
             for id in ids.into_iter().take(constituents_per_hit) {
                 if constituent_ids.len() >= total_constituents {
                     break 'hydration;
@@ -114,7 +114,7 @@ impl EstateCoordinator {
         let cid_refs: Vec<&str> = constituent_ids.iter().map(|s| s.as_str()).collect();
         let fetched_constituents = estate
             .get_drawers(&cid_refs)
-            .map_err(|e| remap("vague_recall", "", e))?;
+            .map_err(|e| remap("vagueRecall", "", e))?;
         let cby: std::collections::BTreeMap<String, locus_kit::drawer::Drawer> =
             fetched_constituents.into_iter().map(|d| (d.id.clone(), d)).collect();
         let constituents: Vec<locus_kit::drawer::Drawer> = constituent_ids

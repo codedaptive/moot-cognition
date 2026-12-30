@@ -1,3 +1,4 @@
+// codechi:test rit
 use std::sync::Arc;
 
 use corpus_kit::EmbeddingModelConfig;
@@ -39,7 +40,7 @@ impl EmbeddingProvider for ZeroEngram {
 fn g_multi_lane_hamming_reads_frontier_k_deep() {
     set_sequential_drawer_ids(true);
     let (mut coord, h) = open();
-    let corpus = attached_corpus(&coord, &h, vec![EmbeddingModelConfig::CandleNL { provider: Box::new(ZeroEngram) }]);
+    let corpus = attached_corpus(&coord, &h, vec![EmbeddingModelConfig::Pretrained { provider: Box::new(ZeroEngram) }]);
     let vector_store = Arc::new(VectorStore::open(storage()).expect("VectorStore::open"));
     let mut ids = Vec::new();
     // Rows past the frontier (64) sort first by body; the lane must never

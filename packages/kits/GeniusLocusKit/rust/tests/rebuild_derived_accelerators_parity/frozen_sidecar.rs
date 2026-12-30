@@ -1,3 +1,4 @@
+// codechi:test rit
 // MARK: - S-100: a frozen handle writes no vector sidecar
 
 use persistence_kit::inmemory::InMemoryStorage;

@@ -3,20 +3,29 @@ import GeniusLocusKitTestSupport
 import LatticeLib
 import LocusKit
 import PersistenceKit
+import PersistenceKitSchemaMigrations
 import QueueKit
 import SubstrateTypes
 import Testing
 @testable import GeniusLocusKit
 
-// Shared setup for the DutyQueueRefusalTests files: the queue-table and fixture-table drops, the
-// stub subject producer and the always-cancelling lattice scorer the census test activates.
+// Shared setup for the DutyQueueRefusalTests files: the table drops, the stub subject producer and
+// the always-cancelling lattice scorer the census test activates.
+
+/// Drops `table` through a fixture kit's own 1 → 2 hop. The kit is opened at v1 with no tables first:
+/// the admitted ladder runs hops only for a kit whose version the ledger already holds.
+func dropStoredTable(_ table: String, on storage: any Storage) async throws {
+    let kitID = "duty-failure-fixture"
+    try await storage.open(schema: SchemaDeclaration(kitID: kitID, version: 1, tables: []))
+    try await migrateSchema(of: storage, to: SchemaDeclaration(kitID: kitID, version: 2, tables: [],
+        migrations: [Migration(fromVersion: 1, toVersion: 2, operations: [.dropTable(name: table)])]),
+        admission: mintSchemaUpgradeAdmission())
+}
 
 func dropDutyQueueTable(kit: GeniusLocusKit, handle: EstateHandle) async throws {
     let (queue, _) = try await kit.ensureDreamingQueue(for: handle)
     let backend = try #require(queue.backend as? PersistenceKitBackend)
-    try await backend.storage.migrate(to: SchemaDeclaration(
-        kitID: "duty-queue-failure-fixture", version: 1, tables: [],
-        migrations: [Migration(fromVersion: 0, toVersion: 1, operations: [.dropTable(name: "queuekit_jobs")])]))
+    try await dropStoredTable("queuekit_jobs", on: backend.storage)
 }
 
 struct DutySubjectProducer: SubjectProducer {
@@ -25,10 +34,7 @@ struct DutySubjectProducer: SubjectProducer {
 }
 
 func dropDutyFixtureTable(_ table: String, kit: GeniusLocusKit, handle: EstateHandle) async throws {
-    let storage = try #require(await kit.storages[handle])
-    try await storage.migrate(to: SchemaDeclaration(
-        kitID: "duty-failure-fixture", version: 1, tables: [],
-        migrations: [Migration(fromVersion: 0, toVersion: 1, operations: [.dropTable(name: table)])]))
+    try await dropStoredTable(table, on: try #require(await kit.storages[handle]))
 }
 
 struct DutyLatticeScorer: LatticeScorer {

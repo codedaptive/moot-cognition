@@ -20,6 +20,9 @@ public extension GeniusLocusKit {
     /// accumulated per drawer target. `since` is `now − tickInterval`;
     /// `now` is the deterministic clock the caller supplies.
     ///
+    /// Queued recall-trace jobs are written first (`drainRecallTraces`), so
+    /// the traces of every recall that replied before this call count.
+    ///
     /// - Throws: `GeniusLocusKitError.estateNotOpen` if the handle is stale.
     func recentRecallTraces(
         in handle: EstateHandle,
@@ -27,6 +30,7 @@ public extension GeniusLocusKit {
         now: Date
     ) async throws -> [RecallTraceItem] {
         let estate = try estate(for: handle)
+        await drainRecallTraces(handle)
         return try await estate.recentRecallTraces(since: since, now: now)
     }
 }

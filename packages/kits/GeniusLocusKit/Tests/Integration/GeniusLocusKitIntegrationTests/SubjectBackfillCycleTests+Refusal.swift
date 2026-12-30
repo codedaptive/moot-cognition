@@ -44,7 +44,7 @@ extension SubjectBackfillCycleTests {
         #expect(try await estate.countSubjectRefused(pipelineVersion: "refusing-v1") == 2)
         // The duty census counts the sweep's own debt, so the drain does not stop on refused rows
         // (refused rows are not counted as remaining subject debt).
-        #expect(try await kit.countDutyDebt(.subjectBackfill, in: handle, now: Date()) == 0)
+        #expect(try #require(await kit.countDutyDebt(.subjectBackfill, in: handle, now: Date())) == 0)
         // Another producer still sees those two rows as debt.
         #expect(try await estate.countSubjectDebt(includingPipelines: [], refusedBy: "other-v1") == 2)
         // The lane reports the refusals and the second sweep enumerates none of them.

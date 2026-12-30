@@ -1,3 +1,4 @@
+// codechi:test zit
 // Decline-matrix tests: every direction of the tier ordering, the exact
 // renewal boundary, unknown tiers and label-family classification.
 

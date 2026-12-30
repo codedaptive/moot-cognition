@@ -107,7 +107,7 @@ struct IDLookupBothSpellingsTests {
         }
         let t0 = Date(timeIntervalSince1970: 1_750_000_000)
         _ = try await capture("first drawer in the cohort room", now: t0)
-        let owed = try await kit.anomalySweepOwedContainers(handle, now: t0)
+        let owed = try #require(await kit.anomalySweepOwedContainers(handle, now: t0))
         _ = try await kit.runAnomalySweepBatch(handle, limit: owed.count, now: t0)
         #expect(try await kit.dutyDebt(.anomalySweep, in: handle, now: t0) == 0)
 
@@ -116,7 +116,7 @@ struct IDLookupBothSpellingsTests {
         _ = try await storage.rowStore.update(table: "drawers", values: ["id": .text(rust.id.lowercased())],
             where: .eq(Column(table: "drawers", name: "id"), .text(rust.id)))
         #expect(rust.id != rust.id.lowercased(), "the fixture id carries hex letters")
-        let after = try await kit.anomalySweepOwedContainers(handle, now: t0.addingTimeInterval(1))
+        let after = try #require(await kit.anomalySweepOwedContainers(handle, now: t0.addingTimeInterval(1)))
         #expect(after.map(\.room) == ["cohort"], "the room is owed again")
     }
 

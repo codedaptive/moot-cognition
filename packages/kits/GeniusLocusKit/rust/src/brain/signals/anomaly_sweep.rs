@@ -1,6 +1,6 @@
 // brain/signals/anomaly_sweep.rs
 //
-// Architecture spec §11.18, signal 12. Fires each hour; the resident's
+// Architecture spec §11.18, signal 12. On each fire the resident's
 // live closure ENQUEUES the anomaly-sweep duty (§ DUTY_LIFECYCLE) and the
 // duty worker scores, off the tick, only the rooms touched since their last
 // scoring (brain/anomaly_flag_sweep.rs). The closure's count is surfaced as
@@ -18,9 +18,8 @@ use crate::brain::scheduler::api::*;
 pub struct AnomalySweepSignal;
 
 impl AnomalySweepSignal {
-    /// Hourly cadence in seconds (3 600 = 1 hour). Architecture spec §11.18,
-    /// signal 12.
-    pub const DEFAULT_CADENCE_SECONDS: u64 = 3_600;
+    /// Default cadence in seconds.
+    pub const DEFAULT_CADENCE_SECONDS: u64 = 86_400;
 
     /// Stable name surfaced in `SignalReport.name`.
     pub const SIGNAL_NAME: &'static str = "anomaly-flag-sweep";
@@ -73,7 +72,7 @@ impl AnomalySweepSignal {
     /// Build a diagnostic-only spec for test and registration contexts
     /// where no live anomaly cycle is available.
     ///
-    /// Fires at the hourly cadence and emits a single diagnostic
+    /// Fires at the default cadence and emits a single diagnostic
     /// confirming the fire. No sweep work is performed.
     pub fn default_spec() -> SignalSpec {
         SignalSpec {

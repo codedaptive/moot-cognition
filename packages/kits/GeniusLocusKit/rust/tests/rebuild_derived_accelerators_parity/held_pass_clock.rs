@@ -1,3 +1,4 @@
+// codechi:test rit
 // MARK: - S106: an explicit rebuild that joins a held refresh pass installs its own clock
 // Past 150 lines: one test with the fixture rows and decay checks only it uses.
 

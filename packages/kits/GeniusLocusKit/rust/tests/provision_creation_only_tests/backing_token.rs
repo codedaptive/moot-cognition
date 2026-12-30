@@ -1,3 +1,4 @@
+// codechi:test rit
 // A distinct backing's token is checked as the source's is: one minted for
 // another database is refused (GLK and LocusOnly), and a SQLite backing with
 // no token is refused even with no tables.
@@ -57,7 +58,7 @@ fn a_fresh_sqlite_backing_without_a_token_is_refused() {
         owner(), params(EstateKind::Glk), models());
     match outcome {
         Err(GeniusLocusKitError::UnderlyingEstateFailure { reason }) => {
-            assert_eq!(reason, "backing database is neither new nor current: NotAnEstate")
+            assert_eq!(reason, "backing database is neither new nor current: not an estate (tables but no PersistenceKit ledger)")
         }
         other => panic!("expected the not-an-estate refusal, got {other:?}"),
     }

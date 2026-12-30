@@ -1,3 +1,4 @@
+// codechi:test rit
 // brain/conflict_projection_pass/conflict_projection_pass_tests.rs — the
 // projection and coordinate-index tests.
 // Over 150 lines: the projection and coordinate-index tests; the conversion splits a test file only past 300 lines.

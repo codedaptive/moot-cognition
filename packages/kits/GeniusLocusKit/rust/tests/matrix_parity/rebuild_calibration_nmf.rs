@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Rebuild from the audit log equals incremental capture; calibration and
 //! NMF delegate to the substrate.
 

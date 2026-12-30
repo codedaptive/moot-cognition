@@ -1,3 +1,4 @@
+// codechi:test rit
 // A peer's erase of an ever-accepted drawer is refused and counted.
 
 use std::time::{SystemTime, UNIX_EPOCH};

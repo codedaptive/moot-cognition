@@ -1,6 +1,7 @@
 // intake/sweep_reindex_missing.rs — the uncapped missing-job sweep, scoped or over
-// every active drawer. Over 150 lines: the sweep is one method that cannot be cut
-// without a logic edit.
+// every active drawer, that `plan_missing_drawers` and AriaMcpKit's reindex
+// driver slice into passes. Over 150 lines: the sweep is one method that cannot
+// be cut without a logic edit.
 use std::sync::Arc;
 
 use corpus_kit::{content_digest, ContentIndexJob, ContentIndexJobKind, CorpusContentEngine};
@@ -18,10 +19,10 @@ impl EstateCoordinator {
     /// contract truncates at `reindex_max_jobs` and is exercised by
     /// `encode_intake_parity/reindex_cap.rs`).
     ///
-    /// This determination runs once per invocation: AriaMcpKit's
-    /// `run_reindex_missing_drawers` slices the returned list into `REINDEX_MAX_JOBS`-sized
-    /// passes itself, so a large backfill does not rescan the table on every
-    /// pass.
+    /// This determination runs once per invocation: `plan_missing_drawers`
+    /// slices the returned list into `reindex_max_jobs()`-sized passes and
+    /// AriaMcpKit's `run_reindex_missing_drawers` into `REINDEX_MAX_JOBS`-sized
+    /// passes, so a large backfill does not rescan the table on every pass.
     ///
     /// A drawer is returned only when it has content, has no index state, and
     /// has no pending or claimed job on the encode stream
@@ -46,7 +47,7 @@ impl EstateCoordinator {
     /// its Corpus still registered) returns `EstateNotOpen` before anything
     /// else; an open estate with no Corpus registered returns `None`.
     pub fn sweep_reindex_missing(
-        &mut self,
+        &self,
         handle: &EstateHandle,
         among: Option<&std::collections::HashSet<String>>,
         write_instant_millis: i64,
@@ -66,8 +67,8 @@ impl EstateCoordinator {
         // (the job payload carries the drawer ID, so this decodes the live
         // frontier) and subtracted below so no drawer is queued twice.
         let live_ids = corpus.live_encode_content_ids().map_err(|e| {
-            verb_fail(format!(
-                "sweep_reindex_missing: live_encode_content_ids failed: {e:?}"
+            verb_fail("sweepReindexMissing", format!(
+                "sweep_reindex_missing: live_encode_content_ids failed: {e}"
             ))
         })?;
         let mut already_queued = 0usize;
@@ -135,21 +136,21 @@ impl EstateCoordinator {
                 let batch_ids: std::collections::HashSet<String> =
                     batch.iter().map(|d| d.id.clone()).collect();
                 let indexed = corpus.indexed_source_ids_among(&batch_ids).map_err(|e| {
-                    verb_fail(format!(
-                        "sweep_reindex_missing: indexed_source_ids_among failed: {e:?}"
+                    verb_fail("sweepReindexMissing", format!(
+                        "sweep_reindex_missing: indexed_source_ids_among failed: {e}"
                     ))
                 })?;
                 collect(batch, &indexed);
             }
             corpus.count().map_err(|e| {
-                verb_fail(format!("sweep_reindex_missing: count failed: {e:?}"))
+                verb_fail("sweepReindexMissing", format!("sweep_reindex_missing: count failed: {e}"))
             })?
         } else {
             // Unscoped: one indexed-IDs snapshot, not re-fetched per page: the
             // missing set is determined once, up front, against it.
             let indexed_ids = corpus.indexed_source_ids().map_err(|e| {
-                verb_fail(format!(
-                    "sweep_reindex_missing: indexed_source_ids failed: {e:?}"
+                verb_fail("sweepReindexMissing", format!(
+                    "sweep_reindex_missing: indexed_source_ids failed: {e}"
                 ))
             })?;
             let mut cursor: Option<String> = None;

@@ -1,3 +1,4 @@
+// codechi:test rit
 use crate::attached_corpus::{attached_corpus,register_attached};
 use corpus_kit::{CorpusContentEngine, EmbeddingModelConfig};
 use corpus_kit_providers::room_topic_store::{RoomTopicBuildOptions,RoomTopicBuildReport};

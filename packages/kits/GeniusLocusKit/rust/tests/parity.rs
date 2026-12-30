@@ -1,3 +1,4 @@
+// codechi:test rit
 // parity.rs — conformance gate for the GeniusLocusKit Rust port.
 //
 // The shared test vectors below encode the same scenarios the Swift

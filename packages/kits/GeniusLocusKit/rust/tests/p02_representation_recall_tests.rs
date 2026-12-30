@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Rust mirror of P02RepresentationRecallTests.swift, using the same native
 //! source/query fixture. This is a representation wiring proof, not adoption evidence.
 

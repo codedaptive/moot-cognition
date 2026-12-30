@@ -100,7 +100,7 @@ pub(super) fn seed_with_scorer(register_corpus: bool, register_scorer: bool) -> 
     let handle = coord.open(store, OwnerCredentials::new("p01-contract-owner"), 0, 100).unwrap();
     let calls = Arc::new(Calls::default());
     let models = [&fixture.model, &fixture.excluded_model].iter().map(|model| {
-        EmbeddingModelConfig::CandleNL { provider: Box::new(Provider {
+        EmbeddingModelConfig::Pretrained { provider: Box::new(Provider {
             model: (*model).clone(), fixture: fixture.clone(), calls: calls.clone(),
         }) }
     }).collect();

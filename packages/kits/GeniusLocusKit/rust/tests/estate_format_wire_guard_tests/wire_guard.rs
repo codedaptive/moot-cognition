@@ -1,3 +1,4 @@
+// codechi:test rit
 // ---------------------------------------------------------------------------
 // 2. The wiring guard: refusal before any write
 // Past 150 lines: the wiring-guard harness (`wire`, `wired_estate`, `refuses_before_any_write` and
@@ -15,7 +16,7 @@ use locus_kit::drawer_store_inmemory::InMemoryDrawerStore;
 use locus_kit::estate_types::OwnerCredentials;
 use persistence_kit::Storage;
 
-use super::support::{apply_stamp, sqlite_backing, stamp_format, Expect, Stamp, DB, NOW, OWNER};
+use super::support::{apply_stamp, sqlite_backing, stamp_format, Stamp, DB, NOW, OWNER};
 use crate::estate_format_write_log::{disk_state, CountingStorage, DiskState, WriteLog};
 use crate::scratch::ScratchDir;
 
@@ -96,14 +97,14 @@ fn wired_estate(kind: EstateKind) -> WiredEstate {
 }
 
 /// Assert the refusal contract. The outer error is the existing
-/// `UnderlyingEstateFailure`, with the format error's Debug text as its reason.
+/// `UnderlyingEstateFailure`, with the format error's Display text as its reason.
 /// The backing saw no write attempt, the files are byte-identical, and no
 /// Corpus or VectorStore was registered.
 #[allow(clippy::too_many_arguments)]
 fn assert_wire_refused(
     label: &str,
     result: Result<(), GeniusLocusKitError>,
-    expect: &Expect,
+    stamp: Stamp,
     log: &WriteLog,
     before: &DiskState,
     after: &DiskState,
@@ -118,18 +119,19 @@ fn assert_wire_refused(
              backing write attempts before the call returned: {attempts:?}"
         ),
     };
-    match expect {
-        Expect::Refused(error) => assert_eq!(
-            reason,
-            format!("{error:?}"),
-            "{label}: the refusal reason must be the format error's Debug text"
-        ),
-        Expect::RefusedAsStorage => assert!(
-            reason.starts_with("Storage("),
-            "{label}: the refusal must be the Storage variant, got {reason}"
-        ),
-        Expect::Admitted => panic!("{label}: this case is admitted, not refused"),
-    }
+    assert_eq!(
+        reason,
+        match stamp {
+            Stamp::Historical1_17 => "estate format 1.17 requires migration to 1.19; run mootx01 upgrade with the estate stopped",
+            Stamp::Historical1_10 => "estate format 1.10 requires migration to 1.19; run mootx01 upgrade with the estate stopped",
+            Stamp::Future9_9 => "estate format 9.9 is not directly supported by GLK 1.19",
+            Stamp::Unstamped => "estate is initialized but carries no format stamp; run mootx01 upgrade with the estate stopped",
+            Stamp::MissingSingleton => "estate format storage failure: registered singleton row is missing",
+            Stamp::Malformed => "estate format storage failure: registered singleton major is malformed",
+            Stamp::Current => panic!("{label}: this case is admitted, not refused"),
+        },
+        "{label}: the refusal reason must be the format error's Display text"
+    );
     assert!(
         attempts.is_empty(),
         "{label}: the refusal must precede every write; the backing saw {attempts:?}"
@@ -140,7 +142,6 @@ fn assert_wire_refused(
 }
 
 fn refuses_before_any_write(entry: Entry, stamp: Stamp) {
-    let expect = stamp.expected();
     let mut estate = wired_estate(entry.kind());
     apply_stamp(&estate.backing, stamp);
     let before = disk_state(estate.scratch.path(), DB);
@@ -150,7 +151,7 @@ fn refuses_before_any_write(entry: Entry, stamp: Stamp) {
     assert_wire_refused(
         &format!("{entry:?} with {stamp:?}"),
         result,
-        &expect,
+        stamp,
         &log,
         &before,
         &after,

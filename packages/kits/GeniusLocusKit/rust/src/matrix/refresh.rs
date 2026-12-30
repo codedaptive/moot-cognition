@@ -3,7 +3,7 @@
 
 use std::sync::{Arc, Condvar, Mutex};
 
-use super::MatrixTier;
+use super::{MatrixRecordError, MatrixTier};
 
 mod matrix_refresh_disposition;
 mod matrix_refresh_limits;
@@ -21,7 +21,7 @@ pub use matrix_refresh_worker::MatrixRefreshWorker;
 #[cfg(feature = "test-seams")]
 pub use refresh_test_seams::RefreshTestSeams;
 
-type RefreshResult = Result<Option<Arc<MatrixTier>>, String>;
+type RefreshResult = Result<Option<Arc<MatrixTier>>, MatrixRecordError>;
 struct Run {
     result: Mutex<Option<RefreshResult>>,
     done: Condvar,

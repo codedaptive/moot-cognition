@@ -20,7 +20,7 @@ impl EstateCoordinator {
         let estate = self.estate_for_verb(handle)?;
         let mut tunnels: Vec<_> = estate
             .all_active_tunnels()
-            .map_err(|e| remap("active_tunnels_to", &uuid_to_str(&handle.estate_uuid), e))?
+            .map_err(|e| remap("activeTunnels", &uuid_to_str(&handle.estate_uuid), e))?
             .into_iter()
             .filter(|t| {
                 t.target_drawer_id.as_deref() == Some(drawer_id)

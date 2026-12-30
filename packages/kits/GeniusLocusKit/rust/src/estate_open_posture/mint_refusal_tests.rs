@@ -1,3 +1,4 @@
+// codechi:test rit
 // Tests of the first-key mint refusals beside an encrypted estate or manifest.
 // Over 150 lines: the tests of the first-key mint refusals; the conversion splits a test file only past 300 lines.
 
@@ -17,17 +18,6 @@ use super::EstateOpenPostureKind;
 use super::refusal_test_support::*;
 use super::test_support::*;
 
-/// C1 (a): the estate's own `estate.json` records `"encryption": "encrypted"`,
-/// written with the catalog's manifest writer. The catalog's gate reads it and
-/// declares encryption, so the posture reaches the key decision for a new
-/// estate. That decision refuses: no key was ever made for this estate, and the
-/// refusal is the encrypted-manifest one, not R-78. R-78 refuses a new estate
-/// beside another encrypted estate (c1b). Nothing is written.
-///
-/// The gate's answer is passed to `resolve_file_with_key_origin` with the
-/// scratch backup. The record form, `resolve_with_key_origin`, is driven to
-/// the same refusal through the record-form backup seam by
-/// `assert_own_manifest_refusal_with_earlier_ciphertext`.
 #[test]
 fn c1a_new_registered_estate_beside_an_encrypted_manifest_refuses_to_mint() {
     let dir = scratch("c1a-encrypted-manifest");
@@ -38,7 +28,7 @@ fn c1a_new_registered_estate_beside_an_encrypted_manifest_refuses_to_mint() {
     let manifest_bytes = std::fs::read(record.manifest_path()).unwrap();
     let backup = scratch_backup(&dir);
     let result = EstateOpenPosture::resolve_file_with_key_origin(&db, true, manifest, Some(&backup))
-        .map(|(posture, _)| posture);
+        .map(|(posture, _, _, _)| posture);
     assert_eq!(outcome_name(&result), "encryptedManifestWithoutKey",
                "a new estate beside its own encrypted manifest, with no key, is refused by the manifest");
     assert!(matches!(&result, Err(EstateOpenPostureError::EncryptedManifestWithoutKey { database, manifest })
@@ -68,27 +58,19 @@ fn c1b_new_registered_estate_beside_a_ciphertext_database_refuses_to_mint() {
     assert_eq!(std::fs::read(&other).unwrap(), vec![0x9au8; 64], "the ciphertext estate is left as it was");
 }
 
-/// C2: a registered new estate in an empty own directory still mints its first
-/// key. The R-78 scan finds nothing to block, so the refusal must not fire on
-/// an empty directory. The origin is `Minted` beside `NewEncrypted`, and the
-/// key is backed up as it is created.
 #[test]
 fn c2_new_registered_estate_in_an_empty_own_directory_still_mints() {
     let dir = scratch("c2-empty-own-directory");
     let db = dir.join("estate.sqlite");
     let backup = scratch_backup(&dir);
     assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0, "premise: the directory is empty");
-    let (posture, origin) = EstateOpenPosture::resolve_file_with_key_origin(&db, true, None, Some(&backup))
+    let (posture, _, origin, _) = EstateOpenPosture::resolve_file_with_key_origin(&db, true, None, Some(&backup))
         .expect("a new registered estate in an empty directory opens");
     assert_eq!((posture.kind, origin), (EstateOpenPostureKind::NewEncrypted, Some(EstateOpenPostureKeyOrigin::Minted)));
     assert!(dir.join(INSTALL_KEY_FILE).is_file(), "the first key is created beside the database");
     assert_eq!(backup_records(&dir), 1, "the first key is backed up as it is created");
 }
 
-/// Item 3a: the same refusal for a zero-length estate file. A zero-length file
-/// is a new estate (R-38), so the open reaches the same key decision as an
-/// absent file and is refused by the same manifest. The empty file is left at
-/// length zero, and nothing else is written.
 #[test]
 fn c3a_an_empty_estate_file_beside_an_encrypted_manifest_is_refused_without_minting() {
     let dir = scratch("c3a-empty-encrypted-manifest");
@@ -100,7 +82,7 @@ fn c3a_an_empty_estate_file_beside_an_encrypted_manifest_is_refused_without_mint
     let manifest_bytes = std::fs::read(record.manifest_path()).unwrap();
     let backup = scratch_backup(&dir);
     let result = EstateOpenPosture::resolve_file_with_key_origin(&db, true, manifest, Some(&backup))
-        .map(|(posture, _)| posture);
+        .map(|(posture, _, _, _)| posture);
     assert_eq!(outcome_name(&result), "encryptedManifestWithoutKey",
                "a zero-length estate file beside its own encrypted manifest, with no key, is refused by the manifest");
     assert!(matches!(&result, Err(EstateOpenPostureError::EncryptedManifestWithoutKey { database, manifest })
@@ -113,14 +95,6 @@ fn c3a_an_empty_estate_file_beside_an_encrypted_manifest_is_refused_without_mint
     assert_encrypted_manifest_refusal_wrote_nothing(&dir, &record.manifest_path(), &manifest_bytes);
 }
 
-/// R-79: an encrypted manifest with no key file, but with a backup record that
-/// holds the key, is not refused. The surviving backup restores the key (K-6),
-/// so the new estate opens encrypted with origin `RecreatedFromBackup`. The key
-/// is the backed-up one, not a new one, and the manifest is left as it was.
-///
-/// The first key is made before the manifest is written, as a create does. A
-/// manifest that declares encryption counts as an encrypted estate for the R-78
-/// scan, so a key cannot be minted beside it.
 #[test]
 fn r79_an_encrypted_manifest_with_a_surviving_backup_restores_its_key() {
     let dir = scratch("r79-manifest-backup");
@@ -132,7 +106,7 @@ fn r79_an_encrypted_manifest_with_a_surviving_backup_restores_its_key() {
     let manifest = write_estate_manifest(&record, EstateManifestEncryption::Encrypted);
     assert_eq!(manifest, Some(EstateManifestEncryption::Encrypted), "premise: the manifest declares encryption");
     let manifest_bytes = std::fs::read(record.manifest_path()).unwrap();
-    let (posture, origin) = EstateOpenPosture::resolve_file_with_key_origin(&db, true, manifest, Some(&backup))
+    let (posture, _, origin, _) = EstateOpenPosture::resolve_file_with_key_origin(&db, true, manifest, Some(&backup))
         .expect("an encrypted manifest with a backed-up key is not refused");
     assert_eq!((posture.kind, origin),
                (EstateOpenPostureKind::NewEncrypted, Some(EstateOpenPostureKeyOrigin::RecreatedFromBackup)));
@@ -140,11 +114,8 @@ fn r79_an_encrypted_manifest_with_a_surviving_backup_restores_its_key() {
                "the key file is recreated from the backup, not minted");
     assert_eq!(std::fs::read(record.manifest_path()).unwrap(), manifest_bytes, "the manifest is left as written");
 
-    // The record form restores from the same scratch backup through the
-    // record-form seam. Only that backup holds this key, so the restore
-    // shows the seam reached the shipping record path.
     std::fs::remove_file(dir.join(INSTALL_KEY_FILE)).unwrap();
-    let (posture, origin) = with_record_form_backup(&backup, || EstateOpenPosture::resolve_with_key_origin(&record))
+    let (posture, _, origin, _) = with_record_form_backup(&backup, || EstateOpenPosture::resolve_with_key_origin(&record))
         .expect("the record form restores the backed-up key too");
     assert_eq!((posture.kind, origin),
                (EstateOpenPostureKind::NewEncrypted, Some(EstateOpenPostureKeyOrigin::RecreatedFromBackup)));

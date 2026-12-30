@@ -45,12 +45,6 @@ pub(super) fn graph_centrality_duty(
         .lock()
         .map_err(|e| format!("coordinator lock poisoned: {e}"))?;
 
-    // Reads through the coordinator verb surface.
-    //
-    // Hint drawers (AI_Charter_Hint room, added_by == "estate-provision") are
-    // ordinary drawers here, so they are included: they may have tunnels like any
-    // other drawer, and including them keeps the graph representative of the
-    // full estate content.
     let all_drawers = coord
         .all_drawers(handle)
         .map_err(|e| format!("all_drawers failed: {e:?}"))?;
@@ -58,8 +52,8 @@ pub(super) fn graph_centrality_duty(
         .all_tunnels(handle)
         .map_err(|e| format!("all_tunnels failed: {e:?}"))?;
     let facts = coord
-        .recall_kg_facts(handle)
-        .map_err(|e| format!("recall_kg_facts failed: {e:?}"))?;
+        .recall_kg_facts_background(handle)
+        .map_err(|e| format!("recall_kg_facts_background failed: {e:?}"))?;
 
     // Cap to GRAPH_CENTRALITY_SCAN_NODE_CAP live drawers. Drawers beyond the cap
     // score 0.0 (spec C-16). Sort by id first so the capped subset is deterministic.

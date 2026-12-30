@@ -3,7 +3,8 @@
 //! `NotSupportedByEstate`; a `DisciplineViolation` whose reason is exactly
 //! `drawer_store::EVER_ACCEPTED_EXPUNGE_REFUSAL` (LocusKit S-3, a drawer that was ever accepted)
 //! becomes the typed `EverAcceptedRefused`; every other discipline violation becomes
-//! `DisciplineViolation` with its raw belief states and display reason unchanged.
+//! `DisciplineViolation` with its raw belief states and display reason unchanged; a `Storage`
+//! error becomes `UnderlyingStorageFailure` with its class.
 
 use super::*;
 
@@ -14,8 +15,9 @@ use super::*;
 /// `drawer_store::EVER_ACCEPTED_EXPUNGE_REFUSAL` (LocusKit S-3, a drawer that was ever
 /// accepted) becomes the typed `EverAcceptedRefused`; every other discipline
 /// violation becomes `DisciplineViolation` with its raw belief states and
-/// display reason unchanged. Remaining errors become `UnderlyingEstateFailure`.
-/// This is the generic fallback for any verb whose dependency is unavailable.
+/// display reason unchanged; a `Storage` error becomes `UnderlyingStorageFailure`
+/// with the storage error's class and display text. Remaining errors become
+/// `UnderlyingEstateFailure`.
 /// `estate_for` surfaces `EstateNotOpen` before the verb body runs, so GLK
 /// errors never reach this function.
 ///
@@ -70,13 +72,21 @@ pub(crate) fn remap(verb: &str, estate_id: &str, error: LocusKitError) -> VerbEr
             reason,
         };
     }
+    // The class crosses the GLK boundary as a type, so no caller reads the text.
+    // The reason is the storage error's own Display, without the
+    // `DatabaseUnavailable: ` prefix LocusKitError's Display adds.
+    if let LocusKitError::Storage(storage) = error {
+        return VerbError::UnderlyingStorageFailure {
+            verb: verb.to_string(),
+            class: storage.error_class(),
+            reason: storage.to_string(),
+        };
+    }
     VerbError::UnderlyingEstateFailure {
         verb: verb.to_string(),
         // Use Display (not Debug) so LocusKitError's human-readable description
         // surfaces rather than the internal Rust type chain. LocusKitError
-        // implements Display (LocusKit error_display.rs); a storage failure
-        // arrives as `LocusKitError::Storage` and reads
-        // `DatabaseUnavailable: <storage error text>`.
+        // implements Display (LocusKit error_display.rs).
         reason: format!("{error}"),
     }
 }

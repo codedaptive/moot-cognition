@@ -46,7 +46,7 @@ fn encode_rider_stamps_the_delivered_instant() {
     });
     let pending = Mutex::new(None);
 
-    run_encode_rider(&estate, None, &pending, Some(&vectors), Some(&fold), &ids,
+    run_encode_rider(&estate, None, &pending, false, Some(&vectors), Some(&fold), &ids,
         "unit-session-1", DELIVERED_MS);
 
     let calls = calls.lock().unwrap();

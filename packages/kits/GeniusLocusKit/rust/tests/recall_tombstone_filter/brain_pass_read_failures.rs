@@ -1,3 +1,4 @@
+// codechi:test rit
 use genius_locus_kit::brain::consolidation_cycle::ConsolidationConfig;
 use genius_locus_kit::coordinator::VerbDispatchError;
 use genius_locus_kit::verbs::lexicon::VerbError;
@@ -14,8 +15,8 @@ fn brain_pass_tombstone_read_failure_is_underlying_estate_failure() {
     let sweep_at = NOW + 91 * DAY;
     let cases: [(&str, bool, &str, &str); 2] = [
         // (case, sweep before arming, expected verb, expected reason prefix)
-        ("consolidation sweep pool filter", false, "consolidation_sweep_report", "tombstone read:"),
-        ("vague recall hop-1 probe", true, "vague_recall", "find_nearest:"),
+        ("consolidation sweep pool filter", false, "consolidationSweepReport", "tombstone read:"),
+        ("vague recall hop-1 probe", true, "vagueRecall", "find_nearest:"),
     ];
     let mut failures = Vec::new();
     for (case, sweep_first, want_verb, want_prefix) in cases {

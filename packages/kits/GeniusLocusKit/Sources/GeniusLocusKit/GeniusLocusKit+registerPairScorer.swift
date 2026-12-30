@@ -23,16 +23,6 @@ public extension GeniusLocusKit {
         pairScorers[handle] = .resident(scorer: scorer, directory: nil, lastUsed: .distantFuture, inFlight: 0)
     }
 
-#if MOOTX01_CROSS_ENCODER
-    /// Install a test scorer factory. When set, the lifecycle's check and load
-    /// call this closure instead of the resolver and `PairScorerFactory.make`:
-    /// the seam stands in for the model, which allows tests to count loads
-    /// without model assets. Production code never calls this.
-    func setTestPairScorerMaker(_ factory: @escaping @Sendable (CrossEncoderProfile, URL) throws -> any PairScorer) {
-        testPairScorerMaker = factory
-    }
-#endif
-
     /// Whether a scorer is resident for `handle` (registered or loaded).
     /// False for a stale handle and after `close`.
     func isPairScorerRegistered(for handle: EstateHandle) -> Bool {

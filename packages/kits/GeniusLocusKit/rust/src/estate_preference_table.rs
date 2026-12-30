@@ -70,6 +70,7 @@ mod rows;
 mod schema;
 mod settings;
 mod settings_import;
+mod update_setting;
 
 pub use estate_preference_row::EstatePreferenceRow;
 pub use estate_setting_error::EstateSettingError;

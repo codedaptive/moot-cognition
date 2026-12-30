@@ -11,9 +11,19 @@ use super::canonical_directory::canonical;
 use super::canonical_directory::same_directory;
 
 impl EstateCatalog {
-    /// The record with this name, if registered.
+    /// The first record with this name, of either kind: after `open_selecting`
+    /// a transient record at the head is returned before a registered record
+    /// of the same name. None when no record carries the name.
     pub fn record_named(&self, name: &str) -> Option<&EstateRecord> {
         self.records.iter().find(|r| r.name == name)
+    }
+
+    /// The index of the registered record with this name, None when no
+    /// registered record carries it. A transient record of the same name (at
+    /// the head after `open_selecting`) never counts. Every mutator and the
+    /// `--db` selector look names up through it.
+    pub(super) fn registered_position(&self, name: &str) -> Option<usize> {
+        self.records.iter().position(|r| r.kind == EstateRecordKind::Registered && r.name == name)
     }
 
     /// The registered record whose directory is `directory`, compared by
@@ -33,16 +43,16 @@ impl EstateCatalog {
     }
 
     /// The registered record a `--db <value>` names, or None when the value
-    /// names none: a bare name is looked up by name; a pathname by the
-    /// canonical path of `path/name/`. Fails only for a value that is not a
-    /// valid selector. Selects nothing and attaches nothing: this is the
-    /// question "is that a registered estate?", which `open_selecting` asks
-    /// before any transient attach and a guard may ask on its own.
+    /// names none: a bare name is looked up among registered records only; a
+    /// pathname by the canonical path of `path/name/`. Fails only for a value
+    /// that is not a valid selector. Selects nothing and attaches nothing: this
+    /// is the question "is that a registered estate?", which `open_selecting`
+    /// asks before any transient attach and a guard may ask on its own.
     pub fn registered_record_selecting(&self, value: &str) -> Result<Option<&EstateRecord>, EstateCatalogError> {
         let selector = EstateSelector::parse(value)?;
         Ok(match selector.directory() {
             Some(directory) => self.record_at_directory(&directory),
-            None => self.record_named(&selector.name),
+            None => self.registered_position(&selector.name).map(|i| &self.records[i]),
         })
     }
 }

@@ -1,7 +1,7 @@
 // room_topics/query.rs — EstateCoordinator::query_room_topics, the chest/topic
 // view of one room as a signal read.
 
-use crate::signal_read::{SignalContainerEvidence, SignalKind, SignalReadCoverage,
+use crate::signal_read::{signal_underlying, SignalContainerEvidence, SignalKind, SignalReadCoverage,
     SignalReadError, SignalReadItem, SignalReadReceipt, SignalReadResult, SignalScope,
     SignalSelector, SignalTopicEvidence};
 use crate::{EstateCoordinator, EstateHandle};
@@ -18,7 +18,7 @@ impl EstateCoordinator {
         if !(1..=256).contains(&evidence_limit) { return Err(SignalReadError::InvalidLimit(evidence_limit)); }
         if let Some(value) = budget { if !(1..=256).contains(&value) { return Err(SignalReadError::InvalidBudget(value)); } }
         if query.trim().is_empty() { return Err(SignalReadError::EmptyQuery); }
-        let estate = self.estate_for(handle).map_err(|e| SignalReadError::Underlying(format!("{e:?}")))?;
+        let estate = self.estate_for(handle).map_err(signal_underlying)?;
         let corpus = self.corpus_for(handle).ok_or_else(|| SignalReadError::Underlying("no corpus".into()))?;
         let (storage, vectors, _) = corpus.scoped_lsa_resources();
         let cohort = self.room_topic_cohort(handle, room_id, 10_000_000)?;
@@ -27,7 +27,7 @@ impl EstateCoordinator {
         let ids: Vec<String> = cohort.iter().map(|r| r.id.clone()).collect();
         for batch in ids.chunks(256) {
             let rows = estate.get_drawers_matching_frame(batch, &frame)
-                .map_err(|e| SignalReadError::Underlying(format!("{e:?}")))?;
+                .map_err(signal_underlying)?;
             allowed.extend(rows.admissible.into_iter().map(|r| r.id));
         }
         let frontier = budget.unwrap_or((limit * 4).clamp(64, 256));
@@ -42,7 +42,7 @@ impl EstateCoordinator {
             let nodes = estate.node_store().ok_or_else(|| SignalReadError::Underlying("no node store".into()))?;
             for chest in value.chests.iter().take(limit) {
                 let rows = estate.get_drawers_matching_frame(&chest.source_ids, &full)
-                    .map_err(|e| SignalReadError::Underlying(format!("{e:?}")))?;
+                    .map_err(signal_underlying)?;
                 let representatives: Vec<_> = rows.admissible.into_iter().take(evidence_limit)
                     .map(|r| SignalReadItem { id: r.id, room: room_id.into(), content: r.content,
                         score: chest.score, container: None, topic: None }).collect();

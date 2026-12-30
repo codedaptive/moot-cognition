@@ -16,7 +16,7 @@ impl EstateCoordinator {
         estate.set_meta(key, &value.to_string()).map_err(|e| {
             VerbDispatchError::Verb(VerbError::UnderlyingEstateFailure {
                 verb: verb.to_string(),
-                reason: format!("{verb} set_meta failed: {e:?}"),
+                reason: format!("{verb} set_meta failed: {e}"),
             })
         })
     }

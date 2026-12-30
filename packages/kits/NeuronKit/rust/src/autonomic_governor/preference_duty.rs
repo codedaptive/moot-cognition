@@ -5,7 +5,7 @@
 use std::sync::{Arc, Mutex};
 use genius_locus_kit::{EstateCoordinator, EstateHandle};
 
-use super::PREFERENCE_TRACES_WINDOW_LIMIT;
+use crate::preference_fitter_records::preference_fitter_records;
 
 // ── Preference producer duty ──────────────────────────────────────────────────
 
@@ -25,13 +25,6 @@ use super::PREFERENCE_TRACES_WINDOW_LIMIT;
 /// duty only shapes the outcomes and caches the strengths. A faithful cadence
 /// wrapper of a direct `learned_preference` call on the same records.
 ///
-/// Window: the read fetches every recall trace from the year-0 floor up to
-/// `now`, ordered by ascending `recalled_at`. The duty then keeps the newest
-/// `PREFERENCE_TRACES_WINDOW_LIMIT` (1,000) traces and fits only those. The cap
-/// bounds the fitting input, not the read. The newest traces carry the strongest
-/// Bradley-Terry signal, and older traces have decayed relevance, so they are
-/// excluded on each cadence tick. `now_str` and `now_epoch_secs` are the injected tick clock — no clock read here;
-/// the fit's telemetry carries `now_epoch_secs`.
 /// Deterministic: a pure function of the recorded rows and `now`.
 ///
 /// The only side effect is the store registration (idempotent re-registration
@@ -48,9 +41,7 @@ pub(super) fn preference_duty(
     now_str: &str,
     now_epoch_secs: f64,
 ) -> Result<(), String> {
-    use crate::preference_producer::{
-        compute_preference_scores, preference_outcomes, PreferenceCache,
-    };
+    use crate::preference_producer::{compute_preference_scores, PreferenceCache};
 
     // ISO8601 bounds for the trace read. The lower bound is the year-0 floor,
     // so the read returns the whole retained trace history (retention is bounded
@@ -68,12 +59,7 @@ pub(super) fn preference_duty(
         .recent_recall_traces(handle, since, &now_str)
         .map_err(|e| format!("recent_recall_traces failed: {e:?}"))?;
 
-    // Cap to the most-recent `PREFERENCE_TRACES_WINDOW_LIMIT` traces (suffix of
-    // the ascending-recalled_at result).
-    let start = all_traces.len().saturating_sub(PREFERENCE_TRACES_WINDOW_LIMIT);
-    let traces = &all_traces[start..];
-
-    let records = preference_outcomes(traces);
+    let records = preference_fitter_records(&all_traces);
     let scores =
         compute_preference_scores(&records, now_epoch_secs).map_err(|e| format!("learned_preference failed: {e:?}"))?;
 

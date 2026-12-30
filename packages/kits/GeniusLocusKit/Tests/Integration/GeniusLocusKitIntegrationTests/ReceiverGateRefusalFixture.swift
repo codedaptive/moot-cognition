@@ -16,12 +16,13 @@ struct ReceiverGateRefusalFixture {
     let receiver: GeniusLocusKit
     let receiverHandle: EstateHandle
     let storage: InMemoryStorage
+    let gate: DerivationResultsWriteFailingStorage
     let original: DerivationResult
     let refreshed: DerivationResult
     let empty: DerivationResult
     let policies: DerivationReceiverPolicies
 
-    static func open(_ storage: InMemoryStorage, estateID: UUID) async throws -> (GeniusLocusKit, EstateHandle) {
+    static func open(_ storage: any Storage, estateID: UUID) async throws -> (GeniusLocusKit, EstateHandle) {
         let owner = OwnerCredentials(ownerIdentifier: "gate-refusal")
         let kit = GeniusLocusKit()
         let params = EstateProvisionParams(estateName: "GateRefusal", kind: .glk, zoomWindowLow: 1,
@@ -68,7 +69,8 @@ struct ReceiverGateRefusalFixture {
         let a = InMemoryStorage(configuration: .init(estateID: estateID, backend: .inMemory))
         let b = InMemoryStorage(configuration: .init(estateID: estateID, backend: .inMemory))
         let (producer, ah) = try await open(a, estateID: estateID)
-        let (receiver, bh) = try await open(b, estateID: estateID)
+        let gate = DerivationResultsWriteFailingStorage(b)
+        let (receiver, bh) = try await open(gate, estateID: estateID)
         let source = try await producer.capture(ah, CaptureFrame(content: text, channel: .typed, room: "gate",
             latticeAnchor: LatticeAnchor(udcCode: "000"), addedBy: "test", embeddingModelID: "test-v1", eventTime: now), now: now)
         _ = try await producer.activateFactExtractor(Extractor("first", confidence: 0.9), recipeID: "first", for: ah)
@@ -126,21 +128,7 @@ struct ReceiverGateRefusalFixture {
             .init(taskID: secondWork.taskID, semanticRecipeID: secondWork.semanticRecipeID, catalogID: secondWork.catalogID,
                 targetPolicyRevision: secondWork.targetPolicyRevision, qualityRanks: ["empty": 1])])
         return .init(producer: producer, producerHandle: ah, receiver: receiver, receiverHandle: bh,
-            storage: b, original: original, refreshed: refreshed, empty: empty, policies: policies)
-    }
-
-    // The real in-memory store rejects updates to an append-only table. Preserve
-    // the received rows while turning that storage failure on, then off again.
-    func setResultsAppendOnly(_ enabled: Bool) async throws {
-        let original = try #require(DerivationStore.schemaDeclaration.tables.first { $0.name == "derivation_results" })
-        let table = TableDeclaration(name: original.name, columns: original.columns, primaryKey: original.primaryKey,
-            uniqueConstraints: original.uniqueConstraints, generatedColumns: original.generatedColumns, appendOnly: enabled)
-        let rows = try await storage.rowStore.query(table: table.name, where: nil, orderBy: [], limit: nil, offset: nil)
-        let from = enabled ? 0 : 1
-        try await storage.migrate(to: SchemaDeclaration(kitID: "receiver-gate-storage-failure", version: from + 1,
-            tables: [], migrations: [Migration(fromVersion: from, toVersion: from + 1,
-                operations: [.dropTable(name: table.name), .createTable(table)])]))
-        for row in rows { _ = try await storage.rowStore.insert(table: table.name, values: row.values) }
+            storage: b, gate: gate, original: original, refreshed: refreshed, empty: empty, policies: policies)
     }
 
     enum FixtureError: Error { case missingBitmap }

@@ -1,4 +1,6 @@
+// codechi:test zit
 // `GeniusLocusKitError` cases `VerbDispatchError` stands for (GeniusLocusKitError+description.swift).
+use genius_locus_kit::estate_format::{EstateFormatError, EstateFormatVersion, MigrationRequiredCause};
 use genius_locus_kit::{RecallLane, VerbDispatchError as D, VerbError as V};
 
 const ESTATE: [u8; 16] = [
@@ -17,6 +19,10 @@ fn mismatches<T: std::fmt::Display>(rows: Vec<(T, &str)>) -> Vec<String> {
 #[test]
 fn verb_error_display_matches_swift() {
     let rows = vec![
+        (
+            V::UnderlyingStorageFailure { verb: "capture".into(), class: persistence_kit::StorageErrorClass::BackendUnavailable, reason: "disk full".into() },
+            "verb 'capture' failed in underlying estate: disk full",
+        ),
         (
             V::UnderlyingEstateFailure { verb: "capture".into(), reason: "disk full".into() },
             "verb 'capture' failed in underlying estate: disk full",
@@ -86,6 +92,16 @@ fn verb_dispatch_error_display_matches_swift() {
             "sourceDrawerID 'd-1' names no drawer in this estate",
         ),
         (D::FactNotProvisional { fact_id: "f-2".into() }, "fact f-2 is not provisional"),
+        (
+            D::EstateFormat(EstateFormatError::MigrationRequired {
+                current: EstateFormatVersion::V1_19,
+                cause: MigrationRequiredCause::FormatStamp {
+                    stored: EstateFormatVersion::V1_8,
+                    required: EstateFormatVersion::V1_19,
+                },
+            }),
+            "estate format 1.8 requires migration to 1.19; run mootx01 upgrade with the estate stopped",
+        ),
     ];
     let failures = mismatches(rows);
     assert!(failures.is_empty(), "{failures:#?}");

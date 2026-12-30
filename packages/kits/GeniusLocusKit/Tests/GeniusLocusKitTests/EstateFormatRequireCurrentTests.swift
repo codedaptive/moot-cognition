@@ -7,8 +7,6 @@
 //
 // Typed vectors:
 //   - current 1.19 is accepted;
-//   - 1.18, 1.17, 1.10 and a future 9.9 are refused with the exact
-//     `unsupported(found:current:)`;
 //   - an initialized substrate whose GLK format is unregistered is refused as
 //     `migrationRequired(current:)`. The substrate is a LocusKit estate, which
 //     reads the format and never stamps it;
@@ -89,14 +87,18 @@ struct EstateFormatRequireCurrentTests {
         await storage.close()
     }
 
-    @Test("an older or future stamp is refused with the exact typed unsupported error, and the check writes nothing",
-          arguments: [EstateFormatVersion.v1_18, EstateFormatVersion.v1_17, EstateFormatVersion.v1_10, EstateFormatVersion(major: 9, minor: 9)])
-    func unsupportedStampIsRefusedExactly(stamp: EstateFormatVersion) async throws {
+    @Test(arguments: [
+        (EstateFormatVersion.v1_18, EstateFormatError.migrationRequired(current: .current, cause: .formatStamp(stored: .v1_18, required: .current))),
+        (EstateFormatVersion.v1_17, EstateFormatError.migrationRequired(current: .current, cause: .formatStamp(stored: .v1_17, required: .current))),
+        (EstateFormatVersion.v1_10, EstateFormatError.migrationRequired(current: .current, cause: .formatStamp(stored: .v1_10, required: .current))),
+        (EstateFormatVersion(major: 9, minor: 9), EstateFormatError.unsupported(found: EstateFormatVersion(major: 9, minor: 9), current: .current)),
+    ])
+    func unsupportedStampIsRefusedExactly(stamp: EstateFormatVersion, expected: EstateFormatError) async throws {
         let (url, storage) = try openSQLiteEstate(named: "rc-unsupported")
         try await EstateFormatStore(storage: storage).stamp(stamp, now: now)
 
         let run = await runCheck(storage, at: url)
-        #expect(run.outcome == .refused(.unsupported(found: stamp, current: .current)))
+        #expect(run.outcome == .refused(expected))
         run.expectNonWriting()
         await storage.close()
     }
@@ -107,7 +109,7 @@ struct EstateFormatRequireCurrentTests {
         _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: now)
 
         let run = await runCheck(storage, at: url)
-        #expect(run.outcome == .refused(.migrationRequired(current: .current)))
+        #expect(run.outcome == .refused(.migrationRequired(current: .current, cause: .unstamped)))
         run.expectNonWriting()
         await storage.close()
     }

@@ -75,7 +75,7 @@ impl EstateCoordinator {
     fn registries(&self) -> Vec<(&'static str, &dyn HoldsHandle)> {
         classify!(self;
             registries {
-                registry, recall_stores, grant_stores, scope_vaults, corpus_kits,
+                registry, estate_open_flags, recall_stores, grant_stores, scope_vaults, corpus_kits,
                 encode_owed_cache, derived_rebuild_depth, derived_rebuild_generations,
                 derived_rebuild_progress, rebuild_progress_observers,
                 centroid_rebuild_progress_observers, deferred_fact_vectors, serve_transports,
@@ -87,10 +87,12 @@ impl EstateCoordinator {
                 pair_scorers, bulk_pair_scorers, mount_states, audit_logs, matrix_tiers,
                 matrix_refresh_workers, matrix_frozen_handles, graph_caches, preference_stores,
                 node_topology_providers, node_stores, storages, sync_engines, dreaming_queues,
-                duty_queued, duty_claim_leases, last_reindex_completed, duty_limits,
+                duty_queued, pending_retrain_reasons, duty_claim_leases, last_reindex_completed, duty_limits,
                 duty_census, anomaly_sweep_owed, fact_vector_cursors, retired_fact_sweep_cursors,
+                facts_backfill_cursors,
                 fact_vector_passes, recall_fetch_caches, recall_generations,
-                last_recall_read_counts, retrain_entry_census_cursors,
+                last_recall_read_counts, retrain_entry_census_cursors, room_rollup_watches,
+                recall_trace_write_calm,
                 #[cfg(test)]
                 receiver_acceptance_decisions,
                 // One coordinator-wide slot naming the estate whose recall
@@ -103,21 +105,22 @@ impl EstateCoordinator {
                 // Keyed by a branch id, not an estate handle.
                 branches,
                 // Coordinator-wide settings, clocks and serials, used for every estate.
-                identity_folder, owed_clock, derived_rebuild_generation_serial,
+                identity_folder, owed_clock, span_encoder_maker, pair_scorer_maker, derived_rebuild_generation_serial,
                 duty_checkpoint_wal_pages, retraining_budget_override, encoder_compute_units,
                 recall_settings, model_directory_resolver, runtime_accounting_context,
                 cross_encoder_timings, wing_lexicon_budget, reindex_max_jobs, sub_span_window_budget,
                 lexical_depth, migration_fault_token, fact_vector_pass_serial,
-                // The build-level fact-extraction permit, one for the coordinator.
-                fact_extraction_permit,
+                foreground_gate,
                 // Coordinator-wide counters, read by tests.
                 owed_count_calls, anomaly_sweep_room_listings, centroid_rows_read,
-                centroid_bytes_read, centroid_bytes_written,
+                centroid_bytes_read, centroid_bytes_written, encoder_lane_off_lines,
                 // Test seams: single values a test injects, not keyed by a handle.
                 centroid_commit_losses_for_tests, centroid_dirty_marker_rivals_for_tests,
+                reindex_pass_start_hook_for_tests,
                 test_force_vector_hamming_error,
                 test_force_embed_error, test_force_pool_get_drawers_error,
-                test_pair_scorer_maker, test_bulk_span_encoder_maker, test_span_encoder_maker,
+                test_force_recall_trace_enqueue_error, test_force_recall_trace_insert_error,
+                test_force_recall_trace_ack_loss,
                 #[cfg(test)]
                 receiver_acceptance_fault,
             }

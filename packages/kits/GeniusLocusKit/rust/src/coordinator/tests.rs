@@ -13,8 +13,12 @@ use locus_kit::filter::{Filter, HydrationLevel, Ordering};
 use substrate_types::RowState;
 
 mod support;
+mod background_read_refusal_tests;
+mod deferred_close_quiesce_tests;
 mod refused_begin_leaves_no_depth;
 mod stale_handle_siblings;
+mod retrain_reason_slot_tests;
+mod stopped_retrain_commit_tests;
 mod stale_handle_subject_backfill;
 mod normalize_column_tests;
 mod verb_error_remap;
@@ -44,5 +48,11 @@ mod file_dataset_tests;
 mod unlock_ceiling;
 #[cfg(feature = "test-seams")]
 mod pre_read_faults;
+#[cfg(feature = "test-seams")]
+mod capture_batch_storage_fault;
+#[cfg(feature = "test-seams")]
+mod verb_name_storage_fault;
+#[cfg(feature = "test-seams")]
+mod intake_verb_names;
 mod expunge_checkpoint;
 mod revoke_grant_tests;

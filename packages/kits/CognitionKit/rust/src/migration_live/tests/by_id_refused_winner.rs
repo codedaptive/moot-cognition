@@ -1,3 +1,4 @@
+// codechi:test rit
 //! The by-id promotion refuses a disqualified or discarded winner with
 //! SilentConceptLoss; the verdict comes from the branch's state, not a caller claim.
 

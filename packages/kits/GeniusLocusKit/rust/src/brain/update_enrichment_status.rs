@@ -26,7 +26,7 @@ impl EstateCoordinator {
         changed_by: &str,
         now: i64,
     ) -> Result<(), VerbDispatchError> {
-        let verb = "update_enrichment_status";
+        let verb = "updateEnrichmentStatus";
         self.estate_for(handle)
             .map_err(|_| VerbDispatchError::EstateNotOpen { estate_uuid: handle.estate_uuid })?;
         let store = self.recall_stores.get(handle).ok_or_else(|| {

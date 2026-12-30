@@ -17,7 +17,7 @@ impl EstateCoordinator {
         estate
             .set_meta("aria.fdc.recalced_data_version", value)
             .map_err(|e| VerbDispatchError::Verb(VerbError::UnderlyingEstateFailure {
-                verb: "stamp_fdc_recalculation_floor".to_string(),
+                verb: "stampFDCRecalculationFloor".to_string(),
                 reason: e.to_string(),
             }))
     }

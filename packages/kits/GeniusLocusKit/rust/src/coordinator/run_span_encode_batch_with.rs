@@ -1,18 +1,14 @@
-//! `EstateCoordinator::run_span_encode_batch_with`: One `spanEncode` cycle with the encoder and
-//! store supplied: the drawer batch, then the fact batch (`run_fact_vector_batch`: the retired-fact
-//! sweep, then up to `limit` facts owed their two vectors).
-//! `EstateCoordinator::span_encode_batch_body`.
-
 use super::*;
 
 impl EstateCoordinator {
-    /// One `spanEncode` cycle with the encoder and store supplied: the drawer
-    /// batch, then the fact batch (`run_fact_vector_batch`: the retired-fact
-    /// sweep, then up to `limit` facts owed their two vectors). Called by the
-    /// handle-only cycle `run_span_encode_batch`.
+    /// One `spanEncode` cycle with the encoder and store supplied: the fact
+    /// batch's retired-fact sweep and read of up to `limit` owed facts
+    /// (`prepare_fact_vector_batch`), the drawer batch, then the owed facts'
+    /// two vectors encoded and written. Called by the handle-only cycle
+    /// `run_span_encode_batch`.
     ///
     /// `encoder` is `None` when no encoder is configured: no drawer or fact
-    /// is encoded, and the retired-fact sweep still runs. `limit` bounds the
+    /// is encoded and the retired-fact sweep does not run. `limit` bounds the
     /// drawers, and separately the facts, per batch. Returns the units paid
     /// across both batches.
     ///
@@ -62,20 +58,12 @@ impl EstateCoordinator {
         limit: usize,
         now_millis: i64,
     ) -> Result<i64, String> {
-        let estate = self.estate_for(handle).map_err(|e| format!("{e:?}"))?;
-        let context = crate::brain::span_encode_duty::EstateSpanContext { estate, now_millis };
-        let writer = crate::brain::span_encode_duty::VectorStoreSpanWriter {
-            store: Arc::clone(store),
-            filed_at: now_millis,
+        let estate = self.estate_for(handle).map_err(|e| e.to_string())?;
+        let facts = match encoder {
+            Some(_) => self.prepare_fact_vector_batch(handle, store, limit).map_err(|e| e.to_string())?,
+            None => crate::fact_vectors::FactVectorBatchPrep::default(),
         };
-        let result = crate::brain::span_encode_duty::encode_batch_with(&context, encoder, &writer, limit)?;
-        if !result.encoded_source_ids.is_empty() {
-            self.fold_freshly_encoded_container_centroid_sources(handle, &result.encoded_source_ids, now_millis)
-                .map_err(|e| format!("centroid fold: {e:?}"))?;
-        }
-        let facts = self
-            .run_fact_vector_batch(handle, encoder, store, limit, now_millis)
-            .map_err(|e| format!("{e:?}"))?;
-        Ok((result.encoded + facts.encoded + facts.reclaimed) as i64)
+        let ran = crate::brain::span_encode_duty::run_span_encode_model(estate, encoder, store, limit, facts, Some(&self.foreground_gate), now_millis)?;
+        Ok(self.commit_span_encode(handle, ran, now_millis)?.0)
     }
 }

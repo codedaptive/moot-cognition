@@ -25,7 +25,10 @@ extension EstateOpenPosture {
     /// or why no key could be provided. Every case is fail-closed: the caller
     /// aborts, never creates a new estate, never retries as plaintext.
     public enum Error: Swift.Error, CustomStringConvertible {
-        /// The file is ciphertext and no key could be found for it.
+        /// The manifest declares plaintext or off over ciphertext. Only upgrade can correct it.
+        case declarationContradictsEncryptedFile(databaseURL: URL, declared: EstateManifest.Encryption)
+        /// An encrypted estate cannot obtain a key. `underlying` identifies the custody failure,
+        /// transient record or directory policy that prevents it.
         case encryptedEstateKeyMissing(databaseURL: URL, underlying: String)
         /// The database is absent or empty, its own manifest declares encryption,
         /// and no custody key exists. Refused before the first-key mint; no key or
@@ -41,10 +44,11 @@ extension EstateOpenPosture {
         /// (PostgreSQL), so there is no file whose header decides a posture
         /// and no per-estate key. The caller opens the backend directly.
         case backendHasNoDatabaseFile(name: String, backend: String)
-        /// The record's `estate.json`, or the files beside it, failed the
-        /// catalog's manifest gate (an unknown key, a foreign name, a linked
-        /// estate directory, a symbolic link among the estate files). Carries
-        /// the catalog's refusal; the open does not proceed on a guessed declaration.
+        /// The `estate.json` of the record, or of the database's own directory,
+        /// or the files beside it, failed the catalog's manifest gate (an unknown
+        /// key, a foreign name, a linked estate directory, a symbolic link among
+        /// the estate files). Carries the catalog's refusal; the refused call does
+        /// not proceed on a guessed declaration.
         case manifestRefused(EstateCatalogError)
         /// The database is a zero-length regular file with more than one
         /// link: another name reaches the same file (R-55, EstateEncryption
@@ -59,6 +63,14 @@ extension EstateOpenPosture {
         /// are left as they are. `recovery` is the aside's path, the text the library's
         /// guard reports.
         case preEncryptionOrphan(databaseURL: URL, recovery: String)
+        case newEstateRefused(EstateCatalogError)
+        case estateEncryptionOff(databaseURL: URL)
+        case plaintextDeclared(databaseURL: URL)
+        /// `relocateKey` found a key held for the destination database path that relocation
+        /// may not replace: it differs from the old path's key, cannot be read, or belongs
+        /// to a database already at the destination. Nothing was written: no key was stored
+        /// or removed.
+        case keyConflict(destination: URL)
 
         public var description: String {
             switch self {
@@ -80,6 +92,9 @@ extension EstateOpenPosture {
                 return EstateEncryptionMigrator.MigrationError.preEncryptionOrphan(recovery: recovery).description
             case let .backendHasNoDatabaseFile(name, backend):
                 return "estate '\(name)' is on the \(backend) backend, which has no database file to open with a posture"
+            case let .declarationContradictsEncryptedFile(databaseURL, declared):
+                return "the estate file at \(databaseURL.path) is encrypted, but its manifest declares \(declared.rawValue). "
+                    + "Nothing was opened, created or written. Run mootx01 upgrade to record the estate's encrypted posture in its manifest."
             case let .encryptedEstateKeyMissing(databaseURL, underlying):
                 // The account is derived from the estate PATH, so the likeliest
                 // cause is that the estate moved, not that the item was deleted.
@@ -116,6 +131,14 @@ extension EstateOpenPosture {
                 return "estate encryption key custody is not available on this platform"
             case let .manifestRefused(underlying):
                 return "estate manifest refused before the open posture could be decided: \(underlying)"
+            case let .newEstateRefused(refusal):
+                return refusal.description
+            case let .estateEncryptionOff(databaseURL):
+                return "the estate at \(databaseURL.path) records encryption off: it has no key, and none is read, made or restored for it"
+            case let .plaintextDeclared(databaseURL):
+                return "the estate at \(databaseURL.path) declares plaintext in its estate.json: it has no key, and none is made for it"
+            case let .keyConflict(destination):
+                return "the key held for \(destination.path) cannot be shown to be this estate's: it differs, cannot be read, or belongs to a database already there; the key was not moved and nothing was written"
             }
         }
     }

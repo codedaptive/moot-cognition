@@ -1,3 +1,4 @@
+// codechi:test rit
 use std::sync::{Arc,atomic::{AtomicUsize,Ordering}};
 use fact_extraction_kit::*;
 use genius_locus_kit::{EstateCoordinator,handle::EstateHandle,preferred_worker::*,preferred_worker_control::*,derivations::*};
@@ -35,7 +36,7 @@ fn fixture()->(EstateCoordinator,EstateHandle,Arc<InMemoryDrawerStore>,Vec<Drawe
     let mut kit=EstateCoordinator::new();let store=Arc::new(InMemoryDrawerStore::new(NOW,None).unwrap());
     let handle=kit.open(store.clone() as Arc<dyn DrawerStore>,OwnerCredentials::new("upgrade-fixture"),0,100).unwrap();
     let storage=DrawerStore::storage(store.as_ref()).unwrap();
-    storage.open(&genius_locus_kit::hydration::composite_schema()).unwrap();
+    genius_locus_kit::hydration::open_estate_layout(storage.as_ref()).unwrap();
     storage.open(&DerivationStore::schema_declaration()).unwrap();
     storage.open(&PreferredWorkerStore::schema_declaration()).unwrap();
     storage.open(&locus_kit::fact_derivation_binding::FactDerivationBindingStore::schema_declaration()).unwrap();
@@ -91,7 +92,7 @@ fn equal_quality_and_disabled_policy_do_not_invoke_new_provider() {
     kit.run_fact_extraction_batch(&handle,32,NOW).unwrap();let work=FactDerivationAdapter::work_key(&uuid::Uuid::from_bytes(handle.estate_uuid).to_string(),&sources[0]);
     configure(&mut kit,&handle,&work,1);let new=extractor("new",false);kit.activate_fact_extractor(new.clone(),"new",&handle).unwrap();
     kit.run_fact_extraction_batch(&handle,32,NOW).unwrap();configure(&mut kit,&handle,&work,2);
-    let mut feature=kit.feature_preference(&handle,"fact-extraction").unwrap();feature.enabled=false;kit.set_feature_preference(&handle,&feature, 0).unwrap();
+    kit.set_fact_extraction_enabled(&handle,false,0).unwrap();
     kit.run_fact_extraction_batch(&handle,32,NOW).unwrap();assert_eq!(new.calls.load(Ordering::SeqCst),0);
     let mut foreign=work.clone();foreign.source_revision.estate_id="foreign".into();
     assert!(ProviderUpgradePolicy {mode:ProviderUpgradeMode::SelectedSources,work_keys:vec![foreign],maximum_sources_per_batch:1}

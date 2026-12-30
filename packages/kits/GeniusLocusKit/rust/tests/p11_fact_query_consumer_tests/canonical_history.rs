@@ -1,3 +1,4 @@
+// codechi:test rit
 use std::sync::Arc;
 
 use fact_extraction_kit::{FactExtractor, FactShapeCatalog};

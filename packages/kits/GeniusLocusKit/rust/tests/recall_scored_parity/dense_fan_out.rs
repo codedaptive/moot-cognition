@@ -1,3 +1,4 @@
+// codechi:test rit
 // GROUP H (dense fan-out): the dense lane's per-signal fan-out and N-way RRF
 // consensus, with the planted providers those tests use.
 // Past 150 lines: GROUP H's two tests and the two planted providers only they use.
@@ -31,9 +32,6 @@ use super::support::{cap_frame, open_one, NOW};
 //        and a strong-cross-signal-agreement drawer ranks at/above a
 //        weak-agreement drawer.
 
-// Provider stubs for whole-record float lane H-1/H-2 tests. The removed
-// `.miniLM` and `.mpNet` EmbeddingModel cases are replaced with CandleNL
-// wrappers that preserve the test's discriminating properties.
 use engram_lib::Engram;
 use synapsekit::{EmbeddingProvider as DenseEmbeddingProvider, SynapseKitError as DenseSynapseKitError};
 
@@ -86,16 +84,12 @@ impl DenseEmbeddingProvider for TwoAxisProvider {
     }
 }
 
-/// CandleNL provider config for H-1/H-2 dense lane tests. Replaces the
-/// removed `EmbeddingModelConfig::MiniLM { inference }` case.
 fn minilm_config() -> EmbeddingModelConfig {
-    EmbeddingModelConfig::CandleNL { provider: Box::new(FirstWordProvider) }
+    EmbeddingModelConfig::Pretrained { provider: Box::new(FirstWordProvider) }
 }
 
-/// CandleNL provider config for H-2 two-signal consensus test. Replaces the
-/// removed `EmbeddingModelConfig::MPNet { inference }` case.
 fn mpnet_config() -> EmbeddingModelConfig {
-    EmbeddingModelConfig::CandleNL { provider: Box::new(TwoAxisProvider) }
+    EmbeddingModelConfig::Pretrained { provider: Box::new(TwoAxisProvider) }
 }
 
 fn corpus_with_models(

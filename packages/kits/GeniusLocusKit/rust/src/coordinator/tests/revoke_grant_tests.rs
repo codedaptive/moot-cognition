@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Grant revocation: storage failures and the write-before-read order.
 use super::*;
 use super::support::*;
@@ -22,7 +23,7 @@ fn revoke_grant_store_failure_is_storage_failure_not_grant_not_found() {
         reason: "INJECTED_GRANT_FAULT".to_string(),
     });
     match coord.revoke_grant(&h, uuid::Uuid::new_v4(), 1_780_272_000.0) {
-        Err(GrantError::StorageFailure(text)) => assert!(text.contains("INJECTED_GRANT_FAULT"), "{text}"),
+        Err(GrantError::StorageFailure(text)) => assert_eq!(text, "grant store storage failure: backend unavailable: INJECTED_GRANT_FAULT"),
         other => panic!("expected StorageFailure, got {other:?}"),
     }
 }

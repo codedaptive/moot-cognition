@@ -1,3 +1,4 @@
+// codechi:test rit
 // Deferred fact vectors: facts filed inside a deferral are paid in batches,
 // and the ignored filing-rate bench compares inline with deferred filing.
 

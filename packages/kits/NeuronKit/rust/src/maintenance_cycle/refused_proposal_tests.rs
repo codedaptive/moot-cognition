@@ -1,3 +1,4 @@
+// codechi:test zit
 // maintenance_cycle/refused_proposal_tests.rs
 //
 // Tests that a proposal the sink refuses is retried on the next cycle (B-4),

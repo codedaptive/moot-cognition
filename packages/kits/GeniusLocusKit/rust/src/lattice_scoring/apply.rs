@@ -19,7 +19,7 @@ impl EstateCoordinator {
         // A recall's cached fetch never outlives this write.
         self.bump_recall_generation(handle);
         if actor_id.trim().is_empty() { return Err("missing authenticated filing actor".into()); }
-        let estate = self.estate_for(handle).map_err(|e|format!("{e:?}"))?;
+        let estate = self.estate_for(handle).map_err(|e|e.to_string())?;
         let estate_id = uuid::Uuid::from_bytes(handle.estate_uuid).to_string();
         let mut output = Vec::new();
         for request in requests {
@@ -30,7 +30,7 @@ impl EstateCoordinator {
                 output.push(LatticeApplyResult { request: request.clone(), disposition: LatticeApplyDisposition::Stale });
                 continue;
             };
-            let Some(source) = estate.get_drawer(&request.source_id).map_err(|e|format!("{e:?}"))? else {
+            let Some(source) = estate.get_drawer(&request.source_id).map_err(|e|e.to_string())? else {
                 output.push(LatticeApplyResult { request: request.clone(), disposition: LatticeApplyDisposition::Stale });
                 continue;
             };

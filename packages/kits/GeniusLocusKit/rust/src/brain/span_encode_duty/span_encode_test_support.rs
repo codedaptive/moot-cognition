@@ -159,3 +159,34 @@ impl SpanEncoder for CountingEncoder {
         Ok(spans.iter().map(|_| vec![0.5_f32, -0.5, 0.25, -0.25]).collect())
     }
 }
+
+pub(super) enum Script {
+    Fail(corpus_kit::encoder::EncoderError),
+    WrongCount,
+    Live,
+}
+
+pub(super) struct ScriptedEncoder {
+    spec: EncoderModelSpec,
+    script: Script,
+}
+
+impl ScriptedEncoder {
+    pub(super) fn new(script: Script) -> Self {
+        ScriptedEncoder { spec: FakeEncoder::new().spec, script }
+    }
+}
+
+impl SpanEncoder for ScriptedEncoder {
+    fn spec(&self) -> &EncoderModelSpec { &self.spec }
+    fn encode_query(&self, _text: &str) -> Result<Vec<f32>, corpus_kit::encoder::EncoderError> {
+        Ok(vec![0.5_f32, -0.5, 0.25, -0.25])
+    }
+    fn encode_spans(&self, spans: &[&str]) -> Result<Vec<Vec<f32>>, corpus_kit::encoder::EncoderError> {
+        match &self.script {
+            Script::Fail(error) => Err(error.clone()),
+            Script::WrongCount => Ok(spans.iter().skip(1).map(|_| vec![0.5_f32, -0.5, 0.25, -0.25]).collect()),
+            Script::Live => Ok(spans.iter().map(|_| vec![0.5_f32, -0.5, 0.25, -0.25]).collect()),
+        }
+    }
+}

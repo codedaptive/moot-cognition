@@ -1,3 +1,4 @@
+// codechi:test rit
 //! GLK branch lifecycle, copy timestamps, and dreaming drain coverage.
 //!
 //! The branch cases exercise lifecycle guards and copy timestamps. See

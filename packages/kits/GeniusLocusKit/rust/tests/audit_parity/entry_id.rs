@@ -1,3 +1,4 @@
+// codechi:test zit
 //! The audit entry content id: deterministic, and tier-sensitive.
 
 use genius_locus_kit::audit::{AuditTier, UnifiedAuditValue, UnifiedAuditVerb};

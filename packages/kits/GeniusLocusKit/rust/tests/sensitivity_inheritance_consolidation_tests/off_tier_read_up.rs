@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Off-tier adjective levels read up in consolidation (LOCUSKIT_SPEC § B-8c).
 
 use std::sync::Arc;

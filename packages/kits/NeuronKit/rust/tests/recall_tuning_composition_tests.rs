@@ -1,3 +1,4 @@
+// codechi:test rit
 // recall_tuning_composition_tests.rs
 //
 // Conformance tests for the parametric recall-tuning surface in NeuronKit.

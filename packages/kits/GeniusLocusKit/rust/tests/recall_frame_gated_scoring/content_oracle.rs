@@ -1,3 +1,4 @@
+// codechi:test zit
 // Test C: restricted decoy content must not influence admissible ordering or
 // count.
 

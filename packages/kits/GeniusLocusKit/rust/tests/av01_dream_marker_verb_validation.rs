@@ -1,3 +1,4 @@
+// codechi:test rit
 // av01_dream_marker_verb_validation.rs — AV-01 regression coverage at the
 // GLK coordinator seam.
 //

@@ -5,10 +5,9 @@ use std::collections::HashSet;
 
 use uuid::Uuid;
 
-use crate::signal_read::{SignalReadError, SignalScope};
+use crate::signal_read::{signal_underlying, SignalReadError, SignalScope};
 use crate::{EstateCoordinator, EstateHandle};
 use super::ContainerBuildReport;
-use super::centroid_error::centroid_error;
 
 impl EstateCoordinator {
     /// `rebuild_all_container_centroid_lanes` with the clock in seconds; a stale handle fails the
@@ -34,9 +33,9 @@ impl EstateCoordinator {
     /// `max_sources` fails at that page (member rows it already wrote name an incarnation no lane
     /// row holds, so they are inert). The host's `CentroidRebuildProgressObserver` hears every
     /// 10,000 sources. A stale handle (closed or never opened) fails with `Underlying` carrying
-    /// `EstateNotOpen` before checkpoints are deferred or any queue is mounted.
+    /// `EstateNotOpen`'s text before checkpoints are deferred or any queue is mounted.
     pub fn rebuild_all_container_centroid_lanes(&self, handle: &EstateHandle, now_millis: i64, max_sources: usize) -> Result<ContainerBuildReport, SignalReadError> {
-        self.estate_for(handle).map_err(centroid_error)?;
+        self.estate_for(handle).map_err(signal_underlying)?;
         // A rebuild rewrites a member row per (source, ancestor, lane): millions of rows on a large
         // estate, so its checkpoints are deferred like a duty batch's (a no-op nesting when the
         // drain already deferred them).
@@ -54,15 +53,15 @@ impl EstateCoordinator {
         let (id, depth) = match scope {
             SignalScope::Estate => return Ok(None), SignalScope::Wing(id) => (id, 1), SignalScope::Room(id) => (id, 2),
         };
-        let estate = self.estate_for(handle).map_err(centroid_error)?;
-        let nodes = estate.node_store().ok_or_else(|| centroid_error("no node store"))?;
-        let root = Uuid::parse_str(id).map_err(centroid_error)?;
-        let node = nodes.get_node(root).map_err(centroid_error)?.ok_or_else(|| centroid_error("missing scope node"))?;
-        if node.depth != depth || node.lifecycle != 0 { return Err(centroid_error("invalid centroid scope")); }
+        let estate = self.estate_for(handle).map_err(signal_underlying)?;
+        let nodes = estate.node_store().ok_or_else(|| signal_underlying("no node store"))?;
+        let root = Uuid::parse_str(id).map_err(signal_underlying)?;
+        let node = nodes.get_node(root).map_err(signal_underlying)?.ok_or_else(|| signal_underlying("missing scope node"))?;
+        if node.depth != depth || node.lifecycle != 0 { return Err(signal_underlying("invalid centroid scope")); }
         let mut found = HashSet::new(); let mut pending = vec![root];
         while let Some(id) = pending.pop() {
             if !found.insert(id.to_string()) { continue; }
-            for child in nodes.child_nodes(id).map_err(centroid_error)? {
+            for child in nodes.child_nodes(id).map_err(signal_underlying)? {
                 if child.lifecycle == 0 { pending.push(child.id); }
             }
         }
@@ -76,13 +75,13 @@ impl EstateCoordinator {
         let Some(nodes) = self.centroid_scope_nodes(handle, &scope)? else {
             return self.rebuild_all_container_centroid_lanes(handle, now_millis, max_sources);
         };
-        let estate = self.estate_for(handle).map_err(centroid_error)?;
+        let estate = self.estate_for(handle).map_err(signal_underlying)?;
         let mut ids = Vec::new(); let mut cursor = None;
         loop {
-            let page = estate.active_drawers_after(cursor.as_deref(), 256).map_err(centroid_error)?;
+            let page = estate.active_drawers_after(cursor.as_deref(), 256).map_err(signal_underlying)?;
             if page.is_empty() { break; } cursor = page.last().map(|r| r.id.clone());
             ids.extend(page.into_iter().filter(|r| nodes.contains(&r.parent_node_id.to_lowercase())).map(|r| r.id));
-            if ids.len() > max_sources { return Err(centroid_error("centroid scope source bound exceeded")); }
+            if ids.len() > max_sources { return Err(signal_underlying("centroid scope source bound exceeded")); }
         }
         let resources = self.centroid_resources(handle)?;
         resources.update_lane_centroids(handle, &ids, false, true, false, now_millis, Some(&nodes), None)

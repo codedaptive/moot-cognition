@@ -20,6 +20,6 @@ impl EstateCoordinator {
         let estate = self.estate_for_verb(handle)?;
         estate
             .capture_tunnel(frame, now)
-            .map_err(|e| remap("capture_tunnel", &uuid_to_str(&handle.estate_uuid), e).into())
+            .map_err(|e| remap("captureTunnel", &uuid_to_str(&handle.estate_uuid), e).into())
     }
 }

@@ -1,3 +1,4 @@
+// codechi:test rit
 // brain/fact_qualification_derivation/work_key_tests.rs — the qualification
 // work key's fixture and injective-encoding tests.
 

@@ -1,3 +1,4 @@
+// codechi:test rit
 // The duty's flags match the whole-estate sweep's: on a fresh estate that
 // converges without relisting rooms, and after a write that follows a whole
 // sweep.
@@ -29,7 +30,7 @@ fn a_fresh_estate_sweep_converges_without_relisting_rooms() {
             coord.estate_for(&handle).unwrap().capture(frame, NOW).expect("capture");
         }
     }
-    let owed = coord.anomaly_sweep_owed_containers(&handle, NOW + 10_000).expect("owed").len();
+    let owed = coord.anomaly_sweep_owed_containers(&handle, NOW + 10_000).expect("owed").expect("listed").len();
     // The cursor starts at the head, the instant before the first read, not at the last capture
     // the history fold would have walked to.
     let cursor = coord.centroid_checkpoint_store_for_tests(&handle).unwrap()
@@ -79,7 +80,7 @@ fn a_write_after_a_whole_sweep_is_owed_by_the_duty() {
     }
     coord.anomaly_flag_sweep(&handle, 2.0, NOW + 1_000).expect("whole sweep");
     let outlier = capture(&coord, &handle, OUTLIER);
-    let owed = coord.anomaly_sweep_owed_containers(&handle, NOW + 10_000).expect("owed");
+    let owed = coord.anomaly_sweep_owed_containers(&handle, NOW + 10_000).expect("owed").expect("listed");
     assert!(owed.iter().any(|c| c.room == ROOM), "the room the capture touched is owed: {owed:?}");
     loop {
         coord.enqueue_duty(&handle, DutyKind::AnomalySweep, NOW + 10_000).expect("enqueue");

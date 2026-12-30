@@ -26,15 +26,7 @@ extension GeniusLocusKit {
         }
     }
 
-    /// The containers owed a scoring: fold every audit event since the cursor
-    /// into container dirtiness (a write to any drawer dirties its container;
-    /// a room's re-bin event dirties every container of that room), each
-    /// dirtied container joining the retained owed set unless it is at or
-    /// above `ChestPlacement.capacity` (owed a re-bin, not a scoring). The
-    /// first read of an open also walks the tree once for the containers
-    /// that are dirty or have never been scored; every later read answers
-    /// from the retained set. This is the duty's debt count and its work list.
-    func anomalySweepOwedContainers(_ handle: EstateHandle, now: Date) async throws -> [AnomalyContainer] {
+    func anomalySweepOwedContainers(_ handle: EstateHandle, now: Date) async throws -> [AnomalyContainer]? {
         let estate = try estate(for: handle)
         let checkpoints = try await factCheckpoints(handle)
         let stream = Self.anomalySweepStream
@@ -71,38 +63,34 @@ extension GeniusLocusKit {
                 cursorData = try await checkpoints.read(id: Self.anomalySweepCursorID, stream: stream)
             }
         }
-        // 1. Fold new audit events into dirty containers, advancing the cursor.
         var after = try cursorData.map { try JSONDecoder().decode(AnomalySweepCursor.self, from: $0).hlc }
         var folds = 0
         while folds < 8 {
             let events = try await estate.auditEvents(after: after, limit: Self.anomalySweepAuditFold)
             guard let last = events.last else { break }
-            // Audit rows carry the drawer UUID; the drawer id may be stored in
-            // either letter case, so every spelling is asked for.
             let ids = LocusID.spellings(Set(events.map { $0.rowId.uuidString }))
             let drawers = try await estate.getDrawers(ids: ids)
+            var pageOwed: [AnomalyContainer] = []
             var touched: Set<String> = []
             for drawer in drawers where touched.insert(drawer.parentNodeId).inserted {
+                if dutyCountGivesWay() { return nil }
                 guard let container = try await anomalyContainer(estate: estate, parentNodeId: drawer.parentNodeId) else { continue }
                 try await writeAnomalySweepDirty(checkpoints, container: container, now: now)
-                // The container's own live count, one indexed COUNT, so a
-                // container at capacity is marked but not owed a scoring;
-                // the room's other containers are not listed.
                 let count = try await estate.liveDrawerCount(containerNodeId: drawer.parentNodeId)
-                if count < ChestPlacement.capacity { noteAnomalySweepOwed(container, for: handle) }
+                if count < ChestPlacement.capacity { pageOwed.append(container) }
             }
-            // A re-bin's one event names the room node: every container of
-            // that room changed membership.
             let drawerIds = Set(drawers.map { $0.id.lowercased() })
             for event in events where event.verb == LocusKit.Estate.chestRebinVerb
                 && !drawerIds.contains(event.rowId.uuidString.lowercased()) {
                 let roomId = event.rowId.uuidString
                 guard let name = try await estate.resolveNodeNames(parentNodeIds: [roomId])[roomId] else { continue }
                 for (container, count) in try await anomalyContainers(estate: estate, wing: name.wing, room: name.room) {
+                    if dutyCountGivesWay() { return nil }
                     try await writeAnomalySweepDirty(checkpoints, container: container, now: now)
-                    if count < ChestPlacement.capacity { noteAnomalySweepOwed(container, for: handle) }
+                    if count < ChestPlacement.capacity { pageOwed.append(container) }
                 }
             }
+            for container in pageOwed { noteAnomalySweepOwed(container, for: handle) }
             let next = try JSONEncoder().encode(AnomalySweepCursor(hlc: last.hlc))
             _ = try await checkpoints.compareAndSwap(id: Self.anomalySweepCursorID, stream: stream,
                 expected: cursorData, payload: next, stamp: stamp)
@@ -112,18 +100,16 @@ extension GeniusLocusKit {
             if events.count < Self.anomalySweepAuditFold { break }
         }
 
-        // 2. Once per open: owed = dirty or never scored, and under capacity,
-        //    listed from the tree into the retained set.
-        //    The rows were read before the fold: a container the fold marked
-        //    dirty is already in the set when it is under capacity, and
-        //    skipped here when it is not.
         if let known {
+            var listed: [AnomalyContainer] = []
             for entry in try await estate.roomLevelFingerprints() {
-                for (container, count) in try await anomalyContainers(estate: estate, wing: entry.wing, room: entry.room) {
-                    if count >= ChestPlacement.capacity { continue }
-                    if known[container.nodeId.lowercased()] ?? true { noteAnomalySweepOwed(container, for: handle) }
+                if dutyCountGivesWay() { return nil }
+                for (container, count) in try await anomalyContainers(estate: estate, wing: entry.wing, room: entry.room)
+                where count < ChestPlacement.capacity && known[container.nodeId.lowercased()] ?? true {
+                    listed.append(container)
                 }
             }
+            for container in listed { noteAnomalySweepOwed(container, for: handle) }
             anomalySweepOwedByHandle[handle, default: AnomalySweepOwed()].listed = true
         }
         return anomalySweepOwedByHandle[handle]?.containers ?? []

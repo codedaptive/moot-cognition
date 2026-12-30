@@ -1,8 +1,5 @@
-// brain/duty_queue/estate_coordinator_pay_duty_clocked.rs — the coordinator's
-// duty settle loop with an optional caller clock, its lease waits and its
-// fact-extraction retry wait.
-
-use super::{DutyDrainReport, DutyKind};
+use super::duty_drain_report_settle_total::duty_drain_report_settle_total;
+use super::{DutyDrainReport, DutyKind, DutyRetrainOutcome, RetrainBasisReason};
 use crate::coordinator::{EstateCoordinator, GeniusLocusKitError};
 use crate::EstateHandle;
 
@@ -10,15 +7,20 @@ impl EstateCoordinator {
     /// The settle loop: enqueue and drain until the duty owes nothing, or a
     /// batch makes no progress and, for fact extraction, no retry is due
     /// within 120 s; a duty that is not debt-driven stops after any
-    /// progress. Returns the units paid in total; `progress` sees
-    /// every batch that ran. A stale handle (closed or never opened) fails
-    /// with `EstateNotOpen` before the first pass.
+    /// progress. `progress` sees every batch that ran. A stale handle (closed
+    /// or never opened) fails with `EstateNotOpen` before the first pass.
+    ///
+    /// Returns the settle's total report: `jobs_run`, `units_paid`, `refused`
+    /// and `skipped_inadmissible` are summed over the passes;
+    /// `made_progress` is true when any pass made progress; `remaining_debt`
+    /// and `lease_held` are the last pass's; `retrain_outcome` is that of the
+    /// last pass that ran a retrain, else `NoRetrainRan`.
     ///
     /// The first pass runs at `now_millis`. With a `clock` (epoch millis),
-    /// every later pass reads it at its top, so time a long batch took is
-    /// counted; slept waits are not added on top. Without one, the loop's
-    /// instant advances by every wait it sleeps and nothing else: the kit
-    /// never reads the system clock itself.
+    /// every later pass runs at a fresh reading of it, so time a long batch
+    /// took is counted; slept waits are not added on top. Without one, the
+    /// loop's instant advances by every wait it sleeps and nothing else: the
+    /// kit never reads the system clock itself.
     ///
     /// A drain that stood down for a lease held elsewhere is waited out
     /// (`LEASE_WAIT_MILLIS`, at most `MAX_LEASE_WAITS` times) before it counts
@@ -29,37 +31,43 @@ impl EstateCoordinator {
     pub fn pay_duty_until_settled_clocked(
         &mut self, handle: &EstateHandle, kind: DutyKind, mut now_millis: i64,
         clock: Option<&dyn Fn() -> i64>, mut progress: impl FnMut(&DutyDrainReport),
-    ) -> Result<usize, GeniusLocusKitError> {
+    ) -> Result<DutyDrainReport, GeniusLocusKitError> {
         self.estate_for(handle)?;
-        let mut total = 0usize;
+        let mut total = DutyDrainReport { kind, jobs_run: 0, units_paid: 0, refused: 0, skipped_inadmissible: 0,
+            remaining_debt: 0, made_progress: false, lease_held: false, retrain_outcome: DutyRetrainOutcome::NoRetrainRan };
         let mut lease_waits = 0usize;
-        let mut first_pass = true;
         loop {
-            if let (false, Some(read)) = (first_pass, clock) { now_millis = read(); }
-            first_pass = false;
-            self.enqueue_duty(handle, kind, now_millis)?;
+            if kind == DutyKind::RetrainBasis {
+                self.enqueue_retrain_basis(handle, RetrainBasisReason::CensusDebt, now_millis)?;
+            } else {
+                self.enqueue_duty(handle, kind, now_millis)?;
+            }
             let report = self.drain_duty(handle, kind, now_millis)?;
-            total += report.units_paid;
+            total = duty_drain_report_settle_total(total, &report);
             if report.jobs_run > 0 { progress(&report); }
-            if report.lease_held && lease_waits < MAX_LEASE_WAITS {
-                lease_waits += 1;
-                std::thread::sleep(std::time::Duration::from_millis(LEASE_WAIT_MILLIS));
-                if clock.is_none() { now_millis = now_millis.saturating_add_unsigned(LEASE_WAIT_MILLIS); }
-                continue;
-            }
-            if report.jobs_run == 0 || !report.made_progress {
-                if kind == DutyKind::FactExtraction {
-                    if let Some(slept) = self.wait_for_fact_retry(handle, now_millis, clock)? {
-                        if clock.is_none() { now_millis = now_millis.saturating_add(slept); }
-                        continue;
-                    }
-                }
+            let Some(slept) = self.settle_step(handle, &report, now_millis, clock, &mut lease_waits)? else {
                 return Ok(total);
-            }
-            if !kind.debt_driven() || report.remaining_debt == 0 {
-                return Ok(total);
-            }
+            };
+            now_millis = clock.map_or(now_millis.saturating_add(slept), |read| read());
         }
+    }
+
+    /// What the settle loop does after a pass: `None` when the duty settled,
+    /// else the millis slept before the next pass.
+    fn settle_step(
+        &self, handle: &EstateHandle, report: &DutyDrainReport, pass_now: i64,
+        clock: Option<&dyn Fn() -> i64>, lease_waits: &mut usize,
+    ) -> Result<Option<i64>, GeniusLocusKitError> {
+        if report.lease_held && *lease_waits < MAX_LEASE_WAITS {
+            *lease_waits += 1;
+            std::thread::sleep(std::time::Duration::from_millis(LEASE_WAIT_MILLIS));
+            return Ok(Some(LEASE_WAIT_MILLIS as i64));
+        }
+        if report.jobs_run == 0 || !report.made_progress {
+            if report.kind != DutyKind::FactExtraction { return Ok(None); }
+            return self.wait_for_fact_retry(handle, pass_now, clock);
+        }
+        Ok((report.kind.debt_driven() && report.remaining_debt > 0).then_some(0))
     }
 
     /// The millis slept out to the earliest scheduled fact-extraction retry.

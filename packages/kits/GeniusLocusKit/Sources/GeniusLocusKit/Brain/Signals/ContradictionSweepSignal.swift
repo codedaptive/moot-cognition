@@ -4,7 +4,7 @@ import Foundation
 /// tiered conflict-tunnel proposer.
 ///
 /// Fires `proposeConflictTunnels(in:registry:modelID:probeLimit:lexicalTopK:now:)`
-/// on each hourly tick — one typed rule sweep plus the shared lexical
+/// on each tick — one typed rule sweep plus the shared lexical
 /// pass — filing PROPOSED `contradicts` tunnels at every tier that
 /// survives the decline matrix. The proposed count is surfaced as a
 /// diagnostic.
@@ -21,8 +21,8 @@ import Foundation
 ///     let id = try await kit.registerStandingSignal(spec, in: handle, now: now)
 public enum ContradictionSweepSignal {
 
-    /// Hourly cadence in seconds (architecture spec §11.2).
-    public static let defaultCadenceSeconds: TimeInterval = 3_600
+    /// Default cadence in seconds.
+    public static let defaultCadenceSeconds: TimeInterval = 86_400
 
     /// Stable name surfaced in `SignalReport.name` and in
     /// `GeniusLocusKit.preferenceGatedStandingSignalNames`.

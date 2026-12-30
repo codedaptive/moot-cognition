@@ -1,3 +1,4 @@
+// codechi:test rit
 //! A refused default-encoder write leaves no stamp on the source or the
 //! backing, on one physical estate or two.
 //! Past 150 lines: its four tests and the four helpers only they use.
@@ -15,7 +16,7 @@ use locus_kit::drawer_store_sqlite::SqliteDrawerStore;
 use persistence_kit::Storage;
 use rusqlite::OpenFlags;
 
-use super::super::support::{new_sqlite_backing, stamp_of, DB, NOW};
+use super::super::support::{new_sqlite_backing, DB, FORMAT_TABLE, NOW};
 use super::{models, owner, params};
 use crate::scratch::ScratchDir;
 
@@ -69,12 +70,10 @@ fn abort_embedding_provider_writes(dir: &Path) {
     .expect("install the embedding_provider abort trigger");
 }
 
-/// The refusal the seam must produce. Provisioning fails in its
-/// default-encoder step with the seam's message in the reason, and the
-/// coordinator holds no open estate afterwards.
 fn assert_encoder_write_failure(
     coord: &EstateCoordinator,
     outcome: Result<(), GeniusLocusKitError>,
+    storages: &[&dyn Storage],
 ) {
     match outcome {
         Err(GeniusLocusKitError::UnderlyingEstateFailure { reason }) => {
@@ -90,6 +89,12 @@ fn assert_encoder_write_failure(
         other => panic!("expected the default-encoder write failure, got {other:?}"),
     }
     assert_eq!(coord.open_estate_count(), 0, "a refused encoder write closes the estate");
+    for storage in storages {
+        if storage.table_exists(FORMAT_TABLE).expect("check format table") {
+            assert_eq!(storage.row_store().count(FORMAT_TABLE, None).expect("count format rows"), 0,
+                "a refused encoder write must leave no format row");
+        }
+    }
 }
 
 /// Glk on one physical estate: the source and the backing are the same
@@ -112,12 +117,7 @@ fn encoder_write_failure_glk_same_physical_leaves_no_stamp() {
             models(),
         )
         .map(|_| ());
-    assert_encoder_write_failure(&coord, outcome);
-    assert_eq!(
-        stamp_of(&storage),
-        None,
-        "the refused encoder write must leave the estate unstamped"
-    );
+    assert_encoder_write_failure(&coord, outcome, &[storage.as_ref()]);
 }
 
 /// Glk on two physical estates: the source and a separate SQLite backing.
@@ -141,12 +141,7 @@ fn encoder_write_failure_glk_separate_physical_leaves_no_stamps() {
             models(),
         )
         .map(|_| ());
-    assert_encoder_write_failure(&coord, outcome);
-    assert_eq!(
-        (stamp_of(&storage), stamp_of(&backing)),
-        (None, None),
-        "the refused encoder write must leave the source and the backing unstamped"
-    );
+    assert_encoder_write_failure(&coord, outcome, &[storage.as_ref(), backing.as_ref()]);
 }
 
 /// CorpusOnly on one physical estate. Same oracle as the Glk case.
@@ -167,12 +162,7 @@ fn encoder_write_failure_corpus_only_same_physical_leaves_no_stamp() {
             models(),
         )
         .map(|_| ());
-    assert_encoder_write_failure(&coord, outcome);
-    assert_eq!(
-        stamp_of(&storage),
-        None,
-        "the refused encoder write must leave the estate unstamped"
-    );
+    assert_encoder_write_failure(&coord, outcome, &[storage.as_ref()]);
 }
 
 /// CorpusOnly on two physical estates. Same oracle as the Glk case.
@@ -195,10 +185,5 @@ fn encoder_write_failure_corpus_only_separate_physical_leaves_no_stamps() {
             models(),
         )
         .map(|_| ());
-    assert_encoder_write_failure(&coord, outcome);
-    assert_eq!(
-        (stamp_of(&storage), stamp_of(&backing)),
-        (None, None),
-        "the refused encoder write must leave the source and the backing unstamped"
-    );
+    assert_encoder_write_failure(&coord, outcome, &[storage.as_ref(), backing.as_ref()]);
 }

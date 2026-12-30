@@ -20,9 +20,10 @@ extension SpanEncoderDeadLaneTests {
             now: Date(timeIntervalSince1970: 1_750_000_000))
         #expect(try await corpus.indexContent(id: drawer.id, now: Date(timeIntervalSince1970: 1_750_000_000)))
         try await kit.registerCorpus(corpus, for: handle)
-        await kit.setModelDirectoryResolver(DeadLaneDirectory())
         let encoder = ScriptedSpanEncoder(failure: .deadlineExceeded("query late"))
-        await kit.activateSpanEncoder(for: handle, seedIfAbsent: true) { _, _ in encoder }
+        await kit.installSpanEncoderMaker { _, _, _, _ in encoder }
+        await kit.setModelDirectoryResolver(DeadLaneDirectory())
+        await kit.activateSpanEncoder(for: handle, seedIfAbsent: true)
         #expect(await kit.isSpanRerankRegistered(for: handle))
         let request = GLKRecallRequest(
             frame: RecallFrame(filterChain: [.unconfirmed], hydrationLevel: .structured, ordering: .byEventTimeDesc),
@@ -45,10 +46,11 @@ extension SpanEncoderDeadLaneTests {
         let handle = try await kit.openFakeEstate(spec: .floor)
         await kit.setTestEncoderEnvironment([:])
         await kit.setTestEncoderBatchRead { _ in 8 }
-        await kit.setModelDirectoryResolver(DeadLaneDirectory())
-        await kit.activateSpanEncoder(for: handle, seedIfAbsent: false) { spec, _ in
+        await kit.installSpanEncoderMaker { spec, _, _, _ in
             ScriptedSpanEncoder(spec: spec, failure: .deadlineExceeded("query late"))
         }
+        await kit.setModelDirectoryResolver(DeadLaneDirectory())
+        await kit.activateSpanEncoder(for: handle, seedIfAbsent: false)
         let encoder = try #require(await kit.registeredSpanEncoder(for: handle))
         await kit.registerSpanRerank(DeadLaneRerankEncoder(), spanVectors: DeadLaneSpanVectors(), head: 1, for: handle)
         #expect(await kit.isSpanRerankRegistered(for: handle))
@@ -63,10 +65,11 @@ extension SpanEncoderDeadLaneTests {
         let handle = try await kit.openFakeEstate(spec: .floor)
         await kit.setTestEncoderEnvironment([:])
         await kit.setTestEncoderBatchRead { _ in 8 }
-        await kit.setModelDirectoryResolver(DeadLaneDirectory())
-        await kit.activateSpanEncoder(for: handle, seedIfAbsent: false) { spec, _ in
+        await kit.installSpanEncoderMaker { spec, _, _, _ in
             ScriptedSpanEncoder(spec: spec, failure: .loadFailed("x"))
         }
+        await kit.setModelDirectoryResolver(DeadLaneDirectory())
+        await kit.activateSpanEncoder(for: handle, seedIfAbsent: false)
         let encoder = try #require(await kit.registeredSpanEncoder(for: handle))
         await kit.registerSpanRerank(DeadLaneRerankEncoder(), spanVectors: DeadLaneSpanVectors(), head: 1, for: handle)
         #expect(await kit.isSpanRerankRegistered(for: handle))

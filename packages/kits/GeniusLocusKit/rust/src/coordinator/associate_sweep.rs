@@ -39,7 +39,7 @@ impl EstateCoordinator {
 
         let estate = self.estate_for_verb(handle)?;
         let remap_err = |e: locus_kit::error::LocusKitError| {
-            VerbDispatchError::from(remap("associate_sweep", "", e))
+            VerbDispatchError::from(remap("associateSweep", "", e))
         };
 
         // A missing VectorStore is not an error — the estate simply has no

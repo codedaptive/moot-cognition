@@ -9,7 +9,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use genius_locus_kit::estate_database_classifier::sqlite_file;
-use genius_locus_kit::estate_format::{EstateFormatError, EstateFormatStore, EstateFormatVersion};
+use genius_locus_kit::estate_format::{EstateFormatError, EstateFormatStore, EstateFormatVersion, MigrationRequiredCause};
 use genius_locus_kit::EstateBackingStorage;
 use persistence_kit::storage::SchemaKitRenameOutcome;
 use persistence_kit::{
@@ -111,13 +111,13 @@ impl Stamp {
     pub(super) fn expected(self) -> Expect {
         match self {
             Stamp::Current => Expect::Admitted,
-            Stamp::Historical1_17 => Expect::Refused(EstateFormatError::Unsupported {
-                found: EstateFormatVersion::V1_17,
+            Stamp::Historical1_17 => Expect::Refused(EstateFormatError::MigrationRequired {
                 current: EstateFormatVersion::CURRENT,
+                cause: MigrationRequiredCause::FormatStamp { stored: EstateFormatVersion::V1_17, required: EstateFormatVersion::CURRENT },
             }),
-            Stamp::Historical1_10 => Expect::Refused(EstateFormatError::Unsupported {
-                found: EstateFormatVersion::V1_10,
+            Stamp::Historical1_10 => Expect::Refused(EstateFormatError::MigrationRequired {
                 current: EstateFormatVersion::CURRENT,
+                cause: MigrationRequiredCause::FormatStamp { stored: EstateFormatVersion::V1_10, required: EstateFormatVersion::CURRENT },
             }),
             Stamp::Future9_9 => Expect::Refused(EstateFormatError::Unsupported {
                 found: EstateFormatVersion { major: 9, minor: 9 },
@@ -125,6 +125,7 @@ impl Stamp {
             }),
             Stamp::Unstamped => Expect::Refused(EstateFormatError::MigrationRequired {
                 current: EstateFormatVersion::CURRENT,
+                cause: MigrationRequiredCause::Unstamped,
             }),
             Stamp::MissingSingleton | Stamp::Malformed => Expect::RefusedAsStorage,
         }

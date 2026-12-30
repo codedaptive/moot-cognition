@@ -1,3 +1,4 @@
+// codechi:test rit
 // Protection: encrypted estates never store the plain value at rest, a
 // plaintext estate does, and an encrypted file opened without its key refuses.
 

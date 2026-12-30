@@ -15,6 +15,7 @@ mod signal_read_result;
 mod signal_scope;
 mod signal_selector;
 mod signal_topic_evidence;
+mod signal_underlying;
 
 pub use signal_capability::SignalCapability;
 pub use signal_container_evidence::SignalContainerEvidence;
@@ -28,3 +29,4 @@ pub use signal_read_result::SignalReadResult;
 pub use signal_scope::SignalScope;
 pub use signal_selector::SignalSelector;
 pub use signal_topic_evidence::SignalTopicEvidence;
+pub(crate) use signal_underlying::signal_underlying;

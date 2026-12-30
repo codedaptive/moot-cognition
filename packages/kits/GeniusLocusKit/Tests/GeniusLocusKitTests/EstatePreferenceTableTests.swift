@@ -46,14 +46,5 @@ import SubstrateTypes
 import GeniusLocusKitTestSupport
 @testable import GeniusLocusKit
 
-/// A canned stand-in for a TypeSafe key: distinctive bytes to scan for.
-let cannedKey = "fixture-jev-key-NOT-REAL-7f3a9c"
-
 @Suite("Estate preferences table")
-struct EstatePreferenceTableTests {
-
-    /// Every audit event in `storage`, oldest first.
-    func auditEvents(_ storage: any Storage) async throws -> [AuditEvent] {
-        try await storage.auditLog.iterate(after: nil, rowID: nil, limit: 1_000)
-    }
-}
+struct EstatePreferenceTableTests {}

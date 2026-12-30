@@ -1,3 +1,4 @@
+// codechi:test zit
 // recall_shape_float_metric_parity.rs
 //
 // Unit tests for RecallShape.float_metric: the cosine default and verbatim

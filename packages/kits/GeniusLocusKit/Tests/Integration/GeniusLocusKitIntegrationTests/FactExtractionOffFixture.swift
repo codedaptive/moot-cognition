@@ -1,10 +1,11 @@
 import FactExtractionKit
 import Foundation
-import GeniusLocusKitMigrations
+import GeniusLocusKitSchemaMigrations
 import GeniusLocusKitTestSupport
 import LatticeLib
 import LocusKit
 import PersistenceKit
+import PersistenceKitSchemaMigrations
 import PersistenceKitInMemory
 @testable import GeniusLocusKit
 
@@ -47,15 +48,25 @@ func factOffEstate(migrated: Bool) async throws -> (GeniusLocusKit, EstateHandle
     let kit = GeniusLocusKit()
     let handle = try await kit.open(storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore(), now: factOffNow)
     if migrated {
-        _ = try await GLKMigrationCatalog.prepare(kit: kit, handle: handle, now: factOffNow, offlineUpgrade: true)
+        _ = try await GLKMigrationCatalog.upgrade(kit: kit, handle: handle, admission: mintSchemaUpgradeAdmission(), queue: makeInMemoryQueue(), now: factOffNow)
     } else {
         _ = try await GLKMigrationCatalog.createCurrentLayout(kit: kit, handle: handle, newDatabase: token, now: factOffNow)
     }
     return (kit, handle)
 }
 
-func factOffCapture(_ kit: GeniusLocusKit, _ handle: EstateHandle) async throws -> Drawer {
-    try await kit.capture(handle, CaptureFrame(content: "A circuit analysis note.", channel: .typed, room: "fact-off",
+func factOffCapture(_ kit: GeniusLocusKit, _ handle: EstateHandle,
+                    content: String = "A circuit analysis note.") async throws -> Drawer {
+    try await kit.capture(handle, CaptureFrame(content: content, channel: .typed, room: "fact-off",
         latticeAnchor: LatticeAnchor(udcCode: "500"), addedBy: "test", embeddingModelID: "test-v1",
         eventTime: factOffNow), now: factOffNow)
+}
+
+func activateFactOffScorer(_ kit: GeniusLocusKit, _ handle: EstateHandle) async throws {
+    let catalog = LatticeLabelCatalog(catalogID: "fact-off-catalog", latticeDigest: String(repeating: "a", count: 64),
+        language: "en", depth: 1, labels: [.init(code: "600", labelID: "fdc:600", descriptiveText: "Technology",
+            hierarchyPath: ["000", "600"])])
+    let policy = LatticeScorePolicy(catalogID: catalog.catalogID, policyRevision: "v1",
+        qualityRanks: ["test": 1], minimumScoreByProfile: ["test": 0.85])
+    try await kit.activateLatticeScorer(.init(scorer: FactOffScorer(), catalog: catalog, policy: policy), for: handle)
 }

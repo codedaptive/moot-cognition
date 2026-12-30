@@ -15,6 +15,6 @@ impl EstateCoordinator {
         handle: &EstateHandle,
     ) -> Result<Vec<locus_kit::association::Association>, VerbDispatchError> {
         let estate = self.estate_for_verb(handle)?;
-        estate.all_associations().map_err(|e| remap("recall_associations", "", e).into())
+        estate.all_associations().map_err(|e| remap("recallAssociations", "", e).into())
     }
 }

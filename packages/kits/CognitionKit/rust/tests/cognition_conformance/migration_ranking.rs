@@ -1,3 +1,4 @@
+// codechi:test zit
 //! Every migration-ranking function reproduces the shared vectors.
 
 use cognition_kit::migration_ranking::{

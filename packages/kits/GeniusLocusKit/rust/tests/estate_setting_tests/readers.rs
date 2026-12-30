@@ -1,3 +1,4 @@
+// codechi:test rit
 // Every moved preference reads and writes through the table, and a manifest
 // row alone is not read.
 

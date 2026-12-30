@@ -17,6 +17,6 @@ impl EstateCoordinator {
         last_n: usize,
     ) -> Result<Vec<DiaryEntry>, VerbDispatchError> {
         let estate = self.estate_for_verb(handle)?;
-        estate.read_diary(agent_name, last_n).map_err(|e| VerbDispatchError::from(remap("diary_entries", "", e)))
+        estate.read_diary(agent_name, last_n).map_err(|e| VerbDispatchError::from(remap("readDiaryEntries", "", e)))
     }
 }

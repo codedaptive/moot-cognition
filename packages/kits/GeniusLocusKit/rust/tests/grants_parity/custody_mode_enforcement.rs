@@ -1,3 +1,4 @@
+// codechi:test rit
 // Past 150 lines: its four tests (the federated withheld-count test and the three GRT-05 custody tests) run 28 to 48 lines each, moved whole.
 
 use genius_locus_kit::{CustodyMode, FederatedReadRefusalReason, GeniusLocusKitError, GrantLifetime, GrantOptions, GrantScope, IssueGrantResult, ReSharePermission};

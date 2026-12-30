@@ -419,7 +419,7 @@ impl EstateCoordinator {
         if !extra_ids.is_empty() || force_pool_get_drawers_error.is_some() {
             let loaded = match force_pool_get_drawers_error {
                 Some(message) => Err(message),
-                None => estate.get_drawers_matching_frame(&extra_ids, &request.frame).map_err(|e| format!("{e:?}")),
+                None => estate.get_drawers_matching_frame(&extra_ids, &request.frame).map_err(|e| e.to_string()),
             };
             match loaded {
                 Ok(filtered) => {

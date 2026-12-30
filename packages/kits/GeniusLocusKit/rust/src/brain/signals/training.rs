@@ -1,7 +1,7 @@
 // brain/signals/training.rs
 //
 // This signal registers the training daemon in the default standing-signal set
-// so the autonomic governor drives it on an hourly cadence.
+// so the autonomic governor drives it on its cadence.
 //
 // The `spec` factory accepts a closure that invokes `TrainingDaemon::run_once`
 // against the caller-owned audit log, matrix tier, and calibration registry,
@@ -24,9 +24,8 @@ use crate::brain::scheduler::api::*;
 pub struct TrainingSignal;
 
 impl TrainingSignal {
-    /// Hourly cadence in seconds (3 600 = 1 hour) matching the
-    /// TemporalCausalitySignal rhythm at §11.2.
-    pub const DEFAULT_CADENCE_SECONDS: u64 = 3_600;
+    /// Default cadence in seconds.
+    pub const DEFAULT_CADENCE_SECONDS: u64 = 21_600;
 
     /// Stable name surfaced in `SignalReport.name` (signal 9).
     pub const SIGNAL_NAME: &'static str = "training-daemon";

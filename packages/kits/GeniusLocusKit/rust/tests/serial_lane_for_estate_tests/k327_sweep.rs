@@ -1,3 +1,4 @@
+// codechi:test rit
 // Vectors 4, 5 and 8 (K-327): the stale in-flight sweep on a lane minted by
 // `for_estate`, with no live lease, with a live foreign holder, and with a
 // same-estate sibling lane holding the lease.

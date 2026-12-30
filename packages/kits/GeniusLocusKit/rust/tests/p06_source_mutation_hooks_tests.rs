@@ -1,3 +1,4 @@
+// codechi:test rit
 use std::sync::Arc;
 use crate::attached_corpus::{attached_corpus, register_attached};
 use corpus_kit::EmbeddingModelConfig;
@@ -153,7 +154,7 @@ fn wing_lexicon_settle_remaining_debt_drops_after_rebuild() {
     let mut seen = Vec::new();
     let paid = coordinator.pay_duty_until_settled_with(&handle, DutyKind::WingLexicon, now, |report| {
         seen.push((report.units_paid, report.remaining_debt));
-    }).unwrap();
+    }).unwrap().units_paid;
     assert_eq!(paid, 1, "one wing is rebuilt once; got {seen:?}");
     assert_eq!(seen.len(), 1, "one paid batch settles the wing; got {seen:?}");
     assert_eq!(seen.last().map(|s| s.1), Some(0), "after the rebuild nothing is owed; got {seen:?}");

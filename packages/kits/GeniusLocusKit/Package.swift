@@ -40,10 +40,7 @@ let package = Package(
             name: "GeniusLocusKit",
             targets: ["GeniusLocusKit"]
         ),
-        .library(
-            name: "GeniusLocusKitMigrations",
-            targets: ["GeniusLocusKitMigrations"]
-        ),
+        .library(name: "GeniusLocusKitSchemaMigrations", targets: ["GeniusLocusKitSchemaMigrations"]),
         // Maintainer tool: the shared-content scale-qualification driver.
         // A standalone executable (NOT a test) so large-estate qualification
         // runs free of the swiftpm test harness; env-gated exactly like the
@@ -61,10 +58,6 @@ let package = Package(
         // so the package's own quoted pass count carries no assertion for it.
         // With every step trait default-on, a bare `swift test` in this
         // package runs each GLKMigration*Tests target with a non-zero count.
-        //
-        // The step targets depend on CorpusKit, SynapseKit and
-        // PersistenceKitSQLite, all of which the GeniusLocusKit target already
-        // links, so the default build pulls in no package it did not have.
         //
         // No consumer's resolution changes: a consumer that names traits on
         // this package replaces the default set, and every product manifest
@@ -124,19 +117,9 @@ let package = Package(
         .trait(name: "MigrationFloor1_8", description: "Support estate format 1.8.", enabledTraits: ["MigrationV1_8ToV1_9", "MigrationV1_9ToV1_10", "MigrationV1_10ToV1_11", "MigrationV1_11ToV1_12", "MigrationV1_12ToV1_13", "MigrationV1_13ToV1_14", "MigrationV1_14ToV1_15", "MigrationV1_15ToV1_16", "MigrationV1_16ToV1_17", "MigrationV1_17ToV1_18", "MigrationV1_18ToV1_19"]),
         .trait(name: "MigrationFloor1_9", description: "Support estate format 1.9.", enabledTraits: ["MigrationV1_9ToV1_10", "MigrationV1_10ToV1_11", "MigrationV1_11ToV1_12", "MigrationV1_12ToV1_13", "MigrationV1_13ToV1_14", "MigrationV1_14ToV1_15", "MigrationV1_15ToV1_16", "MigrationV1_16ToV1_17", "MigrationV1_17ToV1_18", "MigrationV1_18ToV1_19"]),
         .trait(name: "MigrationFloor1_10", description: "Support estate format 1.10.", enabledTraits: ["MigrationV1_10ToV1_11", "MigrationV1_11ToV1_12", "MigrationV1_12ToV1_13", "MigrationV1_13ToV1_14", "MigrationV1_14ToV1_15", "MigrationV1_15ToV1_16", "MigrationV1_16ToV1_17", "MigrationV1_17ToV1_18", "MigrationV1_18ToV1_19"]),
-        // Layout adoption, not a format step: a 1.0.x Swift install kept its
-        // estate flat in the configuration directory; the catalog places it
-        // at databases/default/. Detected by the filesystem, not by the
-        // format stamp, so no format version separates the two layouts.
-        // Compiled into the GeniusLocusKit target itself (not a capsule
-        // target) because `EstateCatalog.open()` performs the adoption, so
-        // no opener can create an empty catalog estate beside an unadopted
-        // flat one. Every floor from 1.0 through 1.6 enables it;
-        // MigrationFloor1_7 omits it because a format 1.7 estate was already
-        // produced by a build that writes the catalog layout.
         .trait(
             name: "MigrationFlatLayoutToCatalog",
-            description: "Compile the flat-layout to catalog-layout adoption in EstateCatalog.open (moves a pre-catalog estate from the configuration directory into databases/default/)."
+            description: "Compile the flat-layout to catalog-layout adoption for offline upgrade (moves a pre-catalog estate from the configuration directory into databases/default/)."
         ),
         // Layout capsule for the app: a pre-catalog Apple app kept its estate
         // at <Application Support>/mootx01/mootx01.sqlite inside its container;
@@ -201,12 +184,6 @@ let package = Package(
             name: "AppleEncoders",
             description: "Compile apple-nl-v1 and neural-embed-v1 provisioning paths in EstateLifecycle. Off by default; retained for device classes that cannot host Core AI encoders or when the NaturalLanguage framework improves. Enable: --traits AppleEncoders."
         ),
-        // CrossEncoder: lets the retrieval-time cross-encoder stage load the
-        // packaged pair classifier (PairScorerFactory over Core AI). The
-        // request field, the report and the fusion rule compile regardless;
-        // with the trait off an `apply` directive degrades with reason
-        // `capability_off`. Twin of the Rust feature `cross-encoder`
-        // (`corpus-kit-providers/candle`). The product targets enable it.
         .trait(
             name: "CrossEncoder",
             description: "Compile the cross-encoder scorer load (PairScorerFactory over Core AI) behind the retrieval-time rerank stage. Off by default in the kit; enabled by the product targets. Defines MOOTX01_CROSS_ENCODER."
@@ -304,8 +281,9 @@ let package = Package(
         .executableTarget(
             name: "GLKScaleQual",
             dependencies: [
+                .product(name: "PersistenceKitSchemaMigrations", package: "PersistenceKit"),
                 "GeniusLocusKit",
-                "GeniusLocusKitMigrations",
+                "GeniusLocusKitSchemaMigrations",
                 .product(name: "CorpusKit", package: "CorpusKit"),
                 .product(name: "CorpusKitProviders", package: "CorpusKit"),
                 .product(name: "CorpusKitWholeRecordDense", package: "CorpusKit"),
@@ -323,223 +301,32 @@ let package = Package(
             ]
         ),
         .target(
-            name: "GLKMigrationV1_0ToV1_1",
+            name: "GeniusLocusKitSchemaMigrations",
             dependencies: [
+                .product(name: "PersistenceKitInMemory", package: "PersistenceKit"),
+                .product(name: "PersistenceKitPostgreSQL", package: "PersistenceKit"),
+                .product(name: "PersistenceKitSQLite", package: "PersistenceKit"),
                 "GeniusLocusKit",
-                .product(name: "MootProductIdentity", package: "MootProductIdentity"),
+                .product(name: "ConvergenceKitSchemaMigrations", package: "ConvergenceKit"),
                 .product(name: "CorpusKit", package: "CorpusKit"),
                 .product(name: "CorpusKitProviders", package: "CorpusKit"),
-                .product(name: "LocusKit", package: "LocusKit"),
-                .product(name: "PersistenceKit", package: "PersistenceKit"),
-                .product(name: "SynapseKit", package: "SynapseKit"),
-                .product(name: "SubstrateTypes", package: "SubstrateTypes"),
-            ],
-            path: "Sources/GLKMigrationV1_0ToV1_1"
-        ),
-        // GLK 1.4 -> 1.5 capsule: moves the vector tier's schema-version
-        // ledger rows from their SynapseKit ids to their SynapseKit ids on
-        // populated estates, through PersistenceKit's renameSchemaKit.
-        // Mirrors the GLKMigrationV1_0ToV1_1 target structure.
-        .target(
-            name: "GLKMigrationV1_4ToV1_5",
-            dependencies: [
-                "GeniusLocusKit",
-                .product(name: "MootProductIdentity", package: "MootProductIdentity"),
-                .product(name: "PersistenceKit", package: "PersistenceKit"),
-                // The capsule reads the VectorKit→SynapseKit ledger rename pair
-                // from SynapseKit's kitID/formerKitIDs constants (one source).
-                .product(name: "SynapseKit", package: "SynapseKit"),
-            ],
-            path: "Sources/GLKMigrationV1_4ToV1_5",
-            swiftSettings: [
-                .define(
-                    "GLK_MIGRATION_V1_4_TO_V1_5",
-                    .when(traits: ["MigrationV1_4ToV1_5"])
-                ),
-            ]
-        ),
-        // GLK 1.5 -> 1.6 capsule: drops the retired
-        // corpus_index_state.composition_policy column from populated estates
-        // by replaying CorpusKit's checkpoint ladder (v4) on the estate
-        // storage. Mirrors the GLKMigrationV1_4ToV1_5 target structure.
-        .target(
-            name: "GLKMigrationV1_5ToV1_6",
-            dependencies: [
-                "GeniusLocusKit",
-                .product(name: "MootProductIdentity", package: "MootProductIdentity"),
-                .product(name: "CorpusKit", package: "CorpusKit"),
-                .product(name: "PersistenceKit", package: "PersistenceKit"),
-            ],
-            path: "Sources/GLKMigrationV1_5ToV1_6",
-            swiftSettings: [
-                .define(
-                    "GLK_MIGRATION_V1_5_TO_V1_6",
-                    .when(traits: ["MigrationV1_5ToV1_6"])
-                ),
-            ]
-        ),
-        // GLK 1.6 -> 1.7 capsule: vacuums the whole-record float rows
-        // (vectors kind 1) and the hnsw_graph rows from populated estates,
-        // rebuilds the binary sidecar and releases the float representation
-        // claim. Mirrors the GLKMigrationV1_5ToV1_6 target structure. Under the
-        // The capsule reads the manifest and leaves an audition estate's rows in place.
-        .target(
-            name: "GLKMigrationV1_6ToV1_7",
-            dependencies: [
-                "GeniusLocusKit",
-                .product(name: "MootProductIdentity", package: "MootProductIdentity"),
-                .product(name: "CorpusKit", package: "CorpusKit"),
-                .product(name: "PersistenceKit", package: "PersistenceKit"),
-                .product(name: "SynapseKit", package: "SynapseKit"),
-            ],
-            path: "Sources/GLKMigrationV1_6ToV1_7",
-            swiftSettings: [
-                .define(
-                    "GLK_MIGRATION_V1_6_TO_V1_7",
-                    .when(traits: ["MigrationV1_6ToV1_7"])
-                ),
-                .define("MOOTX01_CROSS_ENCODER", .when(traits: ["CrossEncoder"])),
-            ]
-        ),
-        // 1.7 -> 1.8 migration target: seeds fact_extraction = "off" when the
-        // key is absent and stamps v1_8. Mirrors GLKMigrationV1_6ToV1_7 target
-        // structure. The absent-means-default behaviour is documented in
-        // EstatePreferenceKey.swift; this capsule only writes when absent.
-        .target(
-            name: "GLKMigrationV1_7ToV1_8",
-            dependencies: [
-                "GeniusLocusKit",
-                .product(name: "MootProductIdentity", package: "MootProductIdentity"),
-                .product(name: "PersistenceKit", package: "PersistenceKit"),
-            ],
-            path: "Sources/GLKMigrationV1_7ToV1_8",
-            swiftSettings: [
-                .define(
-                    "GLK_MIGRATION_V1_7_TO_V1_8",
-                    .when(traits: ["MigrationV1_7ToV1_8"])
-                ),
-            ]
-        ),
-        // 1.8 -> 1.9 migration target: seeds the five remaining preferences
-        // "on" when absent, creates the recall_ratings table and stamps v1_9.
-        // Mirrors the GLKMigrationV1_7ToV1_8 target structure; writes a
-        // preference only when its key is absent.
-        .target(
-            name: "GLKMigrationV1_8ToV1_9",
-            dependencies: [
-                "GeniusLocusKit",
-                .product(name: "LocusKit", package: "LocusKit"),
-                .product(name: "MootProductIdentity", package: "MootProductIdentity"),
-                .product(name: "PersistenceKit", package: "PersistenceKit"),
-            ],
-            path: "Sources/GLKMigrationV1_8ToV1_9",
-            swiftSettings: [
-                .define(
-                    "GLK_MIGRATION_V1_8_TO_V1_9",
-                    .when(traits: ["MigrationV1_8ToV1_9"])
-                ),
-            ]
-        ),
-        .target(name: "GLKMigrationV1_9ToV1_10", dependencies: [
-            "GeniusLocusKit", .product(name: "PersistenceKit", package: "PersistenceKit")
-        ]),
-        .target(name: "GLKMigrationV1_10ToV1_11", dependencies: [
-            "GeniusLocusKit", .product(name: "LocusKit", package: "LocusKit"),
-            .product(name: "PersistenceKit", package: "PersistenceKit")
-        ]),
-        .target(name: "GLKMigrationV1_11ToV1_12", dependencies: [
-            "GeniusLocusKit", .product(name: "CorpusKitProviders", package: "CorpusKit"),
-            .product(name: "PersistenceKit", package: "PersistenceKit")
-        ]),
-        .target(name: "GLKMigrationV1_13ToV1_14", dependencies: [
-            "GeniusLocusKit", .product(name: "LocusKit", package: "LocusKit"),
-            .product(name: "PersistenceKit", package: "PersistenceKit")
-        ]),
-        .target(name: "GLKMigrationV1_14ToV1_15", dependencies: [
-            "GeniusLocusKit", .product(name: "LocusKit", package: "LocusKit"),
-            .product(name: "PersistenceKit", package: "PersistenceKit")
-        ]),
-        .target(name: "GLKMigrationV1_15ToV1_16", dependencies: [
-            "GeniusLocusKit", .product(name: "PersistenceKit", package: "PersistenceKit")
-        ]),
-        .target(name: "GLKMigrationV1_16ToV1_17", dependencies: [
-            "GeniusLocusKit", .product(name: "PersistenceKit", package: "PersistenceKit")
-        ]),
-        .target(name: "GLKMigrationV1_17ToV1_18", dependencies: [
-            "GeniusLocusKit", .product(name: "CorpusKit", package: "CorpusKit"),
-            .product(name: "PersistenceKit", package: "PersistenceKit")
-        ]),
-        .target(name: "GLKMigrationV1_18ToV1_19", dependencies: [
-            "GeniusLocusKit", .product(name: "PersistenceKit", package: "PersistenceKit")
-        ]),
-        .target(name: "GLKMigrationV1_12ToV1_13", dependencies: [
-            "GeniusLocusKit", .product(name: "LocusKit", package: "LocusKit"),
-            .product(name: "PersistenceKit", package: "PersistenceKit")
-        ]),
-        // App-container layout capsule: moves a pre-catalog Apple app estate
-        // (<Application Support>/mootx01/mootx01.sqlite and its WAL/SHM) into
-        // the default record's directory under the catalog's names, key first.
-        .target(
-            name: "GLKMigrationAppContainerToCatalog",
-            dependencies: ["GeniusLocusKit", .product(name: "MootProductIdentity", package: "MootProductIdentity")],
-            path: "Sources/GLKMigrationAppContainerToCatalog"
-        ),
-        .target(
-            name: "GeniusLocusKitMigrations",
-            dependencies: [
-                "GeniusLocusKit",
-                // FactExtractionKit: the template-fact re-projection reads each
-                // template's projection block from the installed library.
+                .product(name: "CorpusKitSchemaMigrations", package: "CorpusKit"),
                 .product(name: "FactExtractionKit", package: "FactExtractionKit"),
                 .product(name: "LocusKit", package: "LocusKit"),
+                // LocusKitSchemaMigrations: the 1.13→1.14 and 1.14→1.15 capsules climb
+                // LocusKit through its own upgrade routine (LOCUSKIT_SPEC).
+                .product(name: "LocusKitSchemaMigrations", package: "LocusKit"),
                 .product(name: "MootProductIdentity", package: "MootProductIdentity"),
-                // PersistenceKit: GeometryNormalizationCapsule casts to
-                // `any StorageMaintenance` and uses `GeometryNormalizationReport` —
-                // both defined in PersistenceKit. The transitive dependency through
-                // GeniusLocusKit does not guarantee explicit module visibility in
-                // Swift 6 strict concurrency builds, so we declare it directly.
                 .product(name: "PersistenceKit", package: "PersistenceKit"),
-                .target(
-                    name: "GLKMigrationV1_0ToV1_1",
-                    condition: .when(traits: ["MigrationV1_0ToV1_1"])
-                ),
-                .target(
-                    name: "GLKMigrationV1_4ToV1_5",
-                    condition: .when(traits: ["MigrationV1_4ToV1_5"])
-                ),
-                .target(
-                    name: "GLKMigrationV1_5ToV1_6",
-                    condition: .when(traits: ["MigrationV1_5ToV1_6"])
-                ),
-                .target(
-                    name: "GLKMigrationV1_6ToV1_7",
-                    condition: .when(traits: ["MigrationV1_6ToV1_7"])
-                ),
-                .target(
-                    name: "GLKMigrationV1_7ToV1_8",
-                    condition: .when(traits: ["MigrationV1_7ToV1_8"])
-                ),
-                .target(
-                    name: "GLKMigrationV1_8ToV1_9",
-                    condition: .when(traits: ["MigrationV1_8ToV1_9"])
-                ),
-                .target(name: "GLKMigrationV1_9ToV1_10", condition: .when(traits: ["MigrationV1_9ToV1_10"])),
-                .target(name: "GLKMigrationV1_10ToV1_11", condition: .when(traits: ["MigrationV1_10ToV1_11"])),
-                .target(name: "GLKMigrationV1_11ToV1_12", condition: .when(traits: ["MigrationV1_11ToV1_12"])),
-                .target(name: "GLKMigrationV1_13ToV1_14", condition: .when(traits: ["MigrationV1_13ToV1_14"])),
-                .target(name: "GLKMigrationV1_14ToV1_15", condition: .when(traits: ["MigrationV1_14ToV1_15"])),
-                .target(name: "GLKMigrationV1_15ToV1_16", condition: .when(traits: ["MigrationV1_15ToV1_16"])),
-                .target(name: "GLKMigrationV1_16ToV1_17", condition: .when(traits: ["MigrationV1_16ToV1_17"])),
-                .target(name: "GLKMigrationV1_17ToV1_18", condition: .when(traits: ["MigrationV1_17ToV1_18"])),
-                .target(name: "GLKMigrationV1_18ToV1_19", condition: .when(traits: ["MigrationV1_18ToV1_19"])),
-                .target(name: "GLKMigrationV1_12ToV1_13", condition: .when(traits: ["MigrationV1_12ToV1_13"])),
-                .target(
-                    name: "GLKMigrationAppContainerToCatalog",
-                    condition: .when(traits: ["MigrationAppContainerToCatalog"])
-                ),
+                .product(name: "PersistenceKitSchemaMigrations", package: "PersistenceKit"),
+                .product(name: "QueueKit", package: "QueueKit"),
+                .product(name: "SubstrateTypes", package: "SubstrateTypes"),
+                .product(name: "SynapseKit", package: "SynapseKit"),
             ],
-            path: "Sources/GeniusLocusKitMigrations",
+            path: "Sources/GeniusLocusKitSchemaMigrations",
             swiftSettings: [
+                .define("GLK_MIGRATION_FLAT_LAYOUT_TO_CATALOG", .when(traits: ["MigrationFlatLayoutToCatalog"])),
+                .define("MOOTX01_CROSS_ENCODER", .when(traits: ["CrossEncoder"])),
                 .define("GLK_MIGRATION_V1_9_TO_V1_10", .when(traits: ["MigrationV1_9ToV1_10"])),
                 .define("GLK_MIGRATION_V1_10_TO_V1_11", .when(traits: ["MigrationV1_10ToV1_11"])),
                 .define("GLK_MIGRATION_V1_11_TO_V1_12", .when(traits: ["MigrationV1_11ToV1_12"])),
@@ -644,23 +431,18 @@ let package = Package(
                 .define("APPLE_ENCODERS", .when(traits: ["AppleEncoders"])),
                 .define("MOOTX01_CROSS_ENCODER", .when(traits: ["CrossEncoder"])),
                 .define("MOOTX01_DEVELOPER", .when(traits: ["Developer"])),
-                // The flat-layout adoption (FlatLayoutMigration.swift and the
-                // block in EstateCatalog.open) compiles with its trait; a floor
-                // above 1.7 leaves the open with no adoption to run.
-                .define(
-                    "GLK_MIGRATION_FLAT_LAYOUT_TO_CATALOG",
-                    .when(traits: ["MigrationFlatLayoutToCatalog"])
-                ),
             ]
         ),
         // Fixtures shared by test targets; not a product.
         .target(
             name: "GeniusLocusKitTestSupport",
             dependencies: ["GeniusLocusKit", .product(name: "PersistenceKit", package: "PersistenceKit"),
+                .product(name: "SubstrateTypes", package: "SubstrateTypes"),
                 .product(name: "LocusKit", package: "LocusKit"), .product(name: "PersistenceKitInMemory", package: "PersistenceKit"),
                 .product(name: "CorpusKit", package: "CorpusKit"),
-                // PersistenceKitSQLite: `openDrainEstate` opens a SQLite estate.
                 .product(name: "PersistenceKitSQLite", package: "PersistenceKit"),
+                .product(name: "QueueKit", package: "QueueKit"),
+                .product(name: "SQLCipher", package: "SQLCipher"),
                 // SynapseKit (and EngramLib through it): `HashFloatProvider` is an
                 // `EmbeddingProvider` that returns an `Engram`.
                 .product(name: "SynapseKit", package: "SynapseKit")],
@@ -668,7 +450,7 @@ let package = Package(
         ),
         .testTarget(
             name: "GeniusLocusKitSyncTests",
-            dependencies: ["GeniusLocusKit", "GeniusLocusKitMigrations", "GeniusLocusKitTestSupport",
+            dependencies: ["GeniusLocusKit", "GeniusLocusKitSchemaMigrations", "GeniusLocusKitTestSupport",
                 .product(name: "LocusKit", package: "LocusKit"),
                 .product(name: "LatticeLib", package: "LatticeLib"),
                 .product(name: "FactExtractionKit", package: "FactExtractionKit"),
@@ -683,9 +465,9 @@ let package = Package(
         .testTarget(
             name: "GeniusLocusKitTests",
             dependencies: [
-                .product(name: "ModelRuntimeKit", package: "ModelRuntimeKit"),
                 "GeniusLocusKit",
-                "GeniusLocusKitMigrations",
+                .product(name: "PersistenceKitSchemaMigrations", package: "PersistenceKit"),
+                "GeniusLocusKitSchemaMigrations",
                 "GeniusLocusKitTestSupport",
                 .product(name: "FactExtractionKit", package: "FactExtractionKit"),
                 .product(name: "FactExtractionKitProviders", package: "FactExtractionKit"),
@@ -744,12 +526,14 @@ let package = Package(
             name: "GeniusLocusKitMigrationsTests",
             dependencies: [
                 "GeniusLocusKit",
-                "GeniusLocusKitMigrations",
+                "GeniusLocusKitSchemaMigrations",
+                .product(name: "PersistenceKitSchemaMigrations", package: "PersistenceKit"),
                 "GeniusLocusKitTestSupport",
                 // CorpusKit: the 1.17→1.18 hop tests seed corpus_index_state tombstones.
                 .product(name: "CorpusKit", package: "CorpusKit"),
                 .product(name: "FactExtractionKit", package: "FactExtractionKit"),
                 .product(name: "LocusKit", package: "LocusKit"),
+                .product(name: "LocusKitSchemaMigrations", package: "LocusKit"),
                 .product(name: "PersistenceKit", package: "PersistenceKit"),
                 .product(name: "PersistenceKitInMemory", package: "PersistenceKit"),
                 .product(name: "PersistenceKitSQLite", package: "PersistenceKit"),
@@ -762,33 +546,10 @@ let package = Package(
                 // tests only; production code never spawns raw connections to estate files.
                 .product(name: "SQLCipher", package: "SQLCipher"),
             ],
-            path: "Tests/GeniusLocusKitMigrationsTests"
-        ),
-        .testTarget(
-            name: "GLKMigrationV1_0ToV1_1Tests",
-            dependencies: [
-                "GeniusLocusKit",
-                "GeniusLocusKitMigrations",
-                .target(
-                    name: "GLKMigrationV1_0ToV1_1",
-                    condition: .when(traits: ["MigrationV1_0ToV1_1"])
-                ),
-                .product(name: "CorpusKit", package: "CorpusKit"),
-                .product(name: "CorpusKitProviders", package: "CorpusKit"),
-                .product(name: "CorpusKitWholeRecordDense", package: "CorpusKit"),
-                .product(name: "LocusKit", package: "LocusKit"),
-                .product(name: "PersistenceKit", package: "PersistenceKit"),
-                .product(name: "PersistenceKitInMemory", package: "PersistenceKit"),
-                .product(name: "PersistenceKitSQLite", package: "PersistenceKit"),
-                .product(name: "SynapseKit", package: "SynapseKit"),
-            ],
-            path: "Tests/GLKMigrationV1_0ToV1_1Tests",
+            path: "Tests/GeniusLocusKitMigrationsTests",
             swiftSettings: [
-                .define(
-                    "GLK_MIGRATION_V1_0_TO_V1_1",
-                    .when(traits: ["MigrationV1_0ToV1_1"])
-                ),
-                .define("MOOTX01_CROSS_ENCODER", .when(traits: ["CrossEncoder"])),
+                .define("GLK_MIGRATION_FLAT_LAYOUT_TO_CATALOG", .when(traits: ["MigrationFlatLayoutToCatalog"])),
+                .define("GLK_MIGRATION_V1_0_TO_V1_1", .when(traits: ["MigrationV1_0ToV1_1"]))
             ]
         ),
         // Tests for the GLK 1.4 -> 1.5 storage-ledger kit-id capsule.
@@ -800,12 +561,10 @@ let package = Package(
         .testTarget(
             name: "GLKMigrationV1_4ToV1_5Tests",
             dependencies: [
+                "GeniusLocusKitTestSupport",
                 "GeniusLocusKit",
-                "GeniusLocusKitMigrations",
-                .target(
-                    name: "GLKMigrationV1_4ToV1_5",
-                    condition: .when(traits: ["MigrationV1_4ToV1_5"])
-                ),
+                "GeniusLocusKitSchemaMigrations",
+                .product(name: "PersistenceKitSchemaMigrations", package: "PersistenceKit"),
                 .product(name: "LocusKit", package: "LocusKit"),
                 .product(name: "PersistenceKit", package: "PersistenceKit"),
                 .product(name: "PersistenceKitInMemory", package: "PersistenceKit"),
@@ -833,12 +592,10 @@ let package = Package(
         .testTarget(
             name: "GLKMigrationV1_5ToV1_6Tests",
             dependencies: [
+                "GeniusLocusKitTestSupport",
                 "GeniusLocusKit",
-                "GeniusLocusKitMigrations",
-                .target(
-                    name: "GLKMigrationV1_5ToV1_6",
-                    condition: .when(traits: ["MigrationV1_5ToV1_6"])
-                ),
+                "GeniusLocusKitSchemaMigrations",
+                .product(name: "PersistenceKitSchemaMigrations", package: "PersistenceKit"),
                 .product(name: "CorpusKit", package: "CorpusKit"),
                 .product(name: "LocusKit", package: "LocusKit"),
                 .product(name: "PersistenceKit", package: "PersistenceKit"),
@@ -871,12 +628,10 @@ let package = Package(
         .testTarget(
             name: "GLKMigrationV1_6ToV1_7Tests",
             dependencies: [
+                "GeniusLocusKitTestSupport",
                 "GeniusLocusKit",
-                "GeniusLocusKitMigrations",
-                .target(
-                    name: "GLKMigrationV1_6ToV1_7",
-                    condition: .when(traits: ["MigrationV1_6ToV1_7"])
-                ),
+                "GeniusLocusKitSchemaMigrations",
+                .product(name: "PersistenceKitSchemaMigrations", package: "PersistenceKit"),
                 .product(name: "CorpusKit", package: "CorpusKit"),
                 .product(name: "LocusKit", package: "LocusKit"),
                 .product(name: "PersistenceKit", package: "PersistenceKit"),
@@ -902,12 +657,10 @@ let package = Package(
         .testTarget(
             name: "GLKMigrationV1_7ToV1_8Tests",
             dependencies: [
+                "GeniusLocusKitTestSupport",
                 "GeniusLocusKit",
-                "GeniusLocusKitMigrations",
-                .target(
-                    name: "GLKMigrationV1_7ToV1_8",
-                    condition: .when(traits: ["MigrationV1_7ToV1_8"])
-                ),
+                "GeniusLocusKitSchemaMigrations",
+                .product(name: "PersistenceKitSchemaMigrations", package: "PersistenceKit"),
                 .product(name: "PersistenceKit", package: "PersistenceKit"),
                 .product(name: "PersistenceKitInMemory", package: "PersistenceKit"),
                 .product(name: "PersistenceKitSQLite", package: "PersistenceKit"),
@@ -926,12 +679,10 @@ let package = Package(
         .testTarget(
             name: "GLKMigrationV1_8ToV1_9Tests",
             dependencies: [
+                "GeniusLocusKitTestSupport",
                 "GeniusLocusKit",
-                "GeniusLocusKitMigrations",
-                .target(
-                    name: "GLKMigrationV1_8ToV1_9",
-                    condition: .when(traits: ["MigrationV1_8ToV1_9"])
-                ),
+                "GeniusLocusKitSchemaMigrations",
+                .product(name: "PersistenceKitSchemaMigrations", package: "PersistenceKit"),
                 .product(name: "PersistenceKit", package: "PersistenceKit"),
                 .product(name: "PersistenceKitInMemory", package: "PersistenceKit"),
                 .product(name: "PersistenceKitSQLite", package: "PersistenceKit"),
@@ -948,7 +699,8 @@ let package = Package(
             name: "GLKMigrationV1_9ToV1_10Tests",
             dependencies: [
                 "GeniusLocusKit",
-                .target(name: "GLKMigrationV1_9ToV1_10", condition: .when(traits: ["MigrationV1_9ToV1_10"])),
+                "GeniusLocusKitSchemaMigrations",
+                .product(name: "PersistenceKitSchemaMigrations", package: "PersistenceKit"),
                 .product(name: "PersistenceKit", package: "PersistenceKit"),
                 .product(name: "PersistenceKitSQLite", package: "PersistenceKit"),
                 .product(name: "LocusKit", package: "LocusKit")
@@ -963,10 +715,8 @@ let package = Package(
             name: "GLKMigrationAppContainerToCatalogTests",
             dependencies: [
                 "GeniusLocusKit",
-                .target(
-                    name: "GLKMigrationAppContainerToCatalog",
-                    condition: .when(traits: ["MigrationAppContainerToCatalog"])
-                ),
+                "GeniusLocusKitSchemaMigrations",
+                .product(name: "PersistenceKitSchemaMigrations", package: "PersistenceKit"),
             ],
             path: "Tests/GLKMigrationAppContainerToCatalogTests",
             swiftSettings: [
@@ -982,15 +732,43 @@ let package = Package(
 // Group targets are absent from unit builds, rather than merely skipped at execution.
 if ProcessInfo.processInfo.environment["GROUP"] == "integration" {
     package.targets.append(.testTarget(
+        name: "GLKMigrationV1_0ToV1_1Tests",
+        dependencies: [
+            "GeniusLocusKitTestSupport",
+            "GeniusLocusKit",
+            "GeniusLocusKitSchemaMigrations",
+            .product(name: "QueueKit", package: "QueueKit"),
+            .product(name: "PersistenceKitSchemaMigrations", package: "PersistenceKit"),
+            .product(name: "CorpusKit", package: "CorpusKit"),
+            .product(name: "CorpusKitProviders", package: "CorpusKit"),
+            .product(name: "CorpusKitWholeRecordDense", package: "CorpusKit"),
+            .product(name: "LocusKit", package: "LocusKit"),
+            .product(name: "PersistenceKit", package: "PersistenceKit"),
+            .product(name: "PersistenceKitInMemory", package: "PersistenceKit"),
+            .product(name: "PersistenceKitSQLite", package: "PersistenceKit"),
+            .product(name: "SynapseKit", package: "SynapseKit"),
+        ],
+        path: "Tests/Integration/GLKMigrationV1_0ToV1_1Tests",
+        swiftSettings: [
+            .define(
+                "GLK_MIGRATION_V1_0_TO_V1_1",
+                .when(traits: ["MigrationV1_0ToV1_1"])
+            ),
+            .define("MOOTX01_CROSS_ENCODER", .when(traits: ["CrossEncoder"])),
+        ]
+    ))
+    package.targets.append(.testTarget(
         name: "GeniusLocusKitIntegrationTests",
         dependencies: [
             "GeniusLocusKit",
-            "GeniusLocusKitMigrations",
+            "GeniusLocusKitSchemaMigrations",
+            .product(name: "PersistenceKitSchemaMigrations", package: "PersistenceKit"),
             "GeniusLocusKitTestSupport",
             .product(name: "ConvergenceKit", package: "ConvergenceKit"),
             // P14DerivationSyncTests: two kits through real CloudKit sync engines.
             .product(name: "ConvergenceKitCloudKit", package: "ConvergenceKit"),
             .product(name: "ConvergenceKitCloudKitTestSupport", package: "ConvergenceKit"),
+            .product(name: "ConvergenceKitFederation", package: "ConvergenceKit"),
             .product(name: "FactExtractionKit", package: "FactExtractionKit"),
             // FactExtractionDutyTests: the real fact-extraction duty with the bundled extractor providers.
             .product(name: "FactExtractionKitProviders", package: "FactExtractionKit"),
@@ -999,6 +777,7 @@ if ProcessInfo.processInfo.environment["GROUP"] == "integration" {
             .product(name: "IntellectusLib", package: "IntellectusLib"),
             .product(name: "LatticeLib", package: "LatticeLib"),
             .product(name: "LocusKit", package: "LocusKit"),
+            .product(name: "ModelRuntimeKit", package: "ModelRuntimeKit"),
             .product(name: "PersistenceKit", package: "PersistenceKit"),
             .product(name: "PersistenceKitInMemory", package: "PersistenceKit"),
             // Real tableless-file fixtures use the routed SQLite open and its C declarations.
@@ -1006,7 +785,6 @@ if ProcessInfo.processInfo.environment["GROUP"] == "integration" {
             .product(name: "SQLCipher", package: "SQLCipher"),
             .product(name: "SubstrateML", package: "SubstrateML"),
             .product(name: "SubstrateTypes", package: "SubstrateTypes"),
-            .product(name: "LocusKit", package: "LocusKit"),
             .product(name: "QueueKit", package: "QueueKit"),
             .product(name: "SynapseKit", package: "SynapseKit"),
             .product(name: "CorpusKit", package: "CorpusKit"),
@@ -1015,6 +793,7 @@ if ProcessInfo.processInfo.environment["GROUP"] == "integration" {
         ],
         path: "Tests/Integration/GeniusLocusKitIntegrationTests",
         swiftSettings: [
+            .define("GLK_MIGRATION_FLAT_LAYOUT_TO_CATALOG", .when(traits: ["MigrationFlatLayoutToCatalog"])),
             // The signal-log tests (RecallSignalLogTests, RecallHybridShapeTests+SignalLog)
             // are `#if MOOTX01_DEVELOPER` and compile to nothing without it.
             .define("MOOTX01_DEVELOPER", .when(traits: ["Developer"])),

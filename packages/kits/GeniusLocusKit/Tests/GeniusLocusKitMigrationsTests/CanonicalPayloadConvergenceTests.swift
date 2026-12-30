@@ -1,6 +1,6 @@
 import Foundation
 import GeniusLocusKit
-import GeniusLocusKitMigrations
+import GeniusLocusKitSchemaMigrations
 import LocusKit
 import PersistenceKit
 import PersistenceKitSQLite
@@ -11,7 +11,7 @@ import Testing
 /// the shared vector `LocusKit/Tests/Conformance/canonical_payload_v1.json` is
 /// rewritten to the vector's exact shared-format bytes; shared-format rows and
 /// unreadable rows are left; a second pass changes nothing. Rust twin:
-/// `rust-migrations/tests/canonical_payload_convergence_tests.rs`.
+/// `rust/schema-migrations/tests/canonical_payload_convergence_tests.rs`.
 @Suite("Canonical payload convergence", .scratchDirectory)
 struct CanonicalPayloadConvergenceTests {
     @Test func rustFormatRowsBecomeTheVectorBytesAndASecondPassChangesNothing() async throws {

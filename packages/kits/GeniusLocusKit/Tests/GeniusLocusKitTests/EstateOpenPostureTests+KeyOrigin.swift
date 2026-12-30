@@ -92,9 +92,6 @@ extension EstateOpenPostureTests {
         #expect(recordFound.key == recordMinted.key)
     }
 
-    /// S3: `resolveWithKeyOrigin` reports `.minted` for a new estate, then
-    /// `.existing` once the ciphertext file it created is on disk, for both
-    /// overloads.
     @Test("S3 — resolveWithKeyOrigin reports minted for a new estate and existing for the ciphertext it then writes")
     func resolveWithKeyOriginTracksNewThenExisting() async throws {
         let custody = InMemoryEstateKeyCustody()
@@ -104,14 +101,10 @@ extension EstateOpenPostureTests {
         let record = registeredRecord(in: directory)
         try FileManager.default.createDirectory(at: record.directory, withIntermediateDirectories: true)
 
-
-        let first: (encryption: EstateEncryptionConfig, posture: EstateOpenPosture.Posture,
-                    keyOrigin: EstateOpenPosture.KeyOrigin?)
-        first = try EstateOpenPosture.resolveWithKeyOrigin(for: record, custody: custody)
+        let first = try EstateOpenPosture.resolveWithKeyOrigin(for: record, custody: custody)
         #expect(first.posture == .newEncrypted)
         #expect(first.keyOrigin == .minted, "the first run mints the estate's key")
 
-        // Write the ciphertext file under that key, as newEstateIsCiphertextAndReopens does.
         _ = try await drawerCount(of: EstateConfiguration(
             estateID: UUID(), backend: .sqlite(url: record.databaseURL, busyTimeout: 5.0),
             encryptionConfig: first.encryption), now: fixedReferenceTime)

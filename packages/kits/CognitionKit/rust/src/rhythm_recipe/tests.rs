@@ -1,3 +1,4 @@
+// codechi:test rit
 use super::*;
 
 // CK-RH-1 (Rust): recipe output equals direct lens call on same shaped input.

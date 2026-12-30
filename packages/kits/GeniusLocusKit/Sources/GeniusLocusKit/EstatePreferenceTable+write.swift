@@ -8,8 +8,7 @@ import SubstrateTypes
 
 extension EstatePreferenceTable {
 
-    /// Upsert `rows` by key in one transaction, creating the table when absent.
-    func write(_ rows: [(String, String)], now: Date) async throws {
+    package func write(_ rows: [(String, String)], now: Date) async throws {
         try await ensure()
         let stamp = ISO8601.wholeSecondString(epochMilliseconds: ISO8601.epochMilliseconds(from: now))
         try await storage.transaction(isolation: .serializable) { transaction in

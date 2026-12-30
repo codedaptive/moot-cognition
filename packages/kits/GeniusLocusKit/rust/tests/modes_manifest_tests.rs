@@ -1,3 +1,4 @@
+// codechi:test rit
 // modes_manifest_tests.rs
 //
 // Rust conformance tests for the user-owned "modes_config" preferences-table setting

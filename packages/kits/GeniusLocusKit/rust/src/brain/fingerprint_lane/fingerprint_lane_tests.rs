@@ -1,3 +1,4 @@
+// codechi:test rit
 // brain/fingerprint_lane/fingerprint_lane_tests.rs — unit tests of the
 // structural fingerprint lane's path choice and writes.
 

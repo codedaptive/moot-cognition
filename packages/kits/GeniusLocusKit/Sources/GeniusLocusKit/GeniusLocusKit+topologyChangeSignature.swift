@@ -57,10 +57,9 @@ extension GeniusLocusKit {
     /// - Complexity: eleven independent `SELECT COUNT(*)` calls.
     public func topologyChangeSignature(for handle: EstateHandle) async throws -> String {
         guard registry[handle] != nil, let storage = storages[handle] else {
-            // Estate not open — return the conservative sentinel. The governor
-            // will treat any mismatch against saved state as a change trigger.
             return "0,0,0,0,0,0,0,0,0,0,0"
         }
+        try requireMountedForRead(handle)
         let bitmap = Column(table: "tunnels", name: "operationalBitmap")
         let lifecycleMask: Int64 = 0b111 << 3
         let tunnelFilters: [StoragePredicate] = [

@@ -1,13 +1,25 @@
 // verb_error.rs: the GLK unified verb surface's error taxonomy.
 
+use persistence_kit::StorageErrorClass;
+
 use crate::verbs::frames::RowId;
 
 /// Errors raised by the GeniusLocusKit unified verb surface.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum VerbError {
     /// An estate failure not covered by a dedicated variant. The associated
-    /// reason is the underlying error's display text.
+    /// reason is the underlying error's display text. A PersistenceKit storage
+    /// failure that reaches `remap` is `UnderlyingStorageFailure` instead.
     UnderlyingEstateFailure { verb: String, reason: String },
+
+    /// A PersistenceKit storage failure, carried with its class. Callers
+    /// classify on `class`, never on `reason`, which is the storage error's
+    /// display text.
+    UnderlyingStorageFailure {
+        verb: String,
+        class: StorageErrorClass,
+        reason: String,
+    },
 
     /// The estate refused the verb under LocusKit's discipline rules.
     /// `from` and `to` are raw LocusKit belief-state values, preserved

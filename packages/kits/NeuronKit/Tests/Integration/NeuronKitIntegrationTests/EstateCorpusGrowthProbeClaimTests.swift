@@ -4,6 +4,9 @@
 // completed_alpha_retrain_settles_retrain_census.
 import Dispatch
 import Foundation
+import LocusKit
+import PersistenceKit
+import PersistenceKitSQLite
 import QueueKit
 import SubstrateTypes
 import Testing
@@ -38,13 +41,41 @@ struct EstateCorpusGrowthProbeClaimTests {
     @Test(arguments: [
         ("leaseHeld", false, true),
         ("normal", true, false),
+        ("degraded", false, true),
+        ("providerOnly", false, false),
     ])
     func reindex(testCase: (String, Bool, Bool)) async throws {
         let (caseName, expectedCompleted, expectedOwed) = testCase
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
-        let (kit, handle, now) = try await makeRetrainOwedEstate(root: root)
+        let fixture: (GeniusLocusKit, EstateHandle, Date)
+        if caseName == "providerOnly" {
+            let now = Date()
+            let url = root.appendingPathComponent("estate.sqlite")
+            let token = try #require(try EstateDatabaseClassifier.sqliteFile(at: url))
+            let storage = try SQLiteStorage(configuration: EstateConfiguration(
+                estateID: UUID(), backend: .sqlite(url: url), encryptionConfig: .plaintext))
+            let kit = GeniusLocusKit()
+            let handle = try await kit.provision(
+                newDatabase: token, storage: storage, owner: OwnerCredentials(ownerIdentifier: "alpha-retrain-claim"),
+                params: EstateProvisionParams(estateName: "ALPHA claim", kind: .glk,
+                    zoomWindowLow: 1, zoomWindowHigh: 10, frameworkProfile: "KnowledgeWork",
+                    syncMode: .none, lifetime: .ephemeral), embeddingModels: [.deterministic], now: now)
+            fixture = (kit, handle, now)
+        } else {
+            fixture = try await makeRetrainOwedEstate(root: root)
+        }
+        let (kit, handle, now) = fixture
+        let corpus = try #require(await kit.corpusKits[handle])
+        try #require(try await kit.basisRetrainOwed(for: handle) == (caseName != "providerOnly"))
+        if caseName == "degraded" || caseName == "providerOnly" {
+            try #require(try await corpus.providerTrainOwed())
+        }
+        if caseName == "degraded" {
+            await kit.setRetrainingBudgetOverride(.some(.init(
+                maxDocuments: 1, maxSweeps: 1, deadline: ContinuousClock.now.advanced(by: .seconds(-1)))))
+        }
 
         let lease = DrainLease(directory: root, stream: "duty-claim-retrain-basis", instanceToken: "foreign-holder")
         let heartbeatQueue = DispatchQueue(label: "alpha-retrain-claim-heartbeat")
@@ -65,6 +96,9 @@ struct EstateCorpusGrowthProbeClaimTests {
         let completed = try await probe.reindex(now: now)
         #expect(completed == expectedCompleted)
         #expect(try await kit.basisRetrainOwed(for: handle) == expectedOwed)
+        if caseName == "degraded" || caseName == "providerOnly" {
+            #expect(try await corpus.providerTrainOwed() == false)
+        }
         try await kit.close(handle)
     }
 

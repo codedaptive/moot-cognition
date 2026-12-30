@@ -1,3 +1,4 @@
+// codechi:test rit
 // (e) and (f) COL-1 Part C: columns the coordinator excludes on its own.
 
 use genius_locus_kit::recall::{

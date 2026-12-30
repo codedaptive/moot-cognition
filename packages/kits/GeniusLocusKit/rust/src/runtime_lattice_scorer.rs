@@ -60,9 +60,7 @@ impl LatticeScorer for RuntimeLatticeScorer {
                 let request_id = Uuid::new_v4();
                 let runtime = ClassificationRequest { request_id, text: request.text.clone(),
                     labels: labels.iter().map(|label| RuntimeLabel { id: label.label_id.clone(),
-                        text: if self.provider_recipe_id == "gliclass-candle-fdc-topics-v2" {
-                            filing_topic_label(&label.code).map(str::to_owned).unwrap_or_else(||label.descriptive_text.clone())
-                        } else { label.descriptive_text.clone() } }).collect(), multi_label: true,
+                        text: label.descriptive_text.clone() }).collect(), multi_label: true,
                     task_recipe: self.task_recipe_id.clone(), limit: labels.len(), deadline_millis: deadline };
                 let output = self.manager.classify(&session, &runtime).map_err(|e|e.to_string())?;
                 let expected: BTreeSet<_> = labels.iter().map(|label| label.label_id.clone()).collect();
@@ -85,15 +83,4 @@ impl LatticeScorer for RuntimeLatticeScorer {
         self.manager.release(&lease);
         result
     }
-}
-
-/// GLiClass topic wording is provider-specific, not a change to the FDC catalog.
-/// Deeper labels without a measured short form retain their catalog wording.
-fn filing_topic_label(code:&str)->Option<&'static str> {
-    Some(match code {
-        "100"=>"philosophy", "200"=>"religion", "300"=>"social science",
-        "400"=>"language", "500"=>"natural science", "600"=>"technology",
-        "700"=>"art and recreation", "800"=>"literature", "900"=>"history and geography",
-        _=>return None,
-    })
 }

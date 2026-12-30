@@ -26,6 +26,9 @@ impl EstateCoordinator {
         ids: &[String],
         filter: &Filter,
     ) -> Result<Vec<ComposedRow>, VerbDispatchError> {
+        if !self.registry().contains_key(handle) {
+            return Err(VerbDispatchError::EstateNotOpen { estate_uuid: handle.estate_uuid });
+        }
         let estate = self.estate_for_verb(handle)?;
         let ids = distinct_ids(ids);
         if ids.is_empty() {
@@ -42,7 +45,7 @@ impl EstateCoordinator {
         } else {
             estate
                 .resolve_drawer_node_names(&parents)
-                .map_err(|e| VerbDispatchError::Verb(remap("bound_rows", "", e)))?
+                .map_err(|e| VerbDispatchError::Verb(remap("boundRows", "", e)))?
         };
         let by_id: HashMap<String, &locus_kit::drawer::Drawer> =
             admissible.iter().map(|d| (d.id.to_lowercase(), d)).collect();

@@ -1,3 +1,4 @@
+// codechi:test rit
 use super::*;
 use super::support::{capture, default_limits, open_estate, RecordingRefusingScorer, NOW};
 use context_distill_lib::learned_evidence_compression::{CompressionStrategy, PreservationPolicy, TokenScorer};

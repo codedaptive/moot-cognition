@@ -14,15 +14,13 @@ import SubstrateTypes
 ///
 /// Every method throws `GeniusLocusKitError.estateNotOpen` for a stale handle.
 public extension GeniusLocusKit {
-    /// Every drawer in the addressed estate at the given hydration level, up
-    /// to `limit` rows; `nil` reads the whole estate. Delegates to
-    /// `Estate.allDrawers(hydrationLevel:limit:)`.
     func allDrawers(
         in handle: EstateHandle,
         hydrationLevel: HydrationLevel,
         limit: Int?
     ) async throws -> [Drawer] {
         let estate = try estate(for: handle)
+        try requireMountedForRead(handle)
         return try await estate.allDrawers(hydrationLevel: hydrationLevel, limit: limit)
     }
 }

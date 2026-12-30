@@ -1,24 +1,8 @@
-//! `EstateCoordinator::end_of_day_tournament`: Folds the day's recalls into per-drawer
-//! Bradley-Terry ratings: every recall trace since `now - 24h` is grouped by minute of
-//! `recalled_at`; within a group the first-listed drawer beats the others (one observation per
-//! group with two or more targets); the observations feed an estimator seeded from the stored
-//! ratings; the resulting strengths are upserted into `recall_ratings`.
-
 use super::*;
 
 impl EstateCoordinator {
-    // MARK: - end_of_day_tournament
-
-    /// Folds the day's recalls into per-drawer Bradley-Terry ratings: every
-    /// recall trace since `now - 24h` is grouped by minute of `recalled_at`;
-    /// within a group the first-listed drawer beats the others (one
-    /// observation per group with two or more targets); the observations
-    /// feed an estimator seeded from the stored ratings; the resulting
-    /// strengths are upserted into `recall_ratings`. Drawer ids that are not
-    /// UUID strings are skipped; a drawer's stored `contests` count is
-    /// carried forward and incremented by the observations it took part in.
-    /// `now_millis` is the caller's clock in epoch milliseconds; nothing
-    /// reads the wall clock.
+    /// Fold the day's traces into ratings. Frozen estates skip the pass; otherwise
+    /// missing storage or a non-current format refuses before any trace drain or write.
     pub fn end_of_day_tournament(
         &self,
         handle: &EstateHandle,
@@ -27,18 +11,22 @@ impl EstateCoordinator {
         use crate::brain::end_of_day_tournament::{
             fold_ratings, group_contests, TournamentReport, TOURNAMENT_WINDOW_SECONDS,
         };
+        use crate::estate_format::EstateFormatStore;
+        if self.is_frozen_handle(handle) {
+            return Ok(TournamentReport { contests: 0, rated_drawers: 0 });
+        }
+        let storage = self.storages.get(handle).ok_or(VerbDispatchError::EstateNotOpen {
+            estate_uuid: handle.estate_uuid,
+        })?;
+        EstateFormatStore::require_current_on(storage.as_ref())?;
         let estate = self.estate_for_verb(handle)?;
-        // The trace window reads are ISO8601 bounds in the millisecond form
-        // the trace rows carry (`format_iso8601`, clamped to 0001..9999), at
-        // `now`'s full millisecond: a bound floored
-        // to the second would drop, as the upper edge, the traces recalled
-        // earlier in that second. `now_iso` is also the rating clock.
+        self.drain_recall_traces(handle, now_millis as f64 / 1000.0);
         let now_iso = persistence_kit::timestamp::format_iso8601(now_millis);
         let since_iso = persistence_kit::timestamp::format_iso8601(
             now_millis.saturating_sub(TOURNAMENT_WINDOW_SECONDS.saturating_mul(1000)));
         let traces = estate
             .recent_recall_traces(&since_iso, &now_iso)
-            .map_err(|e| remap("end_of_day_tournament", "", e))?;
+            .map_err(|e| remap("endOfDayTournament", "", e))?;
 
         let contests = group_contests(&traces);
         if contests.observations.is_empty() {
@@ -50,11 +38,11 @@ impl EstateCoordinator {
         let id_refs: Vec<&str> = participant_ids.iter().map(String::as_str).collect();
         let stored = estate
             .recall_ratings(&id_refs)
-            .map_err(|e| remap("end_of_day_tournament", "", e))?;
+            .map_err(|e| remap("endOfDayTournament", "", e))?;
         let ratings = fold_ratings(&contests, &stored, &now_iso);
         estate
             .upsert_recall_ratings(&ratings)
-            .map_err(|e| remap("end_of_day_tournament", "", e))?;
+            .map_err(|e| remap("endOfDayTournament", "", e))?;
         Ok(TournamentReport {
             contests: contests.observations.len(),
             rated_drawers: ratings.len(),

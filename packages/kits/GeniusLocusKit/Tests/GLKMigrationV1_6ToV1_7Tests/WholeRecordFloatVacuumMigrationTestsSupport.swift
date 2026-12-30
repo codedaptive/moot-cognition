@@ -9,10 +9,9 @@ import PersistenceKitInMemory
 import PersistenceKitSQLite
 @testable import SynapseKit
 import Testing
-import GeniusLocusKitMigrations
+@testable import GeniusLocusKitSchemaMigrations
 
 @testable import GeniusLocusKit
-@testable import GLKMigrationV1_6ToV1_7
 
 // Shared setup for the WholeRecordFloatVacuumMigrationTests suite: the owner, instant, model and probe,
 // the fixture rows, the row and claim counters, the ordered-id reader and the estate maker.

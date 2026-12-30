@@ -15,8 +15,8 @@
 //   stamp      — the format stamp of a reopened estate is read through a
 //                declaration (glk_estate_format.updated_at decodes as a
 //                timestamp on a fresh instance), and every B-17 outcome holds
-//                under the refusal: current opens; older and newer are
-//                unsupported; no format table, or an unregistered table with
+//                under the refusal: current opens; older is migration
+//                required and newer unsupported; no format table, or an unregistered table with
 //                no row, is migration required; an unregistered table with a
 //                readable current row opens; a registered table with no row,
 //                or a noninteger component, is a storage failure.
@@ -35,7 +35,7 @@
 // `ReopenDeclaredTablesTests` in ReopenDeclaredTablesTests.swift.
 //
 // Rust twins: rust/tests/reopen_declared_reads.rs (stamp, prefs, kinds and the
-// frozen open) and rust-migrations/tests/reopen_post_prepare_tests.rs (prepare
+// frozen open) and rust/schema-migrations/tests/reopen_post_prepare_tests.rs (prepare
 // and 1.13).
 
 import Foundation
@@ -45,7 +45,7 @@ import LocusKit
 import PersistenceKit
 import PersistenceKitSQLite
 @testable import GeniusLocusKit
-import GeniusLocusKitMigrations
+import GeniusLocusKitSchemaMigrations
 import GeniusLocusKitTestSupport
 
 let reopenNow = Date(timeIntervalSince1970: 1_790_400_000)
@@ -78,12 +78,14 @@ func provisionAndClose(
 }
 
 /// A new instance over `url`, wrapped so undeclared row operations are refused.
-func reopened(_ url: URL, estateID: UUID) throws -> UndeclaredTableRefusingStorage {
-    UndeclaredTableRefusingStorage(wrapping: try sqlite(at: url, estateID: estateID))
+func reopened(
+    _ url: URL, estateID: UUID, ladderDeclares: [SchemaDeclaration] = []
+) throws -> UndeclaredTableRefusingStorage {
+    UndeclaredTableRefusingStorage(wrapping: try sqlite(at: url, estateID: estateID), ladderDeclares: ladderDeclares)
 }
 
 /// What `requireCurrent()` did on one reopened instance.
-private enum ReopenOutcome: Equatable {
+enum ReopenOutcome: Equatable, Sendable {
     case accepted
     case migrationRequired
     case unsupported(EstateFormatVersion)
@@ -135,9 +137,11 @@ struct ReopenFormatStampTests {
         await raw.close()
     }
 
-    @Test("an older or newer stamp on a reopened estate is unsupported",
-          arguments: [EstateFormatVersion.v1_18, EstateFormatVersion(major: 9, minor: 9)])
-    func otherStampIsUnsupported(stamp: EstateFormatVersion) async throws {
+    @Test("an older stamp on a reopened estate is migration required, a newer one unsupported", arguments: [
+        (EstateFormatVersion.v1_18, ReopenOutcome.migrationRequired),
+        (EstateFormatVersion(major: 9, minor: 9), ReopenOutcome.unsupported(EstateFormatVersion(major: 9, minor: 9))),
+    ])
+    func otherStampIsRefused(stamp: EstateFormatVersion, expected: ReopenOutcome) async throws {
         let url = estateURL("stamp-other")
         let estateID = UUID()
         let writer = try sqlite(at: url, estateID: estateID)
@@ -145,7 +149,7 @@ struct ReopenFormatStampTests {
         await writer.close()
 
         let storage = try reopened(url, estateID: estateID)
-        #expect(await check(storage) == .unsupported(stamp))
+        #expect(await check(storage) == expected)
         #expect(storage.ledger.refused.isEmpty, "refused: \(storage.ledger.refused)")
         await storage.close()
     }
@@ -164,11 +168,11 @@ struct ReopenFormatStampTests {
         await storage.close()
     }
 
-    /// An estate whose format table was created by the composite (kit
-    /// GeniusLocusKit), so the GLKEstateFormat ledger reads 0.
+    /// An estate whose format table was created under kit GeniusLocusKit, so the GLKEstateFormat ledger reads 0.
     private func unregisteredFormatTable(at url: URL, estateID: UUID, row: Bool) async throws {
         let writer = try sqlite(at: url, estateID: estateID)
-        try await writer.open(schema: GeniusLocusKitSchema.estateSchemaDeclaration)
+        try await writer.open(schema: SchemaDeclaration(kitID: "GeniusLocusKit", version: 1,
+            tables: EstateFormatStore.schemaDeclaration.tables))
         if row {
             _ = try await writer.rowStore.upsert(table: "glk_estate_format", values: [
                 "id": .text("estate-format"),

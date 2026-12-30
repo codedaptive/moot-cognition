@@ -16,9 +16,13 @@ public extension GeniusLocusKit {
     /// `handle`. Used by estate-status reporting so trace-table growth is
     /// observable. Returns 0 on an empty table or for a stale handle.
     ///
+    /// Queued recall-trace jobs are written first (`drainRecallTraces`), so
+    /// the traces of every recall that replied before this call count.
+    ///
     /// - Throws: `GeniusLocusKitError.estateNotOpen` if `handle` is stale.
     func countRecallTraces(_ handle: EstateHandle) async throws -> Int {
         let estate = try estate(for: handle)
+        await drainRecallTraces(handle)
         do {
             return try await estate.countRecallTraces()
         } catch {

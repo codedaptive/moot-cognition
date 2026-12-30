@@ -21,7 +21,7 @@ fn peer(id: Uuid, fail: Arc<AtomicBool>) -> Peer {
     let store = Arc::new(InMemoryDrawerStore::with_dyn_storage(storage.clone(), NOW, None).unwrap());
     let mut coordinator = EstateCoordinator::new();
     let handle = coordinator.open(store as Arc<dyn DrawerStore>, OwnerCredentials::new("receiver-gate"), 0, 100).unwrap();
-    storage.open(&genius_locus_kit::hydration::composite_schema()).unwrap();
+    genius_locus_kit::hydration::open_estate_layout(storage.as_ref()).unwrap();
     storage.open(&DerivationStore::schema_declaration()).unwrap();
     storage.open(&FactDerivationBindingStore::schema_declaration()).unwrap();
     storage.open(&FactCanonicalValueStore::schema_declaration()).unwrap();

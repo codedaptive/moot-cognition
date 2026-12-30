@@ -4,7 +4,7 @@ use persistence_kit::{ColumnDeclaration, SchemaDeclaration, Storage, TableDeclar
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use super::{EstateFormatError, EstateFormatVersion};
+use super::{EstateFormatError, EstateFormatVersion, MigrationRequiredCause};
 
 mod read_if_present;
 
@@ -55,8 +55,8 @@ impl EstateFormatStore {
         now_millis: i64,
     ) -> Result<(), EstateFormatError> {
         self.storage
-            .migrate(&Self::schema_declaration())
-            .map_err(|error| EstateFormatError::Storage(format!("{error:?}")))?;
+            .open(&Self::schema_declaration())
+            .map_err(|error| EstateFormatError::Storage(error.to_string()))?;
         let mut values = BTreeMap::new();
         values.insert(
             "id".to_string(),
@@ -68,17 +68,29 @@ impl EstateFormatStore {
         self.storage
             .row_store()
             .upsert("glk_estate_format", values, &["id".to_string()])
-            .map_err(|error| EstateFormatError::Storage(format!("{error:?}")))?;
+            .map_err(|error| EstateFormatError::Storage(error.to_string()))?;
         Ok(())
     }
 
     pub fn require_current(&self) -> Result<(), EstateFormatError> {
-        let Some(found) = self.read_if_present()? else {
+        Self::require_current_on(self.storage.as_ref())
+    }
+
+    pub fn require_current_on(storage: &dyn Storage) -> Result<(), EstateFormatError> {
+        let Some(found) = Self::read_if_present_on(storage)? else {
             return Err(EstateFormatError::MigrationRequired {
                 current: EstateFormatVersion::CURRENT,
+                cause: MigrationRequiredCause::Unstamped,
             });
         };
-        if found != EstateFormatVersion::CURRENT {
+        let current = EstateFormatVersion::CURRENT;
+        if found < current {
+            return Err(EstateFormatError::MigrationRequired {
+                current,
+                cause: MigrationRequiredCause::FormatStamp { stored: found, required: current },
+            });
+        }
+        if found > current {
             return Err(EstateFormatError::Unsupported {
                 found,
                 current: EstateFormatVersion::CURRENT,

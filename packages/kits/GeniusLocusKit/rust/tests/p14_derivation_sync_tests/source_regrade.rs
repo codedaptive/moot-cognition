@@ -1,3 +1,4 @@
+// codechi:test rit
 // Source re-grades: a producer's re-grade after acceptance reaches the
 // receiver's facts, and a receiver's trust re-grade before arrival still accepts.
 

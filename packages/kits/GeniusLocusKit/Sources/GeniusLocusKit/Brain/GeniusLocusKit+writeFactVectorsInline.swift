@@ -20,7 +20,7 @@ extension GeniusLocusKit {
         // The open this write belongs to, read before the first await.
         let openGeneration = derivedRebuildGenerations[handle]
         guard let store = vectorStores[handle],
-              let live = await spanEncoder(for: handle, lane: .recall) else { return }
+              let live = await spanEncoder(for: handle, lane: .recall, now: now) else { return }
         let encoder = watchedSpanEncoder(live, for: handle, openGeneration: openGeneration)
         do {
             let vectors = try await encoder.encodeSpans(FactVectorHalves.texts(of: fact))

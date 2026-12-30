@@ -98,16 +98,9 @@ struct SeedHintEncodeTests {
         // The encode drain itself is also settled.
         let statuses = try await kit.drainStatuses(handle, now: fixedReferenceTime)
         #expect(DrainStatus.encodeSettled(statuses))
-        // The seeded hints are drawers with content and bits 27 and 28 clear,
-        // so the span_encode and fact_extraction row-debt lanes are owed by
-        // construction until a dreaming cycle pays them; every queue-side
-        // lane settles. The span lane is rendered even though no encoder is
-        // loaded (the fixture has no model directory), so a settle loop sees
-        // the debt rather than an idle estate. The wing lexicon (PPMI) is the
-        // same kind of debt: a derived signal owed for the seeded wing until
-        // a dreaming cycle or drain pays it (SIGNAL_SCHEDULE_SPEC §3).
         let rowDebtLanes: Set<String> = [
             DrainStatus.factExtractionName, DrainStatus.spanEncodeName, DrainStatus.wingLexiconName,
+            DrainStatus.retrainBasisName,
         ]
         #expect(statuses.filter { !rowDebtLanes.contains($0.name) }
                     .allSatisfy { !$0.isDraining },
@@ -115,6 +108,8 @@ struct SeedHintEncodeTests {
         let span = try #require(statuses.first { $0.name == DrainStatus.spanEncodeName })
         #expect(span.detail == "encoder not loaded")
         #expect(span.pending > 0)
+        let basis = try #require(statuses.first { $0.name == DrainStatus.retrainBasisName })
+        #expect(basis.pending == 1)
     }
 
     @Test("a registered span encoder exposes true row debt without changing the corpus finisher gate")

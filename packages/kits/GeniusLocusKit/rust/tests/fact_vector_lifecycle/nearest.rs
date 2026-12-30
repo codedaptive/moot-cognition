@@ -1,3 +1,4 @@
+// codechi:test zit
 // The lexical read's whole-fact fallback, and the two edges of
 // `facts_nearest` that need an encoder: a `Text` probe is encoded with
 // `encode_query`, and without an encoder a `Text` probe reads nothing.

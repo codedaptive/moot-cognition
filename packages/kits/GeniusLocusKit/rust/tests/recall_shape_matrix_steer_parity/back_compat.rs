@@ -1,3 +1,4 @@
+// codechi:test zit
 // (e): nil shape and an all-ones shape are byte-identical.
 
 use std::sync::Arc;

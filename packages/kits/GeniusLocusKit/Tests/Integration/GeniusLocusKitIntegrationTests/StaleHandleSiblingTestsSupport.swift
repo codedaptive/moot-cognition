@@ -34,6 +34,14 @@ struct CloseWindowExtractor: FactExtractor {
     }
 }
 
+func activateCountTestLatticeScorer(_ kit: GeniusLocusKit, _ handle: EstateHandle) async throws {
+    let catalog = LatticeLabelCatalog(catalogID: "fixture", latticeDigest: String(repeating: "a", count: 64),
+        language: "en", depth: 1, labels: [])
+    let policy = LatticeScorePolicy(catalogID: "fixture", policyRevision: "1",
+        qualityRanks: ["fixture": 1], minimumScoreByProfile: ["fixture": 0.5])
+    try await kit.activateLatticeScorer(.init(scorer: CloseWindowScorer(), catalog: catalog, policy: policy), for: handle)
+}
+
 struct CloseWindowScorer: LatticeScorer {
     let packageID = "fixture"
     let providerRecipeID = "fixture"
@@ -103,13 +111,13 @@ extension GeniusLocusKit {
         registry[handle] = estate
     }
 
-    // Close removes these entries before it clears storage; restore the estate for cleanup.
     func withCloseWindow<T: Sendable>(
         _ handle: EstateHandle, body: @Sendable () async throws -> T
     ) async rethrows -> T {
         let estate = registry.removeValue(forKey: handle)
         dreamingQueues[handle] = nil
         dreamingHLCs[handle] = nil
+        encoderLaneOffLogged.remove(handle)
         defer { registry[handle] = estate }
         return try await body()
     }

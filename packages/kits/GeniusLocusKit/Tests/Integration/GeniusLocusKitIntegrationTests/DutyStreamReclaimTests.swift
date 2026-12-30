@@ -21,7 +21,7 @@ struct DutyStreamReclaimTests {
         let first = GeniusLocusKit()
         let firstHandle = try await first.open(storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore(), now: factOffNow)
         let now = Date()
-        #expect(try await first.enqueueDuty(.retrainBasis, in: firstHandle, now: now))
+        #expect(try await first.enqueueRetrainBasis(reason: .censusDebt, in: firstHandle, now: now))
         let (queue, _) = try await first.ensureDreamingQueue(for: firstHandle)
         try #require(try await queue.drain(stream: DutyKind.retrainBasis.streamID, limit: 1).count == 1)
         #expect(try await queue.inFlightCount(stream: DutyKind.retrainBasis.streamID) == 1)
@@ -61,6 +61,29 @@ struct DutyStreamReclaimTests {
         let (drained, _) = try await second.ensureDreamingQueue(for: secondHandle)
         #expect(try await drained.inFlightCount(stream: DutyKind.retrainBasis.streamID) == (live ? 1 : 0))
         try await second.close(secondHandle)
+    }
+
+    @Test
+    func retrainJobQueuedBeforeReopenRunsAsCensusDebt() async throws {
+        let url = TestScratch.directory.appendingPathComponent("estate.sqlite")
+        let owner = OwnerCredentials(ownerIdentifier: "duty-reopen-reason")
+        let storage = try SQLiteStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .sqlite(url: url)))
+        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: factOffNow)
+        let kit = GeniusLocusKit()
+        let handle = try await kit.open(storage: storage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore(), now: factOffNow)
+        let now = Date()
+        try #require(try await kit.enqueueRetrainBasis(reason: .vocabularyDrift, in: handle, now: now))
+        try await kit.close(handle)
+
+        let reopenedStorage = try SQLiteStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .sqlite(url: url)))
+        let reopened = try await kit.open(
+            storage: reopenedStorage, owner: owner, identityKeyStore: InMemoryEstateIdentityKeyStore(), now: now)
+        try #require(await kit.pendingRetrainReasons[reopened] == nil)
+        let report = try await kit.drainDuty(.retrainBasis, in: reopened, now: Date())
+        #expect(report.jobsRun == 1)
+        #expect(report.unitsPaid == 0)
+        #expect(report.retrainOutcome == .noRetrainRan)
+        try await kit.close(reopened)
     }
 
     @Test(arguments: ["retrainOwed", "retrainNotOwed", "retrainOwedAgainAfterGrowth", "directRetrainSettlesCensus", "retrainBeforeFirstCensusRead"])
@@ -127,7 +150,7 @@ struct DutyStreamReclaimTests {
         await kit.setRetrainingBudgetOverride(RetrainingBudget(
             maxDocuments: 1, maxSweeps: 1, deadline: ContinuousClock.now.advanced(by: .seconds(-1))))
         do {
-            try #require(try await kit.enqueueDuty(.retrainBasis, in: handle, now: now))
+            try #require(try await kit.enqueueRetrainBasis(reason: .censusDebt, in: handle, now: now))
             let report = try await kit.drainDuty(.retrainBasis, in: handle, now: now)
             #expect(report.jobsRun == 1)
             #expect(report.unitsPaid == 0)

@@ -1,3 +1,4 @@
+// codechi:test rit
 // brain/fact_qualification_derivation/scoped_receipt_tests.rs — the acceptance
 // cursor's laps, rewinds and waits over a scoped qualification receipt.
 use std::collections::BTreeMap;

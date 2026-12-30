@@ -22,9 +22,9 @@ extension GeniusLocusKit {
     /// distinct parent, and no wing cohort, so the import tail's cost follows
     /// what it wrote and not the size of the estate.
     func sourcesPlacement(_ handle: EstateHandle, ids: [String]) async throws -> SourcesPlacement {
+        let estate = try estate(for: handle)
         var placement = SourcesPlacement()
         guard !ids.isEmpty else { return placement }
-        let estate = try estate(for: handle)
         let drawers = try await estate.getDrawers(ids: ids)
         // parent node id -> (wing, room) of its chain; most sources of one
         // import share a few parents. A nil value is a chain with no live wing.

@@ -1,3 +1,4 @@
+// codechi:test rit
 // frame_faithful_recall_drop_parity.rs
 //
 // Rust parity of the Swift FrameFaithfulRecallDropTests. The Rust recall path is

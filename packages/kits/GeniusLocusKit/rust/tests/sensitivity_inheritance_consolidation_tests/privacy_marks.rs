@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Scenario 5: privacy marks inherit (ruling V3 A) on the new-cluster path
 //! and on a fold-in.
 

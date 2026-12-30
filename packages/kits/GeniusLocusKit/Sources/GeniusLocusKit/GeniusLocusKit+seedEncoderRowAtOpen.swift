@@ -1,8 +1,4 @@
 // GeniusLocusKit+seedEncoderRowAtOpen.swift
-//
-// The seed step of span-encoder activation at estate open
-// (`activateSpanEncoder(for:seedIfAbsent:encoderMaker:)` with
-// `seedIfAbsent: true`).
 
 import CorpusKitProviders
 

@@ -1,3 +1,4 @@
+// codechi:test zit
 //! The Rust KGFact group cap constant.
 //!
 //! Pins `KG_FACT_GROUP_CAP` to 50, matching Swift

@@ -1,8 +1,9 @@
+// codechi:test zit
 //! Scenarios 1 to 3: which recalls enqueue a dreaming job (external-origin
 //! recall_scored surfacing two or more drawers) and which do not.
 
 use super::support::{
-    capture_drawers, external_recall_request, internal_recall_request, open_one, recall_all, NOW_MS,
+    capture_drawers, external_recall_request, internal_recall_request, open_one, NOW_MS,
 };
 
 // ---------------------------------------------------------------------------
@@ -56,7 +57,7 @@ fn t6_r01_external_origin_recall_scored_surfacing_two_or_more_drawers_enqueues_o
 }
 
 // ---------------------------------------------------------------------------
-// Test 2 — Internal-origin recall_scored and recall_external must NOT enqueue (B-10a)
+// Test 2 — Internal-origin recall_scored must not enqueue (B-10a)
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -84,39 +85,8 @@ fn t6_r02_internal_origin_recall_scored_must_not_enqueue() {
 }
 
 #[test]
-fn t6_r02b_recall_external_must_not_enqueue_dreaming_items() {
-    // recall_external is the legacy flat-array external path with trace_limit wiring.
-    // Dreaming enqueue lives ONLY in recall_scored + External guard.
-    // recall_external does NOT enqueue — this is the B-10a anti-regression test
-    // that would have caught the original T6 bug (enqueue in the wrong method).
+fn t6_r03_external_origin_recall_surfacing_fewer_than_two_drawers_enqueues_no_dreaming_job() {
     let (mut coord, handle) = open_one();
-    let _captured_ids = capture_drawers(&mut coord, &handle, 3);
-
-    let surfaced = coord
-        .recall_external(&handle, recall_all(), NOW_MS)
-        .expect("recall_external");
-    assert!(
-        surfaced.len() >= 2,
-        "precondition: ≥ 2 drawers must surface (got {})",
-        surfaced.len()
-    );
-
-    // The dreaming queue must NOT be mounted — recall_external does not enqueue.
-    assert!(
-        !coord.dreaming_queue_is_mounted(&handle),
-        "recall_external must NEVER enqueue dreaming items — dreaming enqueue is in recall_scored + External guard (B-10a)"
-    );
-}
-
-// ---------------------------------------------------------------------------
-// Test 3 — External-origin recall_scored surfacing < 2 drawers → no job enqueued
-// ---------------------------------------------------------------------------
-
-#[test]
-fn t6_r03_external_origin_recall_surfacing_fewer_than_two_drawers_enqueues_nothing() {
-    let (mut coord, handle) = open_one();
-
-    // Capture exactly 1 drawer — the guard requires ≥ 2 distinct ids.
     let _captured_ids = capture_drawers(&mut coord, &handle, 1);
 
     let result = coord
@@ -128,10 +98,5 @@ fn t6_r03_external_origin_recall_surfacing_fewer_than_two_drawers_enqueues_nothi
         "estate has 1 drawer — recall must surface ≤ 1 (got {})",
         drawers.len()
     );
-
-    // The dreaming queue must NOT be mounted (guard fired before lazy-mount).
-    assert!(
-        !coord.dreaming_queue_is_mounted(&handle),
-        "fewer than 2 drawers surfaced — dreaming queue must not be mounted (guard fires before lazy-mount)"
-    );
+    assert_eq!(coord.dreaming_queue_pending_count(&handle).unwrap_or(0), 0);
 }

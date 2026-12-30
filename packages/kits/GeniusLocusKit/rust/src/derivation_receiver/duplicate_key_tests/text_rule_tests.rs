@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Text rules the receive scan applies: escapes, non-UTF-8 text, nesting, and repeated or
 //! non-ASCII keys in envelopes and reason bodies.
 //! Over 150 lines: the tests of the text rules the receive scan applies; the conversion splits a test file only past 300 lines.

@@ -1,3 +1,4 @@
+// codechi:test rit
 // first_capture_warmup.rs: seam test for the first-capture warm-up.
 //
 // `EstateCoordinator::open` starts the warm-up (see `first_capture_warmup` in

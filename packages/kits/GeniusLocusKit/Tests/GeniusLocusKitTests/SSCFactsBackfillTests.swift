@@ -37,6 +37,33 @@ struct SSCFactsBackfillTests {
             embeddingModelID: "test-model-v1")
     }
 
+    @Test
+    func factsBackfillSkipsADrawerTombstonedDuringTheRun() async throws {
+        let (kit, handle) = try await openEstate()
+        let tombstoned = try await kit.capture(handle,
+            frame("Sanjay loves painting in Brazil and runs marathons in Rio."), now: Self.captureNow)
+        let live = try await kit.capture(handle,
+            frame("Priya reviewed the Geneva contract with Sarah."), now: Self.captureNow.addingTimeInterval(1))
+        let estate = try await kit.estate(for: handle)
+        _ = try await estate.setSSCFacts(nil, for: tombstoned.id, now: Self.captureNow.addingTimeInterval(2))
+        _ = try await estate.setSSCFacts(nil, for: live.id, now: Self.captureNow.addingTimeInterval(2))
+        let ran = try await kit.readFactsBackfillPage(estate, after: nil)
+        #expect(Set(ran.facts.map(\.id)) == Set([tombstoned.id, live.id]))
+        let outcome = try await kit.expunge(handle,
+            .init(rowID: tombstoned.id, reason: "backfill tombstone fixture", confirmation: true),
+            now: Self.captureNow.addingTimeInterval(3))
+        try #require(outcome.tombstonedCount == 1)
+        let written = try await kit.writeFactsBackfill(estate, ran: ran, now: Self.captureNow.addingTimeInterval(4))
+        #expect(written == 1)
+        let rows = try await estate.getDrawers(ids: [tombstoned.id, live.id])
+        let erased = try #require(rows.first { $0.id == tombstoned.id })
+        let kept = try #require(rows.first { $0.id == live.id })
+        #expect(erased.tombstonedAt != nil)
+        #expect(erased.sscFacts == nil)
+        #expect(kept.sscFacts != nil)
+        try await kit.close(handle)
+    }
+
     @Test("NULL rows get their facts; written rows and anchorless rows are left alone")
     func backfillWritesOnlyTheRowsThatOweFacts() async throws {
         // Failure modes: a pass that recomputes every row would report a

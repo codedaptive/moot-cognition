@@ -1,3 +1,4 @@
+// codechi:test rit
 use std::collections::BTreeMap;
 
 use corpus_kit::encoder::CrossEncoderEffort;

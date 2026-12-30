@@ -134,6 +134,56 @@ extension RebuildDerivedAcceleratorsParityTests {
             expectNotOpenOutcome(.failure(error), from: handle)
         }
     }
+
+    enum MatrixRefreshEntry {
+        case requestMatrixRefresh, runTrainingTick, runTemporalCausalityFold, rebuildDerivedAccelerators
+    }
+
+    @Test("Matrix refresh maps worker refusals", arguments: [
+        (MatrixRefreshEntry.requestMatrixRefresh, false, "requestMatrixRefresh", "matrix refresh cancelled"),
+        (.runTrainingTick, false, "runTrainingTick", "matrix refresh cancelled"),
+        (.runTemporalCausalityFold, false, "runTemporalCausalityFold", "matrix refresh cancelled"),
+        (.rebuildDerivedAccelerators, true, "rebuildDerivedAccelerators", "matrix publication conflict"),
+        (.runTemporalCausalityFold, true, "runTemporalCausalityFold", "matrix publication conflict"),
+    ])
+    func requestMatrixRefreshMapsWorkerRefusals(
+        _ row: (entry: MatrixRefreshEntry, trainingInFlight: Bool, verb: String, reason: String)
+    ) async throws {
+        let (kit, handle, _) = try await openKit()
+        let gate = RefreshGate()
+        defer { gate.release() }
+        let worker = try await kit.matrixWorker(for: handle)
+        if row.trainingInFlight {
+            try await kit.rebuildDerivedAccelerators(for: handle, now: Self.now)
+            gate.arm()
+            let disposition = try await worker.request(now: Self.now, frozen: false, limits: .init(), trainingOnly: true) { _ in
+                await gate.parkIfArmed()
+            }
+            try #require(disposition == .queued)
+            await gate.waitForArrival()
+        } else {
+            await worker.close()
+        }
+
+        do {
+            switch row.entry {
+            case .requestMatrixRefresh:
+                try await kit.requestMatrixRefresh(handle, now: Self.now)
+            case .runTrainingTick:
+                _ = try await kit.runTrainingTick(handle, now: Self.now)
+            case .runTemporalCausalityFold:
+                try await kit.runTemporalCausalityFold(handle, now: Self.now)
+            case .rebuildDerivedAccelerators:
+                try await kit.rebuildDerivedAccelerators(for: handle, now: Self.now)
+            }
+            Issue.record("expected underlyingEstateFailure, but matrix refresh succeeded")
+        } catch VerbError.underlyingEstateFailure(let verb, let reason) {
+            #expect(verb == row.verb)
+            #expect(reason == row.reason)
+        } catch {
+            Issue.record("expected underlyingEstateFailure, got \(error)")
+        }
+    }
 }
 
 /// A state the public surface cannot reach directly: writes one actor-isolated

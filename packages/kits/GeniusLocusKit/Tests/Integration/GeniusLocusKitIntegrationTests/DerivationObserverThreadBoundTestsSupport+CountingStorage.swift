@@ -30,6 +30,7 @@ struct SubscriptionCountingStorage: Storage {
     func open(schema: SchemaDeclaration) async throws { try await base.open(schema: schema) }
     func openExisting(schema: SchemaDeclaration) async throws { try await base.openExisting(schema: schema) }
     func tableExists(_ name: String) async throws -> Bool { try await base.tableExists(name) }
+    func hasNoTables() async throws -> Bool { try await base.hasNoTables() }
     func schemaLedgerVersion(for kitID: String) async throws -> SchemaLedgerVersion { try await base.schemaLedgerVersion(for: kitID) }
     func close() async { await base.close() }
     func transaction<T: Sendable>(

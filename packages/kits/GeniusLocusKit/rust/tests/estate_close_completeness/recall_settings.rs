@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Swift twin: `Tests/Integration/GeniusLocusKitIntegrationTests/EstateCloseRecallSettingsTests.swift`.
 
 use std::sync::Arc;

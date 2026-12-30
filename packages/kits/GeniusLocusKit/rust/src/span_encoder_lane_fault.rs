@@ -1,10 +1,3 @@
-//! Which span-encoder errors end the encoder lane for the rest of an open.
-//! CorpusKit's contract (EncoderError, CORPUSKIT_SPEC 12.2): a call that
-//! overran its bound (`DeadlineExceeded`) left a runtime call running that
-//! cannot be cancelled, and a model marked dead (`ModelDead`) stays dead.
-//! Nothing loads again beside a stuck call, so either error turns the lane
-//! off until the estate reopens. Twin of Swift `SpanEncoderLaneFault`.
-
 use corpus_kit::encoder::EncoderError;
 
 /// True exactly for `EncoderError::DeadlineExceeded` and
@@ -20,8 +13,8 @@ mod tests {
     #[test]
     fn is_lane_fatal_holds_for_the_two_final_variants_only() {
         let rows = [
-            (EncoderError::DeadlineExceeded("load".into()), true),
-            (EncoderError::ModelDead("run".into()), true),
+            (EncoderError::DeadlineExceeded("encode".into()), true),
+            (EncoderError::ModelDead("load".into()), true),
             (EncoderError::ModelUnavailable("model dead".into()), false),
             (EncoderError::TokenizerMismatch { expected: "a".into(), actual: "b".into() }, false),
             (EncoderError::LoadFailed("deadline exceeded".into()), false),

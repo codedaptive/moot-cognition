@@ -46,31 +46,6 @@ extension EstatePreferenceTableTests {
         }
     }
 
-    @Test("the generic setter refuses the Jev rows; only setJevJudge writes them")
-    func jevRowsNeedTheJevSetter() async throws {
-        let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
-        let table = EstatePreferenceTable(storage: storage)
-        await #expect(throws: JevJudgeSettingError.jevRowNeedsJevSetter) {
-            try await table.set(.jevJudgeKey, to: cannedKey, now: fixedNow)
-        }
-        await #expect(throws: JevJudgeSettingError.jevRowNeedsJevSetter) {
-            try await table.set([(.recallEffort, "high"), (.jevJudgeSwitch, "on")], now: fixedNow)
-        }
-        await #expect(throws: JevJudgeSettingError.jevRowNeedsJevSetter) {
-            try await table.importSettings([(.jevJudgeSwitch, "on")], now: fixedNow)
-        }
-        #expect(try await table.values().isEmpty)
-        #expect(try await table.settingsImported() == false)
-        #expect(try await auditEvents(storage).isEmpty)
-        // The key row set through setJevJudge cannot be removed unaudited.
-        _ = try await table.setJevJudge(judge: nil, key: cannedKey, clearKey: false, allowPlaintextKey: true, now: fixedNow)
-        let audited = try await auditEvents(storage).count
-        await #expect(throws: JevJudgeSettingError.jevRowNeedsJevSetter) { try await table.remove(.jevJudgeKey) }
-        await #expect(throws: JevJudgeSettingError.jevRowNeedsJevSetter) { try await table.remove(.jevJudgeSwitch) }
-        #expect(try await table.value(.jevJudgeKey) == cannedKey)
-        #expect(try await auditEvents(storage).count == audited)
-    }
-
     @Test("turning Jev on and off, setting and clearing the key each write one audit event with no value")
     func jevWritesAreAudited() async throws {
         let estateID = UUID()

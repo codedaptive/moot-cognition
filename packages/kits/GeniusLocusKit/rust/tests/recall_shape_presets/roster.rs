@@ -1,3 +1,4 @@
+// codechi:test zit
 // The preset roster: balanced and unknown names resolve to None, every other
 // listed name resolves, and the default weights of the signal keys.
 

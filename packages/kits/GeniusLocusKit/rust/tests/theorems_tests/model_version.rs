@@ -1,3 +1,4 @@
+// codechi:test zit
 // Theorem 4: graceful degradation under model versioning.
 
 use genius_locus_kit::audit::{AuditProjectionFold, AuditTier, UnifiedAuditLog, UnifiedAuditValue, UnifiedAuditVerb};

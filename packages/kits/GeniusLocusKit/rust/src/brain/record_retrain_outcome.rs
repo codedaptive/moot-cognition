@@ -28,8 +28,6 @@ impl EstateCoordinator {
         if !completed {
             return;
         }
-        // A completed retrain settles the retrain duty's census at 0, clean
-        // until a write dirties it; a degraded one leaves the census as it is.
         // A census with no audit cursor yet is left fresh: its first fold
         // starts at that read and would not see writes made after this
         // retrain, so the retrain is counted then instead.

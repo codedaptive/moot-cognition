@@ -39,7 +39,7 @@ impl EstateCoordinator {
             .set_meta(Self::DOOR_CONFIG_META_KEY, &json)
             .map_err(|e| VerbDispatchError::Verb(VerbError::UnderlyingEstateFailure {
                 verb: "provisionDoorConfig".to_string(),
-                reason: format!("provision_door_config set_meta failed: {e:?}"),
+                reason: format!("provision_door_config set_meta failed: {e}"),
             }))
     }
 }

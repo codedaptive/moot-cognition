@@ -1,19 +1,18 @@
-//! The one place the build decides whether fact-extraction work runs or is
-//! owed. The shipped build runs none: the permit is false and no estate
-//! setting sets it, so a stored `fact_extraction = "on"` or an enabled
-//! `feature_preference.fact-extraction` row cannot reopen it.
+//! The one place that decides whether fact-extraction work runs or is owed on
+//! an estate: the estate's `feature_preference.fact-extraction` row. Off by
+//! default (ADR 0224): an absent row keeps it shut, and a stored
+//! `fact_extraction = "on"` never opens it.
 
-use crate::{EstateCoordinator, EstateHandle};
+use crate::coordinator::{EstateCoordinator, GeniusLocusKitError};
+use crate::EstateHandle;
 
 impl EstateCoordinator {
-    /// Whether fact-extraction work may run on `handle`: false unless the
-    /// build permit is set, then the estate's `feature_preference.fact-extraction`
-    /// row (absent reads disabled). The I-27 `fact_extraction` setting is not
-    /// read here.
-    pub(crate) fn fact_extraction_permitted(&self, handle: &EstateHandle) -> Result<bool, String> {
-        if !self.fact_extraction_permit.get() {
-            return Ok(false);
-        }
-        Ok(self.feature_preference(handle, "fact-extraction")?.enabled)
+    /// Whether fact-extraction work may run on `handle`: the `enabled` flag of
+    /// the estate's `feature_preference.fact-extraction` row, false when the
+    /// row is absent. The I-27 `fact_extraction` setting is not read here, so
+    /// a stored `"on"` keeps the gate shut. A stale handle fails with
+    /// `EstateNotOpen` from the registry lookup, before the row is read.
+    pub(crate) fn fact_extraction_permitted(&self, handle: &EstateHandle) -> Result<bool, GeniusLocusKitError> {
+        self.feature_enabled(handle, "fact-extraction")
     }
 }

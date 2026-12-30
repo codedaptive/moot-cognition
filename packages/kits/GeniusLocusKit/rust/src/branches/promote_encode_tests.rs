@@ -1,3 +1,4 @@
+// codechi:test rit
 // promote_encode_tests.rs — the promote verb feeds the encode queue: promoted
 // rows are BM25-searchable after the drain.
 

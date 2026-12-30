@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Temporal recall reports each match's room as the room display name taken
 //! from the caller's `node_names` map (keyed by parent node id), `""` when the
 //! parent node id is absent from the map (SPEC § 4.10).

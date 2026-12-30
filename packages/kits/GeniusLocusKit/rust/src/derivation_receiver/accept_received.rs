@@ -146,7 +146,7 @@ impl EstateCoordinator {
                     crate::derivations::FactDerivationAdapter::stored_canonical_value(value, fact.assertion_kind())?);
             }
         }
-        let estate = self.estate_for(handle).map_err(|e|format!("{e:?}"))?;
+        let estate = self.estate_for(handle).map_err(|e|e.to_string())?;
         // This device's time stamps the HLC of a refresh's audit event; a
         // peer's `created_at` never moves this device's clock.
         let now = now_millis;

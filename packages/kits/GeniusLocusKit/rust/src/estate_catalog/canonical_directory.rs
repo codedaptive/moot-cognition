@@ -7,6 +7,7 @@ use std::path::PathBuf;
 
 use super::names_are_case_insensitive::names_are_case_insensitive;
 use super::normalize;
+use super::resolve_existing_prefix::resolve_existing_prefix;
 
 /// The comparison form of a directory path (`canonical`): the longest prefix
 /// that exists, canonicalised, and the components after it that do not exist,
@@ -20,36 +21,15 @@ pub(super) struct CanonicalDirectory {
     tail: Vec<std::ffi::OsString>,
 }
 
-/// The comparison form of a directory path: made absolute against the working
-/// directory (as Swift's file URL is), lexically normalised (`.` and `..`
-/// resolved without the filesystem, as the transient arm's directory is),
-/// then split at the longest prefix that exists. That prefix is
-/// canonicalised; the absent tail is kept as typed. A path that does not fully
-/// exist (a registered estate on an unmounted volume, a deleted folder) still
-/// compares by where it would be, through whatever link spells its prefix.
 pub(super) fn canonical(path: &Path) -> CanonicalDirectory {
     let absolute = match std::env::current_dir() {
         Ok(working) if path.is_relative() => working.join(path),
         _ => path.to_path_buf(),
     };
     let normalized = normalize(&absolute);
-    let mut existing = normalized.as_path();
-    let mut tail: Vec<std::ffi::OsString> = Vec::new();
-    loop {
-        if let Ok(resolved) = fs::canonicalize(existing) {
-            tail.reverse();
-            return CanonicalDirectory { existing: resolved, tail };
-        }
-        match (existing.parent(), existing.file_name()) {
-            (Some(parent), Some(name)) => {
-                tail.push(name.to_os_string());
-                existing = parent;
-            }
-            // No prefix exists at all (a relative path left relative because
-            // the working directory is unreadable, or a root that cannot be
-            // canonicalised): the whole normalised path is the comparison form.
-            _ => return CanonicalDirectory { existing: normalized.clone(), tail: Vec::new() },
-        }
+    match resolve_existing_prefix(&normalized) {
+        Some((existing, tail)) => CanonicalDirectory { existing, tail },
+        None => CanonicalDirectory { existing: normalized, tail: Vec::new() },
     }
 }
 

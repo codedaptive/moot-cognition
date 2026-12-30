@@ -1,3 +1,4 @@
+// codechi:test rit
 // migration_parity.rs — conformance gate for the Rust migration API.
 //
 //   1. run_parallel routes captures to target in WriteToTarget mode

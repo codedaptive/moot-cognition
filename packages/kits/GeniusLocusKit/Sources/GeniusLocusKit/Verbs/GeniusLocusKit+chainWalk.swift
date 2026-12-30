@@ -20,8 +20,7 @@
 // `scoreUnitsSpan` share one); `memberIDs` is in GeniusLocusKit+memberIDs.swift.
 //
 // Bodies are read once, by `hydrateUnits`, for what is returned; every other
-// verb works on ids, times, tunnel ends and indexed signal reads. Every verb
-// throws `GeniusLocusKitError.estateNotOpen` for a stale handle.
+// verb works on ids, times, tunnel ends and indexed signal reads.
 
 import Foundation
 import LocusKit
@@ -50,6 +49,7 @@ public extension GeniusLocusKit {
         ceiling: Int = ComposedRecallOperators.chainWalkCeiling
     ) async throws -> [String] {
         _ = try estate(for: handle)
+        try requireMountedForRead(handle)
         guard depth > 0, ceiling > 0, !kinds.isEmpty else { return [] }
         var visited: Set<String> = []
         var frontier: [String] = []

@@ -18,7 +18,7 @@ impl EstateCoordinator {
     /// `None` when the estate has no corpus registered: the column is absent.
     /// An empty query scores every member 0. A failed CorpusKit BM25 read
     /// returns `VerbDispatchError::Verb(VerbError::UnderlyingEstateFailure)`
-    /// with verb `score_units_bm25` and the CorpusKit error in its reason.
+    /// with verb `scoreUnitsBM25` and the CorpusKit error in its reason.
     pub fn score_units_bm25(
         &self,
         handle: &EstateHandle,
@@ -34,7 +34,7 @@ impl EstateCoordinator {
             let within: HashSet<String> = ids.iter().cloned().collect();
             for (id, score) in corpus
                 .bm25_top_k_by_source_within(query, ids.len(), &within)
-                .map_err(|e| bm25_failure("score_units_bm25", e))?
+                .map_err(|e| bm25_failure("scoreUnitsBM25", e))?
             {
                 scores.insert(id, f64::from(score));
             }

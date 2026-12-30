@@ -1,3 +1,4 @@
+// codechi:test rit
 // Facts contested on the receiver by a peer's tightening, before and after
 // their result was accepted.
 

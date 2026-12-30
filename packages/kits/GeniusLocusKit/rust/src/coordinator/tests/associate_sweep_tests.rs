@@ -1,3 +1,4 @@
+// codechi:test rit
 //! The dream associate step (`associate_sweep`).
 use super::support::*;
 

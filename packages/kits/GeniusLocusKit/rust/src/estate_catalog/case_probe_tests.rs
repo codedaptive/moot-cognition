@@ -1,3 +1,4 @@
+// codechi:test zit
 // Tests of the case decision, the directory case probe and the file identity.
 // Over 150 lines: the tests of the case decision, the case probe and the file identity; the conversion splits a test file only past 300 lines.
 

@@ -2,7 +2,7 @@
 
 use persistence_kit::StorageEvent;
 
-/// An observer failure, with `detail` formatted using the error's `Debug` representation.
+/// An observer failure, with `detail` carrying the error's `Display` text.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DerivationSyncFailure {
     /// The authorizer failed on an insert/update; the change was withheld, never retracted.

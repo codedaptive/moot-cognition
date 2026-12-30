@@ -10,9 +10,19 @@ import Synchronization
 
 extension EstateCatalog {
 
-    /// The record with this name, if registered.
+    /// The first record with this name, of either kind, or nil when none has
+    /// it. After `open(selecting:)` a transient record at the head is returned
+    /// before a registered record of the same name.
     public func record(named name: String) -> EstateRecord? {
         records.first { $0.name == name }
+    }
+
+    /// The index of the registered record carrying this name, or nil when none
+    /// does. A transient record of the same name (at the head after
+    /// `open(selecting:)`) never counts. Every mutator and the `--db` selector
+    /// look names up through this.
+    func registeredPosition(named name: String) -> Int? {
+        records.firstIndex { $0.kind == .registered && $0.name == name }
     }
 
     /// The registered record whose directory is `directory`, compared by
@@ -33,14 +43,16 @@ extension EstateCatalog {
     }
 
     /// The registered record a `--db <value>` names, or nil when the value
-    /// names none: a bare name is looked up by name; a pathname is looked up
-    /// by the canonical path of `path/name/`. Throws only for a value that
-    /// is not a valid selector. Does not select and does not attach: this is
+    /// names none: a bare name is looked up by name among registered records
+    /// only; a pathname is looked up by the canonical path of `path/name/`.
+    /// Throws only for a value that is not a valid selector. Does not select and does not attach: this is
     /// the question "is that a registered estate?", which `open(selecting:)`
     /// asks before any transient attach and a guard may ask on its own.
     public func registeredRecord(selecting value: String) throws -> EstateRecord? {
         let selector = try EstateSelector(value)
-        guard let directory = selector.directory else { return record(named: selector.name) }
+        guard let directory = selector.directory else {
+            return registeredPosition(named: selector.name).map { records[$0] }
+        }
         return record(atDirectory: directory)
     }
 }

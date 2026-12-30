@@ -1,3 +1,4 @@
+// codechi:test rit
 // dataset_signatures/dataset_signatures_tests.rs — anchor preimages, cross-leg
 // hashes, canonical value bytes, top-K and schema sensitivity.
 // Over 150 lines: the tests of the dataset signatures' preimages, hashes, canonical value bytes and schema sensitivity; the conversion splits a test file only past 300 lines.

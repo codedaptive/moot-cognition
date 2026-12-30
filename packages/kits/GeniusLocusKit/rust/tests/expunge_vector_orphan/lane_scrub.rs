@@ -1,3 +1,4 @@
+// codechi:test rit
 use crate::attached_corpus::register_attached;
 use substrate_ml::distillation_pipeline::DistillationPipeline;
 

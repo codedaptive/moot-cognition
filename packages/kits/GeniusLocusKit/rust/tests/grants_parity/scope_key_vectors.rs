@@ -1,3 +1,4 @@
+// codechi:test zit
 // Past 150 lines: its four GRT-04 tests carry their Swift-pinned bytes inline, 33 to 42 lines each,
 // moved whole.
 

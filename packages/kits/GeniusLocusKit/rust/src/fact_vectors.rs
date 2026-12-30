@@ -99,19 +99,25 @@
 // no encoder registered, the estate's active `encoder_models` row.
 
 mod background_pass;
-mod encode_fact_vectors;
+mod encode_fact_halves;
+#[cfg(test)]
+mod encode_fact_halves_tests;
 mod encode_owed_fact_vectors;
+mod end_deferred_fact_vectors;
 mod fact_half;
 mod fact_lexical_match;
 mod fact_memory_match;
 mod fact_probe;
 mod fact_vector_batch_result;
+mod fact_vector_batch_prep;
 mod fact_vector_inputs;
 mod fact_vector_match;
 mod fact_vector_page;
 mod fact_vector_pass;
 mod fact_vector_pass_steps;
 mod fact_vector_texts;
+mod fact_vector_writes;
+mod fact_write_chunk_probe;
 mod facts_for_memory_at;
 mod facts_like_fact;
 mod facts_matching_text;
@@ -119,6 +125,7 @@ mod facts_nearest;
 mod inline_write;
 mod memories_for_fact_at;
 mod memories_for_facts_at;
+mod prepare_fact_vector_batch;
 mod read_helpers;
 mod reclaim_and_delete;
 mod retired_fact_sweep;
@@ -126,6 +133,8 @@ mod retired_fact_sweep_page;
 mod run_fact_vector_batch;
 mod scoring;
 mod storage_failure;
+mod write_fact_vector_batch;
+mod write_fact_vectors;
 
 pub use fact_half::FactHalf;
 pub use fact_lexical_match::FactLexicalMatch;
@@ -138,3 +147,5 @@ pub use fact_vector_pass::FactVectorPass;
 pub use fact_vector_texts::fact_vector_texts;
 pub use retired_fact_sweep_page::RetiredFactSweepPage;
 pub(crate) use retired_fact_sweep::RetiredFactSweep;
+pub(crate) use encode_fact_halves::{encode_fact_halves, FactHalves};
+pub(crate) use fact_vector_batch_prep::FactVectorBatchPrep;

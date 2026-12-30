@@ -1,3 +1,4 @@
+// codechi:test zit
 //! Twin of Swift `DreamedTunnelRefusalTests`.
 
 use genius_locus_kit::VerbDispatchError;

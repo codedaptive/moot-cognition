@@ -35,7 +35,7 @@ impl EstateCoordinator {
             // tier requires a VectorStore; raise NotSupportedByEstate so callers
             // receive a typed, structured error.
             VerbDispatchError::Verb(VerbError::NotSupportedByEstate {
-                verb: "find_nearest_distilled".to_string(),
+                verb: "findNearestDistilled".to_string(),
             })
         })?;
         // Dispatch to the distillation lane. model_id is the fixed string for
@@ -48,8 +48,8 @@ impl EstateCoordinator {
             .nearest(&store, engram, "distillation-features-v1", limit, synapsekit::engine::metric::DenseMetric::HAMMING)
             .map_err(|e| {
                 VerbDispatchError::Verb(VerbError::UnderlyingEstateFailure {
-                    verb: "find_nearest_distilled".to_string(),
-                    reason: format!("{e:?}"),
+                    verb: "findNearestDistilled".to_string(),
+                    reason: e.to_string(),
                 })
             })
     }

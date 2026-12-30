@@ -1,3 +1,4 @@
+// codechi:test rit
 use std::sync::Arc;
 use genius_locus_kit::{SchedulerNoopDispatcher, SchedulerSignalRouteOutcome as SignalRouteOutcome, SchedulerSignalTrigger as SignalTrigger, SerialLaneScheduler, VectorSimilaritySignal};
 use persistence_kit::inmemory::InMemoryStorage;

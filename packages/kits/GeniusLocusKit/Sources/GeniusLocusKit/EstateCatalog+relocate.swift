@@ -14,9 +14,10 @@ extension EstateCatalog {
     /// only; the caller is responsible for the estate's files having moved.
     /// The backend is unchanged.
     public mutating func relocate(name: String, to directory: URL) throws {
-        guard let index = records.firstIndex(where: { $0.name == name }) else {
+        guard let index = registeredPosition(named: name) else {
             throw EstateCatalogError.unknownName(name)
         }
+        try Self.refuseInsideInstallTree(directory)
         records[index] = EstateRecord(name: name, directory: directory, backend: records[index].backend)
         try save()
     }

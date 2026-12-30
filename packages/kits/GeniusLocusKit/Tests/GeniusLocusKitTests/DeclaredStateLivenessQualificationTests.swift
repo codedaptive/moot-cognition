@@ -23,7 +23,7 @@
 
 import FactExtractionKit
 import Foundation
-import GeniusLocusKitMigrations
+import GeniusLocusKitSchemaMigrations
 import GeniusLocusKitTestSupport
 import LocusKit
 import PersistenceKit

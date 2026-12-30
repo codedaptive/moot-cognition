@@ -1,3 +1,4 @@
+// codechi:test rit
 use std::{collections::BTreeSet, path::PathBuf};
 use corpus_kit::schema_profile::{CorpusIndexUnitPolicy, CorpusOperatingMode};
 use fact_extraction_kit::FactTemplateLibraryError;
@@ -21,6 +22,7 @@ fn variant_name(error: &E) -> &'static str {
         E::CorpusModeViolation { .. } => "corpusModeViolation",
         E::CounterExhausted => "counterExhausted",
         E::MalformedDrawerId { .. } => "malformedDrawerID",
+        E::RetrainBasisReasonRequired => "retrainBasisReasonRequired",
     }
 }
 
@@ -71,6 +73,7 @@ fn genius_locus_kit_error_display_vectors() {
             },
             "counterExhausted" => E::CounterExhausted,
             "malformedDrawerID" => E::MalformedDrawerId { drawer_id: s("drawerID") },
+            "retrainBasisReasonRequired" => E::RetrainBasisReasonRequired,
             other => panic!("unknown row {other}"),
         };
         assert_eq!(variant_name(&error), name);
@@ -79,7 +82,7 @@ fn genius_locus_kit_error_display_vectors() {
         let actual = error.to_string();
         if actual != expected { failures.push(format!("{name} {a}: expected {expected:?}, got {actual:?}")); }
     }
-    let expected: BTreeSet<String> = ["invalidManifest", "estateNotOpen", "duplicateEstate", "invalidLatticeRegion", "estateOpenFailed", "identityFolderRequired", "estateQuiesced", "underlyingEstateFailure", "crossEstateReadRefused", "templateLibraryRefused", "cancelled", "corpusModeViolation", "counterExhausted", "malformedDrawerID"].into_iter().map(str::to_owned).collect();
+    let expected: BTreeSet<String> = ["invalidManifest", "estateNotOpen", "duplicateEstate", "invalidLatticeRegion", "estateOpenFailed", "identityFolderRequired", "estateQuiesced", "underlyingEstateFailure", "crossEstateReadRefused", "templateLibraryRefused", "cancelled", "corpusModeViolation", "counterExhausted", "malformedDrawerID", "retrainBasisReasonRequired"].into_iter().map(str::to_owned).collect();
     assert_eq!(seen, expected, "Rust variant coverage");
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }

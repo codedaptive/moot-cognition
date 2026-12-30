@@ -1,3 +1,4 @@
+// codechi:test rit
 // Bindings: a refreshed row beside its previous binding is repaired, and a row
 // bound to another work key is never taken over.
 

@@ -1,3 +1,4 @@
+// codechi:test zit
 // ─── Signal 12: AnomalySweepSignal parity tests (P3a) ────────────────────────
 
 use std::sync::Arc;

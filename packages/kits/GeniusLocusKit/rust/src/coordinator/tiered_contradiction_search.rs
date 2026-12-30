@@ -51,7 +51,7 @@ impl EstateCoordinator {
 
         let estate = self.estate_for_verb(handle)?;
         let remap_err = |e: locus_kit::error::LocusKitError| {
-            VerbDispatchError::from(remap("tiered_contradiction_search", "", e))
+            VerbDispatchError::from(remap("tieredContradictionSearch", "", e))
         };
 
         // One drawer walk serves BOTH lanes: tier 1's endpoint event

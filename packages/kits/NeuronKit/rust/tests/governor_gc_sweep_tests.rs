@@ -1,3 +1,4 @@
+// codechi:test rit
 //! governor_gc_sweep_tests.rs — AutonomicGovernor GC sweep: cadence and the K-327
 //! signals-row sweep.
 //!
@@ -23,7 +24,6 @@ use genius_locus_kit::{
     SchedulerSignalEmission, SchedulerSignalSpec, SchedulerSignalTrigger,
 };
 use locus_kit::drawer_store::DrawerStore as LocusDrawerStore;
-use locus_kit::drawer_store_inmemory::InMemoryDrawerStore;
 use locus_kit::drawer_store_sqlite::SqliteDrawerStore;
 use locus_kit::estate_types::OwnerCredentials;
 use persistence_kit::{SqliteStorage, Storage};
@@ -34,29 +34,17 @@ use uuid::Uuid;
 
 use neuron_kit::autonomic_governor::AutonomicGovernor;
 
-// ---------------------------------------------------------------------------
-// Infrastructure
-// ---------------------------------------------------------------------------
-
-fn make_coordinator_and_handle() -> (Arc<Mutex<EstateCoordinator>>, EstateHandle) {
-    let store: Arc<dyn LocusDrawerStore> =
-        Arc::new(InMemoryDrawerStore::new(0, None).expect("store"));
-    let mut coord = EstateCoordinator::new();
-    let handle = coord
-        .open(store, OwnerCredentials::new("gc-sweep-test"), 0, 100)
-        .expect("open");
-    (Arc::new(Mutex::new(coord)), handle)
-}
+use crate::governor_graph_analytics_support::make_coordinator_and_handle;
 
 fn make_governor_with_gc_cadence(gc_cadence_ms: u64) -> AutonomicGovernor {
-    let (coord, handle) = make_coordinator_and_handle();
+    let (coord, handle) = make_coordinator_and_handle("gc-sweep-test");
 
     let mut gov = AutonomicGovernor::new_for_testing_with_pool(
         coord,
         handle,
-        u64::MAX,         // topology cadence so large it never fires
-        None,             // no topology sink
-        u64::MAX,         // pool reduce cadence — never fires
+        u64::MAX,
+        None,
+        u64::MAX,
         std::path::PathBuf::from("/dev/null"),
         std::path::PathBuf::from("/dev/null"),
     );

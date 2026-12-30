@@ -1,3 +1,4 @@
+// codechi:test rit
 // ─── Seeding tests ────────────────────────────────────────────────────────────
 
 use std::sync::Arc;

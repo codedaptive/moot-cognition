@@ -22,7 +22,7 @@ impl EstateCoordinator {
         // Replay the estate's LocusKit audit trail into a UnifiedAuditLog.
         // Uses the same read-only path as `verify_audit_chain`.
         let log = crate::hydration::feed_audit_log_from_estate(estate)
-            .map_err(|e| VerbDispatchError::from(remap("mine_apriori_rules", "", e)))?;
+            .map_err(|e| VerbDispatchError::from(remap("mineAprioriRules", "", e)))?;
 
         let all_ordered = log.ordered_entries();
 

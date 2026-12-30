@@ -40,16 +40,18 @@ impl EstatePreferenceTable {
         self.estate_id
     }
 
-    /// Whether a value stored in this table is readable on disk: a plaintext
-    /// estate (transient and in-memory estates included), or a PostgreSQL
-    /// estate without row encryption (full-database encryption is SQLCipher,
-    /// SQLite only).
+    /// Whether the storage configuration leaves this table's values unencrypted:
+    /// PostgreSQL without row encryption, or any other backend with plaintext or
+    /// encryption off. For in-memory storage this still reports the configured mode.
     pub fn stores_in_clear(&self) -> bool {
         let configuration = self.storage.configuration();
         if matches!(configuration.backend, persistence_kit::BackendConfiguration::Postgresql { .. }) {
             return configuration.encryption_config.mode != persistence_kit::EncryptionMode::RowEncryption;
         }
-        configuration.encryption_config.mode == persistence_kit::EncryptionMode::Plaintext
+        matches!(
+            configuration.encryption_config.mode,
+            persistence_kit::EncryptionMode::Plaintext | persistence_kit::EncryptionMode::Off
+        )
     }
 
     /// Create the table when it is absent; a no-op when it exists.

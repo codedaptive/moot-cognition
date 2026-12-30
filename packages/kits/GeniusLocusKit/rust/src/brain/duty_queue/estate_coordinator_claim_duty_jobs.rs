@@ -14,7 +14,8 @@ impl EstateCoordinator {
     /// The claim is made under the duty's claim lease, kept until the last claimed job is
     /// completed; an empty claim releases it at once. While another live process holds the
     /// lease nothing is claimed. A handle that is not open fails with
-    /// `EstateNotOpen` before any lease is taken or queue mounted.
+    /// `EstateNotOpen` before any lease is taken or queue mounted. A claimed
+    /// `RetrainBasis` job clears the estate's pending retrain reason.
     pub fn claim_duty_jobs(&self, handle: &EstateHandle, kind: DutyKind, now_millis: i64) -> Result<Vec<queuekit::JobId>, GeniusLocusKitError> {
         self.estate_for(handle)?;
         let lease = self.take_duty_claim_lease(handle, kind);
@@ -32,12 +33,15 @@ impl EstateCoordinator {
                     queuekit::DEFAULT_CLAIM_BATCH_LIMIT,
                     now_millis as f64 / 1000.0,
                 )
-            .map_err(|e| Self::duty_failure(kind, format!("drain: {e:?}")))?;
+            .map_err(|e| Self::duty_failure(kind, format!("drain: {e}")))?;
         drop(map);
         if let Some(set) = self.duty_queued.borrow_mut().get_mut(handle) {
             set.remove(&kind);
         }
         let ids: Vec<queuekit::JobId> = batch.into_iter().map(|(job, _)| job.id).collect();
+        if kind == DutyKind::RetrainBasis && !ids.is_empty() {
+            self.pending_retrain_reasons.borrow_mut().remove(handle);
+        }
         if let DutyClaimLease::Held(lease) = lease {
             self.keep_duty_claim_lease(handle, &ids, lease);
         }

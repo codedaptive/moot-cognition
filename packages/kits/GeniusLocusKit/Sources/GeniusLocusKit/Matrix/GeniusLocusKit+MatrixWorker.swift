@@ -19,10 +19,6 @@ extension GeniusLocusKit {
     }
 
     func requestMatrixTraining(_ handle: EstateHandle, now: Date) async throws -> MatrixRefreshDisposition {
-        let worker = try matrixWorker(for: handle)
-        return try await worker.request(now: now, frozen: matrixFrozenHandles.contains(handle), limits: .init(), trainingOnly: true) { [weak self, weak worker] tier in
-            guard let self, let worker else { return }
-            await self.acceptMatrixRefresh(tier, worker: worker, handle: handle)
-        }
+        try await requestMatrixRefresh(forVerb: "runTrainingTick", handle, now: now, trainingOnly: true)
     }
 }

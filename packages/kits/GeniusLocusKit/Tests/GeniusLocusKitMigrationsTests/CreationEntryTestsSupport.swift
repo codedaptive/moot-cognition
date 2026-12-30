@@ -1,29 +1,32 @@
 import Foundation
+import GeniusLocusKitTestSupport
 import Testing
 import LocusKit
 import PersistenceKit
+import PersistenceKitSchemaMigrations
 import PersistenceKitInMemory
 import PersistenceKitSQLite
-import GeniusLocusKitMigrations
+import GeniusLocusKitSchemaMigrations
 @testable import GeniusLocusKit
 
 // Shared setup for the CreationEntryTests suite: the current-layout kit ids, the InMemory and
 // SQLite estates opened as every host opens them, and the layout and refusal expectations.
 
 extension CreationEntryTests {
-    /// The kit ids of the six schemas the creation entry opens, besides the
-    /// format stamp. The wing lexicon payload's id is spelled out
-    /// (`WingLexiconStore.payloadSchemaDeclaration.kitID`): this test target
-    /// does not link CorpusKitProviders.
+    /// The kit ids the creation entry records: the composite and its components.
     var currentLayout: [String] {
-        [GeniusLocusKitSchema.estateSchemaDeclaration.kitID, DerivationStore.schemaDeclaration.kitID,
-         FactDerivationBindingStore.schemaDeclaration.kitID, "CorpusKitWingLexicon",
-         FactCanonicalValueStore.schemaDeclaration.kitID, PreferredWorkerStore.schemaDeclaration.kitID]
+        ["GeniusLocusKit", "LocusKit", "GLKEstateFormat"] + layoutAfterTheStore
     }
 
-    /// The layout schemas a refusal must leave unregistered. The composite is
-    /// left out: LocusKit's estate creation registers tables of its own.
-    var layoutAfterTheStore: [String] { Array(currentLayout.dropFirst()) }
+    /// The component schemas a refusal must leave unregistered. LocusKit's own
+    /// row comes from estate creation, and the format store's from a stamp.
+    var layoutAfterTheStore: [String] {
+        ["SynapseKit", "SynapseKitClaims", "CorpusKitIndexState", "CorpusKitProviderCoverage",
+         "CorpusKitProviderConfiguration", "InvertedIndexStore", "CorpusKitBasis", "CorpusKitCounts",
+         "CorpusKitAttached", "GeniusLocusKit.grants", "GeniusLocusKitMatrixRecords",
+         "GeniusLocusKitDerivations", "LocusKitFactDerivations", "CorpusKitWingLexicon",
+         "LocusKitCanonicalFactValues", "GeniusLocusKitPreferredWorker"]
+    }
 
     func open(_ storage: any Storage) async throws -> (GeniusLocusKit, EstateHandle) {
         _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: now)
@@ -68,11 +71,13 @@ extension CreationEntryTests {
     }
 
     func expectPrepareRefuses(_ kit: GeniusLocusKit, _ handle: EstateHandle, _ storage: any Storage) async throws {
-        for offline in [false, true] {
-            await #expect(throws: GLKMigrationCatalogError.migrationRequired) {
-                _ = try await GLKMigrationCatalog.prepare(kit: kit, handle: handle, now: now, offlineUpgrade: offline)
-            }
-            try await expectNothingCreated(storage)
+        await #expect(throws: GLKMigrationCatalogError.migrationRequired(cause: .unstamped)) {
+            _ = try await GLKMigrationCatalog.prepare(kit: kit, handle: handle, now: now)
         }
+        try await expectNothingCreated(storage)
+        await #expect(throws: GLKMigrationCatalogError.migrationRequired(cause: .unstamped)) {
+            _ = try await GLKMigrationCatalog.upgrade(kit: kit, handle: handle, admission: mintSchemaUpgradeAdmission(), queue: makeInMemoryQueue(), now: now)
+        }
+        try await expectNothingCreated(storage)
     }
 }

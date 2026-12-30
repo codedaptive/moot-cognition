@@ -1,3 +1,4 @@
+// codechi:test rit
 use super::*;
 use crate::lattice_scoring::LatticeScorerActivation;
 use crate::lattice_suggestion_adapter::LatticeScorePolicy;

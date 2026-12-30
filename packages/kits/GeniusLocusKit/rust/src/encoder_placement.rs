@@ -12,18 +12,6 @@
 //! encoder and reports its placement; otherwise the bulk lane reports its own
 //! encoder, or `not-loaded` while none is held (built on first bulk use,
 //! released when the span-encode queue is empty).
-//!
-//! The unit is the seam's `compute_placement()` (CorpusKit
-//! `ComputePlacement`): the ONNX Runtime seams report the unit of the provider
-//! list a session accepted, with the requested unit's refusal as the fallback
-//! reason off it; a candle seam asked for the engine or the GPU reports the
-//! CPU fallback, and a seam with no report (candle asked for the CPU, a test
-//! double) is printed as `cpu`. The cross encoder is checked at open and
-//! loaded at its first rerank, so until then (and after an idle release) it
-//! reports `not-loaded` with no reason, meaning lane on, idle; a missing or
-//! mismatched model reports `not-loaded` with `model_unavailable` (lane off)
-//! and a failed load `not-loaded` with `temporarily_unavailable` (a retry is
-//! pending).
 
 mod encoder_placement_kind;
 mod encoder_placement_report;

@@ -66,11 +66,9 @@ impl EstateOpenPosture {
         }
     }
 
-    /// Load the key of an existing encrypted estate. Never creates one.
-    /// Returns the origin the key was loaded from.
-    pub(super) fn load_existing_key(directory: &Path, backup: Option<&InstallKeyBackup>) -> Result<EstateOpenPostureKeyOrigin, MigrationError> {
+    pub(super) fn load_existing_key(directory: &Path, backup: Option<&InstallKeyBackup>) -> Result<(Vec<u8>, EstateOpenPostureKeyOrigin), MigrationError> {
         let backup = Self::backup_location(backup)?;
-        load_install_key(directory, &backup).map(|loaded| Self::key_origin_of(loaded.source))
+        load_install_key(directory, &backup).map(|loaded| (loaded.key, Self::key_origin_of(loaded.source)))
     }
 
     /// The exact path of the backup record an `InstallKeyUnrecoverable` error

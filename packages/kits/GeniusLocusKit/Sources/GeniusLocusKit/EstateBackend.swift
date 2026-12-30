@@ -13,9 +13,6 @@ public enum EstateBackend: Sendable, Equatable {
     /// `estate.sqlite` and its sidecars inside the record's directory. The
     /// default; a catalog entry without a `backend` field means this.
     case sqlite
-    /// A PostgreSQL database reached through `connectionString`. The record's
-    /// directory holds the manifest and the process marker; the database
-    /// files derived from the directory never exist for this backend.
     case postgresql(connectionString: String)
 
     /// The word `estatecatalog.json` records for each case.

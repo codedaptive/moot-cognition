@@ -29,7 +29,7 @@ impl EstateCoordinator {
         let estate = self.estate_for_verb(handle)?;
         let mut facts = estate
             .all_kg_facts_including_retired()
-            .map_err(|e| VerbDispatchError::from(remap("recall_kg_fact_timeline", "", e)))?;
+            .map_err(|e| VerbDispatchError::from(remap("recallKGFactTimeline", "", e)))?;
         // Case-insensitive substring match on subject OR object: the needle and the
         // subject/object are both lowercased, so a capitalised name still matches.
         if let Some(e) = entity {

@@ -1,3 +1,4 @@
+// codechi:test zit
 // context_synthesizer/make_key_insights_gate_tests.rs
 //
 // Tests of the provenance sensitivity gate in `make_key_insights`.

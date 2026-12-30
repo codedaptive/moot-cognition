@@ -1,3 +1,4 @@
+// codechi:test rit
 // scoped_semantic_lanes_tests.rs — scope-first semantic lanes
 // (GENIUSLOCUSKIT_SPEC 4.65.0, lanes 3 and 5): under a named scope the
 // unionBest Hamming lane and the dense lane rank only the scope's drawers and
@@ -84,7 +85,7 @@ fn fixture() -> Fixture {
     let mut coord = EstateCoordinator::new();
     let store: Arc<dyn DrawerStore> = Arc::new(InMemoryDrawerStore::new(NOW, None).unwrap());
     let handle = coord.open(store, OwnerCredentials::new("owner-scoped-lanes"), 0, 100).expect("open estate");
-    let corpus = attached_corpus(&coord, &handle, vec![EmbeddingModelConfig::CandleNL { provider: Box::new(WordBag) }]);
+    let corpus = attached_corpus(&coord, &handle, vec![EmbeddingModelConfig::Pretrained { provider: Box::new(WordBag) }]);
     let vector_store = Arc::new(VectorStore::open(storage()).expect("VectorStore::open"));
     let mut rows: Vec<(String, &str)> = (0..300).map(|i| (format!("{QUERY} near {i}"), "near")).collect();
     rows.extend((0..80).map(|i| (far_content(i), "far")));

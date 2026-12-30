@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Public Q03 wing-scoped LSA integration, mirrored by P04WingLSARecallTests.swift.
 
 use std::collections::HashMap;

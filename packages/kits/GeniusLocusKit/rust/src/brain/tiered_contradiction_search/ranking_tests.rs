@@ -1,3 +1,4 @@
+// codechi:test rit
 // Tests of the lane rankings: lexical by score then pair key, tier 1 by
 // newest endpoint with unresolved endpoints last.
 

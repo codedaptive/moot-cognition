@@ -1,3 +1,4 @@
+// codechi:test rit
 //! The estate id as text in NeuronKit telemetry and storage.
 //!
 //! The estate id is the uppercase hyphenated UUID, the form Swift's `uuidString`
@@ -245,6 +246,7 @@ fn topology_duty_tags_and_storage_key_are_uppercase_estate_uuid() {
     let storage_ids: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
     let topology = RecordingTopologySink { estate_ids: Arc::clone(&storage_ids) };
     let mut gov = governor(&estate, 0, Some(Box::new(topology)));
+    gov.set_topology_window_ms(0);
     let expected = Uuid::from_bytes(estate.handle.estate_uuid).to_string().to_uppercase();
 
     gov.tick(UNIX_EPOCH + Duration::from_secs(CLOCK_SECS));

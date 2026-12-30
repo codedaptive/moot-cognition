@@ -23,11 +23,13 @@ public extension GeniusLocusKit {
     /// reads already-present records through.
     ///
     /// - Throws: `GeniusLocusKitError.estateNotOpen` if `handle` is stale;
+    ///   `GeniusLocusKitError.estateQuiesced` if the estate is quiesced or draining;
     ///   any LocusKit failure propagated from the store lookup.
     func drawers(
         in handle: EstateHandle, carryingLineages lineageIDs: [UUID]
     ) async throws -> [Drawer] {
         let estate = try estate(for: handle)
+        try requireMountedForRead(handle)
         return try await estate.drawers(carryingLineages: lineageIDs)
     }
 }

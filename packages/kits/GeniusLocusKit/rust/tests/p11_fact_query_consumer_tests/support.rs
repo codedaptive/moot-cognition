@@ -27,7 +27,7 @@ pub(super) fn open() -> (EstateCoordinator, genius_locus_kit::EstateHandle, Arc<
     let handle = coordinator.open(Arc::clone(&store) as Arc<dyn DrawerStore>,
         OwnerCredentials::new("p11-fact-query-consumer"), 0, 100).expect("open estate");
     let storage = DrawerStore::storage(store.as_ref()).expect("storage");
-    storage.open(&genius_locus_kit::hydration::composite_schema()).expect("composite schema");
+    genius_locus_kit::hydration::open_estate_layout(storage.as_ref()).expect("estate layout");
     storage.open(&DerivationStore::schema_declaration()).expect("derivation schema");
     storage.open(&FactDerivationBindingStore::schema_declaration()).expect("binding schema");
     storage.open(&FactCanonicalValueStore::schema_declaration()).expect("canonical fact schema");

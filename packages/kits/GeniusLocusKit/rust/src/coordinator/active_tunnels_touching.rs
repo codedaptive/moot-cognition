@@ -20,6 +20,6 @@ impl EstateCoordinator {
         let estate = self.estate_for_verb(handle)?;
         estate
             .active_tunnels_touching(kinds, drawer_ids, direction)
-            .map_err(|e| remap("active_tunnels_touching", "", e).into())
+            .map_err(|e| remap("activeTunnels", "", e).into())
     }
 }

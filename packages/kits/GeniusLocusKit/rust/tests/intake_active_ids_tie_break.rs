@@ -1,3 +1,4 @@
+// codechi:test rit
 //! The intake id list (`LocusDrawerContentSource::active_content_ids`, the
 //! unbounded training-order read) orders by filedAt, then content by UTF-8
 //! bytes, then id compared case-insensitively, so rows equal on filedAt and

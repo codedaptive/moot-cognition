@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Distillation lens conformance tests for the cross-language gate.
 //!
 //! Drives the `cluster_5` fixture through `distill_cluster` and asserts the

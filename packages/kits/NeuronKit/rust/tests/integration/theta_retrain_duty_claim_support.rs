@@ -2,8 +2,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, UNIX_EPOCH};
 
-use genius_locus_kit::brain::duty_queue::DutyKind;
-use genius_locus_kit::{EstateCoordinator, EstateHandle};
+use genius_locus_kit::{brain::duty_queue::DutyKind, EstateCoordinator, EstateHandle};
 use genius_locus_kit::recall::{GLKRecallMode, GLKRecallRequest, GLKRecallScoring, RecallFallbackPolicy, RecallOrigin};
 use intellectus_lib::{StatSample, StatsSink};
 use locus_kit::drawer_operational::CaptureChannel;
@@ -25,12 +24,14 @@ pub(super) struct Metrics(
 
 impl StatsSink for Metrics {
     fn receive(&self, sample: StatSample) {
-        if let StatSample::Metric { name, .. } = sample {
+        if let StatSample::Metric { name, tags, .. } = sample {
             if name == "neuronkit.dream.auto_reindex" {
                 // Prime after ALPHA's audit writes and before the retrain starts.
                 assert_eq!(self.1.lock().unwrap().duty_debt_at(&self.2, KIND, NOW).unwrap(), 1);
             }
-            self.0.lock().unwrap().push(name);
+            let mut metrics = self.0.lock().unwrap();
+            if let Some(error) = tags.get("error") { metrics.push(format!("error tag of {name}: {error}")); }
+            metrics.push(name);
         }
     }
 }
@@ -64,14 +65,15 @@ impl Estate {
     }
 
     pub(super) fn with_drawers(count: usize) -> Self {
-        Self::with_models(count, corpus_kit_providers::default_ensemble())
+        Self::with_models(count, corpus_kit_providers::default_ensemble(), |storage| storage)
     }
 
     pub(super) fn deterministic(count: usize) -> Self {
-        Self::with_models(count, vec![corpus_kit::EmbeddingModelConfig::Deterministic])
+        Self::with_models(count, vec![corpus_kit::EmbeddingModelConfig::Deterministic], |storage| storage)
     }
 
-    fn with_models(count: usize, models: Vec<corpus_kit::EmbeddingModelConfig>) -> Self {
+    pub(super) fn with_models(count: usize, models: Vec<corpus_kit::EmbeddingModelConfig>,
+        corpus_storage: impl FnOnce(Arc<dyn Storage>) -> Arc<dyn Storage>) -> Self {
         let scratch = Scratch::new();
         let path = scratch.0.join("estate.sqlite");
         let sqlite = SqliteDrawerStore::from_path(path.to_str().unwrap(), NOW / 1000, None, 5.0).unwrap();
@@ -80,14 +82,14 @@ impl Estate {
         let mut coord = EstateCoordinator::new();
         let handle = coord.open(Arc::clone(&store), OwnerCredentials::new("theta-duty"), 0, 100).unwrap();
         let corpus = genius_locus_kit::test_support::attached_corpus(
-            &coord, &handle, coord.inventory_snapshot_storage(&handle).unwrap(),
+            &coord, &handle, corpus_storage(coord.inventory_snapshot_storage(&handle).unwrap()),
             models,
         );
         let frames = (0..count).map(|i| CaptureFrame::new(
             &format!("harbour crossing ferry timetable document {i}"), CaptureChannel::Typed,
             "retrain", LatticeAnchor::udc("100"), "theta-duty", "test",
         )).collect();
-        let drawers = coord.estate_for(&handle).unwrap().capture_batch(frames, NOW).unwrap();
+        let drawers = coord.capture_batch(&handle, frames, NOW).unwrap();
         for drawer in drawers {
             assert!(corpus.index_content_structural(&drawer.id, NOW).unwrap());
         }
@@ -116,7 +118,7 @@ impl Estate {
     }
 
     pub(super) fn grow_and_recall(&self) {
-        let coord = self.coord.lock().unwrap();
+        let mut coord = self.coord.lock().unwrap();
         let corpus = coord.corpus_for(&self.handle).unwrap();
         let words = "almond bicycle canyon dolphin emerald forest glacier horizon ivory jasmine \
             kettle lantern meadow nebula orchard penguin quartz rainbow sapphire thunder \
@@ -127,7 +129,7 @@ impl Estate {
             &format!("{words} {i}"), CaptureChannel::Typed, "retrain",
             LatticeAnchor::udc("100"), "theta-duty", "test",
         )).collect();
-        for drawer in coord.estate_for(&self.handle).unwrap().capture_batch(frames, NOW + 60_000).unwrap() {
+        for drawer in coord.capture_batch(&self.handle, frames, NOW + 60_000).unwrap() {
             assert!(corpus.index_content(&drawer.id, NOW + 60_000).unwrap());
         }
         let request = GLKRecallRequest::new(

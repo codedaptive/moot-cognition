@@ -36,12 +36,12 @@ struct ReceiverGateRefusalTests {
         let f = try await ReceiverGateRefusalFixture.make()
         let pending = try await f.storage.rowStore.count(table: "derivation_results", where: nil)
         try #require(pending >= 3)
-        try await f.setResultsAppendOnly(true)
+        f.gate.failResultWrites(true)
         await #expect(throws: StorageError.appendOnlyViolation(table: "derivation_results")) {
             _ = try await f.receiver.reconcileDerivedArtifacts(f.receiverHandle, now: ReceiverGateRefusalFixture.now,
                 policies: f.policies)
         }
-        try await f.setResultsAppendOnly(false)
+        f.gate.failResultWrites(false)
         let retry = try await f.receiver.reconcileDerivedArtifacts(f.receiverHandle, now: ReceiverGateRefusalFixture.now,
             policies: f.policies)
         #expect(retry.scanned == pending)

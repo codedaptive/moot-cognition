@@ -15,6 +15,6 @@ impl EstateCoordinator {
         handle: &EstateHandle,
     ) -> Result<Vec<Drawer>, VerbDispatchError> {
         let estate = self.estate_for_verb(handle)?;
-        estate.all_drawers().map_err(|e| remap("all_drawers", "", e).into())
+        estate.all_drawers().map_err(|e| remap("allDrawers", "", e).into())
     }
 }

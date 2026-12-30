@@ -1,10 +1,13 @@
-//! `VerbDispatchError`: The outcome of a verb dispatch, over two error domains: the estate lookup
-//! failing before the verb body runs, and the verb body failing with `VerbError`.
+//! `VerbDispatchError`: The outcome of a verb dispatch, over three error domains: the estate lookup
+//! failing before the verb body runs, the estate format check refusing the estate, and the verb body
+//! failing with `VerbError`.
 
 use super::*;
+use crate::estate_format::EstateFormatError;
 
-/// The outcome of a verb dispatch, over two error domains: the estate lookup
-/// failing before the verb body runs, and the verb body failing with `VerbError`.
+/// The outcome of a verb dispatch, over three error domains: the estate lookup
+/// failing before the verb body runs, the estate format check refusing the
+/// estate, and the verb body failing with `VerbError`.
 /// The union leaves the `VerbError` enum itself unchanged.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum VerbDispatchError {
@@ -19,7 +22,7 @@ pub enum VerbDispatchError {
     /// under the `FailClosed` policy finds no Corpus registered
     /// for this estate, carrying `RecallLane::Corpus`, instead of silently
     /// degrading to locus-only hits the caller did not request. A failed
-    /// storage read is `Verb(UnderlyingEstateFailure)`, never this.
+    /// storage read is `Verb(UnderlyingStorageFailure)`, never this.
     RecallLaneUnavailable { lane: crate::recall::RecallLane },
     /// A verb-surface failure (boundary guard, underlying estate failure,
     /// or not-supported).
@@ -34,6 +37,15 @@ pub enum VerbDispatchError {
     /// provisional (contract 2.0.0 C17): a manually filed fact, one already
     /// accepted, or one stored before review existed. Nothing was written.
     FactNotProvisional { fact_id: String },
+    /// The estate's format stamp is not the current one, or could not be read.
+    /// Raised by `end_of_day_tournament` before any trace drain or write.
+    EstateFormat(EstateFormatError),
+}
+
+impl From<EstateFormatError> for VerbDispatchError {
+    fn from(e: EstateFormatError) -> Self {
+        VerbDispatchError::EstateFormat(e)
+    }
 }
 
 impl From<VerbError> for VerbDispatchError {

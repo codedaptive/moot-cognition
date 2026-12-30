@@ -37,12 +37,17 @@ pub(super) fn receiving() -> Receiving {
     let dir=std::env::temp_dir().join(format!("acceptance-cursor-{}",uuid::Uuid::new_v4()));
     std::fs::create_dir_all(&dir).unwrap();
     let guard=TempEstate(dir.clone());
-    let store=Arc::new(SqliteDrawerStore::from_path(dir.join("estate.sqlite").to_str().unwrap(),1000,None,5.0).unwrap());
+    let path=dir.join("estate.sqlite");
+    SqliteDrawerStore::from_path(path.to_str().unwrap(),1000,None,5.0).unwrap()
+        .set_meta("estate_uuid","3f0b6a52-8c1d-4e27-9a64-0d5e7c21b9f3").unwrap();
+    let store=Arc::new(SqliteDrawerStore::from_path(path.to_str().unwrap(),1000,None,5.0).unwrap());
     let storage=store.storage().unwrap();let mut coordinator=EstateCoordinator::new();
     let handle=coordinator.open(store.clone() as Arc<dyn DrawerStore>,OwnerCredentials::new("acceptance-cursor"),0,100).unwrap();
-    storage.open(&crate::hydration::composite_schema()).unwrap();
+    crate::hydration::open_estate_layout(storage.as_ref()).unwrap();
+    locus_kit::drawer_id_mint::set_sequential_drawer_ids(true);
     let source=coordinator.capture(&handle,CaptureFrame::new("First chunk. Birthday in second chunk.",
         CaptureChannel::Typed,"fixture",LatticeAnchor::udc("004"),"test","test"),1000).unwrap();
+    locus_kit::drawer_id_mint::set_sequential_drawer_ids(false);
     let estate_id=uuid::Uuid::from_bytes(handle.estate_uuid).to_string();
     let policy=FactQualificationPolicy {mode:FactQualificationMode::Filter,profile_id:"scope-test".into(),
         qualified_for_filtering:true,languages:vec!["en".into()],positive_threshold:0.8,negative_threshold:0.2};

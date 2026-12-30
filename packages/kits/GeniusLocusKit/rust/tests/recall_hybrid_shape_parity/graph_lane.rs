@@ -1,3 +1,4 @@
+// codechi:test rit
 // Test 4: the Hybrid path has no graph lane.
 
 use genius_locus_kit::recall::{GLKRecallMode, GLKRecallScoring, RecallEvidencePath};

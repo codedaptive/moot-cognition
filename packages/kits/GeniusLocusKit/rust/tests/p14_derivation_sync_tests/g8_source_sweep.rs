@@ -1,3 +1,4 @@
+// codechi:test rit
 // G8: the receiver's source snapshot admits exactly A16 for facts and exactly
 // Cluster A for lattice suggestions.
 

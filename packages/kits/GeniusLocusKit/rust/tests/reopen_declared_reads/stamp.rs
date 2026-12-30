@@ -1,3 +1,4 @@
+// codechi:test rit
 use std::sync::Arc;
 
 use genius_locus_kit::coordinator::EstateKind;
@@ -36,13 +37,17 @@ fn a_reopened_stamped_estate_reads_its_stamp_through_a_declaration() {
 }
 
 #[test]
-fn an_older_or_newer_stamp_on_a_reopened_estate_is_unsupported() {
-    for stamp in [EstateFormatVersion::V1_18, EstateFormatVersion { major: 9, minor: 9 }] {
+fn an_older_stamp_is_migration_required_and_a_newer_is_unsupported_on_a_reopened_estate() {
+    let newer = EstateFormatVersion { major: 9, minor: 9 };
+    for (stamp, expected) in [
+        (EstateFormatVersion::V1_18, Outcome::MigrationRequired),
+        (newer, Outcome::Unsupported(newer)),
+    ] {
         let scratch = ScratchDir::new("reopen-stamp-other");
         let path = db(&scratch);
         EstateFormatStore::new(sqlite(&path)).stamp(stamp, NOW).expect("stamp");
         let (wrapper, storage) = reopened(&path);
-        assert_eq!(check(&storage), Outcome::Unsupported(stamp));
+        assert_eq!(check(&storage), expected);
         assert_nothing_refused(&wrapper);
     }
 }

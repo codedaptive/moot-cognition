@@ -12,19 +12,15 @@ use crate::estate_catalog::EstateManifest;
 use crate::estate_catalog::EstateManifestEncryption;
 use crate::estate_catalog::EstateRecord;
 use crate::estate_format::EstateFormatVersion;
-use super::EstateOpenPosture;
-use super::EstateOpenPostureError;
-use super::EstateOpenPostureKind;
-use super::RECORD_FORM_BACKUP;
+use super::{EstateOpenPosture, EstateOpenPostureError, EstateOpenPostureKind, RECORD_FORM_BACKUP};
 
 /// A scratch directory removed when the returned guard drops, pass or panic.
 pub(super) fn scratch(tag: &str) -> crate::test_scratch::ScratchDir {
     crate::test_scratch::ScratchDir::new(&format!("estate-open-posture-{tag}"))
 }
 
-/// The key backup folder a test uses: inside its scratch directory, so no
-/// record is ever written into the user's home (EstateEncryption Caller
-/// duty 5).
+/// Keep test key backups in the scratch directory, out of the user's home
+/// (EstateEncryption Caller duty 5).
 pub(super) fn scratch_backup(dir: &Path) -> InstallKeyBackup {
     InstallKeyBackup::Directory(dir.join("key-backup"))
 }
@@ -62,9 +58,8 @@ pub(super) fn orphan_refusal_text(aside: &Path) -> String {
     MigrationError::PreEncryptionOrphan { recovery: aside.display().to_string() }.to_string()
 }
 
-/// What a refused orphan open leaves behind when the canonical name is
-/// absent: no estate file was created at the canonical path, and the rest
-/// is `assert_orphan_refusal_left_aside_and_no_key`.
+/// Check that the canonical path is still absent after an orphan refusal,
+/// then check the shared footprint with `assert_orphan_refusal_left_aside_and_no_key`.
 pub(super) fn assert_orphan_refusal_wrote_nothing(dir: &Path, db: &Path, aside: &Path) {
     assert!(std::fs::symlink_metadata(db).is_err(), "no estate file was created at the canonical path");
     assert_orphan_refusal_left_aside_and_no_key(dir, aside);
@@ -79,9 +74,8 @@ pub(super) fn assert_empty_orphan_refusal_wrote_nothing(dir: &Path, db: &Path, a
     assert_orphan_refusal_left_aside_and_no_key(dir, aside);
 }
 
-/// The part of a refused orphan open's footprint that is the same for every
-/// canonical state: no key beside the aside, no backup record, and the aside
-/// exactly as it was written.
+/// For any canonical state, check that an orphan refusal leaves no key or backup
+/// record and preserves the aside byte for byte.
 pub(super) fn assert_orphan_refusal_left_aside_and_no_key(dir: &Path, aside: &Path) {
     assert!(std::fs::symlink_metadata(dir.join(INSTALL_KEY_FILE)).is_err(), "no key was minted beside the aside");
     assert_eq!(backup_records(dir), 0, "no backup record was written");
@@ -96,15 +90,20 @@ pub(super) fn outcome_name(result: &Result<EstateOpenPosture, EstateOpenPostureE
             EstateOpenPostureKind::NewPlaintextDeclared => "newPlaintextDeclared",
             EstateOpenPostureKind::ExistingEncrypted => "existingEncrypted",
             EstateOpenPostureKind::ExistingPlaintext => "existingPlaintext",
+            EstateOpenPostureKind::Off => "off",
         },
+        Err(EstateOpenPostureError::DeclarationContradictsEncryptedFile { .. }) => "declarationContradictsEncryptedFile",
         Err(EstateOpenPostureError::EncryptedEstateKeyMissing { .. }) => "encryptedEstateKeyMissing",
         Err(EstateOpenPostureError::KeyFileUnavailable { .. }) => "keyFileUnavailable",
         Err(EstateOpenPostureError::EncryptedManifestWithoutKey { .. }) => "encryptedManifestWithoutKey",
+        Err(EstateOpenPostureError::EstateEncryptionOff { .. }) => "estateEncryptionOff",
+        Err(EstateOpenPostureError::PlaintextDeclared { .. }) => "plaintextDeclared",
         Err(EstateOpenPostureError::InstallKeyRefusedBesideEncryptedEstate { .. }) => "installKeyRefusedBesideEncryptedEstate",
         Err(EstateOpenPostureError::EstateFileHasOtherLinks { .. }) => "estateFileHasOtherLinks",
         Err(EstateOpenPostureError::PreEncryptionOrphan { .. }) => "preEncryptionOrphan",
         Err(EstateOpenPostureError::BackendHasNoDatabaseFile { .. }) => "backendHasNoDatabaseFile",
         Err(EstateOpenPostureError::ManifestRefused(_)) => "manifestRefused",
+        Err(EstateOpenPostureError::NewEstateRefused(_)) => "newEstateRefused",
     }
 }
 
@@ -123,6 +122,7 @@ pub(super) fn manifest_encryption_named(word: &str) -> EstateManifestEncryption 
     match word {
         "encrypted" => EstateManifestEncryption::Encrypted,
         "plaintext" => EstateManifestEncryption::Plaintext,
+        "off" => EstateManifestEncryption::Off,
         other => panic!("unknown manifest encryption {other}"),
     }
 }

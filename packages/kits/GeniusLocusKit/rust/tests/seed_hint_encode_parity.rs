@@ -1,3 +1,4 @@
+// codechi:test rit
 // seed_hint_encode_parity.rs — seeded-hint encode routing.
 //
 // The seven seeded AI_Charter_Hint wing drawers go through the encode path
@@ -133,19 +134,11 @@ fn seed_hint_fresh_estate_drains_to_zero() {
         "the 7 seeded hints must stay indexed after the drain"
     );
     let statuses = coord.drain_statuses_at(&handle, NOW).expect("drain_statuses");
-    // The seeded hints are drawers with content and bits 27 and 28 clear, so
-    // the span_encode and fact_extraction row-debt lanes are owed by
-    // construction until a dreaming cycle pays them; every queue-side lane
-    // settles. The span lane is rendered even though no encoder is loaded
-    // (the fixture has no model directory), so a settle loop sees the debt
-    // rather than an idle estate.
-    // The wing lexicon (PPMI) is the same kind of debt: a derived signal
-    // owed for the seeded wing until a dreaming cycle or drain pays it
-    // (SIGNAL_SCHEDULE_SPEC §3).
     let row_debt = [
         genius_locus_kit::DrainStatus::FACT_EXTRACTION_NAME,
         genius_locus_kit::DrainStatus::SPAN_ENCODE_NAME,
         genius_locus_kit::DrainStatus::WING_LEXICON_NAME,
+        genius_locus_kit::DrainStatus::RETRAIN_BASIS_NAME,
     ];
     assert!(
         statuses
@@ -159,6 +152,10 @@ fn seed_hint_fresh_estate_drains_to_zero() {
         .expect("span_encode lane is rendered while no encoder is loaded");
     assert_eq!(span.detail.as_deref(), Some("encoder not loaded"));
     assert!(span.pending > 0);
+    let retrain = statuses.iter()
+        .find(|s| s.name == genius_locus_kit::DrainStatus::RETRAIN_BASIS_NAME)
+        .expect("retrain_basis lane is rendered while a corpus is registered");
+    assert_eq!(retrain.pending, 1);
 }
 
 #[test]

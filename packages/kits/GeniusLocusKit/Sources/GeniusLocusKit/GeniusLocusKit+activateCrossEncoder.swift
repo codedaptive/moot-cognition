@@ -21,15 +21,7 @@ extension GeniusLocusKit {
     func activateCrossEncoder(for handle: EstateHandle) {
 #if MOOTX01_CROSS_ENCODER
         guard pairScorers[handle] == nil else { return }
-        // The test seam stands in for the model, so a test that injects one
-        // needs no files on disk.
-        let directory: URL?
-        if testPairScorerMaker != nil {
-            directory = FileManager.default.temporaryDirectory
-        } else {
-            directory = modelDirectoryResolver.encoderModelDirectory(for: CrossEncoderProfile.minilmL6.modelID)
-        }
-        if let directory {
+        if let directory = modelDirectoryResolver.encoderModelDirectory(for: CrossEncoderProfile.minilmL6.modelID) {
             pairScorers[handle] = .idle(directory: directory)
         } else {
             pairScorers[handle] = .off(reason: CrossEncoderStage.Reason.modelUnavailable)

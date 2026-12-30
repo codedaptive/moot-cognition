@@ -1,3 +1,4 @@
+// codechi:test rit
 //! governor_graph_analytics_tests.rs — AutonomicGovernor graph-analytics duty (K-289).
 //!
 //! Contract vectors 1-4 of `governor-duty-parity`. The Swift reference is the
@@ -7,11 +8,15 @@
 //!
 //! Success criteria:
 //!   1. Cadence 0 fires the duty on the first tick at epoch 4_000_000 s.
-//!   2. With the default cadence (600 s), the first tick fires, a tick 1 s later does not,
-//!      and a tick 600 s after the first fires again (the gate is `>=`, boundary inclusive).
-//!   3. The host handler receives the tick's injected `now`, unchanged, on each fire.
-//!   4. A handler that always fails is logged and never reaches the report; the cadence
-//!      still advances, and the handler is called once per fire.
+//!   2. With the default cadence (21 600 s), the first tick fires, ticks 1 s and 21 599 s
+//!      later do not, and a tick 21 600 s after the first fires again (the gate is `>=`,
+//!      boundary inclusive).
+//!   3. The host handler receives the tick's injected `now`, unchanged, on each fire that
+//!      follows an estate change.
+//!   4. A handler failure still advances the cadence and records the estate change mark;
+//!      the handler runs again only after the estate changes.
+//!   5. A fire on an unchanged estate reports `graph_analytics_fired` but does not call the
+//!      handler; the next fire after a write calls it.
 //!
 //! Fixture: an InMemory estate, no SQLite I/O. Topology and pool reduce cadences are
 //! `u64::MAX` at construction, and centrality, preference and GC are set to `u64::MAX`
@@ -19,6 +24,9 @@
 //! fire is recorded yet, and stays shut for the rest of the test. None of those duties
 //! calls the graph-analytics handler. The graph-analytics cadence stays at its default
 //! unless a test sets it.
+//!
+//! Graph-centrality default cadence: the first tick fires, a tick 21 599 s later does not,
+//! and a tick 21 600 s after the first fires again.
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -27,69 +35,17 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use genius_locus_kit::coordinator::EstateCoordinator;
 use genius_locus_kit::handle::EstateHandle;
-use locus_kit::drawer_store::DrawerStore as LocusDrawerStore;
-use locus_kit::drawer_store_inmemory::InMemoryDrawerStore;
-use locus_kit::estate_types::OwnerCredentials;
 
 use neuron_kit::autonomic_governor::{AutonomicGovernor, GraphAnalyticsHandler};
 
-// ---------------------------------------------------------------------------
-// Infrastructure
-// ---------------------------------------------------------------------------
+use crate::governor_graph_analytics_support::{
+    capture_drawer, make_coordinator_and_handle, make_governor, recording_handler, T0_SECS,
+};
 
-/// The instant every test starts from: epoch 5_000_000 s (contract t0).
-const T0_SECS: u64 = 5_000_000;
-
-/// The instant `secs` seconds after the Unix epoch.
 fn epoch_at(secs: u64) -> SystemTime {
     UNIX_EPOCH + Duration::from_secs(secs)
 }
 
-fn make_coordinator_and_handle() -> (Arc<Mutex<EstateCoordinator>>, EstateHandle) {
-    let store: Arc<dyn LocusDrawerStore> =
-        Arc::new(InMemoryDrawerStore::new(0, None).expect("store"));
-    let mut coord = EstateCoordinator::new();
-    let handle = coord
-        .open(store, OwnerCredentials::new("graph-analytics-test"), 0, 100)
-        .expect("open");
-    (Arc::new(Mutex::new(coord)), handle)
-}
-
-/// A governor with every other cadence-gated duty at `u64::MAX` (see the module doc). The
-/// graph-analytics cadence is left at its default; each test that needs another cadence sets
-/// it itself.
-fn make_governor() -> AutonomicGovernor {
-    let (coord, handle) = make_coordinator_and_handle();
-
-    let mut gov = AutonomicGovernor::new_for_testing_with_pool(
-        coord,
-        handle,
-        u64::MAX,         // topology cadence so large it never fires
-        None,             // no topology sink
-        u64::MAX,         // pool reduce cadence — never fires
-        PathBuf::from("/dev/null"),
-        PathBuf::from("/dev/null"),
-    );
-    gov.set_gc_sweep_cadence_ms(u64::MAX);
-    gov.set_graph_centrality_cadence_ms(u64::MAX);
-    gov.set_preference_cadence_ms(u64::MAX);
-    gov
-}
-
-/// A handler that appends each `now` it receives to `sink` and returns `Ok`.
-fn recording_handler(sink: Arc<Mutex<Vec<SystemTime>>>) -> GraphAnalyticsHandler {
-    Box::new(
-        move |_coord: &Arc<Mutex<EstateCoordinator>>,
-              _handle: &EstateHandle,
-              now: SystemTime|
-              -> Result<(), String> {
-            sink.lock().expect("recorder lock").push(now);
-            Ok(())
-        },
-    )
-}
-
-/// A handler that increments `calls` on every invocation and always returns `Err`.
 fn failing_handler(calls: Arc<AtomicUsize>) -> GraphAnalyticsHandler {
     Box::new(
         move |_coord: &Arc<Mutex<EstateCoordinator>>,
@@ -102,11 +58,10 @@ fn failing_handler(calls: Arc<AtomicUsize>) -> GraphAnalyticsHandler {
     )
 }
 
-// The five- and ten-minute cadences below let each test probe just before and at its boundary.
 #[test]
 fn topology_snapshot_fires_on_first_tick_and_holds_until_cadence() {
     let _guard = crate::serial::shared();
-    let (coord, handle) = make_coordinator_and_handle();
+    let (coord, handle) = make_coordinator_and_handle("graph-analytics-test");
     let mut gov = AutonomicGovernor::new_for_testing_with_pool(
         coord, handle, 300_000, None, u64::MAX,
         PathBuf::from("/dev/null"), PathBuf::from("/dev/null"),
@@ -124,7 +79,7 @@ fn topology_snapshot_fires_on_first_tick_and_holds_until_cadence() {
 #[test]
 fn graph_centrality_fires_on_first_tick_and_holds_until_cadence() {
     let _guard = crate::serial::shared();
-    let mut gov = make_governor();
+    let (mut gov, _, _) = make_governor();
     gov.set_graph_centrality_cadence_ms(600_000);
     let t0 = epoch_at(T0_SECS);
 
@@ -136,7 +91,7 @@ fn graph_centrality_fires_on_first_tick_and_holds_until_cadence() {
 #[test]
 fn preference_fires_on_first_tick_and_holds_until_cadence() {
     let _guard = crate::serial::shared();
-    let mut gov = make_governor();
+    let (mut gov, _, _) = make_governor();
     gov.set_preference_cadence_ms(600_000);
     let t0 = epoch_at(T0_SECS);
 
@@ -155,7 +110,7 @@ fn preference_fires_on_first_tick_and_holds_until_cadence() {
 #[test]
 fn graph_analytics_fired_on_first_tick() {
     let _guard = crate::serial::shared();
-    let mut gov = make_governor();
+    let (mut gov, _, _) = make_governor();
     gov.set_graph_analytics_cadence_ms(0);
 
     let report = gov.tick(epoch_at(4_000_000));
@@ -167,30 +122,35 @@ fn graph_analytics_fired_on_first_tick() {
 }
 
 // ---------------------------------------------------------------------------
-// 2. The default 600 s cadence gates the duty
+// 2. The default 21 600 s cadence gates the duty
 // ---------------------------------------------------------------------------
 
-/// With the default cadence (600 s, not overridden), the first tick at t0 fires, the tick at
-/// t0 + 1 s does not, and the tick at t0 + 600 s fires again.
+/// With the default cadence (21 600 s, not overridden), the first tick at t0 fires, the ticks
+/// at t0 + 1 s and t0 + 21 599 s do not, and the tick at t0 + 21 600 s fires again.
 /// Swift twin: `graphAnalyticsRespectsInterval`.
 #[test]
 fn graph_analytics_respects_interval() {
     let _guard = crate::serial::shared();
-    let mut gov = make_governor();
+    let (mut gov, _, _) = make_governor();
     let t0 = epoch_at(T0_SECS);
 
     let first = gov.tick(t0);
     let inside = gov.tick(t0 + Duration::from_secs(1));
-    let boundary = gov.tick(t0 + Duration::from_secs(600));
+    let just_before = gov.tick(t0 + Duration::from_secs(21_599));
+    let boundary = gov.tick(t0 + Duration::from_secs(21_600));
 
     assert!(first.graph_analytics_fired, "first tick at t0 must fire");
     assert!(
         !inside.graph_analytics_fired,
-        "tick at t0 + 1 s must not fire inside the 600 s default cadence"
+        "tick at t0 + 1 s must not fire inside the 21 600 s default cadence"
+    );
+    assert!(
+        !just_before.graph_analytics_fired,
+        "tick at t0 + 21 599 s must not fire inside the 21 600 s default cadence"
     );
     assert!(
         boundary.graph_analytics_fired,
-        "tick at t0 + 600 s must fire once the 600 s default cadence has elapsed"
+        "tick at t0 + 21 600 s must fire once the 21 600 s default cadence has elapsed"
     );
 }
 
@@ -198,14 +158,15 @@ fn graph_analytics_respects_interval() {
 // 3. The handler receives the injected `now`
 // ---------------------------------------------------------------------------
 
-/// The handler runs on each tick the duty fires, and it receives that tick's injected `now`
-/// unchanged. The tick at t0 + 1 s does not fire, so the handler records exactly t0 and
-/// t0 + 600 s.
+/// With a 600 s cadence, the handler runs on each tick the duty fires after an estate change,
+/// and it receives that tick's injected `now` unchanged. The tick at t0 + 1 s does not fire,
+/// and a drawer is written before t0 + 600 s, so the handler records exactly t0 and t0 + 600 s.
 /// Swift twin: `graphAnalyticsHandlerReceivesInjectedNow`.
 #[test]
 fn graph_analytics_handler_receives_injected_now() {
     let _guard = crate::serial::shared();
-    let mut gov = make_governor();
+    let (mut gov, coord, handle) = make_governor();
+    gov.set_graph_analytics_cadence_ms(600_000);
     let recorded: Arc<Mutex<Vec<SystemTime>>> = Arc::new(Mutex::new(Vec::new()));
     gov.set_graph_analytics_handler(recording_handler(Arc::clone(&recorded)));
 
@@ -213,6 +174,7 @@ fn graph_analytics_handler_receives_injected_now() {
     let t_boundary = t0 + Duration::from_secs(600);
     let _ = gov.tick(t0);
     let _ = gov.tick(t0 + Duration::from_secs(1));
+    capture_drawer(&coord, &handle, "graph analytics write", 1_000_000);
     let _ = gov.tick(t_boundary);
 
     let seen = recorded.lock().expect("recorder lock").clone();
@@ -227,14 +189,11 @@ fn graph_analytics_handler_receives_injected_now() {
 // 4. A failing handler keeps the cadence
 // ---------------------------------------------------------------------------
 
-/// A handler that always returns `Err` does not change the duty's cadence. It fires at t0
-/// (handler called once), does not fire at t0 + 1 s (no call), and fires at t0 + 600 s
-/// (handler called twice in total). The error never reaches the report.
-/// Swift twin: `graphAnalyticsHandlerErrorKeepsCadence`.
 #[test]
 fn graph_analytics_handler_error_keeps_cadence() {
     let _guard = crate::serial::shared();
-    let mut gov = make_governor();
+    let (mut gov, coord, handle) = make_governor();
+    gov.set_graph_analytics_cadence_ms(600_000);
     let calls = Arc::new(AtomicUsize::new(0));
     gov.set_graph_analytics_handler(failing_handler(Arc::clone(&calls)));
 
@@ -260,5 +219,78 @@ fn graph_analytics_handler_error_keeps_cadence() {
         boundary.graph_analytics_fired,
         "tick at t0 + 600 s must fire again after a failed first fire"
     );
-    assert_eq!(calls.load(Ordering::SeqCst), 2, "handler must be called twice across both fires");
+    assert_eq!(calls.load(Ordering::SeqCst), 1, "unchanged estate must not retry a failed handler");
+
+    capture_drawer(&coord, &handle, "graph analytics after failure", 1_000_000);
+    assert!(gov.tick(t0 + Duration::from_secs(1_200)).graph_analytics_fired);
+    assert_eq!(calls.load(Ordering::SeqCst), 2, "changed estate must retry the handler");
+}
+
+// ---------------------------------------------------------------------------
+// 5. An unchanged estate skips the handler
+// ---------------------------------------------------------------------------
+
+/// With a 600 s cadence, the tick at t0 calls the handler. The tick at t0 + 600 s fires on an
+/// unchanged estate: it reports `graph_analytics_fired` but does not call the handler. After a
+/// drawer is written, the tick at t0 + 1 200 s calls it, so the handler records t0 and
+/// t0 + 1 200 s.
+/// Swift twin: `graphAnalyticsSkipsUnchangedEstateAndRunsAfterChange`.
+#[test]
+fn graph_analytics_skips_unchanged_estate_and_runs_after_write() {
+    let _guard = crate::serial::shared();
+    let (mut gov, coord, handle) = make_governor();
+    gov.set_graph_analytics_cadence_ms(600_000);
+    let recorded: Arc<Mutex<Vec<SystemTime>>> = Arc::new(Mutex::new(Vec::new()));
+    gov.set_graph_analytics_handler(recording_handler(Arc::clone(&recorded)));
+
+    let t0 = epoch_at(T0_SECS);
+    let t_after_write = t0 + Duration::from_secs(1_200);
+    let _ = gov.tick(t0);
+    assert_eq!(recorded.lock().expect("recorder lock").clone(), vec![t0], "t0 must call the handler");
+
+    let unchanged = gov.tick(t0 + Duration::from_secs(600));
+    assert!(unchanged.graph_analytics_fired, "t0 + 600 s must report the cadence fire");
+    assert_eq!(
+        recorded.lock().expect("recorder lock").clone(),
+        vec![t0],
+        "t0 + 600 s on an unchanged estate must not call the handler"
+    );
+
+    capture_drawer(&coord, &handle, "graph analytics write", 1_000_000);
+    let _ = gov.tick(t_after_write);
+    assert_eq!(
+        recorded.lock().expect("recorder lock").clone(),
+        vec![t0, t_after_write],
+        "the fire after a write must call the handler"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// 6. Graph-centrality default cadence
+// ---------------------------------------------------------------------------
+
+/// With the graph-centrality cadence left at its default, the first tick fires, the tick at
+/// t0 + 21 599 s does not, and the tick at t0 + 21 600 s fires again.
+/// Swift twin: `graphCentralityDefaultCadenceIsSixHours`.
+#[test]
+fn graph_centrality_default_cadence_is_six_hours() {
+    let _guard = crate::serial::shared();
+    let (coord, handle) = make_coordinator_and_handle("graph-analytics-test");
+    let mut gov = AutonomicGovernor::new_for_testing_with_pool(
+        coord, handle, u64::MAX, None, u64::MAX,
+        PathBuf::from("/dev/null"), PathBuf::from("/dev/null"),
+    );
+    gov.set_gc_sweep_cadence_ms(u64::MAX);
+    gov.set_preference_cadence_ms(u64::MAX);
+    let t0 = epoch_at(T0_SECS);
+
+    assert!(gov.tick(t0).graph_centrality_fired, "first tick must fire");
+    assert!(
+        !gov.tick(t0 + Duration::from_secs(21_599)).graph_centrality_fired,
+        "t0 + 21 599 s must not fire inside the 21 600 s default cadence"
+    );
+    assert!(
+        gov.tick(t0 + Duration::from_secs(21_600)).graph_centrality_fired,
+        "t0 + 21 600 s must fire once the 21 600 s default cadence has elapsed"
+    );
 }

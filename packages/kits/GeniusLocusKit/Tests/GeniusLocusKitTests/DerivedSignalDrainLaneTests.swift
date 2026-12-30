@@ -12,7 +12,7 @@ import SynapseKit
 import PersistenceKit
 import PersistenceKitInMemory
 import IntellectusLib
-import GeniusLocusKitMigrations
+import GeniusLocusKitSchemaMigrations
 import GeniusLocusKitTestSupport
 @testable import GeniusLocusKit
 

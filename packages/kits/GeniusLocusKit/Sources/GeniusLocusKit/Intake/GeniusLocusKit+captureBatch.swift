@@ -4,6 +4,7 @@ import CorpusKit
 import EideticLib
 import Foundation
 import LocusKit
+import PersistenceKit
 import SubstrateML
 
 public extension GeniusLocusKit {
@@ -32,11 +33,11 @@ public extension GeniusLocusKit {
     /// flip, tunnel or audit event of the batch is persisted. Wing and room
     /// nodes created on demand before the transaction stay (LOCUSKIT_SPEC B-1a);
     /// node creation is idempotent, so re-running the frames one at a time is
-    /// safe. A `LocusKitError` from the batch write is remapped through `remap`
-    /// with verb `"captureBatch"`; any other error, including a `StorageError`,
-    /// propagates unchanged (see Throws). The Rust port instead maps a storage
-    /// failure to `UnderlyingEstateFailure`; this is Known divergence
-    /// (BUG K-534), labelled in the SPEC capture batch paragraph.
+    /// safe. A `LocusKitError` or a `StorageError` from the batch write is
+    /// remapped through `remap` with verb `"captureBatch"`; a `StorageError`
+    /// becomes `VerbError.underlyingStorageFailure` with its class, as in the
+    /// Rust port. The wing-lexicon fold runs after the batch commits: its error
+    /// propagates unchanged and the drawers stay stored.
     ///
     /// - Parameters:
     ///   - handle: The estate to capture into. Must be open.
@@ -47,10 +48,9 @@ public extension GeniusLocusKit {
     /// - Throws: `GeniusLocusKitError.estateQuiesced` for a quiesced or draining
     ///   estate; `GeniusLocusKitError.estateNotOpen` for a stale handle;
     ///   `VerbError` mapped by `remap` on a LocusKit failure, including typed
-    ///   discipline refusals;
-    ///   `StorageError.transactionConflict` if a transaction is already open,
-    ///   passed through unchanged (Known divergence BUG K-534: Rust reports
-    ///   `UnderlyingEstateFailure`).
+    ///   discipline refusals; `VerbError.underlyingStorageFailure` on a storage
+    ///   failure, with class `.transactionConflict` if a transaction is already
+    ///   open; the wing-lexicon fold's own error, unchanged.
     @discardableResult
     func captureBatch(
         _ handle: EstateHandle,
@@ -134,14 +134,14 @@ public extension GeniusLocusKit {
             classifiedFrames = results.map { $0! }
         }
         let estateObj = try estate(for: handle)
-        // Remap only LocusKit failures: import callers must receive
-        // StorageError.transactionConflict unchanged. The Rust port remaps it
-        // to UnderlyingEstateFailure: Known divergence (BUG K-534), labelled in
-        // the SPEC capture batch paragraph.
+        // Storage failures are remapped as well as LocusKit failures, so import
+        // callers read the storage class from VerbError.underlyingStorageFailure.
         let drawers: [Drawer]
         do {
             drawers = try await estateObj.captureBatch(classifiedFrames, now: now)
         } catch let error as LocusKitError {
+            throw remap(verb: "captureBatch", estateID: handle.estateUUID.uuidString, error: error)
+        } catch let error as StorageError {
             throw remap(verb: "captureBatch", estateID: handle.estateUUID.uuidString, error: error)
         }
         // SSC facts (contract sheet §6) for every imported drawer, written

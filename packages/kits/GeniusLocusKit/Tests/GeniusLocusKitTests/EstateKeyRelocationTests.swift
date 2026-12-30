@@ -40,20 +40,52 @@ struct EstateKeyRelocationTests {
         #expect(try EstateOpenPosture.existingKey(databaseURL: new, custody: custody) == key)
     }
 
-    @Test("relocateKey never overwrites a key already at the new path")
-    func relocationKeepsTheDestinationKey() throws {
-        let custody = InMemoryEstateKeyCustody()
-        guard EstateOpenPosture.isKeyCustodyAvailable else { return }
+    @Test("A key already at the new path decides the relocation and is never changed", arguments: [
+        (name: "differentKey", oldKey: Optional(Data(repeating: 0x41, count: 32)),
+         newKey: Data(repeating: 0x42, count: 32), unreadable: false, destinationDatabase: false, conflict: true),
+        (name: "equalKey", oldKey: Optional(Data(repeating: 0x41, count: 32)),
+         newKey: Data(repeating: 0x41, count: 32), unreadable: false, destinationDatabase: false, conflict: false),
+        (name: "plaintextWithDestinationDatabase", oldKey: Optional<Data>.none,
+         newKey: Data(repeating: 0x42, count: 32), unreadable: false, destinationDatabase: true, conflict: true),
+        (name: "plaintextWithoutDestinationDatabase", oldKey: Optional<Data>.none,
+         newKey: Data(repeating: 0x42, count: 32), unreadable: false, destinationDatabase: false, conflict: false),
+        (name: "unreadableDestinationKey", oldKey: Optional<Data>.none,
+         newKey: Data(repeating: 0x42, count: 32), unreadable: true, destinationDatabase: false, conflict: true),
+    ])
+    func destinationKeyDecidesRelocation(
+        name: String, oldKey: Data?, newKey: Data, unreadable: Bool, destinationDatabase: Bool, conflict: Bool
+    ) throws {
+        let stored = InMemoryEstateKeyCustody()
         let base = TestScratch.directory
             .appendingPathComponent("estate-key-relocation-\(UUID().uuidString)", isDirectory: true)
         let old = base.appendingPathComponent("a/estate.sqlite")
         let new = base.appendingPathComponent("b/estate.sqlite")
-        let oldKey = try EstateOpenPosture.provideKey(databaseURL: old, manifest: nil, custody: custody)
-        let newKey = try EstateOpenPosture.provideKey(databaseURL: new, manifest: nil, custody: custody)
-        #expect(oldKey != newKey)
-        #expect(try EstateOpenPosture.relocateKey(from: old, to: new, custody: custody) == false)
-        #expect(try EstateOpenPosture.existingKey(databaseURL: new, custody: custody) == newKey)
-        #expect(try EstateOpenPosture.existingKey(databaseURL: old, custody: custody) == oldKey, "the old item is left for the operator; nothing is deleted")
+        let oldAccount = KeychainKeyStore.estateAccount(for: old)
+        let newAccount = KeychainKeyStore.estateAccount(for: new)
+        if let oldKey { try stored.storeKey(oldKey, account: oldAccount, accessGroup: nil) }
+        try stored.storeKey(newKey, account: newAccount, accessGroup: nil)
+        let custody: any GLKEstateKeyCustody = unreadable
+            ? UnreadableEstateKeyCustody(backing: stored, unreadableAccount: newAccount)
+            : stored
+        if destinationDatabase {
+            try FileManager.default.createDirectory(at: new.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data("destination estate".utf8).write(to: new)
+        }
+
+        if conflict {
+            let error = #expect(throws: EstateOpenPosture.Error.self) {
+                try EstateOpenPosture.relocateKey(from: old, to: new, custody: custody)
+            }
+            if case .keyConflict(let destination)? = error {
+                #expect(destination == new)
+            } else {
+                Issue.record("\(name): expected keyConflict, got \(String(describing: error))")
+            }
+        } else {
+            #expect(try EstateOpenPosture.relocateKey(from: old, to: new, custody: custody) == false)
+        }
+        #expect(try stored.probeExistingKey(account: oldAccount, accessGroup: nil) == oldKey)
+        #expect(try stored.probeExistingKey(account: newAccount, accessGroup: nil) == newKey)
     }
 }
 #endif

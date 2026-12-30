@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Tests of the snapshot's drawer encodings, placement keys, fact counts and
 //! the inputs token's drawer-placement and tree-node records.
 

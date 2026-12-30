@@ -67,6 +67,11 @@ final class CallRecordingStorage: Storage, @unchecked Sendable {
         return try await inner.tableExists(name)
     }
 
+    func hasNoTables() async throws -> Bool {
+        log.record("hasNoTables()", permitted: true)
+        return try await inner.hasNoTables()
+    }
+
     func schemaLedgerVersion(for kitID: String) async throws -> SchemaLedgerVersion {
         log.record("schemaLedgerVersion(for: \(kitID))", permitted: true)
         return try await inner.schemaLedgerVersion(for: kitID)

@@ -28,8 +28,8 @@ public extension GeniusLocusKit {
     /// span-encode duty's retired-fact sweep deletes the rows.
     ///
     /// - Throws: `GeniusLocusKitError.estateNotOpen`, or
-    ///   `VerbError.underlyingEstateFailure` if the row is not found or if the
-    ///   store cannot be read.
+    ///   `VerbError.underlyingEstateFailure` if the row is not found, or
+    ///   `VerbError.underlyingStorageFailure` if the store cannot be read.
     func retireKGFact(
         _ handle: EstateHandle,
         rowID: String,

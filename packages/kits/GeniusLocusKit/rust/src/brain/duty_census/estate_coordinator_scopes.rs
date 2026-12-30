@@ -33,7 +33,8 @@ impl EstateCoordinator {
 
     /// `scope` no longer owes `kind` (its batch built it, or it was found
     /// settled): it leaves the work list and the count drops with it, so
-    /// the drain's "remaining" needs no recount of every other scope. A handle
+    /// the drain's "remaining" needs no recount of every other scope, and a
+    /// paid wing-lexicon wing drops its held refusal. A handle
     /// that is not open gets no census.
     pub(crate) fn duty_scope_paid(&self, handle: &EstateHandle, kind: DutyKind, scope: &str) {
         if self.estate_for(handle).is_err() { return; }
@@ -43,6 +44,9 @@ impl EstateCoordinator {
             scopes.retain(|owed| owed != scope);
             let remaining = scopes.len();
             census.counts.insert(kind, remaining);
+            if kind == DutyKind::WingLexicon {
+                census.held_wing_refusals.remove(scope);
+            }
         }
     }
 
@@ -53,5 +57,30 @@ impl EstateCoordinator {
         if self.estate_for(handle).is_err() { return; }
         self.duty_census.borrow_mut().entry(*handle).or_default()
             .refused_scopes.entry(kind).or_default().insert(scope.to_string());
+    }
+
+    pub(crate) fn hold_wing_refusal(&self, handle: &EstateHandle, wing: &str, revision: String, budget: usize) {
+        if self.estate_for(handle).is_err() { return; }
+        self.duty_census.borrow_mut().entry(*handle).or_default()
+            .held_wing_refusals.insert(wing.to_string(), (revision, budget));
+    }
+
+    pub(crate) fn wing_refusal_held(&self, handle: &EstateHandle, wing: &str, revision: &str, budget: usize) -> bool {
+        let mut map = self.duty_census.borrow_mut();
+        let Some(census) = map.get_mut(handle) else { return false };
+        match census.held_wing_refusals.get(wing) {
+            Some((held, at)) if held == revision && *at == budget => true,
+            Some(_) => { census.held_wing_refusals.remove(wing); false }
+            None => false,
+        }
+    }
+
+    pub(crate) fn held_wing_refusals_owed(&self, handle: &EstateHandle) -> usize {
+        let budget = self.wing_lexicon_budget();
+        let map = self.duty_census.borrow();
+        let Some(census) = map.get(handle) else { return 0 };
+        census.owed_scopes.get(&DutyKind::WingLexicon).map_or(0, |wings| wings.iter()
+            .filter(|wing| census.held_wing_refusals.get(*wing).is_some_and(|(_, at)| *at == budget))
+            .count())
     }
 }

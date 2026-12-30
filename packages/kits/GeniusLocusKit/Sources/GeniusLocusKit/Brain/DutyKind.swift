@@ -57,6 +57,7 @@ public enum DutyKind: String, CaseIterable, Sendable, Codable {
     /// `ChestPlacement.capacity` (ChestRebin.swift); debt is the owed room
     /// count. ADR-026.
     case chestRebin = "chest-rebin"
+    case rootRebuild = "root-rebuild"
 
     public var streamID: StreamID { StreamID(rawValue: "duty-" + rawValue) }
 
@@ -64,7 +65,7 @@ public enum DutyKind: String, CaseIterable, Sendable, Codable {
     /// is queued from here while the census says it is owed, unless the last
     /// retrain on this open degraded (`enqueueOwedDuties`); the dreaming
     /// theta hook and the upgrade request it directly.
-    public static let residentDuties: [DutyKind] = [.spanEncode, .subjectBackfill, .factExtraction, .wingLexicon, .latticeScore, .roomTopics, .chestRebin, .anomalySweep, .retrainBasis]
+    public static let residentDuties: [DutyKind] = [.spanEncode, .subjectBackfill, .factExtraction, .wingLexicon, .latticeScore, .roomTopics, .chestRebin, .anomalySweep, .retrainBasis, .rootRebuild]
 
     /// The duties whose batch settles the census count itself instead of
     /// marking the duty for a full recount: the scope-list duties scope by

@@ -1,3 +1,4 @@
+// codechi:test rit
 // The scoring operators: per-unit score aggregation and the threshold filter
 // with its refusals.
 

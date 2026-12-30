@@ -1,3 +1,4 @@
+// codechi:test rit
 // ---------------------------------------------------------------------------
 // 1. The check: characterization of `require_current`
 // Past 150 lines: the check's nine tests and the four helpers only they use.
@@ -7,7 +8,7 @@ use std::ffi::c_void;
 use std::path::Path;
 use std::sync::Arc;
 
-use genius_locus_kit::estate_format::{EstateFormatError, EstateFormatStore, EstateFormatVersion};
+use genius_locus_kit::estate_format::{EstateFormatError, EstateFormatStore, EstateFormatVersion, MigrationRequiredCause};
 use locus_kit::drawer_store_inmemory::InMemoryDrawerStore;
 use rusqlite::OpenFlags;
 
@@ -51,11 +52,16 @@ fn write_foreign_reserve_estate(path: &Path) {
     assert_eq!(rc, rusqlite::ffi::SQLITE_OK, "SQLITE_FCNTL_RESERVE_BYTES");
     conn.execute_batch(
         "PRAGMA journal_mode = WAL; \
+         CREATE TABLE _storagekit_migrations (kit_id TEXT NOT NULL PRIMARY KEY, version INTEGER NOT NULL, applied_at TEXT NOT NULL); \
          CREATE TABLE fixture_rows (id INTEGER PRIMARY KEY, value TEXT NOT NULL); \
-         INSERT INTO fixture_rows (value) VALUES ('row0'); \
-         PRAGMA wal_checkpoint(TRUNCATE);",
+         INSERT INTO fixture_rows (value) VALUES ('row0');",
     )
     .expect("raw foreign-geometry fixture");
+    conn.execute(
+        "INSERT INTO _storagekit_migrations VALUES (?1, ?2, '2024-01-01T00:00:00.000Z')",
+        (persistence_kit::STORAGE_LAYOUT_KIT_ID, persistence_kit::STORAGE_LAYOUT_VERSION),
+    ).unwrap();
+    conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);").unwrap();
 }
 
 /// Byte 20 of the database header: the reserved bytes per page (SQLite file
@@ -96,9 +102,6 @@ fn check_refuses_future_9_9_exactly_and_writes_nothing() {
     assert_eq!(before, after, "the check moved or changed estate files");
 }
 
-/// The stamp check's MigrationRequired is for an INITIALIZED substrate with no
-/// format row: LocusKit has laid out its tables, and nothing has stamped the
-/// format. This is the natural state, not one reached by moving a ledger entry.
 #[test]
 fn check_on_a_substrate_initialized_without_a_stamp_is_migration_required() {
     let scratch = ScratchDir::new("format-check-initialized");
@@ -111,7 +114,10 @@ fn check_on_a_substrate_initialized_without_a_stamp_is_migration_required() {
     let after = disk_state(scratch.path(), DB);
     assert_eq!(
         result,
-        Err(EstateFormatError::MigrationRequired { current: EstateFormatVersion::CURRENT })
+        Err(EstateFormatError::MigrationRequired {
+            current: EstateFormatVersion::CURRENT,
+            cause: MigrationRequiredCause::Unstamped,
+        })
     );
     assert!(log.attempts().is_empty(), "the check wrote: {:?}", log.attempts());
     assert_eq!(before, after, "the check moved or changed estate files");

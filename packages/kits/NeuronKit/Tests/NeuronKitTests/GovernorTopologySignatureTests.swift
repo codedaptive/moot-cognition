@@ -266,7 +266,7 @@ struct GovernorWatermarkOrderTests {
                 afterInputsLoaded: {
                     await fake.addTunnel(from: d1.id, to: d3.id)
                 },
-                handler: { _, _, _, _ in await counter.bump() })
+                handler: { _, _, _, _ in await counter.bump() }).token
             let countAfterDuty2 = await counter.count
 
             // Duty 3: no further write. It must recompute, so the handler fires.

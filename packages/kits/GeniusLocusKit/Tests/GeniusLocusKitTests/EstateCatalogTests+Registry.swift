@@ -1,5 +1,5 @@
 // EstateCatalogTests+Registry.swift
-// EstateCatalogTests: frozen opens, loading the catalog and the register, relocate, rename, activate and remove operations (suite declared in EstateCatalogTests.swift).
+// EstateCatalogTests: frozen opens, loading the catalog and the register, relocate, rename (with its estate.json rewrite), activate and remove operations (suite declared in EstateCatalogTests.swift).
 
 import Foundation
 import MootProductIdentity
@@ -139,7 +139,7 @@ extension EstateCatalogTests {
             #expect(throws: EstateCatalogError.duplicateName("research")) {
                 try catalog.register(name: "research", directory: external)
             }
-            for bad in ["", ".", "..", "a/b", "a\\b"] {
+            for bad in ["", ".", "..", "a/b", "a\\b", "a/\u{0301}b", "a\\\u{0301}b"] {
                 #expect(throws: EstateCatalogError.invalidName(bad)) { try catalog.register(name: bad, directory: external) }
             }
             #expect(catalog.records.count == 2)
@@ -174,11 +174,101 @@ extension EstateCatalogTests {
         }
     }
 
-    @Test func removeRefusesTheActiveRecord() throws {
+    /// Renaming a SQLite estate renames its `estate.json` too and keeps every other field.
+    @Test func renameRewritesTheManifestName() throws {
         try withConfiguration { data in
-            var catalog = try EstateCatalog.create()
-            #expect(throws: EstateCatalogError.cannotRemoveActive("default")) { try catalog.remove(name: "default") }
-            #expect(catalog.records.count == 1)
+            var catalog = try catalogRegistering("research", in: data)
+            let research = try #require(catalog.record(named: "research"))
+            func manifest(named name: String) -> EstateManifest {
+                EstateManifest(name: name, schemaVersion: 7, formatVersion: EstateFormatVersion(major: 1, minor: 3),
+                               encryption: .encrypted, created: "2026-09-08T00:00:00Z")
+            }
+            try EstateCatalog.writeManifest(manifest(named: "research"), to: research)
+
+            try catalog.rename("research", to: "lab")
+
+            let lab = try #require(catalog.record(named: "lab"))
+            #expect(try EstateCatalog.readManifest(of: lab) == manifest(named: "lab"))
+            #expect(try EstateCatalog.load().records.map(\.name) == ["default", "lab"])
+        }
+    }
+
+    /// An `estate.json` that `readManifest` refuses for the estate `research`.
+    enum RefusedManifest: CaseIterable {
+        case namesAnotherEstate, unknownKey, symbolicLink
+
+        /// The JSON read through the path. The link row's is valid for `research`:
+        /// only the link itself is refused.
+        var json: String {
+            let name = self == .namesAnotherEstate ? "other" : "research"
+            let extra = self == .unknownKey ? #","path":"/elsewhere""# : ""
+            return #"{"fileVersion":1,"name":"\#(name)","schemaVersion":7,"formatVersion":{"major":1,"minor":3},"encryption":"plaintext","created":"2026-09-08T00:00:00Z"\#(extra)}"#
+        }
+    }
+
+    /// A rename over a manifest the catalog refuses to read throws before anything is written.
+    @Test(arguments: RefusedManifest.allCases)
+    func renameRefusesAForeignManifestAndChangesNothing(_ row: RefusedManifest) throws {
+        try withConfiguration { data in
+            var catalog = try catalogRegistering("research", in: data)
+            let record = try #require(catalog.record(named: "research"))
+            try FileManager.default.createDirectory(at: record.directory, withIntermediateDirectories: true)
+            let elsewhere = data.appendingPathComponent("elsewhere.json", isDirectory: false)
+            let isLink = row == .symbolicLink
+            try Data(row.json.utf8).write(to: isLink ? elsewhere : record.manifestURL)
+            if isLink {
+                try FileManager.default.createSymbolicLink(at: record.manifestURL, withDestinationURL: elsewhere)
+            }
+
+            let thrown = try catalogError { try catalog.rename("research", to: "lab") }
+
+            #expect(isUnreadableManifest(thrown), "\(String(describing: thrown))")
+            #expect(catalog.records.map(\.name) == ["default", "research"])
+            #expect(try EstateCatalog.load().records.map(\.name) == ["default", "research"])
+            #expect(bytes(at: record.manifestURL) == Data(row.json.utf8))
+            if isLink {
+                #expect(try FileManager.default.destinationOfSymbolicLink(atPath: record.manifestURL.path) == elsewhere.path)
+            }
+        }
+    }
+
+    /// When the catalog save fails after the manifest was rewritten, the old
+    /// manifest is put back and the save's own error is thrown.
+    @Test func renameWithAFailedCatalogSaveKeepsCatalogAndManifestTogether() throws {
+        try withConfiguration { data in
+            var catalog = try catalogRegistering("research", in: data)
+            let record = try #require(catalog.record(named: "research"))
+            try EstateCatalog.writeManifest(sampleManifest("research"), to: record)
+            let injected = EstateCatalogError.unwritableCatalog(url: EstateCatalog.catalogURL, detail: "injected")
+            var nameDuringSave: String?
+
+            let thrown = try catalogError {
+                try catalog.rename("research", to: "lab", saving: { renamed in
+                    let lab = try #require(renamed.record(named: "lab"))
+                    nameDuringSave = try EstateCatalog.readManifest(of: lab).name
+                    throw injected
+                })
+            }
+
+            #expect(nameDuringSave == "lab", "the save gets the renamed catalog, after the manifest is rewritten")
+            #expect(thrown == injected)
+            #expect(catalog.records.map(\.name) == ["default", "research"])
+            #expect(try EstateCatalog.load().records.map(\.name) == ["default", "research"])
+            #expect(try EstateCatalog.readManifest(of: record).name == "research")
+        }
+    }
+
+    /// An estate with no `estate.json` is renamed in the catalog only.
+    @Test func renameWithoutAManifestCreatesNoDirectory() throws {
+        try withConfiguration { data in
+            let directory = data.appendingPathComponent("never/created", isDirectory: true)
+            var catalog = try catalogRegistering("research", at: directory, in: data)
+
+            try catalog.rename("research", to: "lab")
+
+            #expect(!FileManager.default.fileExists(atPath: directory.path))
+            #expect(catalog.records.map(\.name) == ["default", "lab"])
+            #expect(try EstateCatalog.load().records.map(\.name) == ["default", "lab"])
         }
     }
 }

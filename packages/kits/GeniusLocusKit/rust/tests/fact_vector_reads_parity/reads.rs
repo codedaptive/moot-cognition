@@ -1,3 +1,4 @@
+// codechi:test zut
 // One golden pin per fact read, and the batch read against the single read.
 
 use super::support::{check, check_as};

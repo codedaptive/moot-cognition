@@ -29,6 +29,9 @@ public enum EstateCatalogError: Error, Sendable, Equatable, CustomStringConverti
     case recordMismatch(name: String, expectedDirectory: URL, actualDirectory: URL)
     /// The active estate (index zero) cannot be removed; make another active first.
     case cannotRemoveActive(String)
+    /// Removing this registered estate would leave the catalog with no registered
+    /// record; a transient record at the head does not count.
+    case cannotRemoveLastRegistered(String)
     /// The default estate (index zero) is always mounted and cannot be unmounted.
     case cannotUnmountDefault(String)
     /// `--db <value>` named an estate that is not registered and gave no path.
@@ -37,17 +40,14 @@ public enum EstateCatalogError: Error, Sendable, Equatable, CustomStringConverti
     case notAvailableInThisVersion(operation: String)
     /// `estate.json` is missing, unreadable, or names a different estate.
     case unreadableEstateManifest(url: URL, detail: String)
-    /// A pre-catalog flat estate and the default record's database both
-    /// exist; the open touched nothing. `mootx01 upgrade` retires a catalog
-    /// estate that holds only the product's seeded charters and adopts the
-    /// flat one; anything else is the operator's decision.
-    case twoDefaultEstates(flat: URL, catalog: URL)
+    case migrationRequired(flat: URL)
     /// Something is at the estate's database path (a file, a directory or a
     /// symbolic link, dangling or not), so its manifest is kept.
     case databaseFilePresent(url: URL)
     /// The estate is not a SQLite estate, so the files in its directory cannot
     /// show whether it holds data; its manifest is kept.
     case notSQLiteEstate(String)
+    case insideInstallTree(path: URL, tree: URL)
 
     public var description: String {
         switch self {
@@ -67,6 +67,8 @@ public enum EstateCatalogError: Error, Sendable, Equatable, CustomStringConverti
             return "estate '\(name)' does not match the inspected record (expected directory: \(expectedDirectory.path), registered directory: \(actualDirectory.path)); the manifest is kept"
         case .cannotRemoveActive(let name):
             return "'\(name)' is the active estate and cannot be removed; activate another estate first"
+        case .cannotRemoveLastRegistered(let name):
+            return "cannot remove '\(name)': it is the only registered estate"
         case .cannotUnmountDefault(let name):
             return "'\(name)' is the default estate and is always mounted; it cannot be unmounted"
         case .unregisteredWithoutPath(let value):
@@ -75,17 +77,14 @@ public enum EstateCatalogError: Error, Sendable, Equatable, CustomStringConverti
             return "\(operation) is not available in this version"
         case .unreadableEstateManifest(let url, let detail):
             return "estate manifest at \(url.path) is unreadable: \(detail)"
-        case .twoDefaultEstates(let flat, let catalog):
-            return """
-                two default estates found and nothing was changed.
-                  flat:    \(flat.path)
-                  catalog: \(catalog.path)
-                Run `mootx01 upgrade`: a catalog estate holding only the product's charter hints is retired and the flat estate adopted. Otherwise move or remove one of them, then run the command again.
-                """
+        case .migrationRequired(let flat):
+            return "a pre-catalog estate at \(flat.path) is not adopted into the catalog; run mootx01 upgrade with the estate stopped"
         case .databaseFilePresent(let url):
             return "the estate database at \(url.path) is present; the manifest is kept"
         case .notSQLiteEstate(let name):
             return "'\(name)' is not a SQLite estate; the manifest is kept"
+        case .insideInstallTree(let path, let tree):
+            return "refused: \(path.path) is inside \(tree.path), which uninstall removes; choose a path outside it"
         }
     }
 }

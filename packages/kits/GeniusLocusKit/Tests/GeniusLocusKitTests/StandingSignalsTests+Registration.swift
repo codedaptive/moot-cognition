@@ -111,34 +111,29 @@ extension StandingSignalsTests {
 
     @Test
     func defaultSignalCadencesMatchArchitectureSpec() throws {
-        // Architecture spec §11.2 / cookbook §15.2 cadences. These
-        // are intentionally hard-coded so a regression in any signal
-        // file is caught here rather than going silent.
-        #expect(DreamingSignal.defaultCadenceSeconds == 604_800,
-            "dreaming daemon runs weekly")
-        #expect(MaintenanceSignal.defaultCadenceSeconds == 3_600,
-            "maintenance runs hourly")
-        #expect(VectorSimilaritySignal.defaultCadenceSeconds == 300,
-            "vector-similarity runs every five minutes")
+        #expect(DreamingSignal.defaultCadenceSeconds == 86_400,
+            "dreaming daemon runs daily")
+        #expect(MaintenanceSignal.defaultCadenceSeconds == 21_600,
+            "maintenance runs every six hours")
+        #expect(VectorSimilaritySignal.defaultCadenceSeconds == 3_600,
+            "vector-similarity runs hourly")
+        #expect(ContradictionScoutSignal.defaultCadenceSeconds == 86_400,
+            "contradiction-scout runs daily")
+        #expect(ContradictionSweepSignal.defaultCadenceSeconds == 86_400,
+            "contradiction-sweep runs daily")
         #expect(DecaySweepSignal.defaultCadenceSeconds == 86_400,
             "decay-sweep runs daily")
         #expect(ByReferenceValiditySignal.defaultCadenceSeconds == 604_800,
             "byReference validity runs weekly")
         #expect(EndOfDayTournamentSignal.defaultCadenceSeconds == 86_400,
             "end-of-day tournament runs daily")
-        // The T-population pass runs hourly (a design-council decision; cookbook
-        // §6.4 names a weekly cadence).
-        #expect(TemporalCausalitySignal.defaultCadenceSeconds == 3_600,
-            "hourly T fold")
-        // The training-daemon signal runs hourly,
-        // matching the temporal-causality-fold rhythm.
-        #expect(TrainingSignal.defaultCadenceSeconds == 3_600,
-            "training-daemon signal runs hourly")
-        // ENCODER_RERANK_CONTRACT §10: span-encode drain runs at REM-ALPHA (30 s)
-        // cadence so fresh content is indexed before queries arrive.
+        #expect(TemporalCausalitySignal.defaultCadenceSeconds == 21_600,
+            "T fold runs every six hours")
+        #expect(TrainingSignal.defaultCadenceSeconds == 21_600,
+            "training-daemon signal runs every six hours")
         #expect(SpanEncodeSignal.defaultCadenceSeconds == 30,
-            "span-encode drain runs every 30 s (REM-ALPHA cadence, contract §10)")
-        #expect(FactExtractionSignal.defaultCadenceSeconds == 300,
-            "fact extraction runs as a bounded five-minute standing duty")
+            "span-encode drain runs every 30 s")
+        #expect(FactExtractionSignal.defaultCadenceSeconds == 3_600,
+            "fact extraction runs hourly")
     }
 }

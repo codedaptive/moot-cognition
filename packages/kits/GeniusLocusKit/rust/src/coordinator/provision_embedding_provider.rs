@@ -38,7 +38,7 @@ impl EstateCoordinator {
             .set_meta(Self::EMBEDDING_PROVIDER_META_KEY, model_id)
             .map_err(|e| VerbDispatchError::Verb(VerbError::UnderlyingEstateFailure {
                 verb: "provisionEmbeddingProvider".to_string(),
-                reason: format!("provision_embedding_provider set_meta failed: {e:?}"),
+                reason: format!("provision_embedding_provider set_meta failed: {e}"),
             }))
     }
 }

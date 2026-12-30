@@ -15,6 +15,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
 use corpus_kit::encoder::{EncoderModelSpec, SpanEncoder};
 
+use crate::brain::span_encode_duty::SpanEncodeFailing;
 use crate::dead_span_encoder_lane::DeadSpanEncoderLane;
 
 struct DeadLane {
@@ -30,11 +31,12 @@ pub(crate) struct SpanEncoderLaneState {
     /// The watches handed out for this lane, held weakly so a dropped watch
     /// is not kept alive.
     watches: Mutex<Vec<Weak<dyn SpanEncoder>>>,
+    failing: Mutex<Option<SpanEncodeFailing>>,
 }
 
 impl SpanEncoderLaneState {
     pub(crate) fn new(estate_uuid: &[u8; 16]) -> Self {
-        SpanEncoderLaneState { estate: uuid::Uuid::from_bytes(*estate_uuid).to_string(), dead: Mutex::new(None), watches: Mutex::new(Vec::new()) }
+        SpanEncoderLaneState { estate: uuid::Uuid::from_bytes(*estate_uuid).to_string(), dead: Mutex::new(None), watches: Mutex::new(Vec::new()), failing: Mutex::new(None) }
     }
 
     fn lock(&self) -> MutexGuard<'_, Option<DeadLane>> {
@@ -58,6 +60,14 @@ impl SpanEncoderLaneState {
     /// other encoder can sit at a recorded address.
     pub(crate) fn is_watch(&self, encoder: &dyn SpanEncoder) -> bool {
         self.lock_watches().iter().any(|weak| std::ptr::addr_eq(weak.as_ptr(), std::ptr::from_ref(encoder)))
+    }
+
+    pub(crate) fn record_failing(&self, failing: Option<SpanEncodeFailing>) {
+        *self.failing.lock().unwrap_or_else(PoisonError::into_inner) = failing;
+    }
+
+    pub(crate) fn failing(&self) -> Option<SpanEncodeFailing> {
+        *self.failing.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// The cause the lane went off with, or `None` while it is live.

@@ -47,24 +47,102 @@ struct CompositeSchemaVersionTests {
             + FactCanonicalValueStore.schemaDeclaration.version
             + PreferredWorkerStore.schemaDeclaration.version
         #expect(GeniusLocusKitSchema.version == componentSum)
-        // The declaration the gate actually consumes carries the same version
-        // and includes grant authorization state and matrix snapshot state
-        // in hydrate/flush snapshots.
         #expect(GeniusLocusKitSchema.estateSchemaDeclaration.version == componentSum)
-        #expect(GeniusLocusKitSchema.estateSchemaDeclaration.tables.contains { $0.name == "grants" })
-        // matrix_snapshot must be in the composite so hydration copies persisted
-        // calibration state from the durable backend into the in-memory backend.
-        #expect(GeniusLocusKitSchema.estateSchemaDeclaration.tables.contains { $0.name == "matrix_cells" })
+        #expect(GeniusLocusKitSchema.replicationDeclaration.tables.contains { $0.name == "grants" })
+        #expect(GeniusLocusKitSchema.replicationDeclaration.tables.contains { $0.name == "matrix_cells" })
     }
 
-    /// A fresh in-memory estate opens with the composite schema and registers
-    /// the composite version under the "GeniusLocusKit" kit ID — the value the
-    /// replication schema gate checks.
-    @Test("fresh estate opens and registers the live composite version")
+    private static let componentKitIDs = [
+        "LocusKit", "SynapseKit", "SynapseKitClaims", "CorpusKitIndexState", "CorpusKitProviderCoverage",
+        "CorpusKitProviderConfiguration", "InvertedIndexStore", "CorpusKitBasis", "CorpusKitCounts",
+        "CorpusKitAttached", "GLKEstateFormat", "GeniusLocusKit.grants",
+        "GeniusLocusKitMatrixRecords", "GeniusLocusKitDerivations", "LocusKitFactDerivations", "CorpusKitWingLexicon",
+        "LocusKitCanonicalFactValues", "GeniusLocusKitPreferredWorker",
+    ]
+
+    @Test("a fresh store records every component's ledger row and the live composite version, and reopens")
     func freshEstateOpensAtCompositeVersion() async throws {
         let storage = makeInMemoryStorage()
+        for _ in 0..<2 {
+            try await GeniusLocusKitSchema.openEstateLayout(on: storage)
+            for kitID in Self.componentKitIDs {
+                #expect(try await storage.currentSchemaVersion(for: kitID) > 0, "\(kitID)")
+            }
+            #expect(try await storage.currentSchemaVersion(for: "GeniusLocusKit") == GeniusLocusKitSchema.version)
+            #expect(try await storage.rowStore.count(table: "grants", where: nil) == 0)
+        }
+    }
+
+    @Test("an estate missing one component's ledger row is refused, and nothing is created", arguments: componentKitIDs)
+    func missingComponentIsRefusedWithoutCreatingIt(_ missing: String) async throws {
+        let storage = makeInMemoryStorage()
+        let absent = try #require(GeniusLocusKitSchema.componentDeclarations.first { $0.kitID == missing })
+        for component in GeniusLocusKitSchema.componentDeclarations where component.kitID != missing {
+            try await storage.open(schema: component)
+        }
         try await storage.open(schema: GeniusLocusKitSchema.estateSchemaDeclaration)
-        let registered = try await storage.currentSchemaVersion(for: GeniusLocusKitSchema.kitID)
-        #expect(registered == GeniusLocusKitSchema.version)
+
+        await #expect(throws: EstateFormatError.migrationRequired(
+            current: .v1_19, cause: .kitSchema(kit: missing, stored: 0, required: absent.version))) {
+            try await GeniusLocusKitSchema.openEstateLayout(on: storage)
+        }
+        #expect(try await storage.schemaLedgerVersion(for: missing) == .version(0))
+        for table in absent.tables { #expect(try await !storage.tableExists(table.name), "\(table.name)") }
+    }
+
+    @Test("component tables without a component or composite ledger row require migration")
+    func unledgeredTablesWithoutCompositeRequireMigration() async throws {
+        let storage = makeInMemoryStorage()
+        try await storage.open(schema: SchemaDeclaration(
+            kitID: "LegacyLocusKit", version: 1, tables: LocusKitSchema.schema.tables))
+        await #expect(throws: EstateFormatError.migrationRequired(
+            current: .v1_19, cause: .kitSchema(kit: "LocusKit", stored: 0, required: 25))) {
+            try await GeniusLocusKitSchema.openEstateLayout(on: storage)
+        }
+        #expect(try await storage.currentSchemaVersion(for: "LocusKit") == 0)
+        #expect(try await storage.currentSchemaVersion(for: "GeniusLocusKit") == 0)
+    }
+
+    @Test("the grant and matrix stores refuse a missing table only under the current composite, else create it",
+          arguments: [(nil, true), (47, true), (GeniusLocusKitSchema.version, false)] as [(Int?, Bool)])
+    func lazyStoreOpensCreateOnlyWithoutTheCurrentComposite(composite: Int?, creates: Bool) async throws {
+        let storage = makeInMemoryStorage()
+        if let composite {
+            try await storage.open(schema: SchemaDeclaration(kitID: "GeniusLocusKit", version: composite, tables: []))
+        }
+        let stores: [(kit: String, required: Int, table: String, open: () async throws -> Void)] = [
+            ("GeniusLocusKit.grants", LocusKitSchema.version + 1, "grants", { _ = try await GrantStore(existing: storage) }),
+            ("GeniusLocusKitMatrixRecords", 2, "matrix_cells", { try await MatrixRecordStore(storage: storage).attach() }),
+        ]
+        for store in stores {
+            var refusal: EstateFormatError?
+            do { try await store.open() } catch let error as EstateFormatError { refusal = error }
+            let refused = EstateFormatError.migrationRequired(
+                current: .v1_19, cause: .kitSchema(kit: store.kit, stored: 0, required: store.required))
+            #expect(refusal == (creates ? nil : refused))
+            #expect(try await storage.tableExists(store.table) == creates, "\(store.table)")
+        }
+    }
+
+    @Test("openExisting refuses a missing or older ledger row as migration required", arguments: [
+        (nil, EstateFormatError.migrationRequired(current: .v1_19, cause: .kitSchema(kit: "TestKit", stored: 0, required: 3))),
+        (2, EstateFormatError.migrationRequired(current: .v1_19, cause: .kitSchema(kit: "TestKit", stored: 2, required: 3))),
+        (3, nil),
+    ] as [(Int?, EstateFormatError?)])
+    func openExistingMapsLedgerRefusals(stored: Int?, expected: EstateFormatError?) async throws {
+        let tables = [TableDeclaration(name: "test_rows", columns: [.text("id", nullable: false)], primaryKey: ["id"])]
+        let storage = makeInMemoryStorage()
+        if let stored {
+            try await storage.open(schema: SchemaDeclaration(kitID: "TestKit", version: stored, tables: tables))
+        }
+        var refusal: EstateFormatError?
+        do {
+            try await GeniusLocusKitSchema.openExisting(
+                SchemaDeclaration(kitID: "TestKit", version: 3, tables: tables), on: storage)
+        } catch let error as EstateFormatError {
+            refusal = error
+        }
+        #expect(refusal == expected)
+        #expect(try await storage.currentSchemaVersion(for: "TestKit") == stored ?? 0)
     }
 }

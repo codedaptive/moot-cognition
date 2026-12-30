@@ -1,3 +1,4 @@
+// codechi:test zit
 // Tests 1 and 2: the per-signal lane columns a Hybrid hit carries under
 // `Rrf` and under `Raw`.
 

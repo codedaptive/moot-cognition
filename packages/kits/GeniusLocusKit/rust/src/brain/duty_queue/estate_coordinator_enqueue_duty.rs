@@ -1,89 +1,68 @@
 // brain/duty_queue/estate_coordinator_enqueue_duty.rs — the coordinator's
 // single-occupancy duty producer.
 
-use super::DutyKind;
-use crate::brain::send_stamp::send_stamp;
+use super::{DutyKind, RetrainBasisReason};
 use crate::coordinator::{EstateCoordinator, GeniusLocusKitError};
 use crate::EstateHandle;
 
 impl EstateCoordinator {
-    /// Queue one job for `kind` on this estate. Returns `true` when a job was
-    /// sent, `false` when one is already queued (in this process's set, or
-    /// debt-driven duties, the estate owes nothing. Returns
-    /// `Err(GeniusLocusKitError::CounterExhausted)` when the HLC refuses the
-    /// job's stamp: nothing is sent, the generator is unchanged and the kind
-    /// is not marked queued. A stale handle (closed or never opened) fails
-    /// with `EstateNotOpen` and mounts no queue.
     pub fn enqueue_duty(&self, handle: &EstateHandle, kind: DutyKind, now_millis: i64) -> Result<bool, GeniusLocusKitError> {
+        if kind == DutyKind::RetrainBasis {
+            return Err(GeniusLocusKitError::RetrainBasisReasonRequired);
+        }
         self.estate_for(handle)?;
+        if self.foreground_gate.is_busy() {
+            return Ok(false);
+        }
         if self.duty_queued.borrow().get(handle).is_some_and(|set| set.contains(&kind)) {
             return Ok(false);
         }
-        if kind.debt_driven() && self.duty_debt_at(handle, kind, now_millis)? == 0 {
+        if kind == DutyKind::SpanEncode && self.span_encode_lane_off_reason(handle).is_some() {
             return Ok(false);
         }
-        // Owed work may all be in flight or backing off; the status fold
-        // says whether a batch can run now. Read only when debt is owed, so
-        // a settled estate never pays the fold.
+        if kind.queues_on_debt() && (!self.duty_calm_allows_queue(handle, kind, now_millis)? || self.duty_debt_at(handle, kind, now_millis)? == 0) {
+            return Ok(false);
+        }
         if kind == DutyKind::FactExtraction && self.fact_extraction_work_status(handle, now_millis)?.runnable == 0 {
             return Ok(false);
         }
-        self.ensure_dreaming_queue(handle);
-        // Single occupancy is durable: a job left pending by an earlier
-        // process is this process's job, not a reason to queue another.
-        let pending = {
-            let map = self.dreaming_queues.borrow();
-            let Some((queue, _)) = map.get(handle) else {
-                return Err(Self::duty_failure(kind, "queue entry missing after ensure_dreaming_queue".to_string()));
-            };
-            queue
-                .pending_count_for_stream(&kind.stream_id())
-                .map_err(|e| Self::duty_failure(kind, format!("pending count: {e:?}")))?
-        };
-        if pending > 0 {
-            self.duty_queued.borrow_mut().entry(*handle).or_default().insert(kind);
-            return Ok(false);
-        }
-        let payload = serde_json::json!({
-            "estateUUID": uuid::Uuid::from_bytes(handle.estate_uuid).hyphenated().to_string().to_uppercase(),
-            "duty": kind.wire_name(),
-        });
-        let payload = serde_json::to_vec(&payload)
-            .map_err(|e| Self::duty_failure(kind, format!("payload: {e}")))?;
-        let mut extensions = serde_json::Map::new();
-        extensions.insert("duty".to_string(), serde_json::Value::String(kind.wire_name().to_string()));
-        let mut map = self.dreaming_queues.borrow_mut();
-        let Some((queue, hlc)) = map.get_mut(handle) else {
-            return Err(Self::duty_failure(kind, "queue entry missing after ensure_dreaming_queue".to_string()));
-        };
-        let job = queuekit::Job {
-            id: queuekit::JobId(uuid::Uuid::new_v4().simple().to_string()),
-            stream_id: kind.stream_id(),
-            submitted_at: send_stamp(hlc, now_millis)?,
-            priority: 40,
-            payload,
-            extensions,
-        };
-        queue.send(&job).map_err(|e| Self::duty_failure(kind, format!("send: {e:?}")))?;
-        drop(map);
-        self.duty_queued.borrow_mut().entry(*handle).or_default().insert(kind);
-        Ok(true)
+        self.send_duty_job(handle, kind, now_millis)
     }
 
-    /// Queue every resident duty the estate currently owes. Called before the
-    /// signal tick so the resident's cadence pays debt through the queue. The
-    /// retrain is queued only while the corpus owes one and this open's last
-    /// recorded retrain (`reindex_corpus`, or `record_retrain_outcome`) did not
-    /// degrade (none yet counts as not degraded): a
-    /// retrain that kept the serving basis stays owed without being run again
-    /// on every tick.
     pub fn enqueue_owed_duties(&self, handle: &EstateHandle, now_millis: i64) -> Result<(), GeniusLocusKitError> {
+        self.estate_for(handle)?;
+        self.fold_duty_census(handle, now_millis)?;
         for kind in DutyKind::RESIDENT {
-            if kind == DutyKind::RetrainBasis
-                && (self.last_reindex_completed.borrow().get(handle) == Some(&false)
-                    || self.duty_debt_at(handle, kind, now_millis)? == 0) { continue; }
-            self.enqueue_duty(handle, kind, now_millis)?;
+            if self.duty_queued.borrow().get(handle).is_some_and(|set| set.contains(&kind)) || !self.owed_duty_due(handle, kind)
+                || !self.duty_calm_allows_queue(handle, kind, now_millis)? {
+                continue;
+            }
+            if kind == DutyKind::RetrainBasis {
+                self.enqueue_retrain_basis(handle, RetrainBasisReason::CensusDebt, now_millis)?;
+            } else {
+                self.send_duty_job(handle, kind, now_millis)?;
+            }
         }
         Ok(())
+    }
+
+    fn owed_duty_due(&self, handle: &EstateHandle, kind: DutyKind) -> bool {
+        if !self.duty_prerequisite_met(handle, kind)
+            || (kind == DutyKind::SpanEncode && self.span_encode_lane_off_reason(handle).is_some())
+            || (kind == DutyKind::RetrainBasis && self.last_reindex_completed.borrow().get(handle) == Some(&false)) {
+            return false;
+        }
+        if kind == DutyKind::RootRebuild {
+            return self.estate_for(handle).ok()
+                .is_some_and(|estate| crate::coordinator::root_rebuild_meta_pending(estate).is_ok_and(|pending| pending));
+        }
+        let held = self.duty_census.borrow().get(handle)
+            .filter(|census| !census.dirty.contains(&kind))
+            .and_then(|census| census.counts.get(&kind).copied());
+        match (held, kind) {
+            (None, _) => true,
+            (Some(count), DutyKind::WingLexicon) => count.saturating_sub(self.held_wing_refusals_owed(handle)) > 0,
+            (Some(count), _) => count > 0,
+        }
     }
 }

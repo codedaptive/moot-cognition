@@ -1,10 +1,11 @@
+// codechi:test rit
 //! Stale handles are refused without mounting a queue or storing a transport; the two owed
 //! reads (basis_retrain_owed, encode_unqueued_owed) answer their defaults instead.
 //! It reads `serve_transports`, which is private to the coordinator, and `dreaming_queues`,
 //! which is `pub(crate)`, so it stays a lib test until a public seam exposes those registries.
 
 use super::{support::{open_one, NOW}, *};
-use crate::brain::duty_queue::DutyKind;
+use crate::brain::duty_queue::{DutyKind, RetrainBasisReason};
 use crate::derivations::{SourceRevision, WorkKey};
 use crate::preferred_worker::{ProviderUpgradeState, ProviderUpgradeTicket, QualifiedWorkerProfile};
 use crate::signal_read::SignalReadError;
@@ -23,7 +24,7 @@ fn stale_handle_verbs_refuse_and_leave_no_registry_entries() {
         package_id: "package".into(), provider_recipe_id: "recipe".into(), contract_version: 1,
         quality_profile_id: "quality".into(), rank: 1,
     };
-    let ticket = ProviderUpgradeTicket::new(work, "result".into(), profile, 0).unwrap();
+    let ticket = ProviderUpgradeTicket::new(work.clone(), "result".into(), profile, 0).unwrap();
     let verbs = [
         "reclaim_stale_duty_jobs", "drain_duty", "enqueue_duty_retrain",
         "enqueue_duty_facts", "pay_duty_until_settled", "rebuild_all_container_centroid_lanes",
@@ -32,6 +33,7 @@ fn stale_handle_verbs_refuse_and_leave_no_registry_entries() {
         "finish_upgrade_rejected", "provider_upgrade_owed_count", "prepare_provider_upgrade_batch",
         "mount_dreaming_queue", "set_dreaming_hlc_for_testing", "claim_duty_jobs", "query_arctic_signal", "query_scoped_lsa",
         "rebuild_wing_lsa", "rebuild_wing_lexicon", "basis_retrain_owed", "encode_unqueued_owed", "encode_owed_fact_vectors",
+        "prepare_fact_extraction_batch", "local_execution_eligibility", "preferred_producer_status",
     ];
     let mut failures = Vec::new();
     for state in ["closed", "never opened"] {
@@ -41,7 +43,9 @@ fn stale_handle_verbs_refuse_and_leave_no_registry_entries() {
             kit.close(&closed).unwrap();
             let handle = if state == "closed" { closed } else { EstateHandle::new([7; 16], 0, 100).unwrap() };
             let not_open = GeniusLocusKitError::EstateNotOpen { estate_uuid: handle.estate_uuid };
-            let signal_error = SignalReadError::Underlying(format!("{not_open:?}"));
+            let signal_error = SignalReadError::Underlying(format!(
+                "estate {:X} is not open in this kit", uuid::Uuid::from_bytes(handle.estate_uuid).hyphenated()
+            ));
             let string_error = "estate not open".to_string();
             macro_rules! check {
                 ($call:expr, $error:expr) => {{
@@ -52,7 +56,7 @@ fn stale_handle_verbs_refuse_and_leave_no_registry_entries() {
             let (correct, got) = match verb {
                 "reclaim_stale_duty_jobs" => check!(kit.reclaim_stale_duty_jobs(&handle), not_open),
                 "drain_duty" => check!(kit.drain_duty(&handle, DutyKind::RetrainBasis, 0), not_open),
-                "enqueue_duty_retrain" => check!(kit.enqueue_duty(&handle, DutyKind::RetrainBasis, 0), not_open),
+                "enqueue_duty_retrain" => check!(kit.enqueue_retrain_basis(&handle, RetrainBasisReason::CensusDebt, 0), not_open),
                 "enqueue_duty_facts" => check!(kit.enqueue_duty(&handle, DutyKind::FactsBackfill, 0), not_open),
                 "pay_duty_until_settled" => check!(kit.pay_duty_until_settled(&handle, DutyKind::RetrainBasis, 0), not_open),
                 "rebuild_all_container_centroid_lanes" => check!(kit.rebuild_all_container_centroid_lanes(&handle, 0, 100), signal_error),
@@ -84,6 +88,12 @@ fn stale_handle_verbs_refuse_and_leave_no_registry_entries() {
                     (got == Ok(0), format!("{got:?}"))
                 },
                 "encode_owed_fact_vectors" => check!(kit.encode_owed_fact_vectors(&handle, 0), not_open),
+                // The fact-extraction gate resolves the handle before it reads the
+                // estate's feature_preference.fact-extraction row (spec B-2).
+                "prepare_fact_extraction_batch" => check!(kit.prepare_fact_extraction_batch(&handle, 16, NOW), not_open),
+                "local_execution_eligibility" => check!(kit.local_execution_eligibility(&handle, "fact-extraction",
+                    crate::local_execution_eligibility::LocalExecutionRequest::BackgroundBatch), not_open),
+                "preferred_producer_status" => check!(kit.preferred_producer_status(&handle, &work, &Default::default(), 0, NOW), not_open),
                 _ => unreachable!(),
             };
             let queue = kit.dreaming_queues.borrow().contains_key(&handle);
@@ -184,7 +194,7 @@ fn open_check_registry_reconcile_derived_artifacts() {
     let result = kit.reconcile_derived_artifacts(&handle, 1, 1, &DerivationReceiverPolicies::default());
     assert_eq!(checkpoints.read(&job, &stream).unwrap().as_deref(), Some(b"sentinel".as_slice()));
     let error = result.err().unwrap();
-    assert!(error == "estate not open" || error == format!("{:?}", GeniusLocusKitError::EstateNotOpen { estate_uuid: handle.estate_uuid }), "{error}");
+    assert!(error == "estate not open" || error == format!("estate {:X} is not open in this kit", uuid::Uuid::from_bytes(handle.estate_uuid).hyphenated()), "{error}");
 }
 
 #[test]
@@ -200,7 +210,7 @@ fn open_check_registry_rewind_derivation_acceptance() {
     let result = kit.rewind_derivation_acceptance(&handle);
     assert_eq!(checkpoints.read(&job, &stream).unwrap().as_deref(), Some(b"sentinel".as_slice()));
     let error = result.err().unwrap();
-    assert!(error == "estate not open" || error == format!("{:?}", GeniusLocusKitError::EstateNotOpen { estate_uuid: handle.estate_uuid }), "{error}");
+    assert!(error == "estate not open" || error == format!("estate {:X} is not open in this kit", uuid::Uuid::from_bytes(handle.estate_uuid).hyphenated()), "{error}");
 }
 
 #[test]

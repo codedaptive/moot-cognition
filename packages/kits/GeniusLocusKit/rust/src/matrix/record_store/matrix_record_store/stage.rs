@@ -5,8 +5,9 @@ use std::sync::atomic::AtomicBool;
 
 use super::MatrixRecordStore;
 use crate::matrix::record_store::cell_rows::cell_rows;
-use crate::matrix::record_store::helpers::{check_cancel, fail, generation, text, upsert, values};
-use crate::matrix::record_store::BATCH_SIZE;
+use crate::matrix::record_store::helpers::{check_cancel, corrupt, generation, text, upsert, values};
+use crate::matrix::record_store::serializable_transaction::serializable_transaction;
+use crate::matrix::record_store::{MatrixRecordError, BATCH_SIZE};
 use crate::matrix::MatrixTier;
 
 impl MatrixRecordStore {
@@ -18,14 +19,16 @@ impl MatrixRecordStore {
         now_millis: i64,
         limit: usize,
         cancel: &AtomicBool,
-    ) -> StorageResult<()> {
+    ) -> Result<(), MatrixRecordError> {
         let size = tier.field_presence.len()
             + tier.co_occurrence.len()
             + tier.temporal_causality.len()
             + tier.co_occurrence_decayed.len()
             + tier.temporal_causality_decayed.len();
         if size > limit {
-            return Err(fail("deferred: matrix cell budget exceeded"));
+            return Err(MatrixRecordError::WorkingSetLimit(
+                "matrix cell budget exceeded".into(),
+            ));
         }
         check_cancel(cancel)?;
         let mut cells = cell_rows(tier);
@@ -83,21 +86,20 @@ impl MatrixRecordStore {
                 break;
             }
             check_cancel(cancel)?;
-            self.storage
-                .transaction(IsolationLevel::Serializable, &mut |tx| {
-                    for cell in &batch {
-                        let mut v = cell.clone();
-                        v.insert("estate_id".into(), text(id.to_lowercase()));
-                        v.insert("generation".into(), text(gen));
-                        upsert(
-                            tx.row_store().as_ref(),
-                            "matrix_cells",
-                            v,
-                            &["estate_id", "generation", "cell_id"],
-                        )?;
-                    }
-                    Ok(())
-                })?;
+            serializable_transaction(self.storage.as_ref(), &mut |tx| {
+                for cell in &batch {
+                    let mut v = cell.clone();
+                    v.insert("estate_id".into(), text(id.to_lowercase()));
+                    v.insert("generation".into(), text(gen));
+                    upsert(
+                        tx.row_store().as_ref(),
+                        "matrix_cells",
+                        v,
+                        &["estate_id", "generation", "cell_id"],
+                    )?;
+                }
+                Ok(())
+            })?;
             std::thread::yield_now();
         }
         if self
@@ -106,7 +108,7 @@ impl MatrixRecordStore {
             .count("matrix_cells", Some(&generation("matrix_cells", id, gen)))?
             != cell_count
         {
-            return Err(fail("staging count mismatch"));
+            return Err(corrupt("staging generation cell count mismatch"));
         }
         self.storage.row_store().update(
             "matrix_generations",

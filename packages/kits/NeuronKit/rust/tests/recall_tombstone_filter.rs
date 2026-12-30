@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Governor registration must carry the estate's Corpus tombstones into both
 //! sides of the vector-similarity pass, without suppressing live associations.
 

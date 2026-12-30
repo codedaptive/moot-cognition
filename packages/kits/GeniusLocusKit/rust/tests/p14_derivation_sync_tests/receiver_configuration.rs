@@ -1,3 +1,4 @@
+// codechi:test rit
 // The trusted worker file: the product transport hook loads it, and it needs
 // an explicit baseline and refuses a substituted package.
 

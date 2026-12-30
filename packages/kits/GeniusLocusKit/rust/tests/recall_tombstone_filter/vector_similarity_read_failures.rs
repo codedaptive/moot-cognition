@@ -1,3 +1,4 @@
+// codechi:test rit
 use std::sync::Arc;
 use engram_lib::Engram;
 use genius_locus_kit::VectorSimilaritySignal;

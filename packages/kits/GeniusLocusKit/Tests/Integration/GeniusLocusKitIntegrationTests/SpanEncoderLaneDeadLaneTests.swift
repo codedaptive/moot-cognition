@@ -20,10 +20,10 @@ import GeniusLocusKitTestSupport
         await kit.registerSpanEncoder(ScriptedSpanEncoder(), for: handle)
         await kit.setEncoderComputeUnits(EncoderComputeUnits(compute: .gpu, bulk: .cpu))
         let base = ScriptedSpanEncoder(failure: .modelDead("broken"))
-        await kit.setTestBulkSpanEncoderMaker { _, _ in base }
+        await kit.setModelDirectoryResolver(ActivationDirectory())
+        await kit.installSpanEncoderMaker { _, _, _, _ in base }
         await kit.setTestEncoderBatchRead { _ in 8 }
-        let wait = gatedBulkEncoderWait(bound: .seconds(7)).wait
-        let bulk = try #require(await kit.spanEncoder(for: handle, lane: .bulk, wait: wait))
+        let bulk = try #require(await kit.spanEncoder(for: handle, lane: .bulk, now: fixedReferenceTime))
         await #expect(throws: EncoderError.modelDead("broken")) { try await bulk.encodeSpans(["span"]) }
         #expect(await base.batches.count == 1)
         #expect(await kit.spanEncoderLaneDeadCause(for: handle) == "encode model dead (broken)")

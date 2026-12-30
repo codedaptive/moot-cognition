@@ -1,3 +1,4 @@
+// codechi:test rit
 // GROUP E (E-3 to E-4): degraded_stages stays empty when the lanes succeed
 // and when the mode never attempts them.
 

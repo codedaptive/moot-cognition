@@ -1,3 +1,4 @@
+// codechi:test rit
 // Vague and similar recall at a `usize::MAX` limit return every hit.
 
 use std::collections::BTreeSet;

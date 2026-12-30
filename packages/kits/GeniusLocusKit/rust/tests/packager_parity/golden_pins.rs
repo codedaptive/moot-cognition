@@ -1,3 +1,4 @@
+// codechi:test zit
 // The golden-pin parity test: reads the shared fixture
 // Tests/Conformance/packager_golden_pins.json and asserts every pin.
 // Past 150 lines: one 86-line test plus the fixture types and tag decoders only it uses.

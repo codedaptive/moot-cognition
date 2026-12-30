@@ -1,3 +1,4 @@
+// codechi:test rit
 // G9-G11: fact publication, the held drawer and the qualification row each
 // admit exactly A16 on the producer.
 // Past 150 lines: the G9-G11 tests and the state seeders only they use.

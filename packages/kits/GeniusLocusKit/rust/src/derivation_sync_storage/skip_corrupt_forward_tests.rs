@@ -1,3 +1,4 @@
+// codechi:test rit
 // derivation_sync_storage/skip_corrupt_forward_tests.rs — the lenient-scan
 // forward test of DerivedRowStore.
 

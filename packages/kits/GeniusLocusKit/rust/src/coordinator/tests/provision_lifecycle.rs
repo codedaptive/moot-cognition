@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Quiesce, drain and destroy of a provisioned estate.
 use super::*;
 use super::support::*;

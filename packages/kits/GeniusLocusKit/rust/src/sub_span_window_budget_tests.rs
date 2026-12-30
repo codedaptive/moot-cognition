@@ -1,3 +1,4 @@
+// codechi:test rit
 use corpus_kit::SubSpanBudget;
 
 #[test]

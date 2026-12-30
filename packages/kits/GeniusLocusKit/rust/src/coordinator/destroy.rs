@@ -33,7 +33,7 @@ impl EstateCoordinator {
         // storage connection is still open so corpus/vector SQL writes succeed.
         if let Some(c) = corpus {
             c.destroy_recall_index().map_err(|e| GeniusLocusKitError::UnderlyingEstateFailure {
-                reason: format!("Corpus destroy failed: {:?}", e),
+                reason: format!("Corpus destroy failed: {}", e),
             })?;
         }
 

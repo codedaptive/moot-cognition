@@ -29,7 +29,7 @@ impl EstateCoordinator {
         // A quiesced/stale handle must not create a raw table that lacks a
         // belief-layer dataset drawer.
         self.estate_for_verb(handle)
-            .map_err(|error| DatasetFilingError::HandleFailed(format!("{error:?}")))?;
+            .map_err(|error| DatasetFilingError::HandleFailed(error.to_string()))?;
         let storage = self.storages.get(handle).cloned().ok_or_else(|| {
             DatasetFilingError::StorageUnavailable(format!(
                 "estate {} is not open", uuid_to_str(&handle.estate_uuid)
@@ -65,7 +65,7 @@ impl EstateCoordinator {
             Ok(drawer) => Ok(drawer),
             Err(error) => {
                 let _ = dataset_store.drop_dataset(dataset_id);
-                Err(DatasetFilingError::HandleFailed(format!("{error:?}")))
+                Err(DatasetFilingError::HandleFailed(error.to_string()))
             }
         }
     }

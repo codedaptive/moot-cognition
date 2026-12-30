@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Fact result proofs from both ports, and the receipt refusals, through this receiver.
 
 use super::*;

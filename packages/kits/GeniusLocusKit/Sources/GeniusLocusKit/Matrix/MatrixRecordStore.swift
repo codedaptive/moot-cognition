@@ -45,8 +45,18 @@ public actor MatrixRecordStore {
     let storage: any Storage
     public init(storage: any Storage) { self.storage = storage }
 
+    /// Create the matrix tables when the storage does not hold them. For the
+    /// estate upgrade; an open estate uses `attach()`.
     public func prepare() async throws {
-        try await storage.migrate(to: Self.schemaDeclaration)
+        try await storage.open(schema: Self.schemaDeclaration)
+    }
+
+    /// Open the matrix tables on an open estate. An estate that records the
+    /// current composite must already hold them, else this throws
+    /// `EstateFormatError.migrationRequired`; any other store gets them when
+    /// they are absent (`GeniusLocusKitSchema.openComponent(_:on:)`).
+    func attach() async throws {
+        try await GeniusLocusKitSchema.openComponent(Self.schemaDeclaration, on: storage)
     }
 
     package static func estateKey(_ id: UUID) -> String { id.uuidString.lowercased() }

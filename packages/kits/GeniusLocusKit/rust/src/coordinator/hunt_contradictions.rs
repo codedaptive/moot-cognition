@@ -46,7 +46,7 @@ impl EstateCoordinator {
 
         let estate = self.estate_for_verb(handle)?;
         let remap_err =
-            |e: locus_kit::error::LocusKitError| VerbDispatchError::from(remap("hunt_contradictions", "", e));
+            |e: locus_kit::error::LocusKitError| VerbDispatchError::from(remap("huntContradictions", "", e));
 
         let vector_store = match self.vector_stores.get(handle) {
             Some(store) => store,

@@ -1,3 +1,4 @@
+// codechi:test zit
 // A row both Hamming lanes list takes one place at the higher of its scores.
 
 use std::collections::HashSet;

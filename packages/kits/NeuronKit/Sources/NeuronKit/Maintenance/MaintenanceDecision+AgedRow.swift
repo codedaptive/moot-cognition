@@ -5,9 +5,7 @@
 import Foundation
 
 extension MaintenanceDecision {
-    /// An id paired with an age in seconds (the actor computes the age as
-    /// `now - filedAt` / `now - tombstonedAt`), the input to the decay and
-    /// tombstone threshold scans.
+    /// An id paired with an age in seconds, the input to the decay and tombstone threshold scans.
     public struct AgedRow: Sendable, Equatable {
         public let id: String
         public let ageSeconds: Double

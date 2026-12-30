@@ -1,7 +1,7 @@
 // brain/signals/vector_similarity.rs
 //
 // Architecture spec §11.2 row 6. Scans the estate's VectorStore on each
-// five-minute fire, finds row pairs whose Hamming distance fell below the
+// fire, finds row pairs whose Hamming distance fell below the
 // proximity threshold, and emits one `Associate` proposal per candidate
 // pair plus a scan-summary diagnostic.
 //

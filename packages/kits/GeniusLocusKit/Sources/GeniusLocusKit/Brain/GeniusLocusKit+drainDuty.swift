@@ -6,40 +6,19 @@ import SubstrateTypes
 
 public extension GeniusLocusKit {
 
-    /// Claim the jobs on `kind`'s stream, run ONE batch, reply done to every
-    /// claimed job, and re-enqueue while debt remains. Every job on a duty
-    /// restarts, which the in-process single-occupancy set cannot see)
-    /// are paid by one batch rather than one batch each. A batch error (as
-    /// `runDutyBatch` throws it) completes the claimed jobs with concerns and
-    /// is rethrown after the reply so the queue never holds a job the process
-    /// has given up on. A failed claim (`queue.drain`) throws its
-    /// `DutyBatchStep.drain` failure before any job is claimed. A failed done
-    /// reply is logged and is not itself a drain failure: the job is counted
-    /// as run and the next mount's reclaim resets it (batches are idempotent,
-    /// GENIUSLOCUSKIT_SPEC § DUTY_LIFECYCLE).
-    ///
-    /// The claim, batch and replies are made under the stream's claim lease
-    /// (`acquireDutyClaimLease`), released on every exit. While another live
-    /// holder has it nothing is claimed, and the report says `leaseHeld`. A
-    /// backend with no lease drains without one.
-    ///
-    /// The whole drain, claim and replies and re-enqueue included, runs with
-    /// the estate and queue checkpoints deferred (`withDeferredDutyCheckpoints`):
-    /// every connection it writes through holds the same bounded threshold,
-    /// so no commit of the drain checkpoints the shared log at SQLite's
-    /// default while the batch's own writes have grown it past that. A stale
-    /// handle (closed, never opened on this kit, or mid-close) throws
-    /// `GeniusLocusKitError.estateNotOpen` before the claim lease is taken.
-    /// A close, or a close and reopen, during the drain throws `estateNotOpen`
-    /// before its next queued-mark or census write. Before the batch, the
-    /// claimed jobs get no reply and are left to the next mount's reclaim. A
-    /// throw from inside the batch, or from the census mark after it (a
-    /// fact-extraction batch, or a batch that paid a kind that does not
-    /// settle its own census), replies to the claimed jobs with concerns, as
-    /// a failed batch's are. A throw from the count, or the open check, after
-    /// the replies leaves them replied to as done.
+    /// Claim the jobs on `kind`'s stream, run ONE batch, reply done to every claimed job, and
+    /// re-enqueue while debt remains, under the stream's claim lease (`leaseHeld` while another
+    /// holder has it) with the checkpoints deferred. Returns before the lease, the checkpoints
+    /// and the claim when `dutyEntryStandDown` stands down; pending jobs stay pending. A drain
+    /// that claimed jobs settles the duty's calm (`settleDutyCalm`) unless it gave way to a
+    /// foreground call and paid nothing. A claimed retrain takes the
+    /// estate's pending reason, `censusDebt` when none is held: `censusDebt` with nothing owed
+    /// replies done without running, `vocabularyDrift` always retrains. A failed batch replies with concerns and is
+    /// rethrown. A stale handle throws `estateNotOpen`; so does an estate closed while its batch
+    /// runs, and the claimed jobs then get no reply and stay in flight for the next mount to reclaim.
     func drainDuty(_ kind: DutyKind, in handle: EstateHandle, now: Date) async throws -> DutyDrainReport {
         _ = try estate(for: handle)
+        if let standDown = try await dutyEntryStandDown(kind, in: handle, now: now) { return standDown }
         let claimLease = await acquireDutyClaimLease(kind, in: handle)
         if case .heldByOther = claimLease {
             var report = DutyDrainReport(kind: kind, jobsRun: 0, unitsPaid: 0,
@@ -54,31 +33,39 @@ public extension GeniusLocusKit {
     }
 
     private func drainDutyBody(_ kind: DutyKind, in handle: EstateHandle, now: Date) async throws -> DutyDrainReport {
-        let openGeneration = derivedRebuildGenerations[handle] // read before any await
-        // A recall's cached fetch never outlives this write: bumped at entry and exit.
-        bumpRecallGeneration(handle)
-        defer { bumpRecallGeneration(handle) }
+        let openGeneration = derivedRebuildGenerations[handle]
+        var wrote = false
+        defer { if wrote, isStillOpen(handle, since: openGeneration) { bumpRecallGeneration(handle) } }
         let (queue, _) = try await ensureDreamingQueue(for: handle)
         let extraction = kind == .factExtraction
             ? try await prepareFactExtractionBatch(handle, limit: dutyLimits(for: handle).factExtractionBatch, now: now) : nil
         if kind == .factExtraction && extraction == nil {
             var report = DutyDrainReport(kind: kind, jobsRun: 0, unitsPaid: 0,
                 remainingDebt: try await dutyDebt(kind, in: handle, now: now))
-            // An extractor is registered and debt is owed, so the only reason
-            report.leaseHeld = factExtractors[handle] != nil && report.remainingDebt > 0
+            if report.remainingDebt > 0 { report.leaseHeld = await factExtractionLeaseHeldElsewhere(handle) }
             return report
         }
         let batch = try await DutyBatchStep.drain(kind).run {
             try await queue.drain(stream: kind.streamID, limit: QueueClaim.defaultBatchLimit)
         }
-        // A close during the awaits above cleared this estate's marks; a close
-        // and reopen gives marks that belong to the next open.
         guard isStillOpen(handle, since: openGeneration) else { throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID) }
         dutyQueued[handle]?.remove(kind)
+        dutyCensusByHandle[handle]?.queuedAt[kind] = nil
+        var retrainReason = RetrainBasisReason.censusDebt
+        if kind == .retrainBasis, !batch.isEmpty {
+            retrainReason = pendingRetrainReasons.removeValue(forKey: handle) ?? .censusDebt
+            if retrainReason == .censusDebt, try await dutyDebt(kind, in: handle, now: now) == 0 {
+                return DutyDrainReport(kind: kind, jobsRun: await replyDutyJobsDone(batch, queue: queue, kind: kind, in: handle),
+                                       unitsPaid: 0, remainingDebt: 0)
+            }
+        }
         var jobsRun = 0
         var unitsPaid = 0
         var advanced = false
         var subjectReport: SubjectBackfillReport?
+        var factsFiled = 0
+        var gaveWay = false
+        var retrainOutcome = DutyRetrainOutcome.noRetrainRan
         if !batch.isEmpty {
             do {
                 if kind == .factExtraction {
@@ -86,16 +73,17 @@ public extension GeniusLocusKit {
                     unitsPaid = result.completedSources
                     advanced = result.madeProgress
                     guard isStillOpen(handle, since: openGeneration) else { throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID) }
-                    // Published facts are bare kg_facts inserts the audit log
-                    // does not carry, each owing its two span vectors: the
-                    // span-encode census takes its next count fresh.
-                    if result.factsFiled > 0 { dutyBatchRan(.spanEncode, in: handle) }
+                    factsFiled = result.factsFiled
+                    if factsFiled > 0 { dutyBatchRan(.spanEncode, in: handle) }
                 } else {
-                    (unitsPaid, subjectReport) = try await runDutyBatch(kind, in: handle, now: now)
-                    advanced = unitsPaid > 0
+                    (unitsPaid, subjectReport, gaveWay, advanced, retrainOutcome) = try await runDutyBatch(
+                        kind, in: handle, now: now, retrainReason: retrainReason)
+                    guard isStillOpen(handle, since: openGeneration) else { throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID) }
                     try await markDutyBatchCensus(kind, unitsPaid: unitsPaid, in: handle, since: openGeneration)
                 }
             } catch {
+                if case GeniusLocusKitError.estateNotOpen = error { throw error }
+                wrote = true
                 for entry in batch {
                     try? await queue.reply(to: entry.job.id, status: .doneWithConcerns, artifacts: [])
                 }
@@ -103,32 +91,46 @@ public extension GeniusLocusKit {
                     "duty \(kind.rawValue, privacy: .public) batch failed (estate \(handle.estateUUID, privacy: .public)): \(String(describing: error), privacy: .public)")
                 throw error
             }
-            for entry in batch {
-                do {
-                    try await queue.reply(to: entry.job.id, status: .done, artifacts: [])
-                } catch {
-                    GLKLog.kit.error(
-                        "duty \(kind.rawValue, privacy: .public) reply failed for \(entry.job.id.rawValue, privacy: .public) (estate \(handle.estateUUID, privacy: .public)): \(String(describing: error), privacy: .public)")
-                }
-                jobsRun += 1
-            }
+            jobsRun = await replyDutyJobsDone(batch, queue: queue, kind: kind, in: handle)
         }
-        let remaining = try await dutyDebt(kind, in: handle, now: now)
+        wrote = unitsPaid > 0 || factsFiled > 0 || (subjectReport?.refused ?? 0) > 0
+            || (kind == .rootRebuild && !batch.isEmpty)
+        if factsFiled > 0 { try await noteFactsPublished(in: handle) }
+        let yielding = foregroundGate.dutySettleYields
+        let remaining = yielding
+            ? dutyCensusHeld(kind, in: handle)
+            : try await dutyDebt(kind, in: handle, now: now)
         guard isStillOpen(handle, since: openGeneration) else { throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID) }
-        // The span-encode queue is empty: the bulk lanes' own span encoder
-        // (held only when `encoder.bulk_compute_unit` differs from
-        // `encoder.compute_unit`) is released rather than kept idle.
-        if kind == .spanEncode, remaining == 0 { releaseBulkSpanEncoder(for: handle) }
-        // Carry the work forward: a job that paid something and left debt
-        // queues the next batch; a job that paid nothing does not loop. One
-        // retrain job is one whole retrain, never carried forward.
-        if jobsRun > 0, advanced, remaining > 0, kind != .retrainBasis {
-            _ = try await enqueueDuty(kind, in: handle, now: now)
+        let calmUnits = dutyPassCalmUnits(kind: kind, unitsPaid: unitsPaid, advanced: advanced)
+        if dutyPassSettlesCalm(jobsRun: jobsRun, unitsPaid: calmUnits, yielding: yielding, gaveWay: gaveWay) {
+            try await settleDutyCalm(kind, in: handle, unitsPaid: calmUnits, remaining: remaining, now: now)
+        }
+        if dutyPassRequeues(kind: kind, jobsRun: jobsRun, advanced: advanced, remaining: remaining,
+                            yielding: yielding, gaveWay: gaveWay) {
+            if gaveWay {
+                try await requeueDutyAfterGiveWay(kind, in: handle, now: now, since: openGeneration)
+            } else {
+                _ = try await enqueueDuty(kind, in: handle, now: now)
+            }
         }
         var report = DutyDrainReport(kind: kind, jobsRun: jobsRun, unitsPaid: unitsPaid, remainingDebt: remaining)
         report.madeProgress = advanced
         report.refused = subjectReport?.refused ?? 0
         report.skippedInadmissible = subjectReport?.skippedInadmissible ?? 0
+        report.retrainOutcome = retrainOutcome
         return report
+    }
+
+    private func replyDutyJobsDone(_ batch: [(job: Job, sessionID: SessionID)], queue: QueueKit,
+                                   kind: DutyKind, in handle: EstateHandle) async -> Int {
+        for entry in batch {
+            do {
+                try await queue.reply(to: entry.job.id, status: .done, artifacts: [])
+            } catch {
+                GLKLog.kit.error(
+                    "duty \(kind.rawValue, privacy: .public) reply failed for \(entry.job.id.rawValue, privacy: .public) (estate \(handle.estateUUID, privacy: .public)): \(String(describing: error), privacy: .public)")
+            }
+        }
+        return batch.count
     }
 }

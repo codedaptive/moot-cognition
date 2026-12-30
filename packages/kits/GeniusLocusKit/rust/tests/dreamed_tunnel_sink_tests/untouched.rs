@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Twin of Swift `DreamedTunnelUntouchedTests`.
 
 use genius_locus_kit::{DreamGateVerdict, DreamedTunnelCandidate, DreamedTunnelOutcome};

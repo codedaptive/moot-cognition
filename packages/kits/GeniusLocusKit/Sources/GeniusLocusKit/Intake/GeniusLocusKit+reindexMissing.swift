@@ -8,14 +8,15 @@ public extension GeniusLocusKit {
     /// Enqueue ingest jobs for every active drawer in the estate that is NOT
     /// already present in the Corpus BundleStore.
     ///
-    /// Backfills the drawers the Corpus has not indexed. Each missing drawer is
-    /// enqueued onto the Corpus ingest queue in bounded passes. The call waits
-    /// for each pass to drain, or for the queue to make no progress for
-    /// `reindexStallWindow` (that ends only this pass's wait, and the loop goes
-    /// on to the next pass), and then runs the retrain tail. It does not
-    /// return until all of that has finished, so call it from a background
-    /// task (the `moot_reindex` / `moot_palace_import` pattern), or use
-    /// `reindexMissingDeferred` which schedules that task for you.
+    /// The gated background worker drains each bounded pass; a pass whose queue
+    /// makes no progress for `reindexStallWindow` ends only that pass's wait, and
+    /// the jobs stay queued. A small delta then awaits CorpusKit's encode drain
+    /// barrier within `drainWaitBudget`. The call runs the configured retrain
+    /// tail after the passes finish and does not return until all of that has
+    /// finished, so call it from a background task (the `moot_reindex` /
+    /// `moot_palace_import` pattern), or use `reindexMissingDeferred`, which
+    /// schedules that task for you. A caller holding a foreground ticket must
+    /// not call this: the barrier would wait on its own ticket.
     ///
     /// **Idempotent:** drawers already in the BundleStore (identified by
     /// `Corpus.indexedSourceIDs()`) are skipped. Calling this multiple times is
@@ -54,18 +55,17 @@ public extension GeniusLocusKit {
     ///     instead, so a stdio serve does only what it was asked.
     ///   - among: Limits the sweep to those drawer IDs (see
     ///     `missingDrawerChanges`); nil sweeps the whole estate.
-    ///   - drainWaitBudget: How long a small delta keeps retrying its drain
-    ///     barrier while each 30 s wait ends in a drain timeout; nil keeps
-    ///     retrying until the barrier returns, the wait fails another way, or
-    ///     the task is cancelled. The budget is checked between waits, so it
-    ///     can be passed by the last wait, which outlasts its window while the
-    ///     drain progresses.
+    ///   - drainWaitBudget: How long a small delta retries the barrier while each
+    ///     30 s attempt ends in a drain timeout; nil keeps retrying until the queue
+    ///     empties, another error occurs or the task is cancelled. The budget is
+    ///     checked between attempts, so the last attempt can exceed it.
     /// - Returns: The number of drawers enqueued by the drawer pass: the total
     ///   across all passes, at most `reindexMaxJobs` per pass.
     /// - Throws: An estate-not-open error if the handle is stale; a corpus query
     ///   error if the indexed-source-IDs query fails; an estate recall error;
     ///   `CorpusKitError.drainTimeout` only when `drainWaitBudget` is spent;
-    ///   `CancellationError` if the task is cancelled during the drain wait.
+    ///   `CorpusKitError` for a queue or storage failure during the drain;
+    ///   `CancellationError` if the task is cancelled during the drain.
     public func reindexMissing(
         handle: EstateHandle,
         now: Date,
@@ -73,9 +73,7 @@ public extension GeniusLocusKit {
         among: Set<String>? = nil,
         drainWaitBudget: Duration? = nil
     ) async throws -> Int {
-        // Checked before the bump, so a stale handle leaves no generation entry.
         _ = try estate(for: handle)
-        // A recall's cached fetch never outlives this write: bumped at entry and exit.
         bumpRecallGeneration(handle)
         defer { bumpRecallGeneration(handle) }
         let drawers = try await reindexMissingDrawers(

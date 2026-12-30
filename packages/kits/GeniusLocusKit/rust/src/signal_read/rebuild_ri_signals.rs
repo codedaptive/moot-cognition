@@ -1,12 +1,8 @@
-// signal_read/rebuild_ri_signals.rs — EstateCoordinator::rebuild_ri_signals, the opt-in RI
-// comparison profile rebuild.
-
-use super::SignalReadError;
+use super::{signal_underlying, SignalReadError};
 use crate::{EstateCoordinator, EstateHandle};
+use std::sync::Arc;
 
 impl EstateCoordinator {
-    /// Explicit opt-in RI comparison profiles over the estate's canonical source.
-    /// Existing rows remain in their own identities; the default ensemble is always included.
     pub fn rebuild_ri_signals(&mut self, handle: &EstateHandle, profiles: &[synapsekit::RIRepresentation],
         now_millis: i64, budget: &corpus_kit::RetrainingBudget) -> Result<corpus_kit::CorpusRetrainingReport, SignalReadError> {
         let existing = self.corpus_for(handle).ok_or_else(|| SignalReadError::Underlying("no corpus".into()))?;
@@ -21,13 +17,16 @@ impl EstateCoordinator {
         }
         let configuration = corpus_kit::CorpusContentConfiguration::new(
             corpus_kit::CorpusOperatingMode::Attached, corpus_kit::CorpusIndexUnitPolicy::WholeContent)
-            .map_err(|e| SignalReadError::Underlying(format!("{e:?}")))?;
-        let corpus = std::sync::Arc::new(corpus_kit::CorpusContentEngine::open(storage, configuration, source, models)
-            .map_err(|e| SignalReadError::Underlying(format!("{e:?}")))?);
+            .map_err(signal_underlying)?;
+        let corpus = Arc::new(
+            corpus_kit::CorpusContentEngine::open(storage, configuration, source, models)
+                .map_err(signal_underlying)?
+                .with_claim_gate(Arc::new(self.foreground_gate())),
+        );
         let report = corpus.reindex_with_budget(now_millis, budget)
-            .map_err(|e| SignalReadError::Underlying(format!("{e:?}")))?;
+            .map_err(signal_underlying)?;
         self.register_corpus(handle, corpus)
-            .map_err(|e| SignalReadError::Underlying(format!("{e:?}")))?;
+            .map_err(signal_underlying)?;
         self.mark_container_centroids_dirty(handle, now_millis)?;
         Ok(report)
     }

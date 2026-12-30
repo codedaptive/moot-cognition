@@ -1,3 +1,4 @@
+// codechi:test zit
 //! theta_alpha_baseline_ordering_tests.rs — THETA/ALPHA baseline-advance ordering.
 //!
 //! These tests pin the `DreamingDaemon` invariant that keeps the governor from

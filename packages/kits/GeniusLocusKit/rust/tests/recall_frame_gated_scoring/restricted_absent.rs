@@ -1,3 +1,4 @@
+// codechi:test zit
 // Tests A and B: restricted drawers are absent from default-frame recall, and
 // the withheld count evaluates the queried candidates.
 

@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 use corpus_kit::ArcticSpanReader;
 use locus_kit::filter::{Filter, HydrationLevel, RecallFrame};
 
-use crate::signal_read::{SignalKind, SignalReadCoverage, SignalReadError, SignalReadItem, SignalReadReceipt,
+use crate::signal_read::{signal_underlying, SignalKind, SignalReadCoverage, SignalReadError, SignalReadItem, SignalReadReceipt,
     SignalReadResult, SignalScope, SignalSelector};
 use crate::span_content_version::span_content_version;
 use crate::{EstateCoordinator, EstateHandle};
@@ -20,7 +20,7 @@ impl EstateCoordinator {
             if !(1..=256).contains(&budget) { return Err(SignalReadError::InvalidBudget(budget)); }
         }
         if query.trim().is_empty() { return Err(SignalReadError::EmptyQuery); }
-        let estate = self.estate_for(handle).map_err(|e| SignalReadError::Underlying(format!("{e:?}")))?;
+        let estate = self.estate_for(handle).map_err(signal_underlying)?;
         let started = std::time::Instant::now();
         let frontier = budget.unwrap_or((limit * 4).clamp(64, 256));
         let selector = SignalSelector { kind: SignalKind::Dense, model: "arctic".into(), scope: SignalScope::Estate };
@@ -47,7 +47,7 @@ impl EstateCoordinator {
             return Ok(result("missing", "no_published_provider", None, None, Vec::new()));
         };
         let query_vector = encoder.encode_query(query)
-            .map_err(|e| SignalReadError::Underlying(format!("{e:?}")))?;
+            .map_err(signal_underlying)?;
         if query_vector.is_empty() {
             return Ok(result("missing", "query_vector_unavailable", None, None, Vec::new()));
         }
@@ -58,12 +58,12 @@ impl EstateCoordinator {
         let mut cursor: Option<String> = None;
         loop {
             let page = estate.active_drawers_after(cursor.as_deref(), 256)
-                .map_err(|e| SignalReadError::Underlying(format!("{e:?}")))?;
+                .map_err(signal_underlying)?;
             if page.is_empty() { break; }
             cursor = page.last().map(|row| row.id.clone());
             let ids: Vec<String> = page.iter().map(|row| row.id.clone()).collect();
             let admitted = estate.get_drawers_matching_frame(&ids, &frame)
-                .map_err(|e| SignalReadError::Underlying(format!("{e:?}")))?;
+                .map_err(signal_underlying)?;
             let allowed: HashSet<_> = admitted.admissible.into_iter().map(|row| row.id).collect();
             let mut page_ids: HashSet<String> = HashSet::new();
             for row in &page {
@@ -75,7 +75,7 @@ impl EstateCoordinator {
             }
             // CorpusKit-tombstoned drawers are dropped here, before ArcticSpanReader::read cuts
             // the frontier, so the frontier is spent on live sources.
-            let removed = live.removed_among(&page_ids).map_err(|e| SignalReadError::Underlying(format!("{e:?}")))?;
+            let removed = live.removed_among(&page_ids).map_err(signal_underlying)?;
             for row in &page {
                 if page_ids.contains(&row.id) && !removed.contains(&row.id) {
                     versions.insert(row.id.clone(), span_content_version(&row.content));
@@ -88,7 +88,7 @@ impl EstateCoordinator {
         frame.hydration_level = HydrationLevel::Full;
         let ids: Vec<String> = hits.iter().map(|hit| hit.source_id.clone()).collect();
         let hydrated = estate.get_drawers_matching_frame(&ids, &frame)
-            .map_err(|e| SignalReadError::Underlying(format!("{e:?}")))?;
+            .map_err(signal_underlying)?;
         let by_id: HashMap<_, _> = hydrated.admissible.into_iter().map(|row| (row.id.clone(), row)).collect();
         let items: Vec<_> = hits.iter().filter_map(|hit| {
             let row = by_id.get(&hit.source_id)?;

@@ -19,7 +19,7 @@ impl EstateCoordinator {
         let log: crate::audit::UnifiedAuditLog =
             crate::hydration::feed_audit_log_from_estate(estate).map_err(|e| {
                 VerbDispatchError::from(remap(
-                    "verify_audit_chain",
+                    "verifyAuditChain",
                     &uuid_to_str(&handle.estate_uuid),
                     e,
                 ))

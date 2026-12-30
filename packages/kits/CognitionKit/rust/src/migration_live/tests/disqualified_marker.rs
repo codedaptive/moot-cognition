@@ -1,3 +1,4 @@
+// codechi:test rit
 //! The run marks a disqualified branch and never discards it (C-5, B-3). The
 //! confirmed discard is the only discard. These tests check the marker, the report's
 //! disqualified entry, and that both promotions refuse a marked winner.

@@ -1,3 +1,4 @@
+// codechi:test rit
 //! governor_stop_tests.rs — stop, join and interruptible sleep for the Rust AutonomicGovernor.
 //!
 //! Covers stop, join and the interruptible inter-tick sleep. After a stop and join, no

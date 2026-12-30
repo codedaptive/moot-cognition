@@ -1,3 +1,4 @@
+// codechi:test rit
 // A batch whose last drawer the write gate refuses leaves nothing behind.
 
 use crate::{EstateCoordinator, EstateHandle};

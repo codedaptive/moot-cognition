@@ -14,14 +14,15 @@ public extension GeniusLocusKit {
     /// apply as on every recall (currently-believed rows, the default
     /// sensitivity ceiling); then one node-name read for the rows' wings and
     /// rooms. An `as_of` bound arrives as `Filter.eventBefore` inside
-    /// `filter`.
+    /// `filter`. For any `ids`, empty included, a handle not in the registry
+    /// throws `estateNotOpen` and a quiesced or draining estate throws
+    /// `estateQuiesced`, before anything is read.
     func boundRows(_ handle: EstateHandle, ids: [String], filter: Filter) async throws -> [ComposedRow] {
+        _ = try estate(for: handle)
+        try requireMountedForRead(handle)
         var seen: Set<String> = []
         let ids = ids.filter { seen.insert($0.lowercased()).inserted }
-        guard !ids.isEmpty else {
-            _ = try estate(for: handle)
-            return []
-        }
+        guard !ids.isEmpty else { return [] }
         // CorpusKit tombstones drop here, before the row load: a chain walk can
         // reach a tombstoned drawer, and every ComposedRecall column scores these rows.
         let live = try await liveContentFilter(for: handle).live(ids)

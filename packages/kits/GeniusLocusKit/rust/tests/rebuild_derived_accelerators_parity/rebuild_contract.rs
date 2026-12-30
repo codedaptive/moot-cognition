@@ -1,7 +1,9 @@
-// The S-79 rebuild contract: stale and quiesced handles are refused, and the bare
-// in-memory branch installs a deterministic tier.
+// codechi:test zit
+// The S-79 rebuild contract: stale and quiesced handles and a closed registered
+// worker are refused, and the bare in-memory branch installs a deterministic tier.
 
 use genius_locus_kit::{EstateCoordinator, VerbDispatchError};
+use std::sync::Arc;
 
 use super::support::{open_bare, open_stored, NOW_MS};
 
@@ -25,6 +27,21 @@ fn rebuild_stale_handle_is_not_open() {
     assert!(
         matches!(err, VerbDispatchError::EstateNotOpen { .. }),
         "closed handle: got {err:?}"
+    );
+}
+
+// A closed but still-registered worker refuses the rebuild with EstateNotOpen
+// naming the handle, not the cancel reason; twin of closedRegisteredWorkerRaisesEstateNotOpen.
+#[test]
+fn closed_registered_worker_raises_estate_not_open() {
+    let (mut coord, h) = open_stored();
+    let worker = coord.matrix_refresh_owner_for_test(&h).expect("matrix refresh owner");
+    worker.close();
+    assert!(Arc::ptr_eq(&worker, &coord.matrix_refresh_owner_for_test(&h).unwrap()));
+
+    assert_eq!(
+        coord.rebuild_derived_accelerators(&h, NOW_MS),
+        Err(VerbDispatchError::EstateNotOpen { estate_uuid: h.estate_uuid }),
     );
 }
 

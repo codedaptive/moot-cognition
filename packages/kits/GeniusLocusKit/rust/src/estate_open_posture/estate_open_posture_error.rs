@@ -1,5 +1,6 @@
 // EstateOpenPostureError: why no posture could be decided, and its text.
 
+use crate::estate_catalog::EstateManifestEncryption;
 use std::fmt;
 use std::path::PathBuf;
 
@@ -9,9 +10,12 @@ use persistence_kit::estate_migration::MigrationError;
 /// aborts and never opens plaintext by mistake.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EstateOpenPostureError {
+    /// The manifest says plaintext or off but the database is ciphertext.
+    DeclarationContradictsEncryptedFile { database: PathBuf, declared: EstateManifestEncryption },
     /// The database is encrypted but its key could not be loaded or restored
-    /// from its backup (`detail` is the library's fix-it text), or the record
-    /// is transient and so may hold no key.
+    /// from its backup (`detail` is the library's fix-it text), or the estate
+    /// is transient and so may hold no key, or the `estate.json` in the
+    /// database's directory declares encryption off (`detail` says so).
     EncryptedEstateKeyMissing { database: PathBuf, key: PathBuf, detail: String },
     /// The key could not be loaded, restored or created for another reason:
     /// an occupied key path, an unusable backup, a backup mismatch, or a key
@@ -23,33 +27,25 @@ pub enum EstateOpenPostureError {
     /// The "encrypted manifest without a key" discriminator: a registered NEW
     /// estate (absent or empty database file) whose own manifest is present and
     /// declares encryption, with nothing at the key path and no backup to restore.
-    /// Transient records stay plaintext; the other-links and orphan refusals run
-    /// first. Nothing is written: no key, backup record or estate file, and the
-    /// manifest bytes are unchanged.
+    /// Transient key requests with this declaration refuse as `EncryptedEstateKeyMissing`.
+    /// The other-links and orphan checks precede key handling. Nothing is written.
     ///
-    /// "No backup to restore" means the backup record `load_install_key` names
-    /// for this directory is ABSENT: nothing at all is at its path. That is the
-    /// only backup state this case refuses. A usable record restores the key
-    /// instead (R-79). A record that is present but cannot be used (damaged,
-    /// another directory's, or not a regular file, a dangling link included) is
-    /// not this case: `create_install_key` will not replace it, and its
-    /// `InstallKeyExists` refusal takes precedence, as `KeyFileUnavailable`. A
-    /// record path that cannot be inspected is `KeyFileUnavailable` too. The
-    /// record path is taken from the backup folder itself, never rebuilt from
-    /// the error's display text, so a backup folder whose path is not UTF-8
-    /// cannot make a damaged record read as absent.
+    /// Only an absent directory backup record counts as no backup. A usable record
+    /// restores the key (R-79). A damaged, foreign or linked record is occupied:
+    /// `create_install_key` refuses to overwrite it, yielding `KeyFileUnavailable`.
+    /// The path comes from the backup directory, not lossy display text. Failure
+    /// to inspect it also yields `KeyFileUnavailable`.
     ///
-    /// Only an `InstallKeyBackup::Directory` backup can give this case, and it
-    /// is the only variant on the Rust port's targets (Linux x86_64 and aarch64,
-    /// and macOS for development): EstateEncryption compiles `Registry` under
-    /// `#[cfg(windows)]` only. With a `Registry` backup, `create_install_key`
-    /// decides instead. A present record refuses with `InstallKeyExists`. With
-    /// no record, its R-78 scan counts this encrypted manifest and refuses with
-    /// `InstallKeyRefusedBesideEncryptedEstate`, naming the lowest blocking
-    /// entry, which can be a sibling ciphertext. A manifest over that scan's
-    /// 65,536-byte limit refuses with `KeyFileUnavailable`. No key, record
-    /// value or estate file is written.
+    /// With a Windows registry backup, `create_install_key` decides. An existing
+    /// record refuses with `InstallKeyExists`; otherwise the R-78 scan refuses
+    /// on the first blocking entry, possibly a sibling ciphertext. A manifest
+    /// over the scan's 65,536-byte limit yields `KeyFileUnavailable`.
     EncryptedManifestWithoutKey { database: PathBuf, manifest: PathBuf },
+    /// The estate's manifest, or the `estate.json` in the database's own directory,
+    /// records encryption off, so the key call refuses before any key is loaded,
+    /// restored or created.
+    EstateEncryptionOff { database: PathBuf },
+    PlaintextDeclared { database: PathBuf },
     /// A registered NEW estate whose own directory already holds an encrypted
     /// estate (R-78). `create_install_key` refuses to mint a first key there,
     /// so no key is minted, no backup record is written, and the estate file
@@ -79,15 +75,26 @@ pub enum EstateOpenPostureError {
     /// The record's backend keeps no database file (PostgreSQL); there is no
     /// file posture to resolve.
     BackendHasNoDatabaseFile { name: String, backend: String },
-    /// The record's `estate.json`, or the files beside it, failed the
-    /// catalog's manifest gate. Carries the catalog's refusal; the open does
-    /// not proceed on a guessed declaration.
+    /// The `estate.json` of the record, or of the database's own directory, or
+    /// the files beside it, failed the catalog's manifest gate. Carries the
+    /// catalog's refusal; the open does not proceed on a guessed declaration.
     ManifestRefused(crate::estate_catalog::EstateCatalogError),
+    NewEstateRefused(crate::estate_catalog::EstateCatalogError),
 }
 
 impl fmt::Display for EstateOpenPostureError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::DeclarationContradictsEncryptedFile { database, declared } => write!(
+                f,
+                "the estate file at {} is encrypted, but its manifest declares {}. Nothing was opened, created or written. \
+                 Run mootx01 upgrade to record the estate's encrypted posture in its manifest.",
+                database.display(), match declared {
+                    EstateManifestEncryption::Plaintext => "plaintext",
+                    EstateManifestEncryption::Off => "off",
+                    EstateManifestEncryption::Encrypted => "encrypted",
+                }
+            ),
             Self::EncryptedEstateKeyMissing { database, key, detail } => write!(
                 f,
                 "the estate at {} is encrypted and cannot be opened with a key from {}: {}. \
@@ -107,6 +114,16 @@ impl fmt::Display for EstateOpenPostureError {
                  The estate holds no data: remove it and create it again.",
                 database.display(), manifest.display()
             ),
+            Self::EstateEncryptionOff { database } => write!(
+                f,
+                "the estate at {} records encryption off: it has no key, and none is read, made or restored for it",
+                database.display()
+            ),
+            Self::PlaintextDeclared { database } => write!(
+                f,
+                "the estate at {} declares plaintext in its estate.json: it has no key, and none is made for it",
+                database.display()
+            ),
             // The R-78 fix-it text is EstateEncryption's wording; it is printed as given.
             Self::InstallKeyRefusedBesideEncryptedEstate { detail, .. } => f.write_str(detail),
             // Swift's `EstateOpenPosture.Error.estateFileHasOtherLinks` words
@@ -118,18 +135,14 @@ impl fmt::Display for EstateOpenPostureError {
                  Remove the other links or the empty file, then open again.",
                 database.display()
             ),
-            // R-93: EstateEncryption owns this wording, identical in both ports. The
-            // recovery path is the guard's own text. Both ports build it by the same rules
-            // (EstateEncryption ruling 5). For an absolute path, such as a catalog record
-            // path, the text is the same in both ports. A relative path can differ, because
-            // this guard joins it to the current directory first. It is written as given by
-            // `MigrationError`'s Display, not retyped.
+            // EstateEncryption owns the R-93 wording and recovery path.
             Self::PreEncryptionOrphan { recovery, .. } =>
                 write!(f, "{}", MigrationError::PreEncryptionOrphan { recovery: recovery.clone() }),
             Self::BackendHasNoDatabaseFile { name, backend } =>
                 write!(f, "estate '{name}' runs on {backend}, which keeps no database file; nothing to resolve"),
             Self::ManifestRefused(underlying) =>
                 write!(f, "estate manifest refused before the open posture could be decided: {underlying}"),
+            Self::NewEstateRefused(underlying) => write!(f, "{underlying}"),
         }
     }
 }

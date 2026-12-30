@@ -1,3 +1,4 @@
+// codechi:test rit
 use corpus_kit::{CorpusIndexUnitPolicy, CorpusOperatingMode};
 
 use crate::coordinator::GeniusLocusKitError;

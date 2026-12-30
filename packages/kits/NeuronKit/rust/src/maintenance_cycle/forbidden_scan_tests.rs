@@ -1,3 +1,4 @@
+// codechi:test rit
 // maintenance_cycle/forbidden_scan_tests.rs
 //
 // Tests that the I-3 forbidden-combination scan runs on every cycle, using

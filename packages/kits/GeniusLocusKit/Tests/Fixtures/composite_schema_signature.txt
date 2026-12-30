@@ -57,6 +57,13 @@ table=corpus_provider_basis
   col=ext type=json null=1 default=- role=-
   pk=model_id,model_version,part_index
   appendOnly=0 hashable=0
+table=corpus_provider_basis_meta
+  col=model_id type=text null=0 default=- role=-
+  col=model_version type=text null=0 default=- role=-
+  col=trained_at type=timestamp null=0 default=- role=-
+  col=trained_chunk_count type=int null=0 default=- role=-
+  pk=model_id,model_version
+  appendOnly=0 hashable=0
 table=corpus_provider_configuration
   col=singleton_id type=int null=0 default=- role=-
   col=generation_token type=text null=0 default=- role=-

@@ -83,6 +83,7 @@ extension EstatePreferenceTableTests {
         let memory = EstatePreferenceTable(storage: InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory)))
         #expect(memory.storesInClear)
         for (encryption, inClear) in [(EstateEncryptionConfig.plaintext, true),
+                                      (EstateEncryptionConfig.off, true),
                                       (EstateEncryptionConfig(.rowEncryption), false),
                                       (EstateEncryptionConfig(.fullDatabase), false)] {
             let dir = try freshDirectory()

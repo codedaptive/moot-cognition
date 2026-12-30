@@ -301,11 +301,6 @@ public actor MaintenanceDaemon {
                 rejectedEntryCount: log.rejectedEntryCount)
         }
 
-        // ── Steps 1–4 input gathering: read the seams and project each
-        // scan into the pure core's identity-free shape. The `now`-relative
-        // age subtractions and the I-3 secret-AND-public bitmap read (on the
-        // substrate `Drawer` type) stay here; the THRESHOLDS, KEY FORMATS,
-        // SCAN ORDER, and B-4 dedup all live in the core.
         // Two active-corpus reads (all of Cluster A, accepted included) run on
         // every call: the I-3 scan reads the whole estate (B-4a); the bounded
         // `active` read feeds the decay scan and the Step 5.9 check.
@@ -317,13 +312,8 @@ public actor MaintenanceDaemon {
         // when selected (each maintenance-family standing signal selects one).
         let agedActive: [MaintenanceDecision.AgedRow]
         if categories.contains(.decay) {
-            // Accepted drawers are left out of the age-based decay scan. An accepted
-            // memory is audit-grade, so age alone
-            // never proposes decaying it. An explicit decay through the verb
-            // surface stays possible. The engine only proposes; no production
-            // path applies a decay proposal.
             agedActive = active.filter { $0.state != .accepted }.map {
-                MaintenanceDecision.AgedRow(id: $0.id, ageSeconds: now.timeIntervalSince($0.filedAt))
+                MaintenanceDecision.AgedRow(id: $0.id, ageSeconds: Self.ageSeconds(now: now, since: $0.filedAt))
             }
         } else {
             agedActive = []
@@ -331,12 +321,10 @@ public actor MaintenanceDaemon {
         let agedTombstoned: [MaintenanceDecision.AgedRow]
         if categories.contains(.tombstone) {
             let tombstoned = try await reader.tombstonedDrawers()
-            // `tombstonedAt` is always set on a tombstoned row, but guard nil
-            // defensively (a malformed row is simply skipped, not crashed).
             agedTombstoned = tombstoned.compactMap { drawer -> MaintenanceDecision.AgedRow? in
                 guard let tombstonedAt = drawer.tombstonedAt else { return nil }
                 return MaintenanceDecision.AgedRow(
-                    id: drawer.id, ageSeconds: now.timeIntervalSince(tombstonedAt))
+                    id: drawer.id, ageSeconds: Self.ageSeconds(now: now, since: tombstonedAt))
             }
         } else {
             agedTombstoned = []

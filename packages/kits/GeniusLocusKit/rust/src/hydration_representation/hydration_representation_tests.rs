@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Tests of the hydration representation selector and the distilled rendering.
 
 use super::*;

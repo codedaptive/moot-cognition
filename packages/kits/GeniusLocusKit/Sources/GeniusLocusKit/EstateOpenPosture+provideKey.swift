@@ -33,7 +33,7 @@ extension EstateOpenPosture {
 
     #if canImport(Security) && canImport(PersistenceKitSQLite)
     /// Provide a catalog record's key through the supplied custody.
-    static func provideKey(for record: EstateRecord, custody: any EstateKeyCustody = KeychainEstateKeyCustody()) throws -> Data {
+    static func provideKey(for record: EstateRecord, custody: any GLKEstateKeyCustody = KeychainEstateKeyCustody()) throws -> Data {
         try provideKeyWithOrigin(for: record, custody: custody).key
     }
     #endif
@@ -50,7 +50,7 @@ extension EstateOpenPosture {
 
     #if canImport(Security) && canImport(PersistenceKitSQLite)
     /// Provide a database file's key through the supplied custody.
-    static func provideKey(databaseURL: URL, manifest: EstateManifest.Encryption?, custody: any EstateKeyCustody = KeychainEstateKeyCustody()) throws -> Data {
+    static func provideKey(databaseURL: URL, manifest: EstateManifest.Encryption?, custody: any GLKEstateKeyCustody = KeychainEstateKeyCustody()) throws -> Data {
         try provideKeyWithOrigin(databaseURL: databaseURL, manifest: manifest, custody: custody).key
     }
     #endif

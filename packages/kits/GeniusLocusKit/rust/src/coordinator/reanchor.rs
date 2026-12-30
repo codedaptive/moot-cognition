@@ -13,9 +13,7 @@ impl EstateCoordinator {
     /// When this move changes room (`to_room` or `to_wing` supplied),
     /// the incremental anomaly sweep's source room, read before the move, is
     /// dirtied here after it, in addition to the destination room the sweep's
-    /// own audit-fold already dirties. See
-    /// `mark_anomaly_sweep_container_dirty`'s doc comment for
-    /// why the fold cannot recover the source room on its own. Best-effort:
+    /// own audit-fold already dirties. Best-effort:
     /// a dirty-mark failure must not abort a move that already committed.
     ///
     /// That one instant stamps LocusKit's audit event

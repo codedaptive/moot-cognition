@@ -6,28 +6,18 @@ use super::encoder_placement_kind::EncoderPlacementKind;
 use super::encoder_placement_unit::EncoderPlacementUnit;
 use crate::encoder_compute_units::EncoderLane;
 
-/// One encoder of an estate for one lane, the unit the lane requested, and
-/// the compute unit it runs on.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EncoderPlacementReport {
-    /// The encoder seam.
     pub kind: EncoderPlacementKind,
-    /// The lane the report is for.
     pub lane: EncoderLane,
-    /// The model the seam runs (or would load).
     pub model_id: String,
-    /// The unit the lane's setting requested.
     pub requested_unit: PlacementUnit,
-    /// Where it runs.
     pub unit: EncoderPlacementUnit,
-    /// Why it is off its requested unit, or why the cross encoder's lane is
-    /// off or temporarily unavailable; `None` otherwise.
     pub fallback_reason: Option<String>,
+    pub provider: Option<String>,
 }
 
 impl EncoderPlacementReport {
-    /// The report for a loaded seam's `compute_placement()`: its unit and
-    /// fallback reason, or `cpu` for a seam with no report.
     pub fn from_placement(
         kind: EncoderPlacementKind,
         lane: EncoderLane,
@@ -35,15 +25,13 @@ impl EncoderPlacementReport {
         requested_unit: PlacementUnit,
         placement: Option<ComputePlacement>,
     ) -> Self {
-        let (unit, fallback_reason) = match placement {
-            Some(placement) => (placement.unit.into(), placement.fallback_reason),
-            None => (EncoderPlacementUnit::Cpu, None),
+        let (unit, fallback_reason, provider) = match placement {
+            Some(placement) => (placement.unit.into(), placement.fallback_reason, Some(placement.provider)),
+            None => (EncoderPlacementUnit::Cpu, None, None),
         };
-        Self { kind, lane, model_id, requested_unit, unit, fallback_reason }
+        Self { kind, lane, model_id, requested_unit, unit, fallback_reason, provider }
     }
 
-    /// The report of a lane whose encoder is not loaded (`reason` when its
-    /// load failed).
     pub fn not_loaded(
         kind: EncoderPlacementKind,
         lane: EncoderLane,
@@ -51,15 +39,17 @@ impl EncoderPlacementReport {
         requested_unit: PlacementUnit,
         reason: Option<String>,
     ) -> Self {
-        Self { kind, lane, model_id, requested_unit, unit: EncoderPlacementUnit::NotLoaded, fallback_reason: reason }
+        Self {
+            kind,
+            lane,
+            model_id,
+            requested_unit,
+            unit: EncoderPlacementUnit::NotLoaded,
+            fallback_reason: reason,
+            provider: None,
+        }
     }
 
-    /// The serve-start stderr line for this report on the estate whose UUID
-    /// is `estate_uuid` (lower-case hyphenated):
-    /// `mootx01 encoder: estate <uuid> <model-id> <kind> <lane> on <unit>`,
-    /// followed by ` (requested <unit>)` when the lane runs on another unit
-    /// than it requested, and ` (fallback: <reason>)` when a reason is
-    /// recorded. No newline.
     pub fn serve_line(&self, estate_uuid: &[u8; 16]) -> String {
         let mut line = format!(
             "mootx01 encoder: estate {} {} {} {} on {}",
@@ -69,6 +59,9 @@ impl EncoderPlacementReport {
             self.lane.as_str(),
             self.unit.as_str()
         );
+        if let Some(provider) = &self.provider {
+            line.push_str(&format!("/{provider}"));
+        }
         if self.unit.as_str() != self.requested_unit.as_str() {
             line.push_str(&format!(" (requested {})", self.requested_unit.as_str()));
         }
@@ -78,3 +71,7 @@ impl EncoderPlacementReport {
         line
     }
 }
+
+#[cfg(test)]
+#[path = "encoder_placement_report_tests.rs"]
+mod tests;

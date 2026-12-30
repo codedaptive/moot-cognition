@@ -3,47 +3,90 @@ import SynapseKit
 
 extension SpanEncodeDuty {
 
-    /// The per-drawer encode step of `_encodeBatch`: each plan's vectors
-    /// (its range of `batchVectors` when given, else the drawer's own
-    /// `encodeSpans` call over its range of `allTexts`) turned into the
-    /// drawer's span write under `spec`. Never throws.
-    ///
-    /// - Returns: the staged writes in plan order, and the drawers that
-    ///   failed.
+    typealias SpanStagingResult = (
+        staged: [StagedSpanWrite], failed: Int, firstFailure: SpanEncodeFailureKind?, gaveWay: Bool)
+
     static func stageSpanWrites(
         _ plans: [SpanBatchPlan],
         allTexts: [String],
-        batchVectors: [[Float]]?,
         encoder: any SpanEncoder,
-        spec: EncoderModelSpec
-    ) async -> (staged: [StagedSpanWrite], failed: Int) {
-        var staged: [StagedSpanWrite] = []
-        var failed = 0
-        for plan in plans {
-            let item = plan.item
+        spec: EncoderModelSpec,
+        maxSpans: Int,
+        gate: ForegroundGate?
+    ) async -> SpanStagingResult {
+        var staging = SpanStaging(spec: spec)
+        for group in spanEncodeGroups(plans.map(\.range), maxSpans: maxSpans) {
+            if gate?.isBusy == true {
+                staging.gaveWay = true
+                break
+            }
+            let groupPlans = plans[group]
+            let offset = plans[group.lowerBound].range.lowerBound
+            let texts = Array(allTexts[offset..<plans[group.upperBound - 1].range.upperBound])
+            let vectors: [[Float]]?
             do {
-                let vectors: [[Float]]
-                if let batchVectors {
-                    vectors = Array(batchVectors[plan.range])
-                } else {
-                    vectors = try await encoder.encodeSpans(Array(allTexts[plan.range]))
-                    precondition(vectors.count == plan.bounds.count,
-                        "encoder returned \(vectors.count) vectors for \(plan.bounds.count) spans")
-                }
-                let inputs = spanInputs(content: item.content, bounds: plan.bounds, vectors: vectors)
-                staged.append((item, SpanVectorWrite(itemID: item.id, modelID: spec.modelID,
-                                                     modelVersion: spec.modelVersion, spans: inputs)))
+                vectors = try await encodeSpanBatch(texts, encoder: encoder)
             } catch {
-                // Per-drawer failure is non-fatal: bit 27 stays clear, drawer
-                // retries on next pump. Each drawer's error is isolated — a
-                // failure on one does not abort the remaining batch, unless it
-                // is lane-fatal: then the drawers after it stay owed, and the
-                // ones already staged are still written.
-                failed += 1
-                GLKLog.kit.warning("spanEncode: drawer=\(item.id, privacy: .public) error: \(error, privacy: .public)")
-                if SpanEncoderLaneFault.isLaneFatal(error) { break }
+                break
+            }
+            if let vectors {
+                for plan in groupPlans {
+                    staging.stage(plan, vectors: Array(vectors[(plan.range.lowerBound - offset)..<(plan.range.upperBound - offset)]))
+                }
+            } else if !(await stageEachDrawer(groupPlans, allTexts: allTexts, encoder: encoder, gate: gate, into: &staging)) {
+                break
             }
         }
-        return (staged, failed)
+        if staging.gaveWay {
+            GLKLog.kit.warning("spanEncode: \(plans.count - staging.staged.count - staging.failed, privacy: .public) owed, gave way")
+        }
+        return (staging.staged, staging.failed, staging.firstFailure, staging.gaveWay)
+    }
+
+    private static func stageEachDrawer(
+        _ plans: ArraySlice<SpanBatchPlan>,
+        allTexts: [String],
+        encoder: any SpanEncoder,
+        gate: ForegroundGate?,
+        into staging: inout SpanStaging
+    ) async -> Bool {
+        for (position, plan) in plans.enumerated() {
+            if position > 0, gate?.isBusy == true {
+                staging.gaveWay = true
+                return false
+            }
+            do {
+                staging.stage(plan, vectors: try await encoder.encodeSpans(Array(allTexts[plan.range])))
+            } catch {
+                staging.fail(plan.item, kind: SpanEncodeFailureKind(error: error), reason: "\(error)")
+                if SpanEncoderLaneFault.isLaneFatal(error) { return false }
+            }
+        }
+        return true
+    }
+}
+
+private struct SpanStaging {
+    let spec: EncoderModelSpec
+    var staged: [SpanEncodeDuty.StagedSpanWrite] = []
+    var failed = 0
+    var firstFailure: SpanEncodeFailureKind?
+    var gaveWay = false
+
+    mutating func stage(_ plan: SpanEncodeDuty.SpanBatchPlan, vectors: [[Float]]) {
+        guard vectors.count == plan.bounds.count else {
+            fail(plan.item, kind: .wrongVectorCount,
+                 reason: "encoder returned \(vectors.count) vectors for \(plan.bounds.count) spans")
+            return
+        }
+        let inputs = SpanEncodeDuty.spanInputs(content: plan.item.content, bounds: plan.bounds, vectors: vectors)
+        staged.append((plan.item, SpanVectorWrite(itemID: plan.item.id, modelID: spec.modelID,
+                                                  modelVersion: spec.modelVersion, spans: inputs)))
+    }
+
+    mutating func fail(_ item: SpanDrawerItem, kind: SpanEncodeFailureKind?, reason: String) {
+        if failed == 0 { firstFailure = kind }
+        failed += 1
+        GLKLog.kit.warning("spanEncode: drawer=\(item.id, privacy: .public) error: \(reason, privacy: .public)")
     }
 }

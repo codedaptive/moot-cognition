@@ -29,6 +29,6 @@ impl EstateCoordinator {
         let estate = self.estate_for_verb(handle)?;
         estate
             .reanchor_anchor_at(row_id, to_lattice, changed_by, reason, now)
-            .map_err(|e| remap("reanchor_anchor", &uuid_to_str(&handle.estate_uuid), e).into())
+            .map_err(|e| remap("reanchorAnchor", &uuid_to_str(&handle.estate_uuid), e).into())
     }
 }

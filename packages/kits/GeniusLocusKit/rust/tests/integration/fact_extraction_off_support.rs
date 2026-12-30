@@ -31,7 +31,7 @@ pub fn estate() -> (EstateCoordinator, EstateHandle, Arc<InMemoryDrawerStore>) {
     let mut kit = EstateCoordinator::new();
     let handle = kit.open(Arc::clone(&store) as Arc<dyn DrawerStore>, OwnerCredentials::new("fact-off"), 0, 100).unwrap();
     let storage = store.storage().unwrap();
-    storage.open(&genius_locus_kit::hydration::composite_schema()).unwrap();
+    genius_locus_kit::hydration::open_estate_layout(storage.as_ref()).unwrap();
     storage.open(&genius_locus_kit::derivations::DerivationStore::schema_declaration()).unwrap();
     storage.open(&genius_locus_kit::preferred_worker::PreferredWorkerStore::schema_declaration()).unwrap();
     storage.open(&locus_kit::fact_derivation_binding::FactDerivationBindingStore::schema_declaration()).unwrap();

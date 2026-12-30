@@ -23,10 +23,6 @@ public extension GeniusLocusKit {
     /// drawer rows and the corpus index are durable, and a failed rider step
     /// is repeated on the drawer's next encode.
     ///
-    /// Before installing the rider, a room rollup left pending by a process
-    /// that stopped mid-burst (`roomRollupPendingMetaKey` is "1") is recovered
-    /// by recomputing every Merkle root, stamped with `now`.
-    ///
     /// Called from `wireSubstores` (for `.glk`/`.corpusOnly` estates) on both
     /// the provision and serve-open paths, BEFORE `mountIngestQueue`: the mount
     /// starts the drain worker on the persisted queue, and a serve-open resumed
@@ -36,17 +32,10 @@ public extension GeniusLocusKit {
     /// would make the engine own itself and outlive every kit reference, its
     /// drain worker with it. The closure runs inside the engine's own drain
     /// pass, so the engine resolves whenever it matters.
-    internal func wireCorpusRoomRollup(_ corpus: CorpusContentEngine, for handle: EstateHandle, now: Date) async {
-        // A rollup deferred by a process that stopped before the burst's last
-        // batch left the touched rooms' roots stale: recompute every root once.
-        if let estate = try? estate(for: handle),
-           (try? await estate.meta(key: Self.roomRollupPendingMetaKey)) == "1" {
-            do {
-                try await estate.recomputeAllMerkleRoots(now: now)
-                try await estate.setMeta(key: Self.roomRollupPendingMetaKey, value: "0")
-            } catch {
-                GLKLog.kit.warning("deferred room rollup recovery failed: \(error, privacy: .public)")
-            }
+    internal func wireCorpusRoomRollup(_ corpus: CorpusContentEngine, for handle: EstateHandle) async {
+        if roomRollupsLanded[handle] == nil { roomRollupsLanded[handle] = 0 }
+        if let estate = try? estate(for: handle), (try? await rootRebuildMetaPending(estate)) == true {
+            rootRebuildsOwed.insert(handle)
         }
         await corpus.setOnEncoded { [weak self, weak corpus] drawerIDs, unitSessionID, encodeCompletedAt in
             guard let self, let corpus else { return }

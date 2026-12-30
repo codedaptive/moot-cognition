@@ -24,52 +24,27 @@
 import Foundation
 import Testing
 import GeniusLocusKit
-import LocusKit
-import PersistenceKit
-import PersistenceKitInMemory
 @testable import NeuronKit
-
-/// Records every `now` the graph-analytics handler is called with, in call
-/// order. Actor-isolated so the duty Task and the test share it without a race.
-private actor GraphAnalyticsCallLog {
-    private(set) var receivedNow: [Date] = []
-
-    /// Appends the `now` the handler was called with.
-    func record(_ now: Date) {
-        receivedNow.append(now)
-    }
-
-    /// Number of handler calls recorded so far.
-    func callCount() -> Int {
-        receivedNow.count
-    }
-}
 
 /// The error the failing handler throws (vector 4). The governor logs it and
 /// the tick report never carries it, so no test inspects its contents.
 private struct GraphAnalyticsHandlerFailure: Error {}
 
+private actor GraphAnalyticsSignature {
+    private var value = "initial"
+
+    func read() -> String {
+        value
+    }
+
+    func change() {
+        value = "changed"
+    }
+}
+
 @Suite("AutonomicGovernor graph analytics duty (K-289 parity)", .serialized)
 struct GovernorGraphAnalyticsTests {
 
-    // MARK: - Infrastructure
-
-    /// Opens an in-memory estate for the default-cadence vector.
-    private func makeEstate() async throws -> (GeniusLocusKit, EstateHandle) {
-        let kit = GeniusLocusKit()
-        let owner = OwnerCredentials(ownerIdentifier: "governor-graph-analytics-test")
-        let config = EstateConfiguration(estateID: UUID(), backend: .inMemory)
-        let storage = InMemoryStorage(configuration: config)
-        let now = Date(timeIntervalSince1970: 5_000_000)
-        _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: now)
-        let handle = try await kit.open(storage: storage, owner: owner, now: now)
-        return (kit, handle)
-    }
-
-    /// Builds a governor with the graph-analytics cadence left at its default
-    /// (`graphAnalyticsIntervalMs` is omitted from the call on purpose, so the
-    /// init default of 600 000 ms is what runs). Every other cadence is Int.max
-    /// and the pool paths are nil.
     private func makeDefaultCadenceGovernor(
         kit: GeniusLocusKit,
         handle: EstateHandle,
@@ -93,24 +68,11 @@ struct GovernorGraphAnalyticsTests {
         )
     }
 
-    /// Builds a governor over `fake` with the graph-analytics cadence at
-    /// 600 000 ms, the value the default-cadence vector pins, passed explicitly.
     private func makeFakeGovernor(
         _ fake: FakeGovernorSubstrate,
         graphAnalytics: (@Sendable (Date) async throws -> Void)?
     ) -> AutonomicGovernor {
         fake.makeGovernor(graphAnalyticsIntervalMs: 600_000, graphAnalytics: graphAnalytics)
-    }
-
-    /// Polls `condition` until it holds or about five seconds pass, and returns
-    /// whether it held. The poll only waits for a duty the test itself
-    /// dispatched; the outcome is the condition, never the wall clock.
-    private func waitUntil(_ condition: () async -> Bool) async -> Bool {
-        for _ in 0..<500 {
-            if await condition() { return true }
-            try? await Task.sleep(nanoseconds: 10_000_000)
-        }
-        return await condition()
     }
 
     private func makeCadenceGovernor(_ fake: FakeGovernorSubstrate) -> AutonomicGovernor {
@@ -119,6 +81,7 @@ struct GovernorGraphAnalyticsTests {
                 dreamingQueuePendingCount: { [queue = fake.queue] in await queue.pending },
                 signalTick: { _ in },
                 graphAnalytics: nil,
+                topologyChangeSignature: { UUID().uuidString },
                 graphCentralityScan: { _ in },
                 preferenceScan: { _ in },
                 topologySnapshot: nil,
@@ -218,10 +181,10 @@ struct GovernorGraphAnalyticsTests {
 
     /// Rust twin: `graph_analytics_respects_interval`.
     // slow: running alone awaits the process's one-time EideticLib FDC load (EstateFDCWarmup, about 55 s) before opening the live estate
-    @Test("default cadence fires on the first tick, holds at +1 s, and fires again at +600 s")
+    @Test("default cadence fires on the first tick, holds at +21 599 s, and fires again at +21 600 s")
     func graphAnalyticsRespectsInterval() async throws {
         try await withWarmSharedEstateLock {
-            let (kit, handle) = try await makeEstate()
+            let (kit, handle) = try await makeGovernorEstate()
             let gov = makeDefaultCadenceGovernor(kit: kit, handle: handle, graphAnalyticsHandler: nil)
             let t0 = Date(timeIntervalSince1970: 5_000_000)
 
@@ -229,13 +192,67 @@ struct GovernorGraphAnalyticsTests {
             #expect(first.graphAnalyticsFired == true,
                 "the first tick must fire graph analytics")
 
-            let held = await gov.tick(now: t0.addingTimeInterval(1))
-            #expect(held.graphAnalyticsFired == false,
-                "+1 s is inside the 600 000 ms default cadence, so the duty must hold")
+            let held = await gov.tick(now: t0.addingTimeInterval(21_599))
+            #expect(held.graphAnalyticsFired == false)
 
-            let again = await gov.tick(now: t0.addingTimeInterval(600))
-            #expect(again.graphAnalyticsFired == true,
-                "+600 s reaches the 600 000 ms default cadence, so the duty must fire again")
+            let again = await gov.tick(now: t0.addingTimeInterval(21_600))
+            #expect(again.graphAnalyticsFired == true)
+            await gov.stop()
+        }
+    }
+
+    @Test
+    func graphAnalyticsSkipsUnchangedEstateAndRunsAfterChange() async throws {
+        try await withSharedIntellectusLock {
+            let signature = GraphAnalyticsSignature()
+            let log = GraphAnalyticsCallLog()
+            let gov = FakeGovernorSubstrate().makeGovernor(
+                graphAnalyticsIntervalMs: 600_000,
+                graphAnalytics: { now in await log.record(now) },
+                topologyChangeSignature: { await signature.read() })
+            let t0 = Date(timeIntervalSince1970: 5_000_000)
+            let t1200 = t0.addingTimeInterval(1_200)
+
+            do {
+                let first = await gov.tick(now: t0)
+                #expect(first.graphAnalyticsFired)
+                try #require(await waitUntil { await log.callCount() == 1 })
+                let unchanged = await gov.tick(now: t0.addingTimeInterval(600))
+                #expect(unchanged.graphAnalyticsFired)
+                await signature.change()
+                let changed = await gov.tick(now: t1200)
+                #expect(changed.graphAnalyticsFired)
+            } catch {
+                await gov.stop()
+                throw error
+            }
+            await gov.stop()
+            #expect(await log.receivedNow == [t0, t1200])
+        }
+    }
+
+    @Test
+    func graphCentralityDefaultCadenceIsSixHours() async throws {
+        try await withWarmSharedEstateLock {
+            let (kit, handle) = try await makeGovernorEstate()
+            let gov = AutonomicGovernor(
+                kit: kit,
+                handle: handle,
+                baseTickMs: 0,
+                graphAnalyticsIntervalMs: Int.max,
+                preferenceIntervalMs: Int.max,
+                topologyCadenceMs: Int.max,
+                poolReduceCadenceMs: Int.max,
+                poolDirectory: nil,
+                poolTableArtifactURL: nil,
+                gcSweepIntervalMs: Int.max)
+            let t0 = Date(timeIntervalSince1970: 5_000_000)
+            let first = await gov.tick(now: t0)
+            let held = await gov.tick(now: t0.addingTimeInterval(21_599))
+            let again = await gov.tick(now: t0.addingTimeInterval(21_600))
+            #expect(first.graphCentralityFired)
+            #expect(!held.graphCentralityFired)
+            #expect(again.graphCentralityFired)
             await gov.stop()
         }
     }
@@ -275,56 +292,49 @@ struct GovernorGraphAnalyticsTests {
         }
     }
 
-    // MARK: 4. a failing handler does not disturb the cadence
-
-    /// Rust twin: `graph_analytics_handler_error_keeps_cadence`.
-    @Test("a failing handler keeps the cadence: fires at t0 and +600 s, holds at +1 s")
+    @Test("a failing handler keeps the cadence and waits for an estate change")
     func graphAnalyticsHandlerErrorKeepsCadence() async throws {
         try await withSharedIntellectusLock {
+            let signature = GraphAnalyticsSignature()
             let log = GraphAnalyticsCallLog()
-            let gov = makeFakeGovernor(
-                FakeGovernorSubstrate(),
+            let gov = FakeGovernorSubstrate().makeGovernor(
+                graphAnalyticsIntervalMs: 600_000,
                 graphAnalytics: { now in
                     await log.record(now)
                     throw GraphAnalyticsHandlerFailure()
-                }
+                },
+                topologyChangeSignature: { await signature.read() }
             )
             let t0 = Date(timeIntervalSince1970: 5_000_000)
             let t1 = t0.addingTimeInterval(1)
             let t600 = t0.addingTimeInterval(600)
+            let t1200 = t0.addingTimeInterval(1_200)
 
             do {
                 let first = await gov.tick(now: t0)
-                #expect(first.graphAnalyticsFired == true,
-                    "the first tick must fire graph analytics even though the handler will fail")
-                // Wait for the duty to reach the handler, so "called once" is observed
-                // at this point rather than assumed.
-                let firstCalled = await waitUntil { await log.callCount() >= 1 }
-                try #require(firstCalled, "the handler must be called for the fired t0 tick")
-                #expect(await log.callCount() == 1,
-                    "the handler must be called once after the first tick")
+                #expect(first.graphAnalyticsFired)
+                try #require(await waitUntil { await gov.inFlightDutyCount == 0 })
+                #expect(await log.receivedNow == [t0])
 
                 let held = await gov.tick(now: t1)
-                #expect(held.graphAnalyticsFired == false,
-                    "+1 s is inside the cadence, so a failed run must not reset the marker")
+                #expect(!held.graphAnalyticsFired)
 
                 let again = await gov.tick(now: t600)
-                #expect(again.graphAnalyticsFired == true,
-                    "+600 s must fire again after the failed run")
-                let secondCalled = await waitUntil { await log.callCount() >= 2 }
-                try #require(secondCalled, "the handler must be called for the fired +600 s tick")
+                #expect(again.graphAnalyticsFired)
+                try #require(await waitUntil { await gov.inFlightDutyCount == 0 })
+                #expect(await log.receivedNow == [t0])
+
+                await signature.change()
+                let changed = await gov.tick(now: t1200)
+                #expect(changed.graphAnalyticsFired)
             } catch {
                 await gov.stop()
                 throw error
             }
 
-            // stop() joins any duty still in flight. A call that should not have
-            // happened at +1 s would appear here as a third entry.
             await gov.stop()
-            #expect(await log.callCount() == 2,
-                "the handler must be called exactly twice: at t0 and at +600 s")
-            #expect(await log.receivedNow == [t0, t600],
-                "the two calls must carry the t0 and +600 s instants")
+            #expect(await log.callCount() == 2)
+            #expect(await log.receivedNow == [t0, t1200])
         }
     }
 }

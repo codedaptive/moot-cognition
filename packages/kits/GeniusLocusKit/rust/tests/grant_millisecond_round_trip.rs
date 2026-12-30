@@ -1,3 +1,4 @@
+// codechi:test rit
 // Grant signatures across a store round trip (R-22). Paired with the Swift
 // `GrantMillisecondRoundTripTests`.
 //

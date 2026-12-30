@@ -25,8 +25,9 @@ extension GeniusLocusKit {
 
     /// Return the estate's grant store and scope vault, building them on
     /// first use over the estate's retained storage. The `GrantStore`
-    /// init declares the `grants` table in that storage. A handle not in the
-    /// estate registry, or closed (or closed and reopened) while the store is
+    /// init opens the `grants` table there; an estate that records the current
+    /// composite without that table throws `EstateFormatError.migrationRequired`.
+    /// A handle not in the estate registry, or closed (or closed and reopened) while the store is
     /// built, throws `GeniusLocusKitError.estateNotOpen` and caches nothing.
     func ensureGrantSurface(for handle: EstateHandle) async throws -> (GrantStore, ScopeKeyVault) {
         if let store = grantStores[handle], let vault = scopeVaults[handle] {
@@ -34,7 +35,7 @@ extension GeniusLocusKit {
         }
         let storage = try openStorage(handle)
         let openGeneration = derivedRebuildGenerations[handle] // read before any await
-        let store = try await GrantStore(storage: storage)
+        let store = try await GrantStore(existing: storage)
         guard isStillOpen(handle, since: openGeneration) else {
             throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID)
         }

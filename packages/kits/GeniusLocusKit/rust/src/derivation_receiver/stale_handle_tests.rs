@@ -1,3 +1,4 @@
+// codechi:test rit
 //! The receiver's refusals, in their order: a quiesced or draining estate is
 //! `EstateQuiesced`; then reconcile checks its limit (1..=256), even on a
 //! stale handle; then a stale estate handle is the error `estate not open`.

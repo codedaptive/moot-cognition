@@ -15,6 +15,7 @@ public extension GeniusLocusKit {
     /// takes no part.
     func applyRevisions(_ handle: EstateHandle, units: [ComposedUnit]) async throws -> [ComposedUnit] {
         _ = try estate(for: handle)
+        try requireMountedForRead(handle)
         let ids = Self.memberIDs(units)
         guard !ids.isEmpty else {
             return ComposedRecallOperators.applyRevisions(units, supersedes: [], drawers: [])

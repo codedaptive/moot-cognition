@@ -46,7 +46,7 @@ impl EstateCoordinator {
         let sweep = self.conflict_projection_sweep(handle)?;
         let estate = self.estate_for_verb(handle)?;
         let remap_err = |e: locus_kit::error::LocusKitError| {
-            VerbDispatchError::from(remap("propose_conflict_tunnels", "", e))
+            VerbDispatchError::from(remap("proposeConflictTunnels", "", e))
         };
 
         // Dedup state: live pairs (any label family — a live claim is a

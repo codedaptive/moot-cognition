@@ -99,14 +99,12 @@ impl EmbeddingProvider for TwoAxisProvider {
     }
 }
 
-/// `CandleNL` is the pass-through slot for a host-supplied, non-trainable
-/// provider, which is what both planted providers are.
 fn minilm_config() -> EmbeddingModelConfig {
-    EmbeddingModelConfig::CandleNL { provider: Box::new(FirstWordProvider) }
+    EmbeddingModelConfig::Pretrained { provider: Box::new(FirstWordProvider) }
 }
 
 fn mpnet_config() -> EmbeddingModelConfig {
-    EmbeddingModelConfig::CandleNL { provider: Box::new(TwoAxisProvider) }
+    EmbeddingModelConfig::Pretrained { provider: Box::new(TwoAxisProvider) }
 }
 
 fn corpus_two_provider(coord: &EstateCoordinator, h: &EstateHandle) -> Arc<CorpusContentEngine> {

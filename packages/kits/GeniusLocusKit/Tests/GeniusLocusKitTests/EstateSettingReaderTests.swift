@@ -9,6 +9,7 @@ import PersistenceKitInMemory
 import PersistenceKitSQLite
 import SQLite3
 @testable import GeniusLocusKit
+import GeniusLocusKitTestSupport
 
 @Suite("Estate settings — every moved preference reads and writes through the table", .scratchDirectory)
 struct EstateSettingReaderTests {

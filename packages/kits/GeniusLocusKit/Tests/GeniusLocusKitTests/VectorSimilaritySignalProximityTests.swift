@@ -76,7 +76,6 @@ struct VectorSimilaritySignalProximityTests {
             proximityThreshold: 64)
 
         let signalID = try await kit.registerStandingSignal(spec, in: handle, now: t0)
-        // Advance past the 5-minute cadence.
         try await kit.signalTick(
             in: handle,
             now: t0.addingTimeInterval(VectorSimilaritySignal.defaultCadenceSeconds + 1))

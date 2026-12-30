@@ -7,7 +7,7 @@ import PersistenceKit
 import PersistenceKitInMemory
 import QueueKit
 import SubstrateTypes
-import GeniusLocusKitMigrations
+import GeniusLocusKitSchemaMigrations
 import GeniusLocusKitTestSupport
 import FactExtractionKitProviders
 @_spi(Testing) @testable import GeniusLocusKit
@@ -159,8 +159,9 @@ struct P15ProviderUpgradeTests {
         _ = try await kit.activateFactExtractor(extractor("new", calls: calls), recipeID: "new", for: handle)
         _ = try await kit.runFactExtractionBatch(handle, now: now)
         try await configure(kit, handle, works: [work])
-        try await kit.setFeaturePreference(.init(taskID: "fact-extraction", enabled: false,
+        try await kit.setFeaturePreference(.init(taskID: "fact-extraction",
             upgradePolicy: .init(mode: .selectedSources, workKeys: [work])), for: handle, now: Date(timeIntervalSince1970: 1_700_000_000))
+        try await kit.setFactExtractionEnabled(false, for: handle, now: Date(timeIntervalSince1970: 1_700_000_000))
         _ = try await kit.runFactExtractionBatch(handle, now: now)
         let count = await calls.count
         #expect(count == 0)

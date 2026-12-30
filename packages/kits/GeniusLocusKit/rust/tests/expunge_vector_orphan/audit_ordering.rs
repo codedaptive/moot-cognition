@@ -1,3 +1,4 @@
+// codechi:test rit
 // Past 150 lines: its two audit-ordering tests (54 and 65 lines), moved whole.
 
 use crate::attached_corpus::register_attached;

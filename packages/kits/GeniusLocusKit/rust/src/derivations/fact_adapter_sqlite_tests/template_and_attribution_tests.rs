@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Attribution and template values: short-quote attribution, template secondary fields,
 //! and a refused altered template confidence.
 
@@ -29,7 +30,7 @@ fn sqlite_short_quote_attribution_persists_reopens_and_transfers_without_model()
     let estate_id=uuid::Uuid::from_bytes(ah.estate_uuid).to_string();let derivations=DerivationStore::new(storage.clone());
     assert_eq!(FactDerivationAdapter::publish_typed_with_profile(&estate_id,&source,recipe,&spec,None,&[fact],&restored,a.estate_for(&ah).unwrap(),&derivations,NOW,None,None).unwrap(),Some(1));
     let work=FactDerivationAdapter::typed_work_key(&estate_id,&source);let result=derivations.accepted(&work).unwrap().unwrap();
-    let (mut b,bh,_bstore,backing)=peer(&root.join("receiver.sqlite"));let declaration=crate::hydration::composite_schema();
+    let (mut b,bh,_bstore,backing)=peer(&root.join("receiver.sqlite"));let declaration=crate::hydration::replication_schema();
     for table in ["nodes","drawers","kg_facts","derivation_results","derivation_result_parts","fact_derivation_bindings","kg_fact_canonical_values"]{
         let decl=declaration.tables.iter().find(|t|t.name==table).unwrap();for mut row in storage.row_store().query(table,None,&[],None,None).unwrap(){for column in &decl.generated_columns{row.values.remove(&column.name);}backing.row_store().upsert(table,row.values,&decl.primary_key).unwrap();}
     }
@@ -124,7 +125,7 @@ fn sqlite_received_fact_rows_refuse_an_altered_template_confidence() {
     // not, and is accepted once the stored value matches the artifact.
     FactCanonicalValueStore::insert(rows.as_ref(),&fact.id,&FactDerivationAdapter::stored_canonical_value(&original,KGAssertionKind::Asserted).unwrap()).unwrap();
     let (b,bh,_bstore,backing)=peer(&root.join("receiver.sqlite"));
-    let declaration=crate::hydration::composite_schema();
+    let declaration=crate::hydration::replication_schema();
     for table in ["nodes","drawers","kg_facts","derivation_results","derivation_result_parts","fact_derivation_bindings","kg_fact_canonical_values"] {
         let decl=declaration.tables.iter().find(|t|t.name==table).unwrap();
         for mut row in storage.row_store().query(table,None,&[],None,None).unwrap() {

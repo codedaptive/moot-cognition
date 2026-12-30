@@ -1,16 +1,15 @@
-// The one place this build decides whether fact-extraction work runs or is
-// owed: `factExtractionPermitted(for:)`. Every reader that prepares, counts
-// or reports fact-extraction work asks it.
+// The one place GeniusLocusKit decides whether fact-extraction work runs or
+// is owed: `factExtractionPermitted(for:)`. Every reader that prepares,
+// counts or reports fact-extraction work asks it. Off by default (ADR 0224):
+// only the estate's `feature_preference.fact-extraction` row opens it.
 
 extension GeniusLocusKit {
 
-    /// Whether fact extraction may run on this estate. False unless the
-    /// actor's `factExtractionBuildPermit` is set, which no estate value can
-    /// set, so a stored `"on"` (in `fact_extraction` or in
-    /// `feature_preference.fact-extraction`) does not reopen it. With the
-    /// permit set, the `feature_preference.fact-extraction` row decides.
+    /// Whether fact extraction may run on this estate: true only when the
+    /// estate's `feature_preference.fact-extraction` row is enabled. An absent
+    /// row keeps the gate shut, and a stored `fact_extraction` `"on"` never
+    /// opens it, because this gate does not read that key.
     func factExtractionPermitted(for handle: EstateHandle) async throws -> Bool {
-        guard factExtractionBuildPermit else { return false }
-        return try await featurePreference(taskID: FactDerivationAdapter.taskID, for: handle).enabled
+        try await featurePreference(taskID: FactDerivationAdapter.taskID, for: handle).enabled
     }
 }

@@ -122,14 +122,11 @@ impl EstateCoordinator {
         };
         let backing_is_new = Self::admit_backing(&entry_source_storage, &backing_storage, backing_token.as_ref())?;
 
-        // Write the kind-prefixed framework profile into the manifest before
-        // Estate::create runs. Format: "<kind.raw_value>:<framework_profile>".
-        // E.g. "GLK:KnowledgeWork", "LocusOnly:PersonalLifeMgmt".
         let stored_profile = format!("{}:{}", params.kind.raw_value(), params.framework_profile);
         store
             .set_meta(locus_kit::manifest::ManifestKey::FrameworkProfile.as_str(), &stored_profile)
             .map_err(|e| GeniusLocusKitError::UnderlyingEstateFailure {
-                reason: format!("set_meta framework_profile failed: {:?}", e),
+                reason: format!("set_meta framework_profile failed: {e}"),
             })?;
         if params.zoom_window_low != 0 || params.zoom_window_high != 0 {
             store
@@ -138,7 +135,7 @@ impl EstateCoordinator {
                     &params.zoom_window_low.to_string(),
                 )
                 .map_err(|e| GeniusLocusKitError::UnderlyingEstateFailure {
-                    reason: format!("set_meta zoom_window_low failed: {:?}", e),
+                    reason: format!("set_meta zoom_window_low failed: {e}"),
                 })?;
             store
                 .set_meta(
@@ -146,17 +143,14 @@ impl EstateCoordinator {
                     &params.zoom_window_high.to_string(),
                 )
                 .map_err(|e| GeniusLocusKitError::UnderlyingEstateFailure {
-                    reason: format!("set_meta zoom_window_high failed: {:?}", e),
+                    reason: format!("set_meta zoom_window_high failed: {e}"),
                 })?;
         }
 
-        // Step 1: Create the estate with the name (remaining manifest fields are
-        // already written above via set_meta; Estate::create only re-stamps the
-        // estate_name from initial_values).
         let initial_values = locus_kit::manifest::ManifestValues {
             manifest_version: "v1".to_string(),
             schema_version: "v1".to_string(),
-            estate_uuid: uuid::Uuid::new_v4().to_string(), // placeholder; store mints real uuid
+            estate_uuid: uuid::Uuid::new_v4().to_string(),
             estate_name: params.estate_name.clone(),
             owner_identifier: owner.owner_identifier.clone(),
             lattice_citation: "udc".to_string(),
@@ -182,11 +176,9 @@ impl EstateCoordinator {
         };
         Estate::create(store.clone(), owner.clone(), Some(&initial_values))
             .map_err(|e| GeniusLocusKitError::UnderlyingEstateFailure {
-                reason: format!("Estate::create failed: {:?}", e),
+                reason: format!("Estate::create failed: {e}"),
             })?;
 
-        // Step 2: Provisioned estates federate. Ephemeral identity custody is
-        // in memory even for SQLite; durable custody uses the host's folder.
         let posture = match params.lifetime {
             EstateLifetime::Ephemeral => IdentityPosture::FederatingWithStore(
                 Arc::new(InMemoryEstateIdentityKeyStore::new()),
@@ -204,67 +196,57 @@ impl EstateCoordinator {
             false,
         )?;
 
-        // Source manifest creation and opening have already run; step 0 admitted
-        // a new source and a new or current backing store. Build their layouts.
         let source_storage = self.storages.get(&handle).cloned().ok_or(
             GeniusLocusKitError::EstateNotOpen { estate_uuid: handle.estate_uuid })?;
         let admission = (|| -> Result<(), GeniusLocusKitError> {
-            // A current (stamped) backing store's declarations are attached with
-            // `open_existing`: no DDL and no write. It refuses a ledger other
-            // than the declaration's version ("requires migration") and a
-            // missing table or column ("incomplete"), and registers the tables
-            // on this storage instance so the reads after it are declared.
             let worker_schema=crate::preferred_worker::PreferredWorkerStore::schema_declaration();
             if backing_is_new {
-                backing_storage.open(&worker_schema).map_err(|e|GeniusLocusKitError::UnderlyingEstateFailure {reason:format!("fresh backing preferred worker schema: {e:?}")})?;
+                backing_storage.open(&worker_schema).map_err(|e|GeniusLocusKitError::UnderlyingEstateFailure {reason:format!("fresh backing preferred worker schema: {e}")})?;
             } else {
-                backing_storage.open_existing(&worker_schema).map_err(|e|GeniusLocusKitError::UnderlyingEstateFailure {reason:format!("current backing preferred worker schema: {e:?}")})?;
+                backing_storage.open_existing(&worker_schema).map_err(|e|GeniusLocusKitError::UnderlyingEstateFailure {reason:format!("current backing preferred worker schema: {e}")})?;
             }
-            // The source is new (step 0): it takes the current layout.
-            // The estate preferences table (its own kit ID, outside the
-            // composite): a new estate is born with it, an existing one gets
-            // it from `mootx01 upgrade` or its first preference write.
             source_storage.open(&crate::estate_preference_table::EstatePreferenceTable::schema_declaration())
-                .map_err(|e| GeniusLocusKitError::UnderlyingEstateFailure {reason: format!("fresh source preferences schema: {e:?}")})?;
-            // It never reads the settings file's values, so no later upgrade
-            // imports stale ones into it. Stamped at 0 as
-            // the format stamp beside it is.
+                .map_err(|e| GeniusLocusKitError::UnderlyingEstateFailure {reason: format!("fresh source preferences schema: {e}")})?;
             crate::estate_preference_table::EstatePreferenceTable::new(Arc::clone(&source_storage)).mark_settings_imported(0)
-                .map_err(|e| GeniusLocusKitError::UnderlyingEstateFailure {reason: format!("fresh source preferences marker: {e:?}")})?;
-            source_storage.open(&worker_schema).map_err(|e|GeniusLocusKitError::UnderlyingEstateFailure {reason:format!("fresh source preferred worker schema: {e:?}")})?;
+                .map_err(|e| GeniusLocusKitError::UnderlyingEstateFailure {reason: format!("fresh source preferences marker: {e}")})?;
+            source_storage.open(&worker_schema).map_err(|e|GeniusLocusKitError::UnderlyingEstateFailure {reason:format!("fresh source preferred worker schema: {e}")})?;
             source_storage.open(&crate::derivations::DerivationStore::schema_declaration())
                 .map_err(|error| GeniusLocusKitError::UnderlyingEstateFailure {
-                    reason: format!("fresh source derivation layout failed: {error:?}"),
+                    reason: format!("fresh source derivation layout failed: {error}"),
                 })?;
             source_storage.open(&locus_kit::fact_derivation_binding::FactDerivationBindingStore::schema_declaration())
                 .map_err(|error| GeniusLocusKitError::UnderlyingEstateFailure {
-                    reason: format!("fresh source fact binding layout failed: {error:?}"),
+                    reason: format!("fresh source fact binding layout failed: {error}"),
                 })?;
             source_storage.open(&corpus_kit_providers::wing_lexicon_store::WingLexiconStore::payload_schema_declaration())
                 .map_err(|error| GeniusLocusKitError::UnderlyingEstateFailure {
-                    reason: format!("fresh source wing lexicon layout failed: {error:?}"),
+                    reason: format!("fresh source wing lexicon layout failed: {error}"),
                 })?;
             source_storage.open(&locus_kit::fact_enumeration::FactCanonicalValueStore::schema_declaration())
                 .map_err(|error| GeniusLocusKitError::UnderlyingEstateFailure {
-                    reason: format!("fresh source canonical facts layout failed: {error:?}"),
+                    reason: format!("fresh source canonical facts layout failed: {error}"),
                 })?;
             if params.kind == EstateKind::Glk && backing_is_new {
-                backing_storage.open(&crate::hydration::composite_schema())
-                    .map_err(|error| GeniusLocusKitError::UnderlyingEstateFailure {
-                        reason: format!("fresh composite layout failed: {error:?}"),
-                    })?;
+                if Arc::ptr_eq(&source_storage, &backing_storage) {
+                    crate::hydration::open_estate_layout(backing_storage.as_ref())
+                } else {
+                    crate::hydration::open_backing_layout(backing_storage.as_ref())
+                }
+                .map_err(|error| GeniusLocusKitError::UnderlyingEstateFailure {
+                    reason: format!("fresh estate layout failed: {error}"),
+                })?;
             }
             if !Arc::ptr_eq(&source_storage, &backing_storage) && params.kind != EstateKind::Glk {
                 if backing_is_new {
                     backing_storage.open(&corpus_kit_providers::wing_lexicon_store::WingLexiconStore::payload_schema_declaration())
-                        .map_err(|e| GeniusLocusKitError::UnderlyingEstateFailure { reason: format!("fresh backing wing lexicon layout failed: {e:?}") })?;
+                        .map_err(|e| GeniusLocusKitError::UnderlyingEstateFailure { reason: format!("fresh backing wing lexicon layout failed: {e}") })?;
                     backing_storage.open(&locus_kit::fact_enumeration::FactCanonicalValueStore::schema_declaration())
-                        .map_err(|e| GeniusLocusKitError::UnderlyingEstateFailure { reason: format!("fresh backing canonical facts layout failed: {e:?}") })?;
+                        .map_err(|e| GeniusLocusKitError::UnderlyingEstateFailure { reason: format!("fresh backing canonical facts layout failed: {e}") })?;
                 } else {
                     for schema in [corpus_kit_providers::wing_lexicon_store::WingLexiconStore::payload_schema_declaration(),
                         locus_kit::fact_enumeration::FactCanonicalValueStore::schema_declaration()] {
                         backing_storage.open_existing(&schema).map_err(|e| GeniusLocusKitError::UnderlyingEstateFailure {
-                            reason: format!("current backing schema {}: {e:?}", schema.kit_id),
+                            reason: format!("current backing schema {}: {e}", schema.kit_id),
                         })?;
                     }
                 }
@@ -273,47 +255,32 @@ impl EstateCoordinator {
         })();
         if let Err(error) = admission { let _ = self.close(&handle); return Err(error); }
 
-        // Step 2a: a fresh estate is born with the span encoder as its default
-        // recall stage. Written BEFORE wiring so this same open activates it
-        // (wire_substores reads the key). LocusOnly estates have no Corpus, so
-        // there is nothing to activate.
         if params.kind != EstateKind::LocusOnly {
             if let Err(e) = self.provision_default_encoder_if_absent(&handle) {
                 let _ = self.close(&handle);
                 return Err(GeniusLocusKitError::UnderlyingEstateFailure {
-                    reason: format!("default encoder provisioning failed: {e:?}"),
+                    reason: format!("default encoder provisioning failed: {e}"),
                 });
             }
         }
 
-        // Fresh creation stamps after source/backing construction admission and
-        // successful default-encoder provisioning (skipped for LocusOnly), before
-        // runtime sub-store wiring checks the current format. Later wiring failure
-        // keeps the admitted fresh layouts stamped and closes the estate.
         let stamping = (|| -> Result<(), GeniusLocusKitError> {
             crate::estate_format::EstateFormatStore::new(Arc::clone(&source_storage))
                 .stamp(crate::estate_format::EstateFormatVersion::CURRENT, 0)
                 .map_err(|error| GeniusLocusKitError::UnderlyingEstateFailure {
-                    reason: format!("source format stamp failed: {error:?}"),
+                    reason: format!("source format stamp failed: {error}"),
                 })?;
             if backing_is_new && !Arc::ptr_eq(&source_storage, &backing_storage) {
                 crate::estate_format::EstateFormatStore::new(Arc::clone(&backing_storage))
                     .stamp(crate::estate_format::EstateFormatVersion::CURRENT, 0)
                     .map_err(|error| GeniusLocusKitError::UnderlyingEstateFailure {
-                        reason: format!("backing format stamp failed: {error:?}"),
+                        reason: format!("backing format stamp failed: {error}"),
                     })?;
             }
             Ok(())
         })();
         if let Err(error) = stamping { let _ = self.close(&handle); return Err(error); }
 
-        // Step 2: Wire sub-stores by kind through the shared seam (the serve open
-        // path uses it too). Wiring runs BEFORE seeding the wings (step 2c) so the
-        // hint drawers carry the corpus's real model id, not a sentinel.
-        // backing_storage is the persistence_kit Storage used for Corpus + VectorStore:
-        // `corpus_storage`'s storage, or the primary `storage` when it is `None`.
-        // A wiring failure closes the estate so no half-wired zombie stays in
-        // the registry.
         if let Err(e) = self.wire_substores(
             &handle,
             params.kind,
@@ -325,26 +292,14 @@ impl EstateCoordinator {
             return Err(e);
         }
 
-        // The "embedding_provider" manifest key is acted on inside
-        // wire_substores (Step 2b above).
 
-        // Step 2c: Seed the seven default wings (the default-wing policy) — AFTER wiring,
-        // so each hint drawer is stamped with the corpus's normal model id rather
-        // than the "estate-provision" sentinel, and `seed_default_wings` indexes each
-        // hint inline through the encode path so hints are searchable and fingerprinted
-        // exactly as user content is at drain. Seeding failure closes
-        // the estate (no half-provisioned zombie). `now` is the estate's own
-        // creation instant (epoch MILLISECONDS, what the store and HLC boundary
-        // consume), read back from the manifest row the store stamped when the
-        // schema was created in step 1: the hint drawers are filed at the
-        // estate's birth and provision reads no clock of its own.
         {
             let seed_now: i64 = self
                 .estate_for(&handle)?
                 .manifest()
                 .map(|m| m.created_at)
                 .map_err(|e| GeniusLocusKitError::UnderlyingEstateFailure {
-                    reason: format!("manifest read before wing seeding failed: {e:?}"),
+                    reason: format!("manifest read before wing seeding failed: {e}"),
                 })?;
             if let Err(e) = self.seed_default_wings(&handle, seed_now) {
                 let _ = self.close(&handle);

@@ -6,10 +6,9 @@ use std::collections::BTreeMap;
 use queuekit::{CheckpointPrecondition, JobId, QueueCheckpointWrite};
 use substrate_types::hlc::HLC;
 
-use crate::signal_read::SignalReadError;
+use crate::signal_read::{signal_underlying, SignalReadError};
 use crate::{EstateCoordinator, EstateHandle};
 use super::checkpoint_keys::member_stream;
-use super::centroid_error::centroid_error;
 use super::lane_member_row::LaneMemberRow;
 
 pub(super) struct CentroidResources {
@@ -37,9 +36,9 @@ pub(super) struct CentroidResources {
 impl EstateCoordinator {
     pub(super) fn centroid_resources(&self, handle: &EstateHandle) -> Result<CentroidResources, SignalReadError> {
         Ok(CentroidResources {
-            estate: self.estate_for(handle).map_err(centroid_error)?.clone(),
-            vectors: self.vector_store_for(handle).ok_or_else(|| centroid_error("no vector store"))?.clone(),
-            checkpoints: std::sync::Arc::new(self.fact_checkpoints(handle).map_err(centroid_error)?),
+            estate: self.estate_for(handle).map_err(signal_underlying)?.clone(),
+            vectors: self.vector_store_for(handle).ok_or_else(|| signal_underlying("no vector store"))?.clone(),
+            checkpoints: std::sync::Arc::new(self.fact_checkpoints(handle).map_err(signal_underlying)?),
             arctic_model: self.registered_span_encoder(handle).map(|e| e.spec().model_id.clone()),
             rows_read: self.centroid_rows_read.clone(),
             bytes_read: self.centroid_bytes_read.clone(),
@@ -54,22 +53,18 @@ impl EstateCoordinator {
 
 impl CentroidResources {
     pub(super) fn mark_container_centroids_dirty(&self, _handle: &EstateHandle, now_millis: i64) -> Result<(), SignalReadError> {
-        use crate::mark_container_centroids_dirty::{mark_container_centroids_dirty, DIRTY_MARKER_RACED};
-        // This path reports the raced marker in `centroid_error`'s form, the message quoted.
-        mark_container_centroids_dirty(&self.checkpoints, now_millis, &self.dirty_marker_rivals).map_err(|e| match e {
-            SignalReadError::Underlying(message) if message == DIRTY_MARKER_RACED => centroid_error(DIRTY_MARKER_RACED),
-            other => other,
-        })
+        crate::mark_container_centroids_dirty::mark_container_centroids_dirty(&self.checkpoints, now_millis,
+            &self.dirty_marker_rivals)
     }
     /// Commit and clear pending member rows ahead of their lane rows (rebuild only).
     pub(super) fn commit_member_rows(&self, rows: &mut BTreeMap<String, Option<LaneMemberRow>>, stamp: HLC) -> Result<(), SignalReadError> {
         let mut writes = Vec::with_capacity(rows.len());
         for (id, row) in std::mem::take(rows) {
-            let payload = row.as_ref().map(serde_json::to_vec).transpose().map_err(centroid_error)?;
+            let payload = row.as_ref().map(serde_json::to_vec).transpose().map_err(signal_underlying)?;
             self.bytes_written.fetch_add(payload.as_ref().map_or(0, Vec::len), std::sync::atomic::Ordering::Relaxed);
             writes.push(QueueCheckpointWrite { id: JobId(id), stream: member_stream(), precondition: CheckpointPrecondition::None, payload });
         }
-        if !self.checkpoints.commit(&writes, stamp).map_err(centroid_error)? { return Err(centroid_error("centroid member rows raced")); }
+        if !self.checkpoints.commit(&writes, stamp).map_err(signal_underlying)? { return Err(signal_underlying("centroid member rows raced")); }
         Ok(())
     }
 }

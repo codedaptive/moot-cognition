@@ -1,3 +1,4 @@
+// codechi:test zit
 //! GRID SYNC ENFORCEMENT — asserts that
 //! `neuron_kit::composition_grid::all()` produces exactly the composition name
 //! set recorded in the package-local fixture file:

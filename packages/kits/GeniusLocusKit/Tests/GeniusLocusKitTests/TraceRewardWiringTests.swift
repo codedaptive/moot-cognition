@@ -7,7 +7,7 @@
 //  2. Unused recall-trace row returns reward 0.0 from reward sweep
 //  3. markRecallUsed on an unknown target returns 0 (no crash)
 //  4. B-10a conformance — internal GLKRecallRequest writes ZERO trace rows
-//     (SQLite-backed estate; NeuronKit recentRecallTraces returns empty)
+//     (SQLite-backed estate; countRecallTraces returns zero)
 //  5. External-origin GLKRecallRequest does write trace rows
 //  6. countRecallTraces returns the accumulated trace count across recalls
 //  7. markRecallUsed + reward sweep: 1.0 for used, 0.0 for unused (mixed case)

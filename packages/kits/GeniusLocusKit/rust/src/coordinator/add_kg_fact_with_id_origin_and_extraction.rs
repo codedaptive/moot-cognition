@@ -45,7 +45,7 @@ impl EstateCoordinator {
         } else {
             let found = estate
                 .get_drawers(&[source_drawer_id])
-                .map_err(|e| VerbDispatchError::from(remap("add_kg_fact", "", e)))?;
+                .map_err(|e| VerbDispatchError::from(remap("captureKGFact", "", e)))?;
             match found.first() {
                 Some(d) => (d.adjective_bitmap, d.provenance),
                 None => {
@@ -87,10 +87,10 @@ impl EstateCoordinator {
                 now,
             )
         };
-        estate.add_kg_fact(&fact).map_err(|e| VerbDispatchError::from(remap("add_kg_fact", "", e)))?;
-        // A bare kg_facts insert writes no audit event, so the span-encode
-        // census would not see the new debt: its next count is taken fresh.
+        estate.add_kg_fact(&fact).map_err(|e| VerbDispatchError::from(remap("captureKGFact", "", e)))?;
         self.duty_batch_ran(handle, crate::brain::duty_queue::DutyKind::SpanEncode);
+        self.note_facts_published(handle).map_err(|e| VerbDispatchError::Verb(VerbError::UnderlyingEstateFailure {
+            verb: "captureKGFact".to_string(), reason: e.to_string() }))?;
         self.write_fact_vectors_inline(handle, &fact, now);
         Ok(fact)
     }

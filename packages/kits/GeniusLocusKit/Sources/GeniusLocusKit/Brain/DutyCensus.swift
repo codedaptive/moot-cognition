@@ -38,19 +38,6 @@
 // than that marks everything dirty and moves the cursor to the last event
 // read, so a write is never skipped, only counted a call later.
 //
-// Two duties owe a list of scopes rather than a count: the room topics
-// (rooms) and the wing lexicon (wings). Their fresh count keeps that list
-// (`owedScopes`), and their batch pays from it: a scope it builds leaves the
-// list and the count drops by one (`dutyScopePaid`); a scope whose build is
-// refused (over budget, too few sources, no vocabulary) stays owed and is set
-// aside (`dutyScopeRefused`) until the duty is next counted fresh. These
-// batches settle the census themselves instead of marking it dirty, because
-// recounting after every batch would load every room's or every wing's
-// cohort again, and a refused scope would be retried on every pass without
-// end. Their writes land in CorpusKit tables only, so the scopes they did
-// not build cannot have changed; any audit write still marks the duty dirty
-// and recounts it.
-//
 // Every answer `dutyDebt` gives is also kept as a reading (the count and the
 // instant it was given). The drain status reads the readings of the three
 // derived-signal duties that scan the estate per wing or per room (the wing
@@ -75,12 +62,25 @@ struct DutyCensus: Sendable {
     /// fresh, answered from `counts`, or zero for an absent prerequisite.
     var readings: [DutyKind: DutyCensusReading] = [:]
     /// The scopes behind the last fresh count of a scope-list duty (room ids
-    /// for the room topics, wing ids for the wing lexicon), in the order the
-    /// batch works them. Its length is the duty's count.
+    /// for the room topics, wing ids for the wing lexicon, wing and room
+    /// joined by U+001F for the chest re-bin), in the order the batch works
+    /// them. Its length is the duty's count.
     var owedScopes: [DutyKind: [String]] = [:]
     /// Owed scopes whose build was refused since that count: still owed, not
     /// attempted again until the duty is counted fresh.
     var refusedScopes: [DutyKind: Set<String>] = [:]
+    var wingLexiconHolds: [String: WingLexiconHold] = [:]
+    var calm: [DutyKind: DutyCalm] = [:]
+    var queuedAt: [DutyKind: Date] = [:]
+    var spanLaneDebt: SpanLaneDebt?
+
+    func heldCount(_ kind: DutyKind) -> Int {
+        counts[kind] ?? readings[kind]?.count ?? 0
+    }
+
+    func heldWingLexiconRefusals(budget: Int) -> Int {
+        (owedScopes[.wingLexicon] ?? []).filter { wingLexiconHolds[$0]?.budget == budget }.count
+    }
 
     /// The audit verb of a new drawer row.
     static let captureVerb = "capture"

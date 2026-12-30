@@ -1,3 +1,4 @@
+// codechi:test rit
 // G5: a distinct backing that holds the ledger and no stamp is refused before
 // any write, InMemory and SQLite.
 

@@ -45,7 +45,6 @@ mod explicit_diary_reward_source_impl;
 mod reward_source_for_explicit_diary_reward_source;
 mod dreaming_proposal_sink;
 mod recall_trace_retention_days;
-mod prune_cutoff_iso;
 mod dreaming_daemon_impl;
 mod alpha_suppressed_keys;
 mod theta_suppressed_keys;
@@ -70,6 +69,9 @@ mod dreaming_daemon;
 mod beta_prune_window;
 mod pair_last_seen;
 mod settle_proposed_keys;
+mod rem_alpha_reward_window_since;
+mod rem_alpha_reward_window_since_ms;
+mod rem_alpha_reward_window_since_epoch_ms;
 
 pub use recall_trace_item::RecallTraceItem;
 pub use tunnel_link::TunnelLink;
@@ -100,13 +102,14 @@ pub use theta_basis_retrain_hook::ThetaBasisRetrainHook;
 pub use in_memory_theta_basis_retrain_hook::InMemoryThetaBasisRetrainHook;
 pub use dreaming_daemon::DreamingDaemon;
 pub use beta_prune_window::DEFAULT_BETA_PRUNE_WINDOW_SECS;
+pub use rem_alpha_reward_window_since::rem_alpha_reward_window_since;
+pub use rem_alpha_reward_window_since_ms::rem_alpha_reward_window_since_ms;
+pub use rem_alpha_reward_window_since_epoch_ms::rem_alpha_reward_window_since_epoch_ms;
 
 #[cfg(test)]
 use crate::dreaming_decision::candidate_key;
 #[cfg(test)]
 use crate::solver_bandit::DreamingTriggerMode;
-#[cfg(test)]
-use prune_cutoff_iso::prune_cutoff_iso;
 
 #[cfg(test)]
 mod tests {
@@ -383,15 +386,11 @@ mod tests {
         let reader = FakeReaderMut::with_traces(vec![trace("r1", true)]);
         let mut sink = RecordingSink::default();
         let mut d = DreamingDaemon::new(DreamingPolicy::default());
-        let now_secs = 1_700_000_000.0_f64;
+        let now_secs = 1_700_000_000.5_f64;
         let _ = d.run_cycle(now_secs, "test-cycle", &reader, &RecallTraceRewardSource, &mut sink);
 
         assert_eq!(sink.prune_cutoffs.len(), 1, "prune must fire exactly once per cycle");
-        let expected_secs = (now_secs - RECALL_TRACE_RETENTION_DAYS * 86_400.0) as i64;
-        let expected = prune_cutoff_iso(expected_secs);
-        assert_eq!(sink.prune_cutoffs[0], expected, "cutoff must be now - 30 days, canonical ISO");
-        // Canonical recalledAt format: fractional .000Z.
-        assert!(sink.prune_cutoffs[0].ends_with(".000Z"), "cutoff must use .000Z format");
+        assert_eq!(sink.prune_cutoffs[0], "2023-10-15T22:13:20.500Z");
     }
 
     // DC-2: a candidate duplicating an existing drawer-to-drawer tunnel is
@@ -698,8 +697,7 @@ mod tests {
         let event_result = d.pump_on_event(100, 1.0, "test-cycle", &reader, &RecallTraceRewardSource, &mut sink);
         assert!(event_result.is_none(), ".timer: pump_on_event must return None (event path inactive)");
 
-        // Timer fires after the cadence elapses.
-        let second = d.pump(t0 + 30.0, "test-cycle", &reader, &RecallTraceRewardSource, &mut sink);
+        let second = d.pump(t0 + 300.0, "test-cycle", &reader, &RecallTraceRewardSource, &mut sink);
         assert!(second.is_some(), ".timer: pump fires after interval");
     }
 

@@ -24,7 +24,7 @@ impl EstateCoordinator {
         let estate = self.estate_for_verb(handle)?;
         crate::hydration::feed_audit_log_from_estate(estate).map_err(|e| {
             VerbDispatchError::from(remap(
-                "current_audit_log",
+                "currentAuditLog",
                 &uuid_to_str(&handle.estate_uuid),
                 e,
             ))

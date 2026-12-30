@@ -1,3 +1,4 @@
+// codechi:test zit
 //! Invariants 1 and 2: Propose and Associate emissions land as queryable
 //! estate rows.
 //! Past 150 lines: its two tests (60 and 64 lines) prove invariants 1 and 2 together, moved whole.

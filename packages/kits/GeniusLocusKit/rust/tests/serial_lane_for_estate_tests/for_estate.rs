@@ -1,3 +1,4 @@
+// codechi:test rit
 // Vectors 1, 2, 3 and 9: the lane `SerialLaneScheduler::for_estate` mints for
 // a SQLite estate, for an in-memory estate, and for an unopenable queue sibling.
 

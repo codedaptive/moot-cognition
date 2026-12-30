@@ -30,7 +30,7 @@ impl EstateCoordinator {
         // because erased drawers are rare and this is called once, not per-note.
         let all = estate
             .all_drawers()
-            .map_err(|e| VerbDispatchError::from(remap("tombstoned_lineage_ids", "", e)))?;
+            .map_err(|e| VerbDispatchError::from(remap("tombstonedLineageIDs", "", e)))?;
         Ok(all
             .into_iter()
             .filter(|d| d.tombstoned_at.is_some())

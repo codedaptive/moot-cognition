@@ -1,3 +1,4 @@
+// codechi:test rit
 // The per-result quality rank stays local to each device.
 
 use genius_locus_kit::{

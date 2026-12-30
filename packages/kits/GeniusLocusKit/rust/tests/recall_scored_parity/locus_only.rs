@@ -1,3 +1,4 @@
+// codechi:test zit
 // GROUP B (B-1 to B-6): coordinator.recall_scored in locusOnly mode, the
 // stale-handle guard and the frontier_k formula.
 

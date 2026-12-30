@@ -1,3 +1,4 @@
+// codechi:test rit
 use genius_locus_kit::{ExternalCorpus, ExternalEntry};
 
 use corpus_kit::{CorpusContentEngine, EmbeddingModelConfig};

@@ -2,7 +2,7 @@
 
 import Foundation
 import GeniusLocusKit
-import GLKMigrationAppContainerToCatalog
+import GeniusLocusKitSchemaMigrations
 import Testing
 
 // AppContainerLayoutMigrationTests: refusal when both layouts hold a database, non-default and transient
@@ -72,6 +72,7 @@ extension AppContainerLayoutMigrationTests {
         #expect(throws: KeyFailure.self) {
             try AppContainerLayoutMigration.run(applicationSupportDirectory: support2, into: record2) { _, _ in throw KeyFailure() }
         }
+        #expect(!FileManager.default.fileExists(atPath: record2.directory.path))
         #expect(exists("mootx01.sqlite", in: legacy2))
         #expect(exists("mootx01.sqlite-wal", in: legacy2))
         #expect(!exists(EstateCatalogNames.databaseWAL, in: record2.directory))

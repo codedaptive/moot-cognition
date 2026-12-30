@@ -1,3 +1,4 @@
+// codechi:test zit
 //! Fixtures F1–F7.
 use super::*;
 use super::support::{outcome, s};

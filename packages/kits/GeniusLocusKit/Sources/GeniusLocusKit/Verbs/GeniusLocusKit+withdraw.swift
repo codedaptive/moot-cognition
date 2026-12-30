@@ -24,12 +24,13 @@ public extension GeniusLocusKit {
         try requireMounted(handle, verb: "withdraw")
         let estate = try estate(for: handle)
         let previous = try await estate.drawerById(rowID: frame.rowID)
+        let current: Drawer?
         do {
             try await estate.withdraw(rowID: frame.rowID, reason: frame.reason, now: now)
-            let current = try await estate.drawerById(rowID: frame.rowID)
-            try await foldDerivedSourceMutation(handle, previous: previous, current: current, now: now)
+            current = try await estate.drawerById(rowID: frame.rowID)
         } catch {
             throw remap(verb: "withdraw", estateID: handle.estateUUID.uuidString, error: error)
         }
+        try await foldDerivedSourceMutation(handle, previous: previous, current: current, now: now)
     }
 }

@@ -1,3 +1,4 @@
+// codechi:test zit
 // scope_key_vault_tests.rs — unit tests of ScopeKeyVault issue, access and revoke.
 
 use super::*;

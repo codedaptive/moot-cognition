@@ -1,3 +1,4 @@
+// codechi:test rit
 // verb_parity.rs — conformance gate for the Rust verb surface.
 //
 // Shared vectors below mirror the Swift `VerbSurfaceTests.swift`

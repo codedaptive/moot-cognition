@@ -14,6 +14,7 @@ use super::{MatrixRefreshStatus, MatrixRefreshTicket, Run};
 use crate::matrix::MatrixTier;
 
 mod compute;
+mod is_closed;
 mod request;
 
 struct State {

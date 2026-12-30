@@ -36,6 +36,14 @@ final class RecordingStorage: Storage, @unchecked Sendable {
         note("openExisting \(schema.kitID)")
         try await base.openExisting(schema: schema)
     }
+    func openExistingForUpgrade(schema: SchemaDeclaration) async throws {
+        note("openExistingForUpgrade \(schema.kitID)")
+        try await base.openExistingForUpgrade(schema: schema)
+    }
+    func databaseHasUserTables() async throws -> Bool {
+        note("databaseHasUserTables")
+        return try await base.databaseHasUserTables()
+    }
     func tableExists(_ name: String) async throws -> Bool {
         note("tableExists \(name)")
         return try await base.tableExists(name)

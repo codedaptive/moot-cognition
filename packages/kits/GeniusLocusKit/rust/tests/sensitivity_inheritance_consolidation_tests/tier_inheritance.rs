@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Scenarios 1 and 2: a vague drawer carries its cluster's max tier, and a
 //! fold-in never lowers it.
 

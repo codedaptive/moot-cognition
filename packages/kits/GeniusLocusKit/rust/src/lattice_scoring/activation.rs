@@ -15,15 +15,15 @@ impl EstateCoordinator {
                 .is_some_and(|value| value.is_finite() && (0.0..=1.0).contains(value))
             || activation.scorer.label_limit() == 0 { return Err("invalid filing policy".into()); }
         // The scorer's package id is every filing envelope's `packageId`.
-        crate::derivations::require_ascii_setting(activation.scorer.package_id(), "packageId").map_err(|e|format!("{e:?}"))?;
+        crate::derivations::require_ascii_setting(activation.scorer.package_id(), "packageId").map_err(|e|e.to_string())?;
         // Its recipe and profile ids are every filing envelope's
         // `providerRecipeId` and `qualityProfileId`.
-        crate::derivations::require_ascii_setting(activation.scorer.provider_recipe_id(), "providerRecipeId").map_err(|e|format!("{e:?}"))?;
-        crate::derivations::require_ascii_setting(activation.scorer.policy_profile_id(), "policyProfileId").map_err(|e|format!("{e:?}"))?;
+        crate::derivations::require_ascii_setting(activation.scorer.provider_recipe_id(), "providerRecipeId").map_err(|e|e.to_string())?;
+        crate::derivations::require_ascii_setting(activation.scorer.policy_profile_id(), "policyProfileId").map_err(|e|e.to_string())?;
         // The policy's catalog id and revision are every filing work key's
         // `catalogId` and `targetPolicyRevision`.
-        crate::derivations::require_ascii_setting(&activation.policy.catalog_id, "catalogId").map_err(|e|format!("{e:?}"))?;
-        crate::derivations::require_ascii_setting(&activation.policy.policy_revision, "policyRevision").map_err(|e|format!("{e:?}"))?;
+        crate::derivations::require_ascii_setting(&activation.policy.catalog_id, "catalogId").map_err(|e|e.to_string())?;
+        crate::derivations::require_ascii_setting(&activation.policy.policy_revision, "policyRevision").map_err(|e|e.to_string())?;
         self.lattice_scorers.insert(*handle, activation);
         Ok(())
     }

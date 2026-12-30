@@ -1,3 +1,4 @@
+// codechi:test rit
 //! The span rerank stage inside the UnionBest lane (Encoder Rerank Program,
 //! contract sheet §8) on a 200-drawer in-memory estate with a corpus. Mirrors
 //! Swift SpanRerankStageTests.swift:

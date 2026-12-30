@@ -1,3 +1,4 @@
+// codechi:test rit
 //! S4: the sweep's re-delete scrubs an orphaned distillation-features-v1
 //! lane entry.
 

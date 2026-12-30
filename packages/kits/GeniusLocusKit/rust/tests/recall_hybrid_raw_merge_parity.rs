@@ -1,3 +1,4 @@
+// codechi:test rit
 // recall_hybrid_raw_merge_parity.rs
 //
 // Rust pins for the hit order and `final_score` a Hybrid or CorpusOnly recall
@@ -123,7 +124,7 @@ impl EmbeddingProvider for MonotonicProvider {
 /// One-hot-ish direction keyed on word count, so the dense lane orders the
 /// drawers without ties. Replaces the removed `.miniLM(inference:)` case.
 fn minilm_monotonic_config() -> EmbeddingModelConfig {
-    EmbeddingModelConfig::CandleNL { provider: Box::new(MonotonicProvider) }
+    EmbeddingModelConfig::Pretrained { provider: Box::new(MonotonicProvider) }
 }
 
 fn make_vector_store() -> Arc<VectorStore> {

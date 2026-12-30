@@ -46,7 +46,7 @@ struct DreamingAlphaGateTests {
 
     /// Verify that the governor fires the dreaming cycle when:
     ///   (a) the dreaming queue has pending items (one item enqueued), AND
-    ///   (b) the timer interval (default 30 s) has elapsed.
+    ///   (b) the first-tick timer is due.
     ///
     /// The pending-count gate sees count > 0, the timer gate is due →
     /// both pass → dreaming pump runs.
@@ -65,7 +65,6 @@ struct DreamingAlphaGateTests {
 
             let gov = makeGovernor(fake)
 
-            // Tick at t = 31 s (past the 30 s default interval).
             // First-tick-fires behaviour: last_timer_fire is nil → timer due.
             // Pending gate: Some(1) > 0 → proceed.
             let t31 = Date(timeIntervalSince1970: 31)
@@ -115,39 +114,29 @@ struct DreamingAlphaGateTests {
         }
     }
 
-    // MARK: - §2b NEGATIVE: drained queue, second tick → dreaming does NOT fire
-
-    /// Verify that after the queue is drained in the first cycle, a subsequent
-    /// tick (timer due again) does NOT re-fire dreaming (queue is now empty).
-    @Test("§2b: drained queue + timer due (second tick) → dreamingFired = false")
-    func negativeDrainedQueueSecondTickNoFire() async throws {
+    @Test("§2b: timer boundary and drained queue", arguments: [
+        TimerBoundaryCase(elapsed: 299, enqueue: true, fires: false),
+        TimerBoundaryCase(elapsed: 299.5, enqueue: true, fires: false),
+        TimerBoundaryCase(elapsed: 300, enqueue: true, fires: true),
+        TimerBoundaryCase(elapsed: 300, enqueue: false, fires: false),
+    ])
+    func timerBoundaryAndDrainedQueue(row: TimerBoundaryCase) async throws {
         try await withSharedIntellectusLock {
             let fake = FakeGovernorSubstrate()
-
-            // Enqueue one item.
             await fake.queue.enqueue()
-
             let gov = makeGovernor(fake)
+            let base = Date(timeIntervalSince1970: 1_800_000_000)
+            let first = await gov.tick(now: base)
+            #expect(first.dreamingFired)
+            #expect(await gov.dreamingTriggerMode() == .timer)
+            #expect(await fake.queue.pending == 0)
 
-            // First tick at t=31 s: timer due + pending=1 → fires + drains.
-            let t31 = Date(timeIntervalSince1970: 31)
-            let first = await gov.tick(now: t31)
-            #expect(first.dreamingFired, "§2b setup: first tick (pending=1, timer due) must fire")
-
-            let afterDrain = await fake.queue.pending
-            #expect(afterDrain == 0,
-                "§2b setup: after drain, pending must be 0, got \(afterDrain as Any)")
-
-            // Second tick at t=62 s: timer due again (31 s > 30 s since last fire).
-            // Queue empty (Some(0)) → pending gate skips.
-            let t62 = Date(timeIntervalSince1970: 62)
-            let second = await gov.tick(now: t62)
-
-            #expect(!second.dreamingFired,
-                "§2b NEGATIVE: drained queue + timer due on second tick → dreamingFired must be false")
-
-            // Join the duties this governor spawned inside the lock, so no emit
-            // outlives it.
+            if row.enqueue {
+                await fake.queue.enqueue()
+            }
+            #expect(await fake.queue.pending == (row.enqueue ? 1 : 0))
+            let second = await gov.tick(now: base.addingTimeInterval(row.elapsed))
+            #expect(second.dreamingFired == row.fires)
             await gov.stop()
         }
     }
@@ -158,7 +147,7 @@ struct DreamingAlphaGateTests {
     ///
     /// After the first dreaming cycle fires at t=0, the SolverBandit updates the
     /// trigger mode based on the cycle's reward. If the bandit selects .timer mode,
-    /// the timer gate holds at t=10 s (10 s < 30 s interval, timer not due →
+    /// the timer gate holds at t=10 s (10 s < 300 s interval, timer not due →
     /// dreamingFired = false). If the bandit selects .event or .hybrid mode, the
     /// NK-2 pumpOnEvent path fires at t=10 s (pending > 0, threshold = 1 →
     /// dreamingFired = true) — this is CORRECT NK-2 behavior: event-mode estates
@@ -194,13 +183,13 @@ struct DreamingAlphaGateTests {
                 #expect(pending != nil && pending! >= 1,
                     "§3 setup: expected ≥ 1 pending item after second enqueue, got \(pending as Any)")
 
-                // Tick at t=10 s: timer baseline was set at t=0; elapsed = 10 s < 30 s.
+                // Tick at t=10 s: timer baseline was set at t=0; elapsed = 10 s < 300 s.
                 let t10 = Date(timeIntervalSince1970: 10)
                 let report = await gov.tick(now: t10)
 
                 switch modeAfterFirstCycle {
                 case .timer:
-                    // Timer mode: timer NOT due (10 s < 30 s), pumpOnEvent returns nil →
+                    // Timer mode: timer NOT due (10 s < 300 s), pumpOnEvent returns nil →
                     // dreamingFired must be false. This is the classic cadence gate.
                     #expect(!report.dreamingFired,
                         "§3 CADENCE (timer mode): pending > 0 but timer not due → dreamingFired must be false")

@@ -3,16 +3,17 @@
 import CorpusKit
 import EngramLib
 import Foundation
+import GeniusLocusKitTestSupport
 import LocusKit
 import PersistenceKit
+import PersistenceKitSchemaMigrations
 import PersistenceKitInMemory
 import PersistenceKitSQLite
 @testable import SynapseKit
 import Testing
-import GeniusLocusKitMigrations
+@testable import GeniusLocusKitSchemaMigrations
 
 @testable import GeniusLocusKit
-@testable import GLKMigrationV1_6ToV1_7
 
 // WholeRecordFloatVacuumMigrationTests: a whole-record provider keeping its rows, the span encoder still
 // vacuuming, the v1_7 guard skipping the capsule, and the capsule using the storage's shared store.
@@ -26,7 +27,7 @@ extension WholeRecordFloatVacuumMigrationTests {
         let storage = inMemory()
         let (kit, handle) = try await makeEstate(storage: storage, stampedAt: .v1_6)
         try await kit.provisionEmbeddingProvider("apple-nl-v1", for: handle)
-        let report = try await kit.runWholeRecordFloatVacuumMigration(handle: handle, now: testNow)
+        let report = try await kit.runWholeRecordFloatVacuumMigration(handle: handle, admission: mintSchemaUpgradeAdmission(), now: testNow)
         #expect(report == WholeRecordFloatVacuumMigrationReport(
             floatRows: 0, graphRows: 0, claimsReleased: 0, vacuumed: false, format: .v1_7))
         #expect(try await kindCount(storage, 1) == 2)
@@ -40,7 +41,7 @@ extension WholeRecordFloatVacuumMigrationTests {
         let storage = inMemory()
         let (kit, handle) = try await makeEstate(storage: storage, stampedAt: .v1_6)
         try await kit.provisionEmbeddingProvider(GeniusLocusKit.encoderProviderID, for: handle)
-        let report = try await kit.runWholeRecordFloatVacuumMigration(handle: handle, now: testNow)
+        let report = try await kit.runWholeRecordFloatVacuumMigration(handle: handle, admission: mintSchemaUpgradeAdmission(), now: testNow)
         #expect(report.vacuumed)
         #expect(try await kindCount(storage, 1) == 0)
         #expect(try await EstateFormatStore(storage: storage).readIfPresent() == .v1_7)
@@ -58,7 +59,7 @@ extension WholeRecordFloatVacuumMigrationTests {
         let storage = inMemory()
         let (kit, handle) = try await makeEstate(storage: storage, stampedAt: .v1_7)
         let before = try await orderedIDs(storage)
-        let prep = try await GLKMigrationCatalog.prepare(kit: kit, handle: handle, now: testNow, offlineUpgrade: true)
+        let prep = try await GLKMigrationCatalog.upgrade(kit: kit, handle: handle, admission: mintSchemaUpgradeAdmission(), queue: makeInMemoryQueue(), now: testNow)
         #expect(prep.format == .current)
         #expect(try await EstateFormatStore(storage: storage).readIfPresent() == .current)
         #expect(try await kindCount(storage, 1) == 2, "the guard kept the float rows")
@@ -89,7 +90,7 @@ extension WholeRecordFloatVacuumMigrationTests {
         do {
             let mismatched = try VectorStore.shared(for: storage, sidecarURL: otherSidecar)
             do {
-                _ = try await kit.runWholeRecordFloatVacuumMigration(handle: handle, now: testNow)
+                _ = try await kit.runWholeRecordFloatVacuumMigration(handle: handle, admission: mintSchemaUpgradeAdmission(), now: testNow)
                 Issue.record("the capsule must refuse a storage whose live store has another sidecar")
             } catch let WholeRecordFloatVacuumMigrationError.vacuumFailed(reason) {
                 #expect(reason.contains("storeConfigurationMismatch"))
@@ -100,7 +101,7 @@ extension WholeRecordFloatVacuumMigrationTests {
         }
 
         let held = try VectorStore.shared(for: storage)
-        let report = try await kit.runWholeRecordFloatVacuumMigration(handle: handle, now: testNow)
+        let report = try await kit.runWholeRecordFloatVacuumMigration(handle: handle, admission: mintSchemaUpgradeAdmission(), now: testNow)
         #expect(report.floatRows == 2 && report.graphRows == 1)
         #expect(try VectorStore.shared(for: storage) === held,
                 "one storage, one store: the lookup after the capsule returns the held instance")

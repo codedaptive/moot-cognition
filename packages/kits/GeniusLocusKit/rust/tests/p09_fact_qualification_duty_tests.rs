@@ -1,3 +1,4 @@
+// codechi:test rit
 use std::sync::{Arc, Mutex};
 use fact_extraction_kit::*;
 use genius_locus_kit::{EstateCoordinator, EstateHandle,
@@ -19,7 +20,7 @@ fn open() -> (EstateCoordinator, EstateHandle, Arc<InMemoryDrawerStore>) {
     let handle = coordinator.open(Arc::clone(&store) as Arc<dyn DrawerStore>,
         OwnerCredentials::new("p09-duty"), 0, 100).unwrap();
     let storage = DrawerStore::storage(store.as_ref()).unwrap();
-    storage.open(&genius_locus_kit::hydration::composite_schema()).unwrap();
+    genius_locus_kit::hydration::open_estate_layout(storage.as_ref()).unwrap();
     storage.open(&DerivationStore::schema_declaration()).unwrap();
     storage.open(&locus_kit::fact_derivation_binding::FactDerivationBindingStore::schema_declaration()).unwrap();
     coordinator.permit_fact_extraction_for_testing(&handle, NOW).unwrap();

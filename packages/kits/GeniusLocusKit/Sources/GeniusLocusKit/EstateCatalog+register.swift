@@ -10,13 +10,12 @@ import Synchronization
 
 extension EstateCatalog {
 
-    /// Register a new estate at a directory of the caller's choosing and save.
-    /// The new record is appended; the active estate is unchanged. A
-    /// PostgreSQL estate names its connection string here; its directory
-    /// still holds the manifest and the process marker.
+    /// Register an estate under this name and save. The duplicate check counts
+    /// registered records only: a name only a transient record carries is free.
     public mutating func register(name: String, directory: URL, backend: EstateBackend = .sqlite) throws {
         guard Self.isValidName(name) else { throw EstateCatalogError.invalidName(name) }
-        guard record(named: name) == nil else { throw EstateCatalogError.duplicateName(name) }
+        guard registeredPosition(named: name) == nil else { throw EstateCatalogError.duplicateName(name) }
+        try Self.refuseInsideInstallTree(directory)
         records.append(EstateRecord(name: name, directory: directory, kind: .registered, backend: backend))
         try save()
     }

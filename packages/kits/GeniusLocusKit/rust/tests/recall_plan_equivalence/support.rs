@@ -115,7 +115,7 @@ pub(super) fn frame(content: &str, room: &str) -> CaptureFrame {
 
 pub(crate) fn four_drawer() -> Fixture {
     let (mut coord, h) = open("owner-eq-four");
-    let corpus = attached_corpus(&coord, &h, vec![EmbeddingModelConfig::CandleNL { provider: Box::new(WordBag) }]);
+    let corpus = attached_corpus(&coord, &h, vec![EmbeddingModelConfig::Pretrained { provider: Box::new(WordBag) }]);
     let vector_store = Arc::new(VectorStore::open(storage()).expect("VectorStore::open"));
     let mut ids = Vec::new();
     for (i, content) in ["doc0 queryword alpha", "doc1 queryword beta beta beta beta", "doc2 gamma delta", "doc3 epsilon zeta"]

@@ -1,3 +1,4 @@
+// codechi:test zit
 // ─── Preference-gated signals ────────────────────────────────────────────────
 //
 // Parity with Swift's preferenceGatedSignalsRegisterOnlyWithLiveCycles: the

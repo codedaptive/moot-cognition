@@ -30,6 +30,6 @@ impl EstateCoordinator {
                 dataset_id, columns, row_count, source_description, wing, room,
                 added_by, sensitivity_raw, udc_code, now,
             )
-            .map_err(|e| remap("capture_dataset_handle", &uuid_to_str(&handle.estate_uuid), e).into())
+            .map_err(|e| remap("captureDatasetHandle", &uuid_to_str(&handle.estate_uuid), e).into())
     }
 }

@@ -49,6 +49,8 @@ extension GeniusLocusKitError {
             return "HLC counter exhausted: the clock cannot mint a later stamp"
         case let .malformedDrawerID(drawerID):
             return "drawer id '\(drawerID)' is not a hyphenated UUID"
+        case .retrainBasisReasonRequired:
+            return "a basis retrain is queued only with a reason"
         }
     }
 }

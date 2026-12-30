@@ -1,3 +1,4 @@
+// codechi:test rit
 //! A failed `MaintenanceSubstrateReader::scan` is returned unchanged by
 //! `run_cycle_scoped`, `run_cycle` and `pump`: no sink write, no daemon-state
 //! change, no health duty, and `pump` fires again on the next call. Also pins

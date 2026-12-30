@@ -1,3 +1,4 @@
+// codechi:test rit
 // Jev rows: only `set_jev_judge` writes the switch and the key, every change is
 // checked first, and each row written appends one audit event with no value.
 
@@ -55,7 +56,10 @@ fn the_generic_setter_refuses_the_jev_rows_and_only_set_jev_judge_writes_them() 
     assert!(table.set(EstatePreferenceRow::JevJudgeKey, CANNED_KEY, NOW).is_err());
     assert!(table.set_all(&[(EstatePreferenceRow::RecallEffort, "high".into()),
                             (EstatePreferenceRow::JevJudgeSwitch, "on".into())], NOW).is_err());
-    assert!(table.import_settings(&[(EstatePreferenceRow::JevJudgeSwitch, "on".into())], NOW).is_err());
+    assert!(table.write(&[
+        (EstatePreferenceRow::JevJudgeSwitch.as_str().into(), "on".into()),
+        (EstatePreferenceTable::SETTINGS_IMPORTED_KEY.into(), "1".into()),
+    ], NOW).is_err());
     assert!(table.values().unwrap().is_empty());
     assert!(!table.settings_imported().unwrap());
     assert!(audit_events(&storage).is_empty());

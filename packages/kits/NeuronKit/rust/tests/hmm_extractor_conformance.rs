@@ -1,3 +1,4 @@
+// codechi:test rit
 //! HMM Feature Extractor conformance tests.
 //!
 //! These tests pin the feature sets the production distillation extractor produces.

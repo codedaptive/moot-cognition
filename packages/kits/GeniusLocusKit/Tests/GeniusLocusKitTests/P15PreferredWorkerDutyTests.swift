@@ -1,7 +1,7 @@
 import FactExtractionKit
 import FactExtractionKitProviders
 import Foundation
-import GeniusLocusKitMigrations
+import GeniusLocusKitSchemaMigrations
 import GeniusLocusKitTestSupport
 import LocusKit
 import PersistenceKit
@@ -185,7 +185,7 @@ struct P15PreferredWorkerDutyTests {
                 modelVersion: spec.modelVersion, schemaVersion: spec.schemaVersion, candidates: [])
         }
         _ = try await kit.activateFactExtractor(extractor, recipeID: "recipe", for: handle)
-        try await kit.setFeaturePreference(.init(taskID: "fact-extraction", enabled: false), for: handle, now: Date(timeIntervalSince1970: 1_700_000_000))
+        try await kit.setFactExtractionEnabled(false, for: handle, now: Date(timeIntervalSince1970: 1_700_000_000))
         _ = try await kit.runFactExtractionBatch(handle, now: date)
         #expect(await calls.count == 0)
         let held = try await kit.factExtractionWorkStatus(handle, now: date)
@@ -194,7 +194,7 @@ struct P15PreferredWorkerDutyTests {
         let decision = try await kit.preferredProducer(work: disabledWork, shapeIDs: ["legacy.extract_all"], firstOwedAt: now,
             for: handle, now: now)
         #expect(decision?.execution == .disabled)
-        try await kit.setFeaturePreference(.init(taskID: "fact-extraction"), for: handle, now: Date(timeIntervalSince1970: 1_700_000_000))
+        try await kit.setFactExtractionEnabled(true, for: handle, now: Date(timeIntervalSince1970: 1_700_000_000))
         let paid = try await kit.runFactExtractionBatch(handle, now: date)
         #expect(paid.completedSources == 1)
         #expect(await calls.count == 1)
@@ -248,8 +248,13 @@ struct P15PreferredWorkerDutyTests {
         #expect(value.mode == .deferToPartner && value.remoteWaitMillis == 100)
         await kit.clearPreferredWorkerConfiguration(for: handle)
         let listed = try await kit.workerPreferences(for: handle)
-        #expect(listed[key] == stored && listed["feature_preference.lattice-score"] != nil)
-        #expect(listed["feature_preference.fact-extraction"] != nil)
+        #expect(listed[key] == stored)
+        // Neither feature row is stored here, so both list as their absent
+        // defaults, keys sorted at every level (the bytes Rust prints too).
+        #expect(listed["feature_preference.fact-extraction"]
+            == #"{"enabled":false,"taskId":"fact-extraction","upgradePolicy":{"maximumSourcesPerBatch":1,"mode":"disabled","workKeys":[]}}"#)
+        #expect(listed["feature_preference.lattice-score"]
+            == #"{"enabled":true,"taskId":"lattice-score","upgradePolicy":{"maximumSourcesPerBatch":1,"mode":"disabled","workKeys":[]}}"#)
         do { try await kit.setWorkerPreferenceJSON(key: "device_execution.desktop.fact-extraction", value: raw, for: handle, now: Date(timeIntervalSince1970: 1_700_000_000)); Issue.record("identity mismatch accepted") }
         catch { }
         try await kit.close(handle)

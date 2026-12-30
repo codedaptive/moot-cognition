@@ -1,3 +1,4 @@
+// codechi:test rit
 //! SQLite-backed end-to-end tests of the production entry point
 //! `run_migration_benchmark_sqlite` over a real WAL-mode SQLite estate: the clean run,
 //! the C-13 gate, and the disqualified branch the run leaves. The reopen round trip is

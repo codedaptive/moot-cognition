@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Typed publication: own receipt checks, a state change during inference, and artifact
 //! metadata acceptance on a receiver and a historical source.
 //! Over 150 lines: the tests of typed publication; the conversion splits a test file only past 300 lines.
@@ -82,10 +83,8 @@ fn sqlite_typed_publication_admits_a_state_change_during_inference() {
             "the artifact and the stored row agree bit for bit, state field included");
         assert_eq!(adjective & 63,locus_kit::adjectives::State::Contested.raw_value());
     }
-    // Transfer to a receiver: its fact-row comparison
-    // (`derivation_receiver::received_fact_rows`) accepts the artifact.
     let (b,bh,bstore,backing)=peer(&root.join("receiver.sqlite"));
-    let declaration=crate::hydration::composite_schema();
+    let declaration=crate::hydration::replication_schema();
     for table in ["nodes","drawers","kg_facts","derivation_results","derivation_result_parts","fact_derivation_bindings","kg_fact_canonical_values"] {
         let decl=declaration.tables.iter().find(|t|t.name==table).unwrap();
         for mut row in storage.row_store().query(table,None,&[],None,None).unwrap() {
@@ -149,8 +148,7 @@ fn sqlite_typed_artifact_metadata_acceptance_and_historical_source() {
     let stored=astore.kg_facts_for_drawer(&source.id).unwrap();assert_eq!(stored.len(),2);
     assert!(stored.iter().all(|f|f.provenance_bitmap==source.provenance));
     let (mut b,bh,bstore,backing)=peer(&root.join("receiver.sqlite"));
-    // Two replicas of one logical source; no extractor is attached on either.
-    let declaration=crate::hydration::composite_schema();
+    let declaration=crate::hydration::replication_schema();
     for table in ["nodes","drawers","kg_facts","derivation_results","derivation_result_parts","fact_derivation_bindings","kg_fact_canonical_values"] {
         let decl=declaration.tables.iter().find(|t|t.name==table).unwrap();
         for mut row in storage.row_store().query(table,None,&[],None,None).unwrap() {

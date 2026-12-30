@@ -25,7 +25,7 @@ impl EstateCoordinator {
         let requests: Vec<_> = selected.iter().map(SelectedConflictProposal::atomic_request).collect();
         let outcome = estate
             .atomic_file_conflict_proposals(&requests, now)
-            .map_err(|error| VerbDispatchError::from(remap("file_selected_conflict_proposal_batch", "", error)))?;
+            .map_err(|error| VerbDispatchError::from(remap("fileSelectedConflictProposalBatch", "", error)))?;
         Ok(match outcome {
             AtomicConflictProposalBatchOutcome::Filed(filed) => ConflictProposalBatchOutcome::Filed(filed),
             AtomicConflictProposalBatchOutcome::Stale { index } => ConflictProposalBatchOutcome::Stale {

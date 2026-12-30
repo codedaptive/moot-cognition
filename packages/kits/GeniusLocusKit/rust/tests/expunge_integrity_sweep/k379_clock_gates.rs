@@ -1,3 +1,4 @@
+// codechi:test rit
 //! K379 clock gates: the expunge and the sweep stamp the caller's `now` into
 //! the removed corpus index-state row.
 

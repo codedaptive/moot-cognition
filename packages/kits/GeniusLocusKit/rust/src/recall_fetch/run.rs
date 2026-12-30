@@ -358,7 +358,7 @@ pub fn run(
         let forced = seams.force_pool_get_drawers_error.clone();
         let loaded = match forced {
             Some(message) => Err(message),
-            None => estate.get_drawers_matching_frame(&extra, &pool_frame).map_err(|e| format!("{e:?}")),
+            None => estate.get_drawers_matching_frame(&extra, &pool_frame).map_err(|e| e.to_string()),
         };
         match loaded {
             Ok(filtered) => {

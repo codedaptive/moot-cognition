@@ -5,10 +5,10 @@ use crate::coordinator::VerbDispatchError;
 
 /// Wrap an intake failure reason in the verb-dispatch error domain. The intake
 /// composition is a write-verb surface, so failures surface as
-/// `VerbError::UnderlyingEstateFailure` under the `capture` verb.
-pub(super) fn verb_fail(reason: String) -> VerbDispatchError {
+/// `VerbError::UnderlyingEstateFailure` under the caller's `verb`.
+pub(super) fn verb_fail(verb: &str, reason: String) -> VerbDispatchError {
     VerbDispatchError::Verb(crate::verbs::lexicon::VerbError::UnderlyingEstateFailure {
-        verb: "capture".to_string(),
+        verb: verb.to_string(),
         reason,
     })
 }

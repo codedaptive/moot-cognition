@@ -1,3 +1,4 @@
+// codechi:test rit
 // 1 and 2: a call served from the fetch cache equals the cold call, logs included.
 
 use genius_locus_kit::recall::GLKRecallScoring;

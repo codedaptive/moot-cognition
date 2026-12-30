@@ -117,7 +117,7 @@ pub(super) fn open_estate(owner: &str, kept_matches: usize) -> Fixture {
     let mut coord = EstateCoordinator::new();
     let store: Arc<dyn DrawerStore> = Arc::new(InMemoryDrawerStore::new(NOW, None).unwrap());
     let handle = coord.open(store, OwnerCredentials::new(owner), 0, 100).expect("open");
-    let corpus = attached_corpus(&coord, &handle, vec![EmbeddingModelConfig::CandleNL { provider: Box::new(ConstantProbeProvider) }]);
+    let corpus = attached_corpus(&coord, &handle, vec![EmbeddingModelConfig::Pretrained { provider: Box::new(ConstantProbeProvider) }]);
     let vectors = Arc::new(VectorStore::open(storage()).expect("VectorStore::open"));
     let (mut tags, mut rooms, mut distances) = (HashMap::new(), HashMap::new(), HashMap::new());
     for (i, row) in rows(kept_matches).iter().enumerate() {

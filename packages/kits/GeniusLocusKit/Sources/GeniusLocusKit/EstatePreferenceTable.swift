@@ -49,7 +49,7 @@ public struct EstatePreferenceTable: Sendable {
             .text("key"), .text("value"), .text("keyID", nullable: true), .text("updated_at")],
             primaryKey: ["key"])])
 
-    let storage: any Storage
+    package let storage: any Storage
     /// The estate the table's audit events name (event estate and row id).
     let estateID: UUID
 
@@ -121,15 +121,14 @@ public struct EstatePreferenceTable: Sendable {
         try await write(rows.map { ($0.0.rawValue, $0.1) }, now: now)
     }
 
-    /// Whether a value stored in this table is readable on disk: a plaintext
-    /// estate (transient and in-memory estates included), or a PostgreSQL
-    /// estate without row encryption (full-database encryption is SQLCipher,
-    /// SQLite only).
+    /// Whether the storage configuration leaves this table's values unencrypted:
+    /// PostgreSQL without row encryption, or any other backend with plaintext or
+    /// encryption off. For in-memory storage this still reports the configured mode.
     public var storesInClear: Bool {
         let configuration = storage.configuration
         if case .postgresql = configuration.backend {
             return configuration.encryptionConfig.mode != .rowEncryption
         }
-        return configuration.encryptionConfig.mode == .plaintext
+        return [.plaintext, .off].contains(configuration.encryptionConfig.mode)
     }
 }

@@ -1,3 +1,4 @@
+// codechi:test zit
 //! Invariant 3 and the outcome guards: a verb failure records RouteFailed,
 //! the NoopDispatcher records RoutedButVerbStubbed, and diagnostics bypass
 //! the dispatcher.

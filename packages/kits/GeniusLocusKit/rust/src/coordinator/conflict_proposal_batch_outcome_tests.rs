@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Unit tests for conflict_proposal_batch_outcome.rs.
 
 use super::*;

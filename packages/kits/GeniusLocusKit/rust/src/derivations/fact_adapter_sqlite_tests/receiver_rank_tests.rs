@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Receiver ranking: active-recipe selection, local ranks, and survivor restore.
 //! Over 150 lines: the tests of receiver ranking; the conversion splits a test file only past 300 lines.
 

@@ -149,25 +149,6 @@ extension GeniusLocusKit {
             ))
         }
 
-        // Drain 4 of N: span encode. This is row debt, not the corpus queue.
-        // Rendered whenever the estate's embedding provider is the encoder,
-        // loaded or not: a settle loop must see the debt even while no
-        // encoder is registered, otherwise an estate with every drawer owed
-        // reads as idle. The detail says which it is: `model: <id>` for a
-        // registered encoder, followed by ` on <unit>` when the bulk lanes'
-        // encoder reports where its model was loaded (the Core AI seams:
-        // `neural-engine`, `gpu` or `cpu`, with ` (fallback: <reason>)` off the
-        // requested unit). These two lanes are bulk lanes: while
-        // `encoder.bulk_compute_unit` equals `encoder.compute_unit` they share
-        // the registered encoder; otherwise the bulk lanes' own encoder
-        // reports, or, when none is held, ` on <bulk unit> (bulk lane, not
-        // loaded)`. Otherwise the recorded active encoder_models
-        // row decides between `encoder not loaded` (a row is recorded, its
-        // model did not load) and the lane being off (no active row, or the
-        // registry unreadable: no encoder is ever substituted, so nothing is
-        // encoded until an active encoder is recorded). While the lane is dead
-        // for this open (`DeadSpanEncoderLane`) the detail is
-        // `encoder off: <cause>`, the cause the lane-off line logged.
         let encoder = spanEncoders[handle]
         let encoderProvisioned =
             (try? await provisionedEmbeddingProvider(for: handle)) == Self.encoderProviderID
@@ -185,6 +166,7 @@ extension GeniusLocusKit {
                     unit = " on \(encoderComputeUnits.bulk.rawValue) (bulk lane, not loaded)"
                 }
                 encoderDetail = "model: \(encoder.spec.modelID)\(unit)"
+                    + (spanEncodeFailing[handle]?.laneDetailSuffix ?? "")
             } else {
                 do {
                     encoderDetail = try await activeEncoderModelRecord(for: handle) == nil
@@ -194,20 +176,17 @@ extension GeniusLocusKit {
                     encoderDetail = "encoder off: active encoder record unreadable"
                 }
             }
-            let debt = try await estate.countSpanIndexDebt()
+            let debt = try await heldSpanLaneDebt(
+                in: handle, estate: estate, laneOff: await spanEncodeLaneOffReason(for: handle) != nil)
             statuses.append(DrainStatus(
                 name: DrainStatus.spanEncodeName,
-                pending: debt,
+                pending: debt.drawers,
                 inFlight: 0,
                 detail: encoderDetail
             ))
-            // Drain 5 of N: facts.vectors, the facts owed their two span
-            // vectors. Same rendering condition and detail as span encode:
-            // the same duty and the same encoder pay both.
-            let factDebt = try await estate.countFactVectorDebt()
             statuses.append(DrainStatus(
                 name: DrainStatus.factVectorsName,
-                pending: factDebt,
+                pending: debt.facts,
                 inFlight: 0,
                 detail: encoderDetail
             ))
@@ -233,16 +212,11 @@ extension GeniusLocusKit {
             ))
         }
 
-        // The derived-signal lanes: rendered while a Corpus is registered,
-        // detail naming the signal. The basis retrain is asked of the Corpus
-        // directly (one read of its index state and basis rows). The wing
-        // lexicon, room topics and lattice score counts are the duty queue's
-        // last census answer (DutyCensus.swift), never counted here: each
-        // count loads every wing's or room's cohort, too slow for a status poll.
         if corpusKits[handle] != nil {
             let basisOwed = try await basisRetrainOwed(for: handle)
+            let providerOwed = try await providerTrainOwed(for: handle)
             statuses.append(DrainStatus(
-                name: DrainStatus.retrainBasisName, pending: basisOwed ? 1 : 0, inFlight: 0,
+                name: DrainStatus.retrainBasisName, pending: basisOwed || providerOwed ? 1 : 0, inFlight: 0,
                 detail: "signal: lsa basis with ri"))
             for (name, kind, signal) in [
                 (DrainStatus.wingLexiconName, DutyKind.wingLexicon, "signal: ppmi wing lexicon"),

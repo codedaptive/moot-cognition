@@ -1,3 +1,4 @@
+// codechi:test rit
 // ---------------------------------------------------------------------------
 // 3. Fresh provisioning: admission order, success and cleanup
 // Past 150 lines: its four tests and the five provisioning helpers its two sub-pieces also use,

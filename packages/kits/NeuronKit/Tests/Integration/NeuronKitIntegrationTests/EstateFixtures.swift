@@ -104,3 +104,36 @@ struct SnapshotEstate {
 func body(_ data: Data) throws -> [String: Any] {
     try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
 }
+
+func makeGovernorEstate(
+    ownerIdentifier: String = "governor-graph-analytics-test",
+    now: Date = Date(timeIntervalSince1970: 5_000_000)
+) async throws -> (GeniusLocusKit, EstateHandle) {
+    let kit = GeniusLocusKit()
+    let owner = OwnerCredentials(ownerIdentifier: ownerIdentifier)
+    let config = EstateConfiguration(estateID: UUID(), backend: .inMemory)
+    let storage = InMemoryStorage(configuration: config)
+    _ = try await LocusKit.Estate.create(storage: storage, owner: owner, now: now)
+    let handle = try await kit.open(storage: storage, owner: owner, now: now)
+    return (kit, handle)
+}
+
+func waitUntil(_ condition: () async -> Bool) async -> Bool {
+    for _ in 0..<500 {
+        if await condition() { return true }
+        try? await Task.sleep(nanoseconds: 10_000_000)
+    }
+    return await condition()
+}
+
+actor GraphAnalyticsCallLog {
+    private(set) var receivedNow: [Date] = []
+
+    func record(_ now: Date) {
+        receivedNow.append(now)
+    }
+
+    func callCount() -> Int {
+        receivedNow.count
+    }
+}

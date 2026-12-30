@@ -1,3 +1,4 @@
+// codechi:test rit
 // GROUP A (A-7 to A-10): the scored recall structs carry the fields Swift
 // carries.
 

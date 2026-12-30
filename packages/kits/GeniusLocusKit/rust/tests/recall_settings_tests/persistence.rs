@@ -1,3 +1,4 @@
+// codechi:test rit
 use corpus_kit::encoder::CrossEncoderEffort;
 use genius_locus_kit::coordinator::EstateCoordinator;
 use genius_locus_kit::estate_preference_table::EstatePreferenceRow;

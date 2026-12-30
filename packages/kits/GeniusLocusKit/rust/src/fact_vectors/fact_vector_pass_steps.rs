@@ -7,18 +7,9 @@ use super::{FactVectorPage, RetiredFactSweepPage};
 use super::storage_failure::storage_failure;
 
 impl EstateCoordinator {
-    /// Step one of the paged fact pass. A handle not in the registry returns
-    /// `EstateNotOpen` first. When the estate has a vector store and no span
-    /// encoder is registered yet, load the encoder if the estate is
-    /// provisioned for one, as the duty does: from the recorded active
-    /// encoder_models row only, never seeding one. An estate with no active
-    /// encoder recorded keeps its lane off and its facts owed. An open estate
-    /// with no vector store or an encoder already registered: a no-op.
+    /// Step one of the paged fact pass: `EstateNotOpen` for a handle not open; loads no encoder.
     pub fn prepare_fact_vector_pass(&mut self, handle: &EstateHandle) -> Result<(), GeniusLocusKitError> {
         self.estate_for(handle)?;
-        if self.vector_stores.contains_key(handle) && !self.span_encoders.contains_key(handle) {
-            self.activate_span_encoder_if_provisioned(handle, false)?;
-        }
         Ok(())
     }
 
@@ -28,14 +19,17 @@ impl EstateCoordinator {
     /// (`reclaim_retired_fact_vectors`). A holder whose delete fails keeps
     /// its bit for the duty; the cursor moves past it so it does not hold
     /// back the holders behind it. A handle not in the registry returns
-    /// `EstateNotOpen` first; an open estate with no vector store: an empty
-    /// page with no cursor.
+    /// `EstateNotOpen` first; an open estate with no vector store, or with
+    /// the span-encode lane off: an empty page with no cursor and no reads.
     pub fn sweep_retired_fact_vector_page(
         &self,
         handle: &EstateHandle,
         after_fact_id: Option<&str>,
     ) -> Result<RetiredFactSweepPage, GeniusLocusKitError> {
         self.estate_for(handle)?;
+        if self.span_encode_lane_off_reason(handle).is_some() {
+            return Ok(RetiredFactSweepPage::default());
+        }
         let Some(store) = self.vector_stores.get(handle).cloned() else {
             return Ok(RetiredFactSweepPage::default());
         };
@@ -47,7 +41,7 @@ impl EstateCoordinator {
     /// Step three of the paged fact pass, repeated until `next_cursor` is
     /// `None`: up to `encoder_batch` facts owed their vectors, read in id
     /// order after `after_fact_id`, are encoded and written in one encoder
-    /// call (`encode_fact_vectors`). A fact that fails stays owed for the
+    /// call (`encode_fact_halves`, `write_fact_vectors`). A fact that fails stays owed for the
     /// duty; the cursor moves past it so it does not hold back the facts
     /// behind it. A handle not in the registry returns `EstateNotOpen` first.
     /// An open estate with no vector store, no registered encoder, or the
@@ -66,7 +60,7 @@ impl EstateCoordinator {
         let (Some(store), Some(encoder)) =
             // A bulk lane: the encoder on `encoder.bulk_compute_unit` (the
             // recall lane's own while the two units match).
-            (self.vector_stores.get(handle).cloned(), self.span_encoder_for_lane(handle, crate::encoder_compute_units::EncoderLane::Bulk))
+            (self.vector_stores.get(handle).cloned(), self.span_encoder_for_lane(handle, crate::encoder_compute_units::EncoderLane::Bulk, now))
         else {
             return Ok(FactVectorPage::default());
         };
@@ -82,7 +76,8 @@ impl EstateCoordinator {
             return Ok(FactVectorPage::default());
         };
         let next_cursor = Some(last.id.clone());
-        let encoded = self.encode_fact_vectors(handle, &page, encoder.as_ref(), &store, now)?.0;
+        let halves = super::encode_fact_halves::encode_fact_halves(&page, encoder.as_ref(), None).0;
+        let encoded = self.write_fact_vectors(handle, &page, halves, encoder.spec(), &store, None, now)?.encoded;
         if encoded > 0 {
             self.duty_batch_ran(handle, DutyKind::SpanEncode);
         }

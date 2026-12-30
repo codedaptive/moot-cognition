@@ -1,3 +1,4 @@
+// codechi:test rit
 //! The SQLite signals queue survives a scheduler restart, and its streams
 //! stay isolated.
 //! Past 150 lines: `f7_sqlite_queue_survives_scheduler_drop_and_streams_are_isolated` is one

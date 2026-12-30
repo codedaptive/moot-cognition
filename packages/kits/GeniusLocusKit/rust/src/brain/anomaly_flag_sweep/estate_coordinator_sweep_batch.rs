@@ -8,12 +8,6 @@ use crate::brain::duty_queue::DutyKind;
 use crate::{coordinator::{EstateCoordinator, GeniusLocusKitError}, handle::EstateHandle};
 
 impl EstateCoordinator {
-    /// Mark one container dirty directly — the write-path half of the
-    /// incremental sweep, called from `reanchor_at` for both the container a
-    /// drawer left and the one it joined (the outgoing container is
-    /// visible only at the call site, before the move, because the row
-    /// keeps no prior parent and the audit event's anchors carry the UDC
-    /// lattice, not the parent).
     pub(crate) fn mark_anomaly_sweep_container_dirty(
         &self,
         handle: &EstateHandle,
@@ -22,21 +16,10 @@ impl EstateCoordinator {
     ) -> Result<(), GeniusLocusKitError> {
         let checkpoints = self.fact_checkpoints(handle)?;
         mark_container_dirty(&checkpoints, container, now)?;
-        // The callers (re-bin, reanchor) name containers under capacity:
-        // the container joins the retained owed set of this open.
-        self.anomaly_sweep_owed.borrow_mut().entry(*handle).or_default().insert(container);
+        self.owe_anomaly_sweep_container(handle, container);
         Ok(())
     }
 
-    /// Score up to `limit` owed containers and mark them clean. Returns the
-    /// containers scored; the duty queue carries the remainder forward.
-    ///
-    /// Three phases so the resident can run the scoring OUTSIDE the
-    /// coordinator mutex: `anomaly_sweep_prepare` (needs the coordinator),
-    /// `anomaly_sweep_score` (a free function over a cloned `Estate`, no
-    /// coordinator), `anomaly_sweep_settle` (needs the coordinator). This
-    /// inline form runs all three under whatever lock the caller holds; it is
-    /// what `mootx01 drain` and `dream` use, where nothing else is waiting.
     pub fn run_anomaly_sweep_batch(
         &self,
         handle: &EstateHandle,
@@ -48,21 +31,20 @@ impl EstateCoordinator {
         self.anomaly_sweep_settle(handle, &scored, now)
     }
 
-    /// Phase 1 of the anomaly sweep batch: the containers owed a scoring,
-    /// capped at `limit`, with a clone of the estate and the checkpoint
-    /// store to score them against. Cheap under the coordinator lock: the
-    /// audit fold in `anomaly_sweep_owed_containers` is bounded, and
-    /// `Estate` is an `Arc` bundle, so the clone shares the store.
     pub fn anomaly_sweep_prepare(
         &self,
         handle: &EstateHandle,
         limit: usize,
         now: i64,
     ) -> Result<AnomalySweepWork, GeniusLocusKitError> {
-        let estate = self.estate_for_verb(handle).map_err(failure)?.clone();
-        let checkpoints = self.fact_checkpoints(handle)?;
-        let containers = self.anomaly_sweep_owed_containers(handle, now)?.into_iter().take(limit).collect();
-        Ok(AnomalySweepWork { estate, checkpoints, containers })
+        match self.anomaly_sweep_listed_work(handle, limit, now)? {
+            Some(work) => Ok(work),
+            None => Ok(AnomalySweepWork {
+                estate: self.estate_for_verb(handle).map_err(failure)?.clone(),
+                checkpoints: self.fact_checkpoints(handle)?,
+                containers: Vec::new(),
+            }),
+        }
     }
 
     /// Phase 3 of the anomaly sweep batch: the scored containers were

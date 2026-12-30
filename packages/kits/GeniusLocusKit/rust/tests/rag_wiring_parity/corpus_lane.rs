@@ -1,3 +1,4 @@
+// codechi:test rit
 use std::sync::Arc;
 
 use genius_locus_kit::VectorSimilaritySignal;
@@ -42,12 +43,10 @@ fn corpus_lane_emits_drawer_level_associations() {
             Ok(acc)
         },
     );
-    // CandleNL is the plain pass-through provider slot (stateless, no training) —
-    // the vehicle for injecting the token-bag provider.
     let corpus = Arc::new(
         CorpusContentEngine::standalone_on(
             make_storage(),
-            vec![EmbeddingModelConfig::CandleNL { provider: Box::new(provider) }],
+            vec![EmbeddingModelConfig::Pretrained { provider: Box::new(provider) }],
         )
         .expect("CorpusContentEngine::standalone_on"),
     );

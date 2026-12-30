@@ -1,3 +1,4 @@
+// codechi:test zit
 //! Cross-port pin for the span rerank stage (Encoder Rerank Program, contract
 //! sheet §8/§10/§11). Reads the shared fixture
 //! SynapseKit/Tests/Fixtures/encoder/span_rerank_parity.json (also asserted by

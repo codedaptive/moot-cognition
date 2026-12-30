@@ -52,7 +52,12 @@ public extension GeniusLocusKit {
         now: Date
     ) async throws -> KGFact {
         let openGeneration = derivedRebuildGenerations[handle] // read before any await
-        let store = try await ensureKGStore(for: handle, now: now)
+        let store: DrawerStore
+        do {
+            store = try await ensureKGStore(for: handle, now: now)
+        } catch {
+            throw remap(verb: "captureKGFact", estateID: handle.estateUUID.uuidString, error: error)
+        }
         // A fact drawn from a drawer is as sensitive as the drawer it came
         // from, so it inherits that drawer's adjective and provenance bitmaps
         // verbatim. Loading by id deliberately bypasses the recall sensitivity
@@ -65,10 +70,17 @@ public extension GeniusLocusKit {
         var provenanceBitmap: Int64 = 0
         if !sourceDrawerID.isEmpty {
             let estate = try estate(for: handle)
-            guard let source = try await estate.getDrawers(
-                ids: [sourceDrawerID],
-                hydrationLevel: .structured
-            ).first else {
+            let sources: [Drawer]
+            do {
+                sources = try await estate.getDrawers(
+                    ids: [sourceDrawerID],
+                    hydrationLevel: .structured)
+            } catch let error as LocusKitError {
+                throw remap(verb: "captureKGFact", estateID: handle.estateUUID.uuidString, error: error)
+            } catch let error as StorageError {
+                throw remap(verb: "captureKGFact", estateID: handle.estateUUID.uuidString, error: error)
+            }
+            guard let source = sources.first else {
                 throw GeniusLocusKitError.sourceDrawerNotFound(drawerID: sourceDrawerID)
             }
             adjectiveBitmap = source.adjectiveBitmap
@@ -108,15 +120,22 @@ public extension GeniusLocusKit {
         guard isStillOpen(handle, since: openGeneration) else {
             throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID)
         }
-        try await store.addKGFact(fact)
-        // A bare kg_facts insert writes no audit event, so the span-encode
-        // census would not see the new debt: its next count is taken fresh.
-        // A census mark for an estate closed during the insert would outlive
-        // the close.
+        do {
+            try await store.addKGFact(fact)
+        } catch let error as LocusKitError {
+            throw remap(verb: "captureKGFact", estateID: handle.estateUUID.uuidString, error: error)
+        } catch let error as StorageError {
+            throw remap(verb: "captureKGFact", estateID: handle.estateUUID.uuidString, error: error)
+        }
         guard isStillOpen(handle, since: openGeneration) else {
             throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID)
         }
         dutyBatchRan(.spanEncode, in: handle)
+        do {
+            try await noteFactsPublished(in: handle)
+        } catch {
+            throw remap(verb: "captureKGFact", estateID: handle.estateUUID.uuidString, error: error)
+        }
         await writeFactVectorsInline(handle, fact: fact, now: now)
         return fact
     }

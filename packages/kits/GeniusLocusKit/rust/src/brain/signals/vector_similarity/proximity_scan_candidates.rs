@@ -12,7 +12,7 @@ use crate::live_content_filter::LiveContentFilter;
 
 /// Execute one two-lane kNN proximity scan over the given probe item IDs.
 ///
-/// Shared core for `VectorSimilaritySignal::proximity_pass` (resident five-minute
+/// Shared core for `VectorSimilaritySignal::proximity_pass` (resident
 /// cadence) and `EstateCoordinator::associate_sweep` (on-demand verb). One
 /// implementation, two callers.
 ///

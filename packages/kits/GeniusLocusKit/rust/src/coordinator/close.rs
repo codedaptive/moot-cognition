@@ -19,6 +19,9 @@ impl EstateCoordinator {
     /// registry its not-populated list does not name, across a provisioned and
     /// a frozen estate, and fails when one still holds its handle after `close`.
     pub fn close(&mut self, handle: &EstateHandle) -> Result<(), GeniusLocusKitError> {
+        if let Some(open) = self.estate_open_flags.remove(handle) {
+            open.store(false, std::sync::atomic::Ordering::SeqCst);
+        }
         // Worker never takes the coordinator lock. Join before releasing storage.
         if let Some(worker) = self.matrix_refresh_workers.remove(handle) {
             worker.close();
@@ -34,6 +37,7 @@ impl EstateCoordinator {
         self.recall_generations.borrow_mut().remove(handle);
         self.last_recall_read_counts.borrow_mut().remove(handle);
         self.retrain_entry_census_cursors.borrow_mut().remove(handle);
+        self.room_rollup_watches.borrow_mut().remove(handle);
         if self.registry.remove(handle).is_none() {
             return Err(GeniusLocusKitError::EstateNotOpen {
                 estate_uuid: handle.estate_uuid,
@@ -55,7 +59,7 @@ impl EstateCoordinator {
         self.span_encoders.remove(handle);
         self.span_encoder_lanes.borrow_mut().remove(handle);
         self.bulk_span_encoders.borrow_mut().remove(handle);
-        self.encoder_lane_off_logged.remove(handle);
+        self.encoder_lane_off_logged.borrow_mut().remove(handle);
         self.fact_extractors.remove(handle);
         self.lattice_scorers.remove(handle);
         self.fact_extractor_recipe_ids.remove(handle);
@@ -86,6 +90,7 @@ impl EstateCoordinator {
         // dropping a duty enqueue that should have gone through) or a
         // batch-limit override the caller never re-supplied for this open.
         self.duty_queued.borrow_mut().remove(handle);
+        self.pending_retrain_reasons.borrow_mut().remove(handle);
         self.duty_claim_leases.borrow_mut().remove(handle);
         self.last_reindex_completed.borrow_mut().remove(handle);
         self.duty_limits.borrow_mut().remove(handle);
@@ -93,6 +98,7 @@ impl EstateCoordinator {
         self.anomaly_sweep_owed.borrow_mut().remove(handle);
         self.fact_vector_cursors.borrow_mut().remove(handle);
         self.retired_fact_sweep_cursors.borrow_mut().remove(handle);
+        self.facts_backfill_cursors.borrow_mut().remove(handle);
         // Detach the background fact pass: before its next page it finds its
         // serial no longer current and ends, so it never walks a reopened
         // estate's debt; its finish finds no entry with its serial, so it
@@ -139,6 +145,8 @@ impl EstateCoordinator {
         // Drop the dreaming queue and HLC. No drain worker to cancel: the lease
         // belongs to the drainer.
         self.dreaming_queues.borrow_mut().remove(handle);
+        // Drop the recall-trace writer's back-off with the queue it paces.
+        self.recall_trace_write_calm.borrow_mut().remove(handle);
         // Drop mount state.
         self.mount_states.remove(handle);
         // Handles are equal across reopens: with the slot cleared,

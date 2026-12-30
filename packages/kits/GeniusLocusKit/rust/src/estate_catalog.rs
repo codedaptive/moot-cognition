@@ -1,11 +1,4 @@
 
-// estate_catalog.rs — the registry of estates: which estates exist, what they
-// are called, and where each one lives. The registry operations store and
-// retrieve records and never create, open, move or delete an estate's files.
-// The manifest calls are the exception, and only for `estate.json`:
-// `read_manifest` reads it, `write_manifest` writes it and `remove_manifest`
-// deletes it. The catalog never opens an estate database.
-//
 // On-disk layout of the configuration directory and each estate directory.
 //
 // - The configuration directory is computed from the platform and the
@@ -18,7 +11,6 @@
 //   file (and the configuration directory) on a first run; `open_frozen()`
 //   and `open_frozen_selecting`, the frozen posture's opens, never write and,
 //   with no catalog file, return the first-run catalog in memory.
-// - `estate.json` inside every estate directory is the estate's own manifest.
 // - Registered records live in the file; transient records come from
 //   `--db <path>/<name>` for one invocation and are never written.
 // - A record names its backend: SQLite (the default) keeps the database in
@@ -43,9 +35,12 @@
 
 use std::path::PathBuf;
 
+mod cannot_tell_whether_present;
 mod canonical_directory;
 mod catalog_entry;
 mod catalog_file;
+mod check_remove;
+mod comparable;
 mod configuration_directory;
 mod create_and_load;
 mod estate_backend;
@@ -53,21 +48,38 @@ mod estate_catalog_error;
 mod estate_catalog_names;
 mod estate_manifest;
 mod estate_manifest_encryption;
+mod estate_manifest_encryption_for_config;
 mod estate_record;
 mod estate_record_kind;
 mod estate_selector;
 mod file_identity;
+mod fold;
+mod install_tree;
 mod lexical_directory_key;
+mod link_limit;
 mod locations;
 mod lookup;
 mod manifest;
+mod manifest_is_empty;
+mod matching_sqlite_record;
+mod moot_tree_home;
 mod mounted;
 mod names_are_case_insensitive;
 mod normalize;
 mod open;
+mod pick_install_tree_home;
+mod refuse_flat_layout;
+mod refuse_inside_install_tree;
+mod refuse_inside_install_tree_of;
+mod removable_position;
 mod remove_manifest;
+mod rename_saving;
 mod resolve;
+mod resolve_existing_prefix;
+mod resolve_through_links;
 mod save;
+mod unlink_manifest;
+mod unlink_verified_manifest;
 mod update;
 mod write_atomically;
 
@@ -79,6 +91,14 @@ mod remove_manifest_test_support;
 mod open_and_load_tests;
 #[cfg(test)]
 mod registry_tests;
+#[cfg(test)]
+mod rename_tests;
+#[cfg(test)]
+mod relocate_tests;
+#[cfg(test)]
+mod registered_only_tests;
+#[cfg(test)]
+mod check_remove_tests;
 #[cfg(test)]
 mod registered_selection_tests;
 #[cfg(test)]
@@ -95,6 +115,10 @@ mod remove_manifest_bound_refusal_tests;
 mod remove_manifest_bound_lexical_tests;
 #[cfg(test)]
 mod remove_manifest_bound_spelling_tests;
+#[cfg(test)]
+mod under_tree_tests;
+#[cfg(test)]
+mod estate_manifest_encryption_for_config_tests;
 
 pub use estate_catalog_names::EstateCatalogNames;
 pub use estate_record_kind::EstateRecordKind;
@@ -108,10 +132,6 @@ pub(crate) use normalize::normalize;
 pub(crate) use catalog_file::CatalogFile;
 pub(crate) use catalog_entry::CatalogEntry;
 
-/// Manages `estatecatalog.json`: create, read, update and delete the
-/// registry records of estates. The registry operations never touch an
-/// estate's files; the manifest calls are the exception: `write_manifest`
-/// writes an estate's `estate.json` and `remove_manifest` deletes it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EstateCatalog {
     /// The default database location, read from the file. Absolute. Bare

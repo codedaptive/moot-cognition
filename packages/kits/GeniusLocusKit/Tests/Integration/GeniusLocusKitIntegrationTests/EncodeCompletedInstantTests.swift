@@ -57,7 +57,7 @@ struct EncodeCompletedInstantTests {
         }
 
         await corpus.setDrainClock { fixed }
-        await kit.wireCorpusRoomRollup(corpus, for: handle, now: wireNow)
+        await kit.wireCorpusRoomRollup(corpus, for: handle)
         try await corpus.enqueueChangeBatch(drawers.map {
             (change: .upsert(id: $0.id, revision: 1, digest: CorpusContentDigest.digest($0.content)),
              cursor: nil, writeInstant: wireNow)

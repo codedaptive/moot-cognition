@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Projected row state: sticky tombstones, and rows scoped by tier.
 
 use substrate_types::hlc::HLC;

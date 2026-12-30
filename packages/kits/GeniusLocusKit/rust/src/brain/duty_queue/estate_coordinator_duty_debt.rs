@@ -1,19 +1,10 @@
-// brain/duty_queue/estate_coordinator_duty_debt.rs — the census count behind
-// the coordinator's duty debt read, `duty_debt_at`.
-
 use super::DutyKind;
-use crate::coordinator::{EstateCoordinator, GeniusLocusKitError};
+use crate::brain::chest_rebin::chest_rebin_scope;
+use crate::coordinator::{EstateCoordinator, GeniusLocusKitError, VerbDispatchError};
 use crate::EstateHandle;
 
 impl EstateCoordinator {
-    /// The census itself: count what this estate owes on `kind` now. Every
-    /// answer is a query over the estate, so callers go through
-    /// `duty_debt_at`, which takes this count only when the estate changed.
-    /// Zero when the duty's prerequisite (encoder provisioned, subject
-    /// producer, extractor) is absent. The facts backfill has no cheap count
-    /// and is paid on demand; the retrain owes 1 while the corpus owes a
-    /// basis retrain (`basis_retrain_owed`).
-    pub(crate) fn count_duty_debt(&self, handle: &EstateHandle, kind: DutyKind, now: i64) -> Result<usize, GeniusLocusKitError> {
+    pub(crate) fn count_duty_debt(&self, handle: &EstateHandle, kind: DutyKind, now: i64) -> Result<Option<usize>, GeniusLocusKitError> {
         let estate = self.estate_for(handle)?;
         let count = match kind {
             DutyKind::SpanEncode => {
@@ -22,73 +13,78 @@ impl EstateCoordinator {
                     Ok(Some(ref id)) if id == Self::ENCODER_PROVIDER_ID
                 );
                 if !provisioned || !self.vector_stores.contains_key(handle) {
-                    return Ok(0);
+                    return Ok(Some(0));
                 }
-                // The duty pays drawers, then facts owed their two vectors,
-                // then retired facts still holding vectors (fact_vectors.rs),
-                // and one unit when the container centroids are owed a fold.
                 let span_debt = estate.count_span_index_debt()
                     .and_then(|drawers| {
                         Ok(drawers
                             + estate.count_fact_vector_debt()?
                             + estate.count_retired_fact_vector_holders()?)
                     })
-                    .map_err(|e| Self::duty_failure(kind, format!("debt count: {e:?}")))?;
+                    .map_err(|e| Self::duty_failure(kind, format!("debt count: {e}")))?;
                 let centroid_debt = if self.registered_span_encoder(handle).is_some() {
                     self.container_centroids_owed(handle)
-                        .map_err(|e| Self::duty_failure(kind, format!("centroid debt: {e:?}")))?
+                        .map_err(|e| Self::duty_failure(kind, format!("centroid debt: {e}")))?
                 } else { false };
-                return Ok(span_debt + usize::from(centroid_debt));
+                return Ok(Some(span_debt + usize::from(centroid_debt)));
             }
             DutyKind::SubjectBackfill => {
-                // The sweep's own debt: the producer's regeneration tiers, less
-                // the drawers it refused. A count over every NULL subject keeps a
-                // refused drawer owed for ever, so the drain stops on it.
-                let Some(producer) = self.subject_producers.get(handle) else { return Ok(0) };
+                let Some(producer) = self.subject_producers.get(handle) else { return Ok(Some(0)) };
                 estate.count_subject_debt_for_producer(&producer.regenerates_pipelines(), Some(producer.pipeline_version()))
             }
             DutyKind::FactExtraction => {
                 if !self.fact_extractors.contains_key(handle) {
-                    return Ok(0);
+                    return Ok(Some(0));
                 }
-                // Refused by the build gate: nothing is owed, upgrades included.
                 if !self.fact_extraction_permitted(handle)
                     .map_err(|e| Self::duty_failure(kind, format!("fact extraction gate: {e}")))? {
-                    return Ok(0);
+                    return Ok(Some(0));
                 }
-                let state = self.fact_extraction_work_status(handle, now)?;
+                let Some(state) = self.fact_extraction_work_status_until(handle, now, &|| !self.duty_count_gives_way())?
+                    else { return Ok(None) };
                 let upgrades = self.provider_upgrade_owed_count(handle, "fact-extraction")
                     .map_err(|e| Self::duty_failure(kind, format!("upgrade debt: {e}")))?;
-                return Ok(state.runnable + state.in_flight + state.retrying + state.blocked + upgrades);
+                return Ok(Some(state.runnable + state.in_flight + state.retrying + state.blocked + upgrades));
             }
             DutyKind::RoomTopics => {
-                let rooms = self.room_topics_owed_rooms(handle)
-                    .map_err(|e| Self::duty_failure(kind, format!("room topic debt: {e:?}")))?;
+                let Some(rooms) = self.room_topics_owed_rooms(handle)
+                    .map_err(|e| Self::duty_failure(kind, format!("room topic debt: {e}")))? else { return Ok(None) };
                 let count = rooms.len();
                 self.retain_owed_scopes(handle, kind, rooms);
-                return Ok(count);
+                return Ok(Some(count));
             }
             DutyKind::LatticeScore => {
-                let ordinary = self.lattice_score_owed_count(handle)
-                    .map_err(|e| Self::duty_failure(kind, format!("lattice debt: {e}")))?;
+                let Some(ordinary) = self.lattice_score_owed_count_until(handle, &|| !self.duty_count_gives_way())
+                    .map_err(|e| Self::duty_failure(kind, format!("lattice debt: {e}")))? else { return Ok(None) };
                 let upgrades = self.provider_upgrade_owed_count(handle, "lattice-score")
                     .map_err(|e| Self::duty_failure(kind, format!("lattice upgrade debt: {e}")))?;
-                return Ok(ordinary + upgrades);
+                return Ok(Some(ordinary + upgrades));
             }
             DutyKind::WingLexicon => {
-                let wings = self.wing_lexicon_owed_wings(handle, now / 1000)
-                    .map_err(|e| Self::duty_failure(kind, format!("wing lexicon debt: {e:?}")))?;
-                let count = wings.len();
-                self.retain_owed_scopes(handle, kind, wings);
-                return Ok(count);
+                let Some(wings) = self.wing_lexicon_owed_wings(handle, now / 1000)
+                    .map_err(|e| Self::duty_failure(kind, format!("wing lexicon debt: {e}")))? else { return Ok(None) };
+                self.retain_wing_refusal_holds(handle, &wings);
+                self.retain_owed_scopes(handle, kind, wings.iter().map(|(wing, _)| wing.clone()).collect());
+                return Ok(Some(wings.len()));
             }
-            DutyKind::AnomalySweep => return Ok(self.anomaly_sweep_owed_containers(handle, now)?.len()),
-            DutyKind::ChestRebin => return Ok(self.chest_rebin_owed_rooms(handle)?.len()),
-            DutyKind::RetrainBasis => return self.basis_retrain_owed(handle)
-                .map(usize::from)
-                .map_err(|e| Self::duty_failure(kind, format!("retrain debt: {e:?}"))),
-            DutyKind::FactsBackfill => return Ok(0),
+            DutyKind::AnomalySweep => return Ok(self.anomaly_sweep_owed_containers(handle, now)?.map(|owed| owed.len())),
+            DutyKind::ChestRebin => {
+                let Some(rooms) = self.chest_rebin_owed_rooms(handle)? else { return Ok(None) };
+                let count = rooms.len();
+                self.retain_owed_scopes(handle, kind, rooms.iter().map(|(wing, room)| chest_rebin_scope(wing, room)).collect());
+                return Ok(Some(count));
+            }
+            DutyKind::RetrainBasis => {
+                let failure = |e: VerbDispatchError| Self::duty_failure(kind, format!("retrain debt: {e}"));
+                let basis = self.basis_retrain_owed(handle).map_err(failure)?;
+                let provider = self.provider_train_owed(handle).map_err(failure)?;
+                return Ok(Some(usize::from(basis || provider)));
+            }
+            DutyKind::FactsBackfill => return Ok(Some(self.facts_backfill_debt(handle))),
+            DutyKind::RootRebuild => return crate::coordinator::root_rebuild_meta_pending(estate)
+                .map(|pending| Some(usize::from(pending)))
+                .map_err(|e| Self::duty_failure(kind, format!("root rebuild debt: {e}"))),
         };
-        count.map_err(|e| Self::duty_failure(kind, format!("debt count: {e:?}")))
+        count.map(Some).map_err(|e| Self::duty_failure(kind, format!("debt count: {e}")))
     }
 }

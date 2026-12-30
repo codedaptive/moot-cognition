@@ -1,3 +1,4 @@
+// codechi:test zit
 //! SHA-256 known-answer vectors behind the audit entry content id.
 
 use genius_locus_kit::audit::sha256;

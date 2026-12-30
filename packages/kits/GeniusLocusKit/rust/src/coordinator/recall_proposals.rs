@@ -15,6 +15,6 @@ impl EstateCoordinator {
         handle: &EstateHandle,
     ) -> Result<Vec<locus_kit::proposal::Proposal>, VerbDispatchError> {
         let estate = self.estate_for_verb(handle)?;
-        estate.all_proposals().map_err(|e| remap("recall_proposals", "", e).into())
+        estate.all_proposals().map_err(|e| remap("recallProposals", "", e).into())
     }
 }

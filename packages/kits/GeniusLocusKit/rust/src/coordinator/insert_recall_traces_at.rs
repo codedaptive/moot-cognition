@@ -16,6 +16,6 @@ impl EstateCoordinator {
         let estate = self.estate_for_verb(handle)?;
         estate
             .insert_recall_traces_at(items, now)
-            .map_err(|e| remap("insert_recall_traces", "", e).into())
+            .map_err(|e| remap("insertRecallTraces", "", e).into())
     }
 }

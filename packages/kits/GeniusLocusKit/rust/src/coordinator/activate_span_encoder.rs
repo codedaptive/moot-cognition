@@ -1,43 +1,25 @@
-//! `EstateCoordinator::activate_span_encoder`: Build and register the span encoder for `handle`
-//! from the active registry row, applying the failure contract: a missing model directory, a
-//! vocabulary hash mismatch or a load failure leaves the estate with NO encoder, writes ONE stderr
-//! line, and returns nothing to the caller.
 //! Over 150 lines: one method; splitting it would be a logic edit, outside this mechanical conversion.
 
 use super::*;
 
 impl EstateCoordinator {
-    /// Build and register the span encoder for `handle` from the active
-    /// registry row, applying the failure contract: a missing model directory,
-    /// a vocabulary hash mismatch or a load failure leaves the estate with NO
-    /// encoder, writes ONE stderr line, and returns nothing to the caller.
-    /// Recall then runs lexical-only.
-    ///
     /// `seed_if_absent` names who is calling. `true` is the estate open
     /// (provision and serve, through `apply_provisioned_embedding_provider`
     /// from `wire_substores`): the one place the bundled row is seeded when
     /// the registry holds no active row, and the seed is recorded in the
     /// registry. `false` is every other caller: a frozen open
     /// (`apply_existing_provisioned_embedding_provider`), which never mutates
-    /// the estate, and the retries the span-encode duty and the fact-vector
-    /// pass make while no encoder is registered, which read the record as it
+    /// the estate, and the install and upgrade model step
+    /// (`activate_span_encoder_if_provisioned`), which read the record as it
     /// stands.
-    ///
-    /// Lane off: when the registry holds no active row, or the record cannot
-    /// be read (including a handle not in the estate registry), no encoder is
-    /// registered and nothing is encoded under any model. Only one encoder is
-    /// ever on and there is no substitute for the recorded one. For an open
-    /// handle the lane-off line is written once per open
-    /// (`encoder_lane_off_logged`, cleared on close) and the drain status
-    /// reports the lane as off; a handle not in the estate registry is not
-    /// recorded, so the once-set never holds a closed handle.
     ///
     /// Dead lane: while the span-encoder lane is dead for this open
     /// (`span_encoder_lane_dead_cause`) this returns at once, so nothing loads
     /// beside a stuck call. A lane-fatal load error (`DeadlineExceeded`,
     /// `ModelDead`) turns the lane off with the step `load`
     /// (`turn_span_encoder_lane_off`); any other load error leaves no encoder
-    /// this session with one log line, and the duty retries activation. The
+    /// with one log line, and the span-encode lane off until a later
+    /// activation or registration. The
     /// loaded encoder is registered watched (`watched_span_encoder`), so a
     /// lane-fatal error from its encodings turns the lane off too.
     pub fn activate_span_encoder(&mut self, handle: &EstateHandle, seed_if_absent: bool) {
@@ -69,7 +51,10 @@ impl EstateCoordinator {
         let spec = match self.active_encoder_model_record(handle) {
             Ok(Some(row)) => crate::span_rerank::encoder_spec_from_row(&row),
             Ok(None) => {
-                self.log_encoder_lane_off(handle, "no active encoder recorded");
+                self.log_encoder_lane_off(
+                    handle,
+                    "no active encoder recorded; no span encoder registered and nothing encoded",
+                );
                 return;
             }
             // The handle is not in the estate registry (closed, or never opened): there
@@ -80,16 +65,20 @@ impl EstateCoordinator {
             Err(error) => {
                 self.log_encoder_lane_off(
                     handle,
-                    &format!("active encoder record unreadable ({error:?})"),
+                    &format!(
+                        "active encoder record unreadable ({error}); no span encoder registered and nothing encoded"
+                    ),
                 );
                 return;
             }
         };
         let Some(dir) = self.model_directory_resolver.model_dir_for(&spec.model_id) else {
-            eprintln!(
-                "mootx01 encoder: estate {} no model directory for {}; recall runs lexical-only",
-                uuid_to_str(&handle.estate_uuid),
-                spec.model_id
+            self.log_encoder_lane_off(
+                handle,
+                &format!(
+                    "no model directory for {}; no span encoder registered and recall runs lexical-only",
+                    spec.model_id
+                ),
             );
             return;
         };
@@ -98,22 +87,9 @@ impl EstateCoordinator {
         // (CorpusKit `configured_encode_threads`). Named on stderr with the
         // batch so a benchmark log records the pace it ran at.
         let threads = corpus_kit::encoder::configured_encode_threads();
-        let loaded: Result<Arc<dyn SpanEncoder>, corpus_kit::encoder::EncoderError> = (|| {
-            #[cfg(any(test, feature = "test-seams"))]
-            if let Some(ref maker) = *self.test_span_encoder_maker.borrow() {
-                return maker(&spec, self.encoder_compute_units.compute);
-            }
-            match &self.runtime_accounting_context {
-                Some(context) => SpanEncoderFactory::make_with_batch_and_runtime_accounting(
-                    &spec, &dir, batch, threads, context, self.encoder_compute_units.compute),
-                None => SpanEncoderFactory::make_with_batch(&spec, &dir, batch, threads, self.encoder_compute_units.compute),
-            }
-            .map(Arc::from)
-        })();
+        let loaded = self.make_span_encoder(&spec, self.encoder_compute_units.compute, &dir, batch, threads);
         match loaded {
             Ok(encoder) => {
-                // The unit the seam loaded for (ONNX Runtime's provider; a
-                // candle encoder reports the CPU), so the serve log names it.
                 let placement = crate::encoder_placement::EncoderPlacementReport::from_placement(
                     crate::encoder_placement::EncoderPlacementKind::Span,
                     crate::encoder_compute_units::EncoderLane::Recall,

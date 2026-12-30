@@ -1,3 +1,4 @@
+// codechi:test rit
 //! governor_signals_lane_tests.rs — R-271: a failed signals-lane mint.
 //!
 //! The governor mints its standing-signals lane through GeniusLocusKit's

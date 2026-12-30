@@ -1,3 +1,4 @@
+// codechi:test rit
 // brain/fact_qualification_workflow/source_access_tests.rs — unit tests of the
 // source access posture read from a drawer.
 

@@ -11,7 +11,7 @@ use uuid::Uuid;
 
 use super::{remap, EstateCoordinator, EstateHandle, VerbDispatchError};
 
-const VERB: &str = "try_resolve_drawer_node_names";
+const VERB: &str = "resolveNodeNames";
 
 fn read(nodes: &NodeStore, id: Uuid) -> Result<Option<Node>, VerbDispatchError> {
     nodes.get_node(id).map_err(|e| VerbDispatchError::Verb(remap(VERB, "", e)))

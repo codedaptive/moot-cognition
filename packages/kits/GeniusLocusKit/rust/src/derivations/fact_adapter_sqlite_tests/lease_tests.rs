@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Restarts never take over a source another worker holds.
 
 use super::*;

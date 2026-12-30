@@ -1,3 +1,4 @@
+// codechi:test rit
 // An open handle whose `encoder_models` read fails keeps the lane off, with
 // the storage fake that scripts the failing registry read.
 // Past 150 lines: the two fakes forward every Storage and RowStore method.

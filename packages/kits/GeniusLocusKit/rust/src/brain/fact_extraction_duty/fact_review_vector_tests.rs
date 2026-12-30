@@ -1,3 +1,4 @@
+// codechi:test rit
 // brain/fact_extraction_duty/fact_review_vector_tests.rs — the fact review
 // vectors' operational-bitmap cases.
 

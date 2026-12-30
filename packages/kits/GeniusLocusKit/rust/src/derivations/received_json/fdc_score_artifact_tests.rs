@@ -1,3 +1,4 @@
+// codechi:test rit
 //! The shared `fdc-score.v2` artifact decodes and re-encodes to its fixture bytes.
 
 use super::*;

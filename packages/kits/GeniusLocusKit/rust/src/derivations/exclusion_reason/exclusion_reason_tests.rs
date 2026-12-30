@@ -1,3 +1,4 @@
+// codechi:test rit
 // exclusion_reason_tests.rs: the shared exclusion-reason fixture parses and writes back as it states.
 
 use super::*;

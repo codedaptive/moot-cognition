@@ -1,7 +1,7 @@
 // signal_read/signal_capabilities.rs — EstateCoordinator::signal_capabilities, the stored
 // signals an estate can serve.
 
-use super::{SignalCapability, SignalKind, SignalReadError};
+use super::{signal_underlying, SignalCapability, SignalKind, SignalReadError};
 use crate::{EstateCoordinator, EstateHandle};
 
 impl EstateCoordinator {
@@ -9,7 +9,7 @@ impl EstateCoordinator {
     /// a query or loads a provider. Per-query row/vocabulary availability can differ.
     pub fn signal_capabilities(&self, handle: &EstateHandle) -> Result<Vec<SignalCapability>, SignalReadError> {
         self.estate_for_verb(handle)
-            .map_err(|error| SignalReadError::Underlying(format!("{error:?}")))?;
+            .map_err(signal_underlying)?;
         use synapsekit::RIRepresentation;
         let generations = self.corpus_for(handle).map(|corpus| corpus.provider_generations()).unwrap_or_default();
         let mut capabilities: Vec<_> = [RIRepresentation::Fp32_2048, RIRepresentation::Int8_2048, RIRepresentation::Int8_512]
@@ -29,7 +29,7 @@ impl EstateCoordinator {
         if let Some(corpus) = self.corpus_for(handle) {
             let (storage, _, _) = corpus.scoped_lsa_resources();
             let rows = storage.row_store().query("vector_generations", None, &[], None, None)
-                .map_err(|error| SignalReadError::Underlying(format!("{error:?}")))?;
+                .map_err(signal_underlying)?;
             let mut models: Vec<_> = rows.iter().filter_map(|row| {
                 match (row.get("model_id"), row.get("serving_generation")) {
                     (Some(persistence_kit::TypedValue::Text(model)), Some(persistence_kit::TypedValue::Int(epoch)))

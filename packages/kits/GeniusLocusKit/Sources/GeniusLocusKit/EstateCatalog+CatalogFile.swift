@@ -65,7 +65,7 @@ extension EstateCatalog {
             try FileManager.default.createDirectory(at: Self.configurationDirectory, withIntermediateDirectories: true)
             try data.write(to: url, options: .atomic)
         } catch {
-            throw EstateCatalogError.unwritableCatalog(url: url, detail: String(describing: error))
+            throw EstateCatalogError.unwritableCatalog(url: url, detail: error.localizedDescription)
         }
     }
 }

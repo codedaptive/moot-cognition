@@ -1,10 +1,9 @@
 // GeniusLocusKit+ensureDreamingQueue.swift — per-estate dreaming queue lifecycle.
 //
-// Enqueue-only. The lifecycle is:
-//   - `ensureDreamingQueue(for:)` — lazy-mount and cache the handle's dreaming queue (this file).
-//   - `enqueueDreamingItem(drawers:handle:now:)` (GeniusLocusKit+enqueueDreamingItem.swift)
-//     — guard (≥ 2 distinct ids) and enqueue. Enqueue failures are non-fatal: logged via OSLog, recall
-//     result is returned unchanged. Frozen external recalls skip enqueueing.
+// The lifecycle is:
+//   - `ensureDreamingQueue(for:)` — lazy-mount and cache the handle's queue (this file).
+//   - `sendRecallQueueJob` (GeniusLocusKit+sendRecallQueueJob.swift) — the one send path for the
+//   - `writeRecallTraceJobs` (GeniusLocusKit+writeRecallTraceJobs.swift) — the trace writer and the
 //
 // Backend selection mirrors `ensureScheduler` (GeniusLocusKit+ensureScheduler.swift):
 //   - Non-frozen SQLite estate → shared encrypted queue.sqlite beside the estate.
@@ -18,7 +17,7 @@
 //
 // The dreaming lease is a drainer concern and is not acquired here. A durable
 // mount takes each duty stream's claim lease once, only to reclaim the claims
-// of a dead process (`reclaimDutyClaims`). No drain loop. Just `queue.send(_:)`.
+// of a dead process (`reclaimDutyClaims`). No drain loop lives here.
 
 import Foundation
 import PersistenceKit
@@ -130,17 +129,16 @@ internal extension GeniusLocusKit {
             queue.estateTag = "dreaming_inmemory"
         }
 
-        // A close (registry entry dropped) or a close and reopen (a new
-        // generation) during the awaits above: this queue holds the old open's
-        // storage and frozen flag, so it is closed and not cached.
         guard isStillOpen(handle, since: openGeneration) else {
             await queueStorage.close()
             throw GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID)
         }
+        if let cachedQueue = dreamingQueues[handle], let cachedHLC = dreamingHLCs[handle] {
+            await queueStorage.close()
+            return (cachedQueue, cachedHLC)
+        }
         dreamingQueues[handle] = queue
         dreamingHLCs[handle] = hlc
-        // After the cache is set, so a caller entering during the reclaim
-        // gets this queue rather than mounting a second one.
         if durable { await reclaimDutyClaims(handle, queue: queue) }
         return (queue, hlc)
     }

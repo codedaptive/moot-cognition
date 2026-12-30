@@ -1,3 +1,4 @@
+// codechi:test rit
 // Tests of the decision table against the shared fixture.
 
 use std::path::PathBuf;
@@ -11,9 +12,6 @@ use crate::estate_catalog::EstateRecordKind;
 use super::EstateOpenPosture;
 use super::test_support::*;
 
-/// Every row of the decision table, driven through `resolve_file`. Every row
-/// runs before anything is reported, so one run names each row that disagrees
-/// with the fixture.
 #[test]
 fn posture_table_matches_the_shared_fixture() {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -28,42 +26,25 @@ fn posture_table_matches_the_shared_fixture() {
     for row in rows {
         let id = row["id"].as_str().unwrap();
         if row["harness"].as_bool().unwrap() != harness_build {
-            // A harness row runs only in a harness build; a shipping row
-            // only in a shipping build (a present key file would take the
-            // harness branch first).
             continue;
         }
         let dir = scratch(id);
         let db = dir.join("estate.sqlite");
         match row["file"].as_str().unwrap() {
             "absent" => {}
-            // A zero-length file opens as a new estate, as if absent.
             "empty" => std::fs::write(&db, b"").unwrap(),
             "plaintext" => std::fs::write(&db, b"SQLite format 3\0 and a body").unwrap(),
             "ciphertext" => std::fs::write(&db, [0x9au8; 64]).unwrap(),
-            // A zero-length file with a second hard link (R-55). Windows
-            // std exposes no stable link count, so EstateEncryption does
-            // not see the link there and neither does this check; the
-            // rows run on unix only.
             "emptyLinked" => {
                 if !cfg!(unix) { continue; }
                 std::fs::write(&db, b"").unwrap();
                 std::fs::hard_link(&db, dir.join("another-name.sqlite")).unwrap();
             }
-            // The aside a failed swap leaves while no file is at the canonical name,
-            // and the plaintext original under `<name>.pre-encryption` beside it (R-93).
-            // The open refuses it before any key call, so the key rows refuse too.
             "orphaned" => std::fs::write(dir.join("estate.sqlite.pre-encryption"), ORPHAN_ASIDE_BYTES).unwrap(),
-            // The same aside beside a zero-length file at the canonical name (T13).
-            // EstateEncryption's guard treats the empty name as missing, so the open
-            // refuses it before any key call, exactly as it refuses `orphaned`.
             "emptyOrphaned" => {
                 std::fs::write(&db, b"").unwrap();
                 std::fs::write(dir.join("estate.sqlite.pre-encryption"), ORPHAN_ASIDE_BYTES).unwrap();
             }
-            // `emptyLinked` beside the aside. The R-55 check runs before the orphan
-            // check, so the refusal is `EstateFileHasOtherLinks`. Unix only, as
-            // `emptyLinked` is: Windows std has no stable link count to classify it.
             "emptyLinkedOrphaned" => {
                 if !cfg!(unix) { continue; }
                 std::fs::write(&db, b"").unwrap();
@@ -76,8 +57,6 @@ fn posture_table_matches_the_shared_fixture() {
             std::fs::write(dir.join(INSTALL_KEY_FILE), [0x11u8; 32]).unwrap();
         }
         let registered = row["registered"].as_bool().unwrap();
-        // An explicit manifest field is authoritative. Older rows encode only
-        // a plaintext declaration, with false meaning no manifest, not encrypted.
         let manifest = match row.get("manifest").and_then(|v| v.as_str()) {
             Some("absent") => None,
             Some(word) => Some(manifest_encryption_named(word)),
@@ -90,7 +69,8 @@ fn posture_table_matches_the_shared_fixture() {
             assert_eq!(write_estate_manifest(&record, encryption), manifest, "row {id}: the catalog reads its declaration");
         }
         let backup = scratch_backup(&dir);
-        let result = EstateOpenPosture::resolve_file(&db, registered, manifest, Some(&backup));
+        let result = EstateOpenPosture::resolve_file(&db, registered, manifest, Some(&backup))
+            .map(|(posture, _, _)| posture);
         let expected = row["expected"].as_str().unwrap();
         let got = outcome_name(&result);
         if got != expected {

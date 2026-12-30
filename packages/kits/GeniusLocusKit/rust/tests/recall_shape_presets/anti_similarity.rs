@@ -1,3 +1,4 @@
+// codechi:test zit
 // The anti-redundant presets: the dark-FDC form and the per-signal
 // anti-similarity forms.
 

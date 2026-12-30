@@ -7,7 +7,7 @@ import PersistenceKit
 import PersistenceKitInMemory
 import PersistenceKitSQLite
 import Testing
-import GeniusLocusKitMigrations
+import GeniusLocusKitSchemaMigrations
 import GeniusLocusKitTestSupport
 @_spi(Testing) @testable import GeniusLocusKit
 import SubstrateTypes

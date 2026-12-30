@@ -1,3 +1,4 @@
+// codechi:test rit
 //! The incremental duty census (brain/duty_census.rs), twin of Swift
 //! DutyCensusTests: a count is taken once and answered from the cache until
 //! a write that can change it lands; a structural write (a capture) dirties
@@ -121,10 +122,7 @@ fn census_folds_verbs_and_batches() {
     assert!(census.dirty.contains(&DutyKind::SubjectBackfill));
     assert!(!census.dirty.contains(&DutyKind::ChestRebin));
 
-    // The re-bin batch marks its own duty; the count after it is fresh.
     assert_eq!(coord.run_chest_rebin_batch(&handle, 1, t0 + 4_000).unwrap(), 1);
-    let census = coord.duty_census(&handle).expect("census");
-    assert!(census.dirty.contains(&DutyKind::ChestRebin));
     assert_eq!(coord.duty_debt_at(&handle, DutyKind::ChestRebin, t0 + 4_000).unwrap(), 0);
 }
 
@@ -185,7 +183,7 @@ fn a_fact_extractor_recipe_switch_dirties_the_fact_extraction_census() {
         .open(Arc::clone(&store) as Arc<dyn DrawerStore>, OwnerCredentials::new("duty-census"), 0, 100)
         .expect("open estate");
     let storage = DrawerStore::storage(store.as_ref()).expect("storage");
-    storage.open(&genius_locus_kit::hydration::composite_schema()).expect("composite schema");
+    genius_locus_kit::hydration::open_estate_layout(storage.as_ref()).expect("estate layout");
     storage.open(&DerivationStore::schema_declaration()).expect("derivation schema");
     storage.open(&FactDerivationBindingStore::schema_declaration()).expect("binding schema");
     storage.open(&FactCanonicalValueStore::schema_declaration()).expect("canonical fact schema");

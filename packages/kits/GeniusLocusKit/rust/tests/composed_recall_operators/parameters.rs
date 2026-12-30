@@ -1,3 +1,4 @@
+// codechi:test zit
 // The operator parameters: the enums round-trip in the cross-port Codable
 // shape, and the walk and seed constants.
 

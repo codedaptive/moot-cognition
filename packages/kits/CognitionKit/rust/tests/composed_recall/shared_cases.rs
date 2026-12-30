@@ -1,3 +1,4 @@
+// codechi:test rit
 use std::collections::BTreeMap;
 
 use cognition_kit::composed_recall::{run_composed_recall, ComposedRecallRequest};

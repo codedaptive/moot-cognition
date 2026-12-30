@@ -1,3 +1,4 @@
+// codechi:test rit
 // Test D: an explicit Restricted ceiling surfaces the restricted drawer, so
 // the exclusion is frame-driven.
 

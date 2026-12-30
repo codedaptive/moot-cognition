@@ -120,7 +120,7 @@ impl EstateCoordinator {
                 );
                 if self.vector_store_for(handle).is_some() {
                     self.fold_impatient_capture_centroids(handle, &drawer)
-                        .map_err(|e| verb_fail(format!("centroid fold failed: {e:?}")))?;
+                        .map_err(|e| verb_fail("capture", format!("centroid fold failed: {e}")))?;
                 }
             }
             WriteMode::Regular => {
@@ -145,7 +145,7 @@ impl EstateCoordinator {
                         };
                         corpus
                             .enqueue_change(&job, now)
-                            .map_err(|e| verb_fail(format!("corpus enqueue_change failed: {e:?}")))?;
+                            .map_err(|e| verb_fail("capture", format!("corpus enqueue_change failed: {e}")))?;
                     }
                 }
             }

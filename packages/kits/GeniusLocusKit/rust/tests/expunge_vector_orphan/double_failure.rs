@@ -1,3 +1,4 @@
+// codechi:test rit
 use genius_locus_kit::{VerbDispatchError, VerbError};
 
 use super::support::{cap_frame, make_vector_store, open_one, NOW};

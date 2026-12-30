@@ -33,7 +33,7 @@ impl EstateCoordinator {
             .set_meta(Self::LANE_WEIGHTS_META_KEY, &json)
             .map_err(|e| VerbDispatchError::Verb(VerbError::UnderlyingEstateFailure {
                 verb: "provisionLaneWeights".to_string(),
-                reason: format!("provision_lane_weights set_meta failed: {e:?}"),
+                reason: format!("provision_lane_weights set_meta failed: {e}"),
             }))
     }
 }

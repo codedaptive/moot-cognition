@@ -1,3 +1,4 @@
+// codechi:test rit
 //! What rebuild_temporal leaves out of T: non-capture/expunge verbs and
 //! the wikidataQID coordinate.
 

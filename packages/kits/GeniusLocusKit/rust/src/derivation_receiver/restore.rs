@@ -21,7 +21,7 @@ impl EstateCoordinator {
         checkpoints: &queuekit::QueueCheckpointStore, limit: usize, now_millis: i64,
         policies: &DerivationReceiverPolicies) -> Result<usize,String> {
         let stream = StreamId("p14-derivation-dangling".into()); let job = JobId("cursor".into());
-        let prior = checkpoints.read(&job,&stream).map_err(|e|format!("{e:?}"))?;
+        let prior = checkpoints.read(&job,&stream).map_err(|e|e.to_string())?;
         let after = prior.as_deref().and_then(|b|std::str::from_utf8(b).ok()).filter(|s|!s.is_empty());
         let (dangling,last) = DerivationStore::new(Arc::clone(storage)).dangling_acceptances(after,limit).map_err(|e|e.to_string())?;
         let mut restored = 0;
@@ -29,7 +29,7 @@ impl EstateCoordinator {
             if self.restore_best_survivor(handle,storage,work_key_digest,None,policies,now_millis)? { restored += 1; }
         }
         checkpoints.compare_and_swap(&job,&stream,prior.as_deref(),last.as_deref().unwrap_or("").as_bytes(),
-            HLC {physical_time:now_millis,logical_count:0,node_id:0}).map_err(|e|format!("{e:?}"))?;
+            HLC {physical_time:now_millis,logical_count:0,node_id:0}).map_err(|e|e.to_string())?;
         Ok(restored)
     }
 

@@ -9,8 +9,8 @@
 import MootProductIdentity
 import os
 
-enum GLKLog {
-    static let kit = Logger(subsystem: MootProductIdentity.Logging.subsystem, category: "GeniusLocusKit")
+package enum GLKLog {
+    package static let kit = Logger(subsystem: MootProductIdentity.Logging.subsystem, category: "GeniusLocusKit")
     static let keyDisposal = Logger(subsystem: MootProductIdentity.Logging.subsystem, category: "GeniusLocusKit.KeyDisposal")
     static let merkleComposition = Logger(subsystem: MootProductIdentity.Logging.subsystem, category: "GeniusLocusKit.MerkleComposition")
     static let unifiedAuditLog = Logger(subsystem: MootProductIdentity.Logging.subsystem, category: "GeniusLocusKit.UnifiedAuditLog")

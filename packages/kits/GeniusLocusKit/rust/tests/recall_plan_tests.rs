@@ -1,3 +1,4 @@
+// codechi:test rit
 // recall_plan_tests.rs — the PLAN stage of the union-best recall
 // (RECALL-PLAN-01): one cell test per formula, the question and no-question
 // proposal sets, the named-scope scan, the encoder ablation key, the rerank

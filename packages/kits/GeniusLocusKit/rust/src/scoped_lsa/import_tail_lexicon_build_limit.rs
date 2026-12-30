@@ -12,7 +12,6 @@ impl EstateCoordinator {
     /// it queued ahead of the next part's writes. The wings past this bound
     /// are reported owed (`deferredToDrain`); their counts are already folded
     /// and dirty from the import's own writes, so the wing-lexicon duty census
-    /// counts each one and `run_wing_lexicon_batch` builds it, one wing a
-    /// batch.
+    /// counts each one and the duty builds it, one wing a batch.
     pub const IMPORT_TAIL_LEXICON_BUILD_LIMIT: usize = 16;
 }

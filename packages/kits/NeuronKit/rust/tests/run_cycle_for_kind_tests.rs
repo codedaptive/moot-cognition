@@ -1,3 +1,4 @@
+// codechi:test zit
 //! Dispatch parity for `DreamingDaemon::run_cycle_for_kind`.
 //!
 //! Swift `DreamingDaemon.runCycleForKind(_:now:sessionID:)` routes a

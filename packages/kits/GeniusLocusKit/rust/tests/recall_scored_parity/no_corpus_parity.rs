@@ -1,3 +1,4 @@
+// codechi:test rit
 // No corpus and no vector store (parity with the Swift twins of the same
 // names in camelCase, CorpusOnlyNoCorpusParityTests):
 // corpus_only_allow_degraded_discriminative_records_corpus_stage

@@ -8,7 +8,7 @@
 //
 // What stays in the actor: the async seam reads, the I-3 secret-AND-public
 // predicate on `Drawer` (a substrate type), the GLK-owned
-// `AuditChainVerifier.verify` call, the `now`-relative age subtractions,
+// `AuditChainVerifier.verify` call,
 // the proposal emission, the `ProposeFrame` + justification construction
 // (the kind/justification text is not part of the portable contract), and
 // the across-cycle state. `decide` lives in MaintenanceDecision+Decide.swift.

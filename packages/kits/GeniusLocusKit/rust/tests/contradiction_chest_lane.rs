@@ -1,3 +1,4 @@
+// codechi:test rit
 // contradiction_chest_lane.rs
 //
 // ADR-027 D2: with `chest_contradiction_candidates` on, the contradiction

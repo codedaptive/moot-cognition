@@ -1,3 +1,4 @@
+// codechi:test rit
 // GroundedSynthesis provenance gate: the public-capture admission rule (fail-closed
 // sensitivity decode, only normal and elevated admitted), and the gated entry
 // point dropping restricted rows before projection.

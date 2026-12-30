@@ -48,15 +48,16 @@ struct ChestDutyTests {
         func inRoom(_ owed: [AnomalyContainer]) -> Set<String> {
             Set(owed.filter { $0.room == Self.room }.map { $0.nodeId.lowercased() })
         }
-        #expect(try await kit.chestRebinOwedRooms(handle).map(\.room) == [Self.room])
-        #expect(inRoom(try await kit.anomalySweepOwedContainers(handle, now: t0)).isEmpty)
+        let owedRooms = try #require(await kit.chestRebinOwedRooms(handle))
+        #expect(owedRooms.map(\.room) == [Self.room])
+        #expect(inRoom(try #require(await kit.anomalySweepOwedContainers(handle, now: t0))).isEmpty)
         #expect(try await kit.runChestRebinBatch(handle, limit: 1, now: t0) == 1)
         #expect(try await kit.dutyDebt(.chestRebin, in: handle, now: t0) == 0)
         let chests = try await estate.chests(in: Self.wing, room: Self.room)
         #expect(chests.map(\.count) == [250, 250])
 
         // Every chest is owed a first scoring; one batch pays every owed container.
-        let owed = try await kit.anomalySweepOwedContainers(handle, now: t0)
+        let owed = try #require(await kit.anomalySweepOwedContainers(handle, now: t0))
         #expect(inRoom(owed) == Set(chests.map { $0.chestNodeId.lowercased() }))
         #expect(try await kit.runAnomalySweepBatch(handle, limit: owed.count, now: t0) == owed.count)
         #expect(try await kit.dutyDebt(.anomalySweep, in: handle, now: t0) == 0)
@@ -67,7 +68,7 @@ struct ChestDutyTests {
         // flags it, and a whole rescore changes nothing more.
         let outlier = try await kit.capture(handle, frame(
             "Banana pudding recipe: vanilla wafers layered with custard and sliced bananas. Refrigerate overnight."), now: t0.addingTimeInterval(1))
-        let owedAfter = try await kit.anomalySweepOwedContainers(handle, now: t0.addingTimeInterval(1))
+        let owedAfter = try #require(await kit.anomalySweepOwedContainers(handle, now: t0.addingTimeInterval(1)))
         #expect(owedAfter.map { $0.nodeId.lowercased() } == [outlier.parentNodeId.lowercased()])
         #expect(chests.contains { $0.chestNodeId.lowercased() == outlier.parentNodeId.lowercased() }, "the capture landed in a chest")
         #expect(try await kit.runAnomalySweepBatch(handle, limit: 8, now: t0.addingTimeInterval(1)) == 1)
@@ -85,7 +86,7 @@ struct ChestDutyTests {
         _ = try await kit.runAnomalySweepBatch(handle, limit: 8, now: t0.addingTimeInterval(2))
         try await kit.reanchor(handle, ReanchorFrame(rowID: outlier.id, toRoom: "elsewhere"), now: t0.addingTimeInterval(2))
         let moved = try await estate.getDrawers(ids: [outlier.id])[0]
-        let owedMove = Set(try await kit.anomalySweepOwedContainers(handle, now: t0.addingTimeInterval(3)).map { $0.nodeId.lowercased() })
+        let owedMove = Set(try #require(await kit.anomalySweepOwedContainers(handle, now: t0.addingTimeInterval(3))).map { $0.nodeId.lowercased() })
         #expect(owedMove == Set([outlier.parentNodeId.lowercased(), moved.parentNodeId.lowercased()]))
         #expect(try await kit.runAnomalySweepBatch(handle, limit: 8, now: t0.addingTimeInterval(3)) == 2)
         #expect(try await estate.getDrawers(ids: [outlier.id])[0].isAnomalous == false,

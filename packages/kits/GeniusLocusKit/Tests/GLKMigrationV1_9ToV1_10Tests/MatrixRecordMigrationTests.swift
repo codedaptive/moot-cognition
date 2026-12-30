@@ -2,8 +2,9 @@
 import Foundation
 import Testing
 import GeniusLocusKit
-import GLKMigrationV1_9ToV1_10
+import GeniusLocusKitSchemaMigrations
 import PersistenceKit
+import PersistenceKitSchemaMigrations
 import PersistenceKitSQLite
 import LocusKit
 
@@ -32,7 +33,7 @@ struct MatrixOfflineMigrationTests {
         }
         try await legacy(Data([0]))
         do {
-            try await MatrixRecordMigration.run(storage: storage, estateID: id, now: now)
+            try await MatrixRecordMigration.run(storage: storage, estateID: id, admission: mintSchemaUpgradeAdmission(), now: now)
             Issue.record("corrupt calibration allowed retirement")
         } catch {}
         #expect(try await storage.currentSchemaVersion(for: "GeniusLocusKitMatrix") == 1)
@@ -41,7 +42,7 @@ struct MatrixOfflineMigrationTests {
         calibration.recordWithDecay(modelID: "model", claimedConfidence: 0.8, outcome: .success, now: now)
         struct Legacy: Encodable { let schemaVersion = 1; let calibration: MatrixCalibrationRegistry; let ignored: String }
         try await legacy(JSONEncoder().encode(Legacy(calibration: calibration, ignored: String(repeating: "x", count: 262_144))))
-        try await MatrixRecordMigration.run(storage: storage, estateID: id, now: now)
+        try await MatrixRecordMigration.run(storage: storage, estateID: id, admission: mintSchemaUpgradeAdmission(), now: now)
         let records = MatrixRecordStore(storage: storage)
         #expect(try await records.loadCalibration(estateID: id) == calibration)
         #expect(try await records.load(estateID: id) != nil)
@@ -50,7 +51,7 @@ struct MatrixOfflineMigrationTests {
         let state = try await records.state(estateID: id)
         if case let .int(bytes)? = state?["reclaimed_bytes"] { #expect(bytes > 0) }
         else { Issue.record("missing measured reclamation") }
-        try await MatrixRecordMigration.run(storage: storage, estateID: id, now: now)
+        try await MatrixRecordMigration.run(storage: storage, estateID: id, admission: mintSchemaUpgradeAdmission(), now: now)
         #expect(try await records.loadCalibration(estateID: id) == calibration)
         await storage.close()
     }
@@ -96,7 +97,7 @@ struct MatrixOfflineMigrationTests {
         // A floor of 1 for every field is far below the 6 drawers (and
         // their matching audit events) actually on disk.
         let tinyFloor = MatrixRefreshLimits(auditEvents: 1, cells: 1, sourceRows: 1)
-        try await MatrixRecordMigration.run(storage: storage, estateID: id, now: now, limits: tinyFloor)
+        try await MatrixRecordMigration.run(storage: storage, estateID: id, admission: mintSchemaUpgradeAdmission(), now: now, limits: tinyFloor)
 
         #expect(try await format.readIfPresent() == .v1_10,
             "the format must advance to v1.10 on a successful migration")

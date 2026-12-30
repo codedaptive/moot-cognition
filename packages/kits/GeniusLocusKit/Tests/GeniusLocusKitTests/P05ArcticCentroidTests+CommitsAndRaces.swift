@@ -40,7 +40,7 @@ extension P05ArcticCentroidTests {
         #expect(commits == [2, 2], "vector-store commits per fold: \(commits)")
     }
 
-    @Test("a span batch writes its drawers' span rows in one transaction")
+    @Test("a span batch writes its drawers' span rows one transaction per chunk of 8")
     func spanBatchCommitsAreFixed() async throws {
         let env = try await p05Environment()
         // A vector store of its own over a commit-counting storage, so every
@@ -65,8 +65,7 @@ extension P05ArcticCentroidTests {
         let commits = storage.counter.count - before
         print("COMMITS per span batch (vector store): \(commits) for \(paid) drawers")
         #expect(paid == owed && paid >= 15)
-        // One for the span rows, at most two for the fold's container vectors.
-        #expect(commits <= 3, "vector-store commits for a batch of \(paid) drawers: \(commits)")
+        #expect(commits == (paid + 7) / 8 + 2, "vector-store commits for a batch of \(paid) drawers: \(commits)")
         #expect(try await env.locus.countSpanIndexDebt() == 0)
     }
 

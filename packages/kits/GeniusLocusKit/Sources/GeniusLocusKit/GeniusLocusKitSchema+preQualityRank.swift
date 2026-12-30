@@ -13,13 +13,13 @@ extension GeniusLocusKitSchema {
 
     /// Frozen 1.15 composite: LocusKit v22 and GeniusLocusKitDerivations v1,
     /// before `derivation_results.quality_rank`. The current composite without
-    /// that column, lower by the LocusKit hops after v22 and the derivation
-    /// hops after v1. The 1.15 → 1.16 capsule's fixtures and frozen 1.15
+    /// that column, lower by the LocusKit hops after v22, the CorpusKitAttached
+    /// hops after v15 and the derivation hops after v1. The 1.15 → 1.16 capsule's fixtures and frozen 1.15
     /// estates use it.
     public static var preQualityRankEstateSchemaDeclaration: SchemaDeclaration {
-        let current = estateSchemaDeclaration
-        return SchemaDeclaration(kitID: kitID, version: version - locusHopsAfterV22 - derivationHopsAfterV1,
-            tables: current.tables.map { table in
+        let current = replicationDeclaration
+        return SchemaDeclaration(kitID: kitID, version: version - locusHopsAfterV22 - corpusHopsAfterV15 - derivationHopsAfterV1,
+            tables: current.tables.filter { !corpusTablesAfterV15.contains($0.name) }.map { table in
                 table.name == "derivation_results" ? stripping(table, without: ["quality_rank"]) : table
             }, indices: current.indices)
     }

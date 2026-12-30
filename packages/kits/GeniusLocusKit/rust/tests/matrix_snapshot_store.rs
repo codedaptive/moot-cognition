@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Keyed records: SQLite fidelity, publication isolation, independent calibration.
 use genius_locus_kit::audit::*;
 use genius_locus_kit::matrix::*;
@@ -78,7 +79,7 @@ fn records_round_trip_without_publishing_partial_or_clobbering_calibration() {
         ..Default::default()
     };
     let (_, ticket) = worker.request(180_000, limits, false).unwrap();
-    assert!(ticket.wait().unwrap_err().contains("deferred:"));
+    assert!(matches!(ticket.wait().unwrap_err(), MatrixRecordError::WorkingSetLimit(_)));
     assert_eq!(worker.status().phase, "deferred");
     assert_eq!(
         store.active_generation(&id).unwrap().as_deref(),

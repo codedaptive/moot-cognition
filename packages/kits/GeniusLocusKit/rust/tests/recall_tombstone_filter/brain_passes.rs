@@ -1,3 +1,4 @@
+// codechi:test rit
 use std::collections::BTreeSet;
 use engram_lib::Engram;
 use genius_locus_kit::brain::consolidation_cycle::ConsolidationConfig;

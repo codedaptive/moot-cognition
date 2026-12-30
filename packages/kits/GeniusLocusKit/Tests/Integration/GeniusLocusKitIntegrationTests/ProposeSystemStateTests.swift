@@ -61,7 +61,11 @@ struct ProposeSystemStateTests {
             let error = await #expect(throws: VerbError.self) {
                 try await kit.proposeSystemState(handle, refused, now: now)
             }
-            if case .some(.underlyingEstateFailure) = error {} else {
+            if caseName == "duplicate" {
+                if case .some(.underlyingStorageFailure(_, .duplicateKey, _)) = error {} else {
+                    Issue.record("Expected duplicateKey underlyingStorageFailure")
+                }
+            } else if case .some(.underlyingEstateFailure) = error {} else {
                 Issue.record("Expected underlyingEstateFailure")
             }
             #expect(try await estate.allProposals() == before)

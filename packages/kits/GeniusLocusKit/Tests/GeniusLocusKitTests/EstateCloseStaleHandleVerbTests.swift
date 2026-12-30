@@ -1,12 +1,13 @@
 // EstateCloseStaleHandleVerbTests.swift
-// T5: verbs on a closed handle raise estateNotOpen. Design notes are in
+// T5: verbs on a closed handle raise estateNotOpen, and the fact-extraction
+// reads still answer on a quiesced estate. Design notes are in
 // EstateCloseStorageTests.swift.
 
 import Testing
 import Foundation
 import LocusKit
 import GeniusLocusKitTestSupport
-@testable import GeniusLocusKit
+@_spi(Testing) @testable import GeniusLocusKit
 
 // MARK: - T5: stale-handle error after close
 
@@ -77,5 +78,62 @@ struct EstateCloseStaleHandleVerbTests {
         } else {
             Issue.record("expected .estateNotOpen, got \(String(describing: thrown))")
         }
+    }
+
+    enum StaleHandle: String, CaseIterable, Sendable { case closed, neverOpened }
+    enum FactExtractionRead: String, CaseIterable, Sendable {
+        case prepareBatch, localEligibility, preferredProducer
+    }
+
+    /// The fact-extraction reads on a handle the kit does not hold open (closed
+    /// on it, or never opened on it) raise `estateNotOpen` for that handle's
+    /// estate, with no permit seam called.
+    @Test("fact-extraction reads on a stale handle raise estateNotOpen",
+          arguments: StaleHandle.allCases, FactExtractionRead.allCases)
+    func factExtractionReadsOnStaleHandleRaiseEstateNotOpen(_ stale: StaleHandle,
+                                                            _ read: FactExtractionRead) async throws {
+        let (opener, handle) = try await openBareEstate()
+        // A second kit never opened this estate, so the handle is one it never issued.
+        let kit = stale == .closed ? opener : GeniusLocusKit()
+        if stale == .closed { try await opener.close(handle) }
+        let work = WorkKey(sourceRevision: .init(estateID: handle.estateUUID.uuidString.lowercased(),
+                                                 sourceID: "source", contentDigest: String(repeating: "a", count: 64),
+                                                 contextRevision: "1"),
+                           taskID: "fact-extraction", semanticRecipeID: "recipe", catalogID: "catalog",
+                           targetPolicyRevision: "policy")
+        await #expect(throws: GeniusLocusKitError.estateNotOpen(estateUUID: handle.estateUUID)) {
+            switch read {
+            case .prepareBatch:
+                _ = try await kit.prepareFactExtractionBatch(handle, limit: 8, now: Self.captureNow)
+            case .localEligibility:
+                _ = try await kit.localExecutionEligibility(for: handle, taskID: "fact-extraction",
+                                                            request: .backgroundBatch)
+            case .preferredProducer:
+                _ = try await kit.preferredProducer(work: work, shapeIDs: [], firstOwedAt: 0, for: handle,
+                                                    now: 1_709_618_828_000)
+            }
+        }
+        if stale == .neverOpened { try await opener.close(handle) }
+    }
+
+    enum QuiescedRead: String, CaseIterable, Sendable { case eligibilityNoRow, eligibilityPermitted }
+
+    /// A quiesced estate is still open, so the fact-extraction gate's reads
+    /// answer instead of raising: quiesce refuses new work, not these reads.
+    @Test("fact-extraction reads answer on a quiesced estate", arguments: QuiescedRead.allCases)
+    func factExtractionReadsAnswerOnAQuiescedEstate(_ read: QuiescedRead) async throws {
+        let (kit, handle) = try await openBareEstate()
+        if read == .eligibilityPermitted { try await kit.permitFactExtractionForTesting(for: handle, now: Self.captureNow) }
+        try await kit.quiesce(handle)
+        switch read {
+        case .eligibilityNoRow:
+            #expect(try await kit.localExecutionEligibility(for: handle, taskID: "fact-extraction", request: .backgroundBatch)
+                    == LocalExecutionReport(eligibility: .disabled, reason: "featureDisabled", maximumSources: 0))
+        case .eligibilityPermitted:
+            // No input provider and a background batch: the legacy host admission.
+            #expect(try await kit.localExecutionEligibility(for: handle, taskID: "fact-extraction", request: .backgroundBatch)
+                    == LocalExecutionReport(eligibility: .runnable, reason: "legacyHostAdmission", maximumSources: 32))
+        }
+        try await kit.close(handle)
     }
 }

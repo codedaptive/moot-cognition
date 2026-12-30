@@ -85,7 +85,6 @@ impl RecallSettings {
     }
 }
 
-/// A storage error, carried as the `Storage` refusal.
 fn storage(error: persistence_kit::StorageError) -> RecallSettingsError {
-    RecallSettingsError::Storage(format!("{error:?}"))
+    RecallSettingsError::Storage(error.to_string())
 }

@@ -1,3 +1,4 @@
+// codechi:test rit
 // Tests of the synthesis assembler: promotion, tier-2 shadowing, case-crossing
 // dedup, backfill exhaustion, window caps and determinism.
 

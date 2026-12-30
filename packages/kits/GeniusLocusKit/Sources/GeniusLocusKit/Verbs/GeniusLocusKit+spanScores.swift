@@ -13,10 +13,13 @@ public extension GeniusLocusKit {
     /// arithmetic (`SpanRerankStage.score`), the reads and math the
     /// union-best span column uses. No body is read. An id with no span rows
     /// under the model is absent. Nil when no span encoder is registered for
-    /// the estate: the span column cannot be read. An empty query or id list
-    /// reads nothing and returns `[:]`.
+    /// the estate: the span column cannot be read. A quiesced or draining
+    /// estate throws `estateQuiesced` first, whatever the input and whether or
+    /// not an encoder is registered; on a mounted estate with an encoder, an
+    /// empty query or id list reads nothing and returns `[:]`.
     func spanScores(_ handle: EstateHandle, ids: [String], query: String) async throws -> [String: Double]? {
         _ = try estate(for: handle)
+        try requireMountedForRead(handle)
         guard let source = spanRerankSources[handle] else { return nil }
         var seen: Set<String> = []
         let ids = ids.filter { seen.insert($0.lowercased()).inserted }

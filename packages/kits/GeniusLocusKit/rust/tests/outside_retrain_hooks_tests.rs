@@ -1,3 +1,4 @@
+// codechi:test rit
 //! The hooks a host uses to run a basis retrain outside `reindex_corpus`.
 
 use corpus_kit::RetrainingBudget;

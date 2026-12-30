@@ -106,7 +106,7 @@ pub(super) fn open_estate(owner: &str, rows: &[Row], tunnels: &[(usize, usize)])
     let mut coord = EstateCoordinator::new();
     let store: Arc<dyn DrawerStore> = Arc::new(InMemoryDrawerStore::new(NOW, None).unwrap());
     let handle = coord.open(store, OwnerCredentials::new(owner), 0, 100).expect("open");
-    let corpus = attached_corpus(&coord, &handle, vec![EmbeddingModelConfig::CandleNL { provider: Box::new(ConstantProbeProvider) }]);
+    let corpus = attached_corpus(&coord, &handle, vec![EmbeddingModelConfig::Pretrained { provider: Box::new(ConstantProbeProvider) }]);
     let vectors = Arc::new(VectorStore::open(storage()).expect("VectorStore::open"));
     let fingerprint = DistillationPipeline::query_fingerprint(QUERY, DistillationPipeline::default_extractor);
     assert_ne!(fingerprint, Engram::ZERO, "the query names an entity, so Lane B runs");

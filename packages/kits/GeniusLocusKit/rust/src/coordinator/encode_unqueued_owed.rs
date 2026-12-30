@@ -37,15 +37,15 @@ impl EstateCoordinator {
         let eligible = self
             .estate_for(handle)?
             .count_status_drawers()
-            .map_err(|e| underlying("drawer count", format!("{e:?}")))?
+            .map_err(|e| underlying("drawer count", e.to_string()))?
             .subject_eligible;
-        let indexed = corpus.count().map_err(|e| underlying("corpus count", format!("{e:?}")))?;
+        let indexed = corpus.count().map_err(|e| underlying("corpus count", e.to_string()))?;
         let (pending, in_flight) = corpus
             .ingest_queue_depth()
-            .map_err(|e| underlying("corpus ingest depth", format!("{e:?}")))?;
+            .map_err(|e| underlying("corpus ingest depth", e.to_string()))?;
         let blocked = corpus
             .ingest_blocked_owed()
-            .map_err(|e| underlying("corpus blocked owed", format!("{e:?}")))?;
+            .map_err(|e| underlying("corpus blocked owed", e.to_string()))?;
         let owed = eligible.saturating_sub(indexed + pending + in_flight + blocked);
         // Every full computation refreshes the status cache, so a caller that
         // asked for the exact count never leaves a staler figure behind.

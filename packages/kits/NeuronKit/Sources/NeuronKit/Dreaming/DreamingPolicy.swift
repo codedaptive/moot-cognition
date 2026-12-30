@@ -41,7 +41,7 @@ public struct DreamingPolicy: Sendable, Equatable {
     /// before it is eligible to be emitted. Spec default 3.
     public var minAttempts: Int
 
-    /// Tick cadence in milliseconds. Spec default 30_000 (30s). The
+    /// Tick cadence in milliseconds. Spec default 300_000 (300 s). The
     /// daemon fires a cycle once this interval has elapsed since the last
     /// tick. Used by `.timer` and `.hybrid` modes; ignored by `.event` mode.
     public var tickIntervalMs: Int
@@ -74,7 +74,7 @@ public struct DreamingPolicy: Sendable, Equatable {
         minSuccessRate: Float = 0.6,
         minConfidence: Float = 0.7,
         minAttempts: Int = 3,
-        tickIntervalMs: Int = 30_000,
+        tickIntervalMs: Int = 300_000,
         eventObservationThreshold: Int = 1,
         betaPruneWindowSeconds: Double = DreamingPolicy.defaultBetaPruneWindowSeconds
     ) {
@@ -86,7 +86,7 @@ public struct DreamingPolicy: Sendable, Equatable {
         self.betaPruneWindowSeconds = betaPruneWindowSeconds
     }
 
-    /// Default policy (0.6 / 0.7 / 3 / 30_000 / 1) with the 14-day BETA
+    /// Default policy (0.6 / 0.7 / 3 / 300_000 / 1) with the 14-day BETA
     /// prune window.
     public static let `default` = DreamingPolicy()
 }

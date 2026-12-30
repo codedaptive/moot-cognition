@@ -15,14 +15,20 @@ impl EstateCoordinator {
     ///
     /// The B-1-compliant GLK passthrough VaultKit's JSON-import resume
     /// check reaches the store through.
+    ///
+    /// A handle not in the registry is `EstateNotOpen`; a quiesced or draining
+    /// estate is `EstateQuiesced`.
     pub fn occupied_lineage_ids(
         &self,
         handle: &EstateHandle,
         lineage_ids: &[uuid::Uuid],
     ) -> Result<locus_kit::drawer_store::LineageOccupancy, VerbDispatchError> {
+        if !self.registry.contains_key(handle) {
+            return Err(VerbDispatchError::EstateNotOpen { estate_uuid: handle.estate_uuid });
+        }
         let estate = self.estate_for_verb(handle)?;
         estate
             .occupied_lineage_ids(lineage_ids)
-            .map_err(|e| VerbDispatchError::from(remap("occupied_lineage_ids", "", e)))
+            .map_err(|e| VerbDispatchError::from(remap("occupiedLineageIDs", "", e)))
     }
 }

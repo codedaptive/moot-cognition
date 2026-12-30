@@ -1,7 +1,9 @@
 import Foundation
-import GeniusLocusKitMigrations
+import GeniusLocusKitSchemaMigrations
 import LocusKit
+import LocusKitSchemaMigrations
 import PersistenceKit
+import PersistenceKitSchemaMigrations
 import PersistenceKitSQLite
 import PersistenceKitInMemory
 import PersistenceKitTestSupport
@@ -28,7 +30,8 @@ extension P14DerivationCoordinationMigrationTests {
             "canonical_payload": .json(Data("{}".utf8))])
         let before = try await row("legacy", storage)
         #expect(before["derivation_result_id"] == nil)
-        try await DerivationCoordinationMigration.run(storage: storage, now: now)
+        try await DerivationCoordinationMigration.run(storage: storage, admission: mintSchemaUpgradeAdmission(), now: now)
+        #expect(try await storage.currentSchemaVersion(for: LocusKitSchema.kitID) == 21)
         #expect(try await row("bound", storage)["derivation_result_id"] == .text(resultID))
         let legacy = try await row("legacy", storage)
         #expect(legacy["derivation_result_id"] == .null)
@@ -36,7 +39,7 @@ extension P14DerivationCoordinationMigrationTests {
         #expect(try await storage.rowStore.count(table: "derivation_work_claims", where: nil) == 0)
         #expect(try await storage.rowStore.count(table: "model_provider_registrations", where: nil) == 0)
         #expect(try await EstateFormatStore(storage: storage).readIfPresent() == .v1_14)
-        try await DerivationCoordinationMigration.run(storage: storage, now: now.addingTimeInterval(1))
+        try await DerivationCoordinationMigration.run(storage: storage, admission: mintSchemaUpgradeAdmission(), now: now.addingTimeInterval(1))
         #expect(try await storage.rowStore.count(table: "kg_facts", where: nil) == 2)
         let payload = try await storage.rowStore.query(table: "corpus_wing_lexicon_payload", where: nil, orderBy: [], limit: 1, offset: nil).first
         #expect(payload?["payload"] == .blob(Data([4, 5, 6])))
@@ -57,12 +60,13 @@ extension P14DerivationCoordinationMigrationTests {
             try await fact("bound", source: "source", storage: storage)
             _ = try await bind("bound", source: conflict ? "source" : "other-source", storage: storage)
             if conflict {
-                try await storage.migrate(to: LocusKitSchema.schema)
+                _ = try await upgradeLocusKitSchema(storage: storage, admission: mintSchemaUpgradeAdmission(),
+                    resolveForeignKey: UnreachableForeignKeyResolver(), through: 21)
                 _ = try await storage.rowStore.update(table: "kg_facts", values: ["derivation_result_id": .text("other-result")],
                     where: .eq(Column(table: "kg_facts", name: "id"), .text("bound")))
             }
             await #expect(throws: DerivationCoordinationMigration.Error.self) {
-                try await DerivationCoordinationMigration.run(storage: storage, now: now)
+                try await DerivationCoordinationMigration.run(storage: storage, admission: mintSchemaUpgradeAdmission(), now: now)
             }
             #expect(try await EstateFormatStore(storage: storage).readIfPresent() == .v1_13)
             #expect(try await row("bound", storage)["derivation_result_id"] == (conflict ? .text("other-result") : .null))

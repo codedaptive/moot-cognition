@@ -7,10 +7,9 @@ import PersistenceKit
 import PersistenceKitInMemory
 import PersistenceKitSQLite
 import Testing
-import GeniusLocusKitMigrations
+@testable import GeniusLocusKitSchemaMigrations
 
 @testable import GeniusLocusKit
-@testable import GLKMigrationV1_5ToV1_6
 
 // Shared setup for the IndexCompositionColumnDropMigrationTests suite: the owner, instant and checkpoint
 // kit id, the v3 checkpoint layout and row, the estate maker and the row reader.

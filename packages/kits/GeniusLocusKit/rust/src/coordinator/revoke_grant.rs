@@ -31,7 +31,7 @@ impl EstateCoordinator {
     ) -> Result<(), GrantError> {
         let store = self.grant_stores.get_mut(handle)
             .ok_or(GrantError::GrantNotFound(grant_id))?;
-        if !store.exists(grant_id).map_err(|e| GrantError::StorageFailure(format!("{e:?}")))? {
+        if !store.exists(grant_id).map_err(|e| GrantError::StorageFailure(e.to_string()))? {
             return Err(GrantError::GrantNotFound(grant_id));
         }
         if let Some(vault) = self.scope_vaults.get_mut(handle) {
@@ -43,7 +43,7 @@ impl EstateCoordinator {
         // millisecond timestamp. A storage failure reports itself. Already
         // revoked: the first revocation and its audit entry stand.
         if !store.revoke_at_unix(grant_id, now)
-            .map_err(|e| GrantError::StorageFailure(format!("{e:?}")))? {
+            .map_err(|e| GrantError::StorageFailure(e.to_string()))? {
             return Ok(());
         }
         // Best-effort read, after the revocation is durable and the key is

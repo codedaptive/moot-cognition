@@ -1,18 +1,3 @@
-//! A test-local `Storage` decorator that applies S-197's rule in this zone: a
-//! row operation (read or write, through the storage's row store or a
-//! transaction's) on a table that no `open`, `migrate` or `open_existing` on
-//! THIS instance has declared is refused before it reaches the backend. The
-//! SQLite backend under it still reads an undeclared table by storage class,
-//! so without the decorator a test cannot tell a declared read from an
-//! undeclared one. A gate wraps a NEW storage instance over an estate file an
-//! earlier instance wrote, because declarations are per instance (S-205 item
-//! 5). The decorator is test-only (S-220): production code has no seam for it.
-//! The kit's test program and the migrations crate's test program both
-//! compile this file. Swift twin: `UndeclaredTableRefusingStorage` in
-//! Tests/GeniusLocusKitTests/UndeclaredTableRefusingStorage.swift.
-//!
-//! Each program uses part of the ledger's surface, so the unused part would
-//! warn in the other.
 #![allow(dead_code)]
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -119,15 +104,19 @@ impl StorageTransaction for RefusingTransaction<'_> {
     fn audit_log(&self) -> Arc<dyn AuditLog> { self.base.audit_log() }
 }
 
-/// A forwarding `Storage` that declares a table only when `open`, `migrate` or
-/// `open_existing` succeeds on this instance, and refuses row operations on any
-/// other table. Every other member forwards unchanged.
-pub struct UndeclaredTableRefusingStorage { inner: Arc<dyn Storage>, pub ledger: Arc<DeclaredTableLedger> }
+pub struct UndeclaredTableRefusingStorage {
+    inner: Arc<dyn Storage>,
+    ladder_declares: Vec<SchemaDeclaration>,
+    pub ledger: Arc<DeclaredTableLedger>,
+}
 
 impl UndeclaredTableRefusingStorage {
-    /// Wrap `inner`, an instance on which nothing has been declared yet.
     pub fn wrap(inner: Arc<dyn Storage>) -> Arc<Self> {
-        Arc::new(Self { inner, ledger: Arc::new(DeclaredTableLedger::default()) })
+        Self::wrap_with_ladder(inner, Vec::new())
+    }
+
+    pub fn wrap_with_ladder(inner: Arc<dyn Storage>, ladder_declares: Vec<SchemaDeclaration>) -> Arc<Self> {
+        Arc::new(Self { inner, ladder_declares, ledger: Arc::new(DeclaredTableLedger::default()) })
     }
 }
 
@@ -163,7 +152,17 @@ impl Storage for UndeclaredTableRefusingStorage {
         self.ledger.declare(schema);
         Ok(())
     }
+    fn open_existing_for_upgrade(&self, schema: &SchemaDeclaration) -> StorageResult<()> {
+        self.inner.open_existing_for_upgrade(schema)?;
+        self.ledger.declare(schema);
+        Ok(())
+    }
     fn rename_schema_kit(&self, old: &str, new: &str) -> StorageResult<SchemaKitRenameOutcome> { self.inner.rename_schema_kit(old, new) }
+    fn schema_ladder_base(&self) -> Option<persistence_kit::SchemaLadderBase<'_>> {
+        let base = self.inner.schema_ladder_base()?;
+        for schema in &self.ladder_declares { self.ledger.declare(schema); }
+        Some(base)
+    }
     fn migrate(&self, schema: &SchemaDeclaration) -> StorageResult<()> {
         self.inner.migrate(schema)?;
         self.ledger.declare(schema);

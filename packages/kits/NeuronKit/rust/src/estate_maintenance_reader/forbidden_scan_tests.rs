@@ -1,3 +1,4 @@
+// codechi:test rit
 use super::is_forbidden_combination::is_forbidden_combination;
 use super::tests::{
     capped_reader, capture_scan_fixture, open_estate_with_store, set_adjective_bitmap_below_gate,

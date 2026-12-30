@@ -1,11 +1,14 @@
-// estate_format_error.rs: the estate-format store's error enum.
-
-use super::EstateFormatVersion;
+use super::{EstateFormatVersion, MigrationRequiredCause};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EstateFormatError {
     MigrationRequired {
         current: EstateFormatVersion,
+        cause: MigrationRequiredCause,
+    },
+    BelowCompiledFloor {
+        found: EstateFormatVersion,
+        floor: EstateFormatVersion,
     },
     Unsupported {
         found: EstateFormatVersion,

@@ -1,7 +1,7 @@
 // preferred_worker_control/local_execution.rs — the EstateCoordinator local-execution controls: the
 // input provider, the eligibility read and the local worker choices.
 
-use crate::{coordinator::EstateCoordinator, handle::EstateHandle};
+use crate::{coordinator::{EstateCoordinator, GeniusLocusKitError}, handle::EstateHandle};
 use crate::local_execution_eligibility::{local_execution_admission, DutyEligibility, LocalExecutionInputProvider,
     LocalExecutionReport, LocalExecutionRequest};
 use crate::preferred_worker::{DeviceExecutionMode, QualifiedWorkerProfile};
@@ -9,13 +9,15 @@ use std::collections::BTreeSet;
 
 impl EstateCoordinator {
     pub fn set_local_execution_input_provider(&mut self,handle:&EstateHandle,provider:Option<LocalExecutionInputProvider>)->Result<(),String> {
-        self.estate_for_verb(handle).map_err(|e|format!("{e:?}"))?;
+        self.estate_for_verb(handle).map_err(|e|e.to_string())?;
         if let Some(provider)=provider {self.local_execution_input_providers.insert(*handle,provider);}
         else {self.local_execution_input_providers.remove(handle);} Ok(())
     }
-    pub fn local_execution_eligibility(&self,handle:&EstateHandle,task_id:&str,request:LocalExecutionRequest)->Result<LocalExecutionReport,String> {
+    /// Whether `task_id` may run locally now; a stale handle fails with
+    /// `EstateNotOpen` from the task gate's registry lookup.
+    pub fn local_execution_eligibility(&self,handle:&EstateHandle,task_id:&str,request:LocalExecutionRequest)->Result<LocalExecutionReport,GeniusLocusKitError> {
         if !self.task_permitted(handle,task_id)? {return Ok(LocalExecutionReport {eligibility:DutyEligibility::Disabled,reason:"featureDisabled",maximum_sources:0})}
-        let context=self.preferred_worker_context(handle,task_id)?;
+        let context=self.preferred_worker_context(handle,task_id).map_err(|reason|GeniusLocusKitError::UnderlyingEstateFailure {reason})?;
         Ok(local_execution_admission(self.local_execution_input_providers.get(handle).map(|source|source()),request,
             context.map(|c|c.device.mode).unwrap_or(DeviceExecutionMode::Auto)))
     }

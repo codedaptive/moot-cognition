@@ -41,7 +41,7 @@ impl EstateCoordinator {
             now,
             model_id.to_string(),
         );
-        estate.add_diary_entry(&entry).map_err(|e| VerbDispatchError::from(remap("add_diary_entry", "", e)))?;
+        estate.add_diary_entry(&entry).map_err(|e| VerbDispatchError::from(remap("addDiaryEntry", "", e)))?;
         Ok(entry)
     }
 }

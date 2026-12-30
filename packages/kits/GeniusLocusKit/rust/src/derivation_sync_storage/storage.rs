@@ -21,9 +21,9 @@ impl Storage for DerivationSyncStorage {
     fn current_schema_version_for(&self,kit:&str) -> StorageResult<i32> { self.inner.base.current_schema_version_for(kit) }
     fn rename_schema_kit(&self,old:&str,new:&str) -> StorageResult<SchemaKitRenameOutcome> { self.inner.base.rename_schema_kit(old,new) }
     fn migrate(&self,schema:&SchemaDeclaration) -> StorageResult<()> { self.inner.base.migrate(schema) }
-    /// Forwarded so the base registers the existing declaration; the trait
-    /// default answers `FeatureGated { "readOnlySchemaRegistration" }`.
+    fn schema_ladder_base(&self) -> Option<SchemaLadderBase<'_>> { self.inner.base.schema_ladder_base() }
     fn open_existing(&self,schema:&SchemaDeclaration) -> StorageResult<()> { self.inner.base.open_existing(schema) }
+    fn open_existing_for_upgrade(&self,schema:&SchemaDeclaration) -> StorageResult<()> { self.inner.base.open_existing_for_upgrade(schema) }
     /// Forwarded so the answer is the base's catalog lookup; the trait default
     /// answers `FeatureGated { "tableExists" }`.
     fn table_exists(&self,name:&str) -> StorageResult<bool> { self.inner.base.table_exists(name) }
@@ -33,6 +33,7 @@ impl Storage for DerivationSyncStorage {
     /// Forwarded so callers receive the base's no-tables fact or error unchanged,
     /// not the trait's `FeatureGated` default.
     fn has_no_tables(&self) -> StorageResult<bool> { self.inner.base.has_no_tables() }
+    fn database_has_user_tables(&self) -> StorageResult<bool> { self.inner.base.database_has_user_tables() }
     /// Forwarded so the answer is the base's ledger read (`Absent` or
     /// `Version(n)`); the trait default answers
     /// `FeatureGated { "schemaLedgerVersion" }`.

@@ -46,9 +46,22 @@ extension EstateCatalogTests {
             #expect(read == written)
             #expect(read.fileVersion == EstateManifest.currentFileVersion)
             #expect(read.formatVersion == .current)
-            // Nothing else appears in the estate directory or its parent.
             #expect(try FileManager.default.contentsOfDirectory(atPath: record.directory.path) == ["estate.json"])
             #expect(try FileManager.default.contentsOfDirectory(atPath: record.directory.deletingLastPathComponent().path) == ["barnone"])
+            try #"{"fileVersion":1,"name":"barnone","schemaVersion":1,"formatVersion":{"major":1,"minor":8},"encryption":"off","created":"2026-09-08T00:00:00Z"}"#
+                .write(to: record.manifestURL, atomically: true, encoding: .utf8)
+            #expect(try EstateCatalog.readManifest(of: record).encryption == .off)
+        }
+    }
+
+    @Test("Only a zero-byte manifest file is empty", arguments: [
+        (Data(), true), (Data("{}".utf8), false), (nil, false),
+    ] as [(Data?, Bool)])
+    func manifestIsEmptyAnswersByFile(contents: Data?, expected: Bool) throws {
+        try withConfiguration { data in
+            let record = EstateRecord(name: "a", directory: data)
+            try contents?.write(to: record.manifestURL)
+            #expect(EstateCatalog.manifestIsEmpty(record) == expected)
         }
     }
 
@@ -69,6 +82,24 @@ extension EstateCatalogTests {
             thrown = nil
             do { try EstateCatalog.writeManifest(cfg, to: renamed) } catch let e as EstateCatalogError { thrown = e }
             guard case .unreadableEstateManifest? = thrown else { Issue.record("foreign write: \(String(describing: thrown))"); return }
+        }
+    }
+
+    /// Twin of Rust transient_attach_treats_a_zero_length_manifest_as_none.
+    @Test func transientAttachTreatsAZeroLengthManifestAsNone() throws {
+        try withConfiguration { data in
+            _ = try EstateCatalog.create()
+            let dir = data.appendingPathComponent("tmp/scratch", isDirectory: true)
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let manifestURL = dir.appendingPathComponent("estate.json")
+            try Data().write(to: manifestURL)
+            #expect((try? EstateCatalog.open(selecting: dir.path))?.active.name == "scratch")
+
+            let elsewhere = data.appendingPathComponent("elsewhere.sqlite")
+            try Data("x".utf8).write(to: elsewhere)
+            try FileManager.default.createSymbolicLink(at: dir.appendingPathComponent("estate.sqlite"), withDestinationURL: elsewhere)
+            let refused = try catalogError { _ = try EstateCatalog.open(selecting: dir.path) }
+            #expect(unreadableDetail(refused)?.contains("symbolic link") == true)
         }
     }
 

@@ -8,8 +8,13 @@ mod dreaming_state_save_gate_public_tests;
 mod estate_dreaming_reader_rows;
 mod dreaming_alpha_declared_estate;
 mod maintenance_scan_surfaces;
+#[path = "../governor_graph_analytics_support.rs"]
+mod governor_graph_analytics_support;
+mod graph_analytics_tunnel_retire_tests;
 mod governor_through_glk_tests;
+mod governor_background_kg_fact_read_tests;
 mod topology_snapshot_support;
+mod governor_signature_refusal_tests;
 mod topology_snapshot_containment_tests;
 mod topology_snapshot_dead_drawer_tests;
 mod topology_snapshot_node_write_tests;

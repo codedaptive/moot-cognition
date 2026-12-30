@@ -1,3 +1,4 @@
+// codechi:test rit
 //! REM-THETA duplicate suppression for declared and dreamed tunnels.
 
 use locus_kit::tunnel::Tunnel;

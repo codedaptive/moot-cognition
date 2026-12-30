@@ -1,3 +1,4 @@
+// codechi:test rit
 // A room is owed a scoring until scored, and again only after a write
 // touches it; a cross-room move owes both rooms.
 
@@ -17,7 +18,7 @@ fn anomaly_duty_scores_only_touched_rooms() {
     let outlier = capture(&coord, &handle, OUTLIER);
 
     // Never scored: the room is owed.
-    let owed_before = coord.anomaly_sweep_owed_containers(&handle, NOW).expect("owed");
+    let owed_before = coord.anomaly_sweep_owed_containers(&handle, NOW).expect("owed").expect("listed");
     assert!(owed_before.iter().any(|c| c.wing == WING && c.room == ROOM), "{owed_before:?}");
     assert_eq!(coord.duty_debt_at(&handle, DutyKind::AnomalySweep, NOW).expect("debt"), owed_before.len());
 
@@ -39,7 +40,7 @@ fn anomaly_duty_scores_only_touched_rooms() {
 
     // A write into the room makes exactly that room owed again.
     capture(&coord, &handle, COHORT[0]);
-    let owed_after = coord.anomaly_sweep_owed_containers(&handle, NOW + 1).expect("owed");
+    let owed_after = coord.anomaly_sweep_owed_containers(&handle, NOW + 1).expect("owed").expect("listed");
     assert_eq!(owed_after.len(), 1);
     assert_eq!((owed_after[0].wing.as_str(), owed_after[0].room.as_str()), (WING, ROOM));
 }
@@ -74,7 +75,7 @@ fn anomaly_duty_owes_both_rooms_after_a_cross_room_move() {
         "seed content for the destination room", CaptureChannel::Typed, DEST_ROOM,
         LatticeAnchor::udc("000"), "anomaly-duty", "test-embed-v1");
     coord.capture(&handle, dest_frame, NOW).expect("seed capture");
-    let owed_before_move = coord.anomaly_sweep_owed_containers(&handle, NOW).expect("owed");
+    let owed_before_move = coord.anomaly_sweep_owed_containers(&handle, NOW).expect("owed").expect("listed");
     let settled = coord
         .run_anomaly_sweep_batch(&handle, owed_before_move.len(), NOW)
         .expect("settle batch");
@@ -86,7 +87,7 @@ fn anomaly_duty_owes_both_rooms_after_a_cross_room_move() {
         .reanchor_at(&handle, &moved, Some(DEST_ROOM), Some(WING), None, NOW)
         .expect("reanchor");
 
-    let owed_after_move = coord.anomaly_sweep_owed_containers(&handle, NOW + 1).expect("owed");
+    let owed_after_move = coord.anomaly_sweep_owed_containers(&handle, NOW + 1).expect("owed").expect("listed");
     assert!(
         owed_after_move.iter().any(|c| c.wing == WING && c.room == ROOM),
         "the source room must be owed a rescoring — {owed_after_move:?}"

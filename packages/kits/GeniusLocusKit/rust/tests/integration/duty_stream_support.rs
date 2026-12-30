@@ -1,13 +1,14 @@
 use std::sync::Arc;
 
-use genius_locus_kit::brain::duty_queue::DutyKind;
+use genius_locus_kit::brain::duty_queue::{DutyKind, RetrainBasisReason};
 use genius_locus_kit::{EstateCoordinator, EstateHandle};
 use locus_kit::drawer_operational::CaptureChannel;
 use locus_kit::drawer_store::DrawerStore;
 use locus_kit::drawer_store_sqlite::SqliteDrawerStore;
 use locus_kit::estate_types::{LatticeAnchor, OwnerCredentials};
 use locus_kit::frames::CaptureFrame;
-use persistence_kit::{BackendConfiguration, SqliteStorage, Storage};
+use persistence_kit::{BackendConfiguration, Migration, SchemaDeclaration, SchemaOperation, SqliteStorage, Storage};
+use persistence_kit_schema_migrations::{migrate_schema, mint_schema_upgrade_admission};
 use queuekit::{PersistenceKitBackend, QueueBackend};
 
 pub const NOW: i64 = 1_790_000_100_000;
@@ -19,6 +20,23 @@ pub fn open(path: &str) -> (EstateCoordinator, EstateHandle, Arc<dyn Storage>) {
     let mut coord = EstateCoordinator::new();
     let handle = coord.open(Arc::new(store), OwnerCredentials::new("duty-reclaim"), 0, 100).unwrap();
     (coord, handle, storage)
+}
+
+/// Rust twin of Swift's dropStoredTable. Open at v1 first: the admitted ladder runs
+/// hops only for kits already in the ledger. Dropping another kit's table works
+/// only because the ladder has no ownership check (PERSISTENCEKIT_SPEC K-673).
+pub fn drop_stored_table(table: &str, storage: &dyn Storage) {
+    let kit_id = "duty-failure-fixture";
+    storage.open(&SchemaDeclaration::new(kit_id, 1, vec![])).expect("open duty fixture at v1");
+    migrate_schema(
+        storage,
+        &SchemaDeclaration::new(kit_id, 2, vec![]).with_migrations(vec![Migration {
+            from_version: 1,
+            to_version: 2,
+            operations: vec![SchemaOperation::DropTable { name: table.into() }],
+        }]),
+        Some(&mint_schema_upgrade_admission()),
+    ).expect("drop stored table in duty fixture v1 -> v2 hop");
 }
 
 pub fn queue(storage: &dyn Storage) -> (PersistenceKitBackend, std::path::PathBuf) {
@@ -33,7 +51,7 @@ pub fn queue(storage: &dyn Storage) -> (PersistenceKitBackend, std::path::PathBu
 
 pub fn claimed(path: &str) -> std::path::PathBuf {
     let (coord, handle, storage) = open(path);
-    assert!(coord.enqueue_duty(&handle, KIND, NOW).unwrap());
+    assert!(coord.enqueue_retrain_basis(&handle, RetrainBasisReason::CensusDebt, NOW).unwrap());
     assert_eq!(coord.claim_duty_jobs(&handle, KIND, NOW).unwrap().len(), 1);
     let (q, sibling) = queue(storage.as_ref());
     assert_eq!(q.in_flight_count_for_stream(&KIND.stream_id()).unwrap(), 1);

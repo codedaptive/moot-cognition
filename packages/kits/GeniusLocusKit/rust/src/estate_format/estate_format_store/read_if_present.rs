@@ -1,45 +1,41 @@
-// read_if_present.rs: reads the estate-format stamp without creating the table or writing.
+use persistence_kit::{Column, SchemaDeclaration, Storage, StorageError, StoragePredicate, StorageResult, TypedValue};
 
-use persistence_kit::{Column, Storage, StoragePredicate, TypedValue};
-
-use crate::estate_format::{EstateFormatError, EstateFormatStore, EstateFormatVersion};
+use crate::estate_format::{EstateFormatError, EstateFormatStore, EstateFormatVersion, MigrationRequiredCause};
 
 impl EstateFormatStore {
-    /// Read without creating the table, and without any write. The format
-    /// table's declaration is registered first (`open_existing`: no DDL, no
-    /// ledger or audit row), at the version the ledger records, so the singleton
-    /// is read and decoded by its declared types on every storage instance, a
-    /// reopened one included. With zero schema registration, an absent or
-    /// unreadable table, or a missing singleton row, means unstamped (`None`).
-    /// A registered table whose declaration does not validate, whose query
-    /// fails, or whose singleton row is missing is a `Storage` error: corruption
-    /// or backend failure, not unstamped. A readable singleton's major and minor
-    /// must be integers in the inclusive `0..=u32::MAX` range, whether or not the
-    /// table is registered; out-of-range components are a `Storage` error (SPEC B-17).
-    ///
-    /// `None` says only that no stamp row is there. It does not say the
-    /// database is new: an initialized database whose stamp row is missing
-    /// reads `None` too (S-195 item 5). Whether a database is new is decided
-    /// by `estate_database_classifier`, from the tables and the PersistenceKit ledger, before
-    /// any store opens on it.
     pub fn read_if_present(&self) -> Result<Option<EstateFormatVersion>, EstateFormatError> {
         Self::read_if_present_on(self.storage.as_ref())
     }
 
-    /// `read_if_present` on a borrowed storage, for the classifier, which
-    /// holds `&dyn Storage` rather than an `Arc`.
-    pub(crate) fn read_if_present_on(
+    pub fn read_if_present_on(
         storage: &dyn Storage,
+    ) -> Result<Option<EstateFormatVersion>, EstateFormatError> {
+        Self::read_with_attach(storage, |schema| storage.open_existing(schema))
+    }
+
+    pub(crate) fn read_with_attach(
+        storage: &dyn Storage,
+        attach: impl FnOnce(&SchemaDeclaration) -> StorageResult<()>,
     ) -> Result<Option<EstateFormatVersion>, EstateFormatError> {
         let registered = storage
             .current_schema_version_for("GLKEstateFormat")
-            .map_err(|error| EstateFormatError::Storage(format!("{error:?}")))?;
-        match storage.open_existing(&Self::declaration_at_ledger(registered)) {
+            .map_err(|error| EstateFormatError::Storage(error.to_string()))?;
+        match attach(&Self::declaration_at_ledger(registered)) {
             Ok(()) => {}
-            // Unregistered: an absent table (or one that does not validate) is
-            // the unstamped case B-17 names, never a storage failure.
             Err(_) if registered == 0 => return Ok(None),
-            Err(error) => return Err(EstateFormatError::Storage(format!("{error:?}"))),
+            Err(StorageError::StorageLayoutRequiresMigration {
+                stored_version,
+                current_version,
+            }) => {
+                return Err(EstateFormatError::MigrationRequired {
+                    current: EstateFormatVersion::CURRENT,
+                    cause: MigrationRequiredCause::StorageLayout {
+                        stored: stored_version,
+                        required: current_version,
+                    },
+                });
+            }
+            Err(error) => return Err(EstateFormatError::Storage(error.to_string())),
         }
         let rows = match storage.row_store().query(
             "glk_estate_format",
@@ -53,7 +49,7 @@ impl EstateFormatStore {
         ) {
             Ok(rows) => rows,
             Err(_) if registered == 0 => return Ok(None),
-            Err(error) => return Err(EstateFormatError::Storage(format!("{error:?}"))),
+            Err(error) => return Err(EstateFormatError::Storage(error.to_string())),
         };
         let Some(row) = rows.first() else {
             if registered == 0 {

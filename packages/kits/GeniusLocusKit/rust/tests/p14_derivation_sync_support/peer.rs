@@ -61,17 +61,14 @@ pub(crate) fn peer(id: Uuid, relay: Arc<FederationRelay>) -> Peer {
     let handle = coordinator.open(store.clone() as Arc<dyn DrawerStore>,
         OwnerCredentials::new("p14-peer"), 0, 100).unwrap();
     assert_eq!(Uuid::from_bytes(handle.estate_uuid), id);
-    storage.open(&genius_locus_kit::hydration::composite_schema()).unwrap();
+    genius_locus_kit::hydration::open_estate_layout(storage.as_ref()).unwrap();
     storage.open(&DerivationStore::schema_declaration()).unwrap();
     storage.open(&FactDerivationBindingStore::schema_declaration()).unwrap();
     storage.open(&FactCanonicalValueStore::schema_declaration()).unwrap();
     coordinator.permit_fact_extraction_for_testing(&handle, NOW).unwrap();
-    // The Swift composition order: GLK's derivation boundary over LocusKit's
-    // sensitivity ceiling, at the elevated ceiling Swift's test uses, over the
-    // inbound seam over the estate storage (`DerivationSyncStorage(wrapping:
-    // SensitivityFilteredStorage(wrapping:ceiling: .elevated), sourceAccess:)`).
     let sync_storage = Arc::new(DerivationSyncStorage::with_source_access(Arc::new(
-        locus_kit::sensitivity_filtered_storage::SensitivityFilteredStorage::new(storage.clone(), AdjectiveSensitivity::Elevated)),
+        locus_kit::sensitivity_filtered_storage::SensitivityFilteredStorage::new(storage.clone(), AdjectiveSensitivity::Elevated,
+            Arc::new(|| NOW))),
         Arc::new(|_, _| Ok(true))));
     let identity = Arc::new(LocalIdentity::generate());
     let engine = FederationSyncEngine::new(identity.clone(), relay.clone());

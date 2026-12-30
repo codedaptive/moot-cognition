@@ -1,3 +1,4 @@
+// codechi:test zit
 // Tests of selecting a registered record by its canonical directory.
 // Over 150 lines: the tests of selecting a registered record by its canonical directory; the conversion splits a test file only past 300 lines.
 

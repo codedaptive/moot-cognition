@@ -1,3 +1,4 @@
+// codechi:test rit
 use genius_locus_kit::{
     EstateCoordinator,
     // LearnFrame is the GLK-level verb boundary type — imported here so the

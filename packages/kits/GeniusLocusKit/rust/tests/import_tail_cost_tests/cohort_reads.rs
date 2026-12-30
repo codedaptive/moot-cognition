@@ -1,3 +1,4 @@
+// codechi:test zit
 use super::support::{env, file, texts, wing_id, NOW};
 
 /// Rows read from `drawers` by one wing-LSA build of a three-source wing.

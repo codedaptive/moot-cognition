@@ -1,3 +1,4 @@
+// codechi:test zit
 // Tests of remove_manifest against the inspected record: case, link, Unicode
 // and backend spellings, and the receiver's snapshot.
 // Over 150 lines: the tests of remove_manifest's case, link, Unicode and backend spellings; the conversion splits a test file only past 300 lines.

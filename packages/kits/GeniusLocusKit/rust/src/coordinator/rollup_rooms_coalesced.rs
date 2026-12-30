@@ -1,13 +1,7 @@
-//! `ROOM_ROLLUP_PENDING_META_KEY`: Manifest key set to "1" while a coalesced room rollup is pending
-//! and "0" once it lands, so an open after a process stopped mid-burst knows the roots are stale
-//! (`wire_corpus_on_encoded` recomputes them).
 //! `rollup_rooms_coalesced`: The encode rider's room rollup, coalesced across a burst of drain
 //! batches: a batch adds its containers (each with its latest `filed_at`; the latest batch's value
 //! them all up, each room and wing once.
 
-/// Manifest key set to "1" while a coalesced room rollup is pending and "0" once it lands, so an
-/// open after a process stopped mid-burst knows the roots are stale (`wire_corpus_on_encoded`
-/// recomputes them).
 pub(crate) const ROOM_ROLLUP_PENDING_META_KEY: &str = "merkle_rollup_pending";
 
 /// The encode rider's room rollup, coalesced across a burst of drain batches: a batch adds its
@@ -21,7 +15,7 @@ pub(crate) fn rollup_rooms_coalesced(
     estate: &locus_kit::estate::Estate,
     drawer_ids: &[String],
     corpus: &corpus_kit::CorpusContentEngine,
-    pending: &std::sync::Mutex<Option<std::collections::HashMap<uuid::Uuid, i64>>>,
+    watch: &super::RoomRollupWatch,
 ) {
     let batch = match estate.rollup_containers_for_drawers(drawer_ids) {
         Ok(batch) => batch,
@@ -30,11 +24,10 @@ pub(crate) fn rollup_rooms_coalesced(
             return;
         }
     };
-    let mut guard = pending.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut guard = watch.pending.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let was_pending = guard.is_some();
     let mut containers = guard.take().unwrap_or_default();
     containers.extend(batch);
-    // An unreadable depth rolls up now: never defer on a guess.
     if matches!(corpus.ingest_queue_depth(), Ok((queued, _)) if queued > 0) {
         if !was_pending { let _ = estate.set_meta(ROOM_ROLLUP_PENDING_META_KEY, "1"); }
         *guard = Some(containers);
@@ -42,7 +35,10 @@ pub(crate) fn rollup_rooms_coalesced(
     }
     match estate.rollup_containers(&containers) {
         Ok(()) => {
-            if was_pending { let _ = estate.set_meta(ROOM_ROLLUP_PENDING_META_KEY, "0"); }
+            watch.rollups_landed.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            if was_pending && !watch.root_rebuild_owed.load(std::sync::atomic::Ordering::SeqCst) {
+                let _ = estate.set_meta(ROOM_ROLLUP_PENDING_META_KEY, "0");
+            }
         }
         Err(error) => {
             eprintln!("[glk] coalesced room rollup failed: {error:?}");

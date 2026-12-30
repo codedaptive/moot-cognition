@@ -5,7 +5,7 @@ import PersistenceKit
 
 /// An isolated custody for posture tests (S-324, R-326). A nil group searches
 /// all groups on reads and deletes, while writes use the default group.
-final class InMemoryEstateKeyCustody: EstateKeyCustody, @unchecked Sendable {
+final class InMemoryEstateKeyCustody: GLKEstateKeyCustody, @unchecked Sendable {
     /// Identifies an item by account and access group.
     private struct Item: Hashable {
         let account: String

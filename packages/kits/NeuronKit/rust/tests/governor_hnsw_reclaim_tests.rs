@@ -1,3 +1,4 @@
+// codechi:test rit
 //! governor_hnsw_reclaim_tests.rs — AutonomicGovernor `hnsw_reclaim_fired` on the REM-BETA duty (K-290).
 //!
 //! Contract vectors 5-7 of `governor-duty-parity`. Each test's doc comment names its Swift
@@ -20,17 +21,13 @@
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
-
-use genius_locus_kit::coordinator::EstateCoordinator;
-use genius_locus_kit::handle::EstateHandle;
-use locus_kit::drawer_store::DrawerStore as LocusDrawerStore;
-use locus_kit::drawer_store_inmemory::InMemoryDrawerStore;
-use locus_kit::estate_types::OwnerCredentials;
 
 use neuron_kit::autonomic_governor::AutonomicGovernor;
 use neuron_kit::hnsw_graph_maintenance::HNSWGraphMaintenance;
+
+use crate::governor_graph_analytics_support::make_coordinator_and_handle;
 
 // ---------------------------------------------------------------------------
 // Infrastructure
@@ -65,26 +62,15 @@ impl HNSWGraphMaintenance for CountingReclaim {
     }
 }
 
-fn make_coordinator_and_handle() -> (Arc<Mutex<EstateCoordinator>>, EstateHandle) {
-    let store: Arc<dyn LocusDrawerStore> =
-        Arc::new(InMemoryDrawerStore::new(0, None).expect("store"));
-    let mut coord = EstateCoordinator::new();
-    let handle = coord
-        .open(store, OwnerCredentials::new("hnsw-reclaim-test"), 0, 100)
-        .expect("open");
-    (Arc::new(Mutex::new(coord)), handle)
-}
-
-/// A governor where only the BETA duty can dispatch HNSW reclaim.
 fn make_governor() -> AutonomicGovernor {
-    let (coord, handle) = make_coordinator_and_handle();
+    let (coord, handle) = make_coordinator_and_handle("hnsw-reclaim-test");
 
     let mut gov = AutonomicGovernor::new_for_testing_with_pool(
         coord,
         handle,
-        u64::MAX,         // topology cadence so large it never fires
-        None,             // no topology sink
-        u64::MAX,         // pool reduce cadence — never fires
+        u64::MAX,
+        None,
+        u64::MAX,
         PathBuf::from("/dev/null"),
         PathBuf::from("/dev/null"),
     );

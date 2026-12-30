@@ -73,10 +73,8 @@ impl EmbeddingProvider for MonotonicProvider {
     }
 }
 
-/// `CandleNL` is the pass-through slot for a host-supplied, non-trainable
-/// provider.
 pub(super) fn minilm_monotonic_config() -> EmbeddingModelConfig {
-    EmbeddingModelConfig::CandleNL { provider: Box::new(MonotonicProvider) }
+    EmbeddingModelConfig::Pretrained { provider: Box::new(MonotonicProvider) }
 }
 
 pub(super) fn make_vector_store() -> Arc<VectorStore> {

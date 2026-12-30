@@ -44,17 +44,23 @@
 // nothing is written, and the text is the library's
 // (`EstateEncryptionMigrator.MigrationError.preEncryptionOrphan`).
 //
-// The file's header decides the posture, never the key's presence (R-32). A
-// registered estate whose file is plaintext while a key exists for it opens
-// plaintext and reports `encryptionPendingNotice`; `mootx01 upgrade` encrypts
-// it with that key.
+// The file's header decides the posture, never the key's presence (R-32).
 //
 // The manifest is a gate, not a hint. `resolveWithKeyOrigin(for:)` reads the record's
-// `estate.json` for its declaration (absent, encrypted or plaintext), and a manifest
-// the catalog refuses (unknown key, foreign name, a linked estate directory, a
-// symlinked estate file) refuses the open with `Error.manifestRefused` rather than
-// being read as "no declaration". An absent manifest is not a refusal; the estate
-// directory must not be a link, and the estate files that exist must be regular
+// `estate.json` for its declaration (absent, encrypted, plaintext or off), and
+// `resolveWithKeyOrigin(databaseURL:registered:manifest:)` with a nil manifest reads the
+// `estate.json` in the file's own directory the same way. A manifest the catalog refuses
+// (unknown key, foreign name, a linked estate directory, a symlinked estate file)
+// refuses the open with `Error.manifestRefused` rather than being read as "no
+// declaration". A non-nil manifest argument is used as given for the decision; the key
+// effects still refuse while the directory's manifest declares off (a refused one is
+// not off there). The URL key calls (`existingKey(databaseURL:)`, and
+// `provideKeyWithOrigin(databaseURL:manifest:)` with a nil manifest) read the directory's
+// manifest the same way before any Keychain read: off refuses with
+// `Error.estateEncryptionOff`, a refused one with `Error.manifestRefused`. The record
+// forms judge their own estate.json under the record's name, never the directory's, so a
+// renamed record is not refused for its directory's name. An absent manifest is not a
+// refusal; the estate directory must not be a link, and the estate files that exist must be regular
 // files inside it.
 //
 // The ciphertext branch has teeth. It must NOT mint a key when none is found:
@@ -71,9 +77,9 @@
 // form. After the read-only
 // custody probes and the every-group read find no key, an absent or empty estate
 // whose own manifest declares encryption is refused with
-// `Error.encryptedManifestWithoutKey` before the mint. The record form reads that
-// manifest only at this point, through `readManifest`, so an existing key wins even
-// over an unreadable manifest. The decision rests on the record's own manifest alone:
+// `Error.encryptedManifestWithoutKey` before the mint. The record form's manifest
+// refusal surfaces only at this point (`declaredAtMint`); its earlier off check ignores
+// a refusal, so an existing key wins even over an unreadable manifest. The decision rests on the record's own manifest alone:
 // sibling ciphertext does not change it. A fresh create has no manifest yet and still
 // mints. With no manifest, Swift mints beside sibling ciphertext (R-102, point 1 is
 // open), so the create call remains the no-directory form. The origin is reported
@@ -82,7 +88,7 @@
 // and never replaced.
 //
 // KEY CUSTODY
-// The internal EstateKeyCustody seam defaults to the Keychain conformer in
+// The public GLKEstateKeyCustody seam defaults to the Keychain conformer in
 // production; tests pass in-memory custody so they save no Keychain item
 // (S-324, R-326). Every call in a decision uses the same custody.
 // Apple platforms hold the key as a Keychain generic-password item under

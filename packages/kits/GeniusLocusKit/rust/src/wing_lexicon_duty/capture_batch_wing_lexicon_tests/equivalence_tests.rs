@@ -1,3 +1,4 @@
+// codechi:test rit
 // A capture batch leaves the same estate as the same frames captured one at a time.
 // Over 150 lines: the tests that a capture batch leaves the same estate as one-at-a-time capture; the conversion splits a test file only past 300 lines.
 

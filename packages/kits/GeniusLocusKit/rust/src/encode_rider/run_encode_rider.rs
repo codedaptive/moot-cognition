@@ -9,16 +9,15 @@ use super::CentroidFold;
 pub(crate) fn run_encode_rider(
     estate: &locus_kit::estate::Estate,
     corpus: Option<&corpus_kit::CorpusContentEngine>,
-    pending_rollups: &std::sync::Mutex<Option<std::collections::HashMap<uuid::Uuid, i64>>>,
+    room_rollup_watch: &crate::coordinator::RoomRollupWatch,
     vector_store: Option<&std::sync::Arc<synapsekit::VectorStore>>,
     centroid_fold: Option<&CentroidFold>,
     drawer_ids: &[String],
     unit_session_id: &str,
     encode_completed_at_ms: i64,
 ) {
-    // (1) Room-rollup — always best-effort, coalesced across the burst.
     if let Some(corpus) = corpus {
-        crate::coordinator::rollup_rooms_coalesced(estate, drawer_ids, corpus, pending_rollups);
+        crate::coordinator::rollup_rooms_coalesced(estate, drawer_ids, corpus, room_rollup_watch);
     }
 
     // (2) Structural fingerprint lane: one `distillation-features-v1`

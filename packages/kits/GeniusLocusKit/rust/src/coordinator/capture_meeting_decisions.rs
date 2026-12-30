@@ -31,7 +31,7 @@ impl EstateCoordinator {
 
         let estate = self.estate_for_verb(handle)?;
         let remap_err = |e: locus_kit::error::LocusKitError| {
-            VerbDispatchError::from(remap("capture_meeting_decisions", "", e))
+            VerbDispatchError::from(remap("captureMeetingDecisions", "", e))
         };
         let extraction = extract(transcript, &ConflictRuleRegistry::v01());
 

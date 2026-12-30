@@ -1,3 +1,4 @@
+// codechi:test rit
 // tests/dormant_surfaces.rs — shared-fixture tests for dormant-surfaces estate reads.
 //
 // Rust mirror of GLKDormantSurfacesTests.swift.

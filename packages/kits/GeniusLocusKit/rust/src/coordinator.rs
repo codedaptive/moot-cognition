@@ -88,14 +88,17 @@ mod watched_span_encoder;
 mod turn_span_encoder_lane_off;
 mod span_encoder_lane_dead_cause;
 mod span_rerank_source;
-#[cfg(any(test, feature = "test-seams"))]
-mod set_test_span_encoder_maker;
 mod absent_signal_columns;
 mod accept_kg_fact;
 mod activate_span_encoder;
 mod activate_span_encoder_if_provisioned;
+mod install_pair_scorer_maker;
+mod install_span_encoder_maker;
+mod retry_lane_off_activation;
+mod make_span_encoder;
 mod active_drawers_after;
 mod active_encoder_model_record;
+mod active_tunnels_from;
 mod active_tunnels_to;
 mod active_tunnels_touching;
 mod add_diary_entry;
@@ -142,6 +145,7 @@ mod contradiction_candidate_pairs;
 mod corpus_for;
 mod corpus_index_state_for;
 mod count_drawer_rows;
+mod topology_change_signature;
 mod count_recall_traces;
 mod count_status_drawers;
 mod count_status_kg_facts;
@@ -175,6 +179,15 @@ mod encoder_lane_model_ids_strict;
 mod end_of_day_tournament;
 mod endorse_tunnel;
 mod enqueue_dreaming_item;
+mod enqueue_recall_trace_job;
+mod send_recall_queue_job;
+mod drain_recall_traces;
+mod pending_recall_trace_jobs;
+#[cfg(feature = "test-seams")]
+mod recall_trace_job_payloads_for_testing;
+mod write_queued_recall_traces;
+mod write_recall_trace_batch;
+mod write_recall_trace_jobs;
 mod ensure_dreaming_queue;
 mod estate_for;
 mod estate_for_verb;
@@ -200,6 +213,9 @@ mod hunt_contradictions;
 mod hydrate_with_sensitivity_count;
 mod inference_budget;
 mod inject_embed_error;
+mod inject_recall_trace_ack_loss;
+mod inject_recall_trace_enqueue_error;
+mod inject_recall_trace_insert_error;
 mod inject_pool_get_drawers_error;
 mod inject_vector_hamming_error;
 mod insert_recall_traces_at;
@@ -214,11 +230,18 @@ mod learn;
 mod lexical_tier_scan;
 mod live_content_filter;
 mod log_encoder_lane_off;
+mod encoder_lane_off_lines;
 mod mark_recall_used;
 mod matrix_co_occurrence_and_temporal;
 mod matrix_coords_for_drawer;
 mod matrix_refresh_owner_for_test;
 mod matrix_refresh_status;
+#[cfg(feature = "test-seams")]
+mod kg_fact_read_gate_probe;
+mod kg_facts;
+mod duty_count_gate_probe;
+#[cfg(feature = "test-seams")]
+mod force_mount_state;
 mod matrix_tier;
 mod meeting_decision_fact_id;
 mod migration_fault_token;
@@ -249,6 +272,7 @@ mod preference_store;
 mod preference_table;
 mod propose;
 mod propose_conflict_tunnels;
+mod provider_train_owed;
 mod provision;
 mod provision_cross_encoder_limits;
 mod provision_default_encoder_if_absent;
@@ -280,9 +304,9 @@ mod rebuild_derived_accelerators;
 mod recall;
 mod recall_associations;
 mod recall_diary_entries;
-mod recall_external;
 mod recall_kg_fact_timeline;
 mod recall_kg_facts;
+mod recall_kg_facts_background;
 mod recall_learned_references;
 mod recall_proposals;
 mod recall_scored;
@@ -319,9 +343,28 @@ mod register_vector_store;
 mod registered_span_encoder;
 mod registry;
 mod reindex_corpus;
+mod abandon_retrain;
+mod commit_retrain;
+mod prepare_retrain_work;
+mod retrain_ran;
+pub(crate) use retrain_ran::RetrainRan;
+mod retrain_work;
+pub(crate) use retrain_work::RetrainWork;
+mod estate_open_reader;
+pub(crate) use estate_open_reader::EstateOpenReader;
+mod provider_training_stop;
+pub(crate) use provider_training_stop::ProviderTrainingStop;
+mod run_provider_jobs_while_open;
+pub(crate) use run_provider_jobs_while_open::run_provider_jobs_while_open;
+#[cfg(test)]
+mod run_provider_jobs_while_open_tests;
+mod run_provider_training;
+pub(crate) use run_provider_training::run_provider_training;
+mod run_retrain_model;
+pub(crate) use run_retrain_model::run_retrain_model;
 mod reindex_keywords;
-mod release_bulk_span_encoder;
 mod request_matrix_refresh;
+mod request_matrix_refresh_for_verb;
 mod request_retrain_if_resident;
 mod retire_tunnel;
 mod reviewable_fact;
@@ -358,14 +401,20 @@ mod set_recall_effort;
 mod set_recall_settings;
 mod set_runtime_accounting_context;
 mod set_serve_transport;
-mod set_test_bulk_span_encoder_maker;
-mod set_test_pair_scorer_maker;
 mod settle_tunnel;
 mod source_mask_jaccard;
 mod span_encoder_for_lane;
 mod stamp_fdc_recalculation_floor;
 mod stored_fact_confidence_floor;
 mod subject_backfill_sweep;
+mod commit_subject_backfill;
+mod prepare_subject_backfill_work;
+mod run_subject_backfill_model;
+pub(crate) use run_subject_backfill_model::run_subject_backfill_model;
+mod subject_backfill_stop;
+pub(crate) use subject_backfill_stop::SubjectBackfillStop;
+mod subject_backfill_work;
+pub(crate) use subject_backfill_work::SubjectBackfillWork;
 mod subject_producer_pipeline;
 mod sweep_stale_in_flight_jobs;
 mod sync_state_token;
@@ -400,6 +449,8 @@ mod binary_metric_for;
 pub(crate) use binary_metric_for::binary_metric_for;
 mod borderline_contradiction;
 pub use borderline_contradiction::BorderlineContradiction;
+mod bulk_span_encoder_slot;
+pub(crate) use bulk_span_encoder_slot::BulkSpanEncoderSlot;
 mod build_node_name_map;
 use build_node_name_map::build_node_name_map;
 mod centroid_rebuild_progress;
@@ -418,6 +469,14 @@ mod drain_status;
 pub use drain_status::DrainStatus;
 mod dreaming_item;
 pub use dreaming_item::DreamingItem;
+mod queued_job_outcome;
+pub use queued_job_outcome::QueuedJobOutcome;
+mod recall_trace_job;
+pub use recall_trace_job::RecallTraceJob;
+mod recall_trace_job_row;
+pub use recall_trace_job_row::RecallTraceJobRow;
+mod recall_trace_write_report;
+pub use recall_trace_write_report::RecallTraceWriteReport;
 mod encode_markers_enabled;
 pub(crate) use encode_markers_enabled::encode_markers_enabled;
 mod encode_owed_cache_entry;
@@ -484,7 +543,23 @@ mod recall_tuning_manifest;
 pub use recall_tuning_manifest::RecallTuningManifest;
 mod remap;
 pub(crate) use remap::remap;
+mod remap_matrix;
+pub(crate) use remap_matrix::remap_matrix;
 mod rollup_rooms_coalesced;
+mod room_rollup_watch;
+pub(crate) use room_rollup_watch::RoomRollupWatch;
+mod rebuild_pending_roots;
+mod finish_root_rebuild;
+mod root_rebuild_finish;
+pub(crate) use root_rebuild_finish::RootRebuildFinish;
+#[cfg(feature = "test-seams")]
+mod hold_room_rollup_burst;
+mod root_rebuild_work;
+pub(crate) use root_rebuild_work::RootRebuildWork;
+mod root_rebuild_ran;
+pub(crate) use root_rebuild_ran::RootRebuildRan;
+mod root_rebuild_meta_pending;
+pub(crate) use root_rebuild_meta_pending::root_rebuild_meta_pending;
 pub(crate) use rollup_rooms_coalesced::ROOM_ROLLUP_PENDING_META_KEY;
 pub(crate) use rollup_rooms_coalesced::rollup_rooms_coalesced;
 mod selected_conflict_proposal;
@@ -652,6 +727,7 @@ pub struct EstateCoordinator {
     /// Per-user identity folder supplied by the host for durable federation.
     identity_folder: Option<PathBuf>,
     registry: HashMap<EstateHandle, Estate>,
+    estate_open_flags: HashMap<EstateHandle, Arc<std::sync::atomic::AtomicBool>>,
     /// Per-estate drawer stores, read and written outside the scored recall
     /// stream. Reads: count-only bitmap evaluation and withheld/grant counts
     /// (`federated_recall`, `sensitivity_withheld_count_for_drawers`), and KG
@@ -760,14 +836,14 @@ pub struct EstateCoordinator {
     /// lane hands out (`watched_span_encoder`). Removed on close, so a reopen
     /// starts live.
     pub(crate) span_encoder_lanes: RefCell<HashMap<EstateHandle, Arc<crate::span_encoder_lane_state::SpanEncoderLaneState>>>,
-    /// Per-estate span encoder of the bulk lanes, held only when an operator
+    /// Per-estate span encoder of the bulk lanes, used only when an operator
     /// sets `encoder.bulk_compute_unit` to another unit than
-    /// `encoder.compute_unit` (`span_encoder_for_lane`); built on first use,
-    /// released when the span-encode queue is empty, at the first read of the
-    /// span-encoder lane after it goes off (`span_encoder_lane_dead_cause`)
-    /// and on close. `RefCell`
-    /// because the fact-vector pass takes `&self`.
-    pub(crate) bulk_span_encoders: RefCell<HashMap<EstateHandle, Arc<dyn SpanEncoder>>>,
+    /// `encoder.compute_unit` (`span_encoder_for_lane`): built on first use
+    /// and held, or a failed load with its retry time. Removed at the first
+    /// read of the span-encoder lane after it goes off
+    /// (`span_encoder_lane_dead_cause`) and on close, which clears a failure
+    /// too. `RefCell` because the fact-vector pass takes `&self`.
+    pub(crate) bulk_span_encoders: RefCell<HashMap<EstateHandle, BulkSpanEncoderSlot>>,
     /// The compute unit each encoder lane asks for, from the estate settings
     /// (`set_encoder_compute_units`); both on the Neural Engine by default.
     /// Read when an encoder is built.
@@ -780,13 +856,8 @@ pub struct EstateCoordinator {
     /// whose preferences table `install_recall_settings` read. `close` clears
     /// it when it names the closing estate, and resets `recall_settings`.
     recall_settings_handle: Option<EstateHandle>,
-    /// Handles whose encoder lane has been logged OFF this open (the
-    /// `encoder_models` registry holds no active row, or the registry read
-    /// failed on an open handle). The span-encode duty and the fact-vector
-    /// pass retry activation every cycle while no encoder is registered; this
-    /// set keeps the lane-off line to one per handle per open. Removed on
-    /// close, so a reopen logs again.
-    pub(crate) encoder_lane_off_logged: HashSet<EstateHandle>,
+    pub(crate) encoder_lane_off_logged: RefCell<HashSet<EstateHandle>>,
+    encoder_lane_off_lines: std::cell::Cell<usize>,
     /// Per-estate runtime and recipe for the distilled-fact duty. Explicitly
     /// activated; no model loads as a side effect of estate open.
     pub(crate) fact_extractors:
@@ -794,10 +865,6 @@ pub struct EstateCoordinator {
     pub(crate) local_execution_input_providers: HashMap<EstateHandle, crate::local_execution_eligibility::LocalExecutionInputProvider>,
     pub(crate) preferred_worker_configurations: HashMap<EstateHandle, crate::preferred_worker_control::PreferredWorkerConfiguration>,
     pub(crate) fact_extractor_recipe_ids: HashMap<EstateHandle, String>,
-    /// The build-level permit for fact extraction: false, so no estate
-    /// extracts. Only `permit_fact_extraction_for_testing` sets it; no
-    /// stored setting reaches it (`fact_extraction_permitted`).
-    pub(crate) fact_extraction_permit: std::cell::Cell<bool>,
     /// Test seam: runs before every receiver acceptance and fails it with the
     /// returned error.
     #[cfg(test)]
@@ -842,10 +909,15 @@ pub struct EstateCoordinator {
     /// (`wing_lexicon_budget`): `WING_LEXICON_MAX_DOCUMENTS` unless the test seam
     /// `set_wing_lexicon_budget_for_tests` lowers it. Per coordinator.
     pub(crate) wing_lexicon_budget: std::sync::atomic::AtomicUsize,
-    /// The per-pass job limit `collect_reindex_jobs` truncates at
+    /// The per-pass job limit `enqueue_missing_drawers` slices at
     /// (`reindex_max_jobs`): `REINDEX_MAX_JOBS` unless the test seam
     /// `set_reindex_max_jobs_for_tests` lowers it. Per coordinator.
     pub(crate) reindex_max_jobs: std::sync::atomic::AtomicUsize,
+    /// Test seam: taken and run once by `enqueue_missing_drawers` before a pass
+    /// (`set_reindex_pass_start_hook_for_tests`), so a test can run a rival sweep
+    /// between the sweep and the pass. Production never sets it; `None` means no
+    /// effect.
+    pub(crate) reindex_pass_start_hook_for_tests: Option<Box<dyn FnOnce(&mut EstateCoordinator) + Send>>,
     /// The window count of the sub-span budget recall scores under
     /// (`sub_span_budget`): `SubSpanBudget::DEFAULT_MAX_WINDOWS` unless the test
     /// seam `set_sub_span_window_budget_for_tests` lowers it. Per coordinator.
@@ -962,8 +1034,8 @@ pub struct EstateCoordinator {
     /// Per-estate dreaming queue handles.
     ///
     /// Lazy-mounted in `ensure_dreaming_queue` for explicit mounts, duties,
-    /// checkpoints, or a qualifying external-origin scored recall on a non-frozen
-    /// handle. Non-frozen SQLite handles open the same per-estate `queue.sqlite`
+    /// checkpoints, an external-origin scored recall on a non-frozen handle
+    /// that queues a job, or the recall-trace writer (the readers' drain). Non-frozen SQLite handles open the same per-estate `queue.sqlite`
     /// that the encode and signals streams use, isolated by `stream_id = "dreaming"`.
     /// Frozen handles use a transient queue for the handle without opening that
     /// sibling. InMemory and PostgreSQL estates also use transient queues. A stale handle
@@ -973,8 +1045,12 @@ pub struct EstateCoordinator {
     /// monotone HLC stamp. nodeID derivation: first four estate UUID bytes
     /// big-endian → u32 → cast to i32.
     ///
+    /// The queue also carries the `"recall-trace"` stream: one job per
+    /// external-origin recall, written into `recall_trace` by
+    /// `write_recall_trace_jobs`.
+    ///
     /// `RefCell` provides interior mutability so `ensure_dreaming_queue` and
-    /// `enqueue_dreaming_item` can operate on `&self` — matching `recall_scored`'s
+    /// `send_recall_queue_job` can operate on `&self` — matching `recall_scored`'s
     /// `&self` signature (which has many callers and must not become `&mut self`).
     /// The coordinator is not `Sync`-shared across threads for per-estate mutable
     /// state — it is accessed under the transport's lock — so `RefCell` is sound
@@ -986,6 +1062,7 @@ pub struct EstateCoordinator {
     /// Duties this process has queued and not yet drained, per estate: the
     /// single-occupancy guard for `enqueue_duty` (brain/duty_queue.rs).
     pub(crate) duty_queued: crate::brain::duty_queue::DutyQueued,
+    pub(crate) pending_retrain_reasons: RefCell<HashMap<EstateHandle, crate::brain::duty_queue::RetrainBasisReason>>,
     /// Claim leases held for jobs claimed through `claim_duty_jobs` and not yet
     /// completed, per estate (brain/duty_claim_lease.rs). Dropped in `close`.
     pub(crate) duty_claim_leases: crate::brain::duty_claim_lease::DutyClaimLeases,
@@ -1005,17 +1082,12 @@ pub struct EstateCoordinator {
     /// the audit cursor last folded, the duties whose count may have
     /// changed, and the last count per duty. Dropped in `close`.
     pub(crate) duty_census: crate::brain::duty_census::DutyCensusByHandle,
+    pub(crate) foreground_gate: crate::brain::foreground_gate::ForegroundGate,
     /// The anomaly sweep's retained owed set per open estate
     /// (brain/anomaly_flag_sweep.rs): listed from the tree once per open,
     /// fed by the audit fold and the dirty marks, drained at settle.
     /// Dropped in `close`.
     pub(crate) anomaly_sweep_owed: crate::brain::anomaly_flag_sweep::AnomalySweepOwedByHandle,
-    /// The span-encode duty's fact-batch cursor per open estate
-    /// (fact_vectors.rs `run_fact_vector_batch`): the last fact id the
-    /// previous batch read, so the next batch reads the owed facts after it
-    /// and a fact that keeps failing cannot hold back the facts behind it.
-    /// Absent → the batch starts at the lowest owed id. In memory only: a
-    /// restart starts from the lowest id again. Dropped in `close`.
     pub(crate) fact_vector_cursors: RefCell<HashMap<EstateHandle, String>>,
     /// The span-encode duty's retired-fact sweep cursor per open estate
     /// (fact_vectors.rs `run_fact_vector_batch`): the last holder id the
@@ -1025,6 +1097,7 @@ pub struct EstateCoordinator {
     /// memory only: a restart starts from the lowest id again. Dropped in
     /// `close`.
     pub(crate) retired_fact_sweep_cursors: RefCell<HashMap<EstateHandle, String>>,
+    pub(crate) facts_backfill_cursors: RefCell<HashMap<EstateHandle, String>>,
     /// The background fact pass of an import tail (AriaMcpKit's JSON import
     /// below the reindex cap), per open estate: its serial, its thread once
     /// spawned (so a caller can join it, `take_fact_vector_pass_thread`),
@@ -1036,6 +1109,11 @@ pub struct EstateCoordinator {
     pub(crate) fact_vector_passes: RefCell<HashMap<EstateHandle, crate::fact_vectors::FactVectorPass>>,
     /// Source of `FactVectorPass::serial`: incremented per pass begun.
     pub(crate) fact_vector_pass_serial: std::cell::Cell<u64>,
+    /// The background recall-trace writer's Calm back-off per open estate
+    /// (`write_queued_recall_traces`): (passes without progress, next attempt
+    /// in epoch ms). Present only while backing off; a pass that writes a job
+    /// or finds nothing queued removes it. Dropped in `close`.
+    pub(crate) recall_trace_write_calm: RefCell<HashMap<EstateHandle, (u32, i64)>>,
 
     // ── Recall degradation test seams (P1 fail-loud contract) ──
     //
@@ -1063,6 +1141,19 @@ pub struct EstateCoordinator {
     #[cfg(any(test, feature = "test-seams"))]
     pub(crate) test_force_pool_get_drawers_error: std::cell::RefCell<Option<String>>,
 
+    /// Test-only: when `Some`, the next recall-trace job enqueue fails with
+    /// this message. Taken once.
+    #[cfg(any(test, feature = "test-seams"))]
+    pub(crate) test_force_recall_trace_enqueue_error: std::cell::RefCell<Option<String>>,
+
+    #[cfg(any(test, feature = "test-seams"))]
+    pub(crate) test_force_recall_trace_insert_error: std::cell::RefCell<Option<(String, Option<i64>)>>,
+
+    /// Test-only: when `true`, the next committed recall-trace transaction
+    /// leaves its jobs for release instead of replying Done. Taken once.
+    #[cfg(any(test, feature = "test-seams"))]
+    pub(crate) test_force_recall_trace_ack_loss: std::cell::Cell<bool>,
+
     /// The union-best fetch cache per open estate (recall_fetch.rs,
     /// RECALL-PLAN-01 § 8.1): the last two fetched pools, served to a later
     /// call with the same fetch key within the window while the generation
@@ -1073,26 +1164,10 @@ pub struct EstateCoordinator {
     pub(crate) recall_generations: std::cell::RefCell<HashMap<EstateHandle, u64>>,
     /// The reads the last union-best recall on each estate made.
     pub(crate) last_recall_read_counts: std::cell::RefCell<HashMap<EstateHandle, crate::recall_fetch::RecallReadCounts>>,
+    pub(crate) room_rollup_watches: RefCell<HashMap<EstateHandle, Arc<RoomRollupWatch>>>,
 
-    /// Test-only: when `Some`, `build_pair_scorer` calls this factory instead of
-    /// `PairScorerFactory::make_with_batch`. Tests that need to count cold loads inject a
-    /// counting factory here and set a model directory resolver that returns a
-    /// valid path. The coordinator is single-threaded (accessed under `Mutex` in
-    /// tests), so `RefCell` is sound.
-    #[cfg(any(test, feature = "test-seams"))]
-    pub(crate) test_pair_scorer_maker: std::cell::RefCell<Option<Box<dyn Fn(&CrossEncoderProfile) -> Result<Arc<dyn PairScorer>, String> + Send + Sync>>>,
-    /// Test-only: when `Some`, `span_encoder_for_lane` builds the bulk lanes'
-    /// encoder through this instead of the model directory and
-    /// `SpanEncoderFactory`, so tests read the requested unit without model
-    /// assets.
-    #[cfg(any(test, feature = "test-seams"))]
-    pub(crate) test_bulk_span_encoder_maker: std::cell::RefCell<Option<Box<dyn Fn(&corpus_kit::encoder::EncoderModelSpec, corpus_kit::encoder::PlacementUnit) -> Result<Arc<dyn SpanEncoder>, corpus_kit::encoder::EncoderError> + Send + Sync>>>,
-    /// Test-only: when `Some`, `activate_span_encoder` builds the recall
-    /// lane's encoder through this instead of `SpanEncoderFactory` (the
-    /// directory probe still runs), so tests drive the load's outcomes
-    /// without model assets (`set_test_span_encoder_maker`).
-    #[cfg(any(test, feature = "test-seams"))]
-    pub(crate) test_span_encoder_maker: std::cell::RefCell<Option<Box<dyn Fn(&corpus_kit::encoder::EncoderModelSpec, corpus_kit::encoder::PlacementUnit) -> Result<Arc<dyn SpanEncoder>, corpus_kit::encoder::EncoderError> + Send + Sync>>>,
+    pub(crate) span_encoder_maker: std::cell::RefCell<Option<crate::SpanEncoderMaker>>,
+    pub(crate) pair_scorer_maker: std::cell::RefCell<Option<crate::PairScorerMaker>>,
 
     // Transient encode-ingest failure injection is
     // `CorpusContentEngine::arm_ingest_failure_hook` (corpus_kit::content_engine),

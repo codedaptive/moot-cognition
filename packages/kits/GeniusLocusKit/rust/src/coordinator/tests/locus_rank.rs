@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Deterministic locus ranking (`stable_locus_rank_rows`) and its score ramp.
 use super::*;
 

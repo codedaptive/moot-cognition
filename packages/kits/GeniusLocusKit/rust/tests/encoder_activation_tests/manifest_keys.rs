@@ -1,3 +1,4 @@
+// codechi:test rit
 // The `"encoder"` provider value, its failure contract with no or a wrong
 // model directory, and the two companion manifest keys with their defaults.
 

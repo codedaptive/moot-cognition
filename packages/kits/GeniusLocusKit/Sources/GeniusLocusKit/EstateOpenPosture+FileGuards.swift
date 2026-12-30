@@ -1,6 +1,5 @@
 // EstateOpenPosture+FileGuards.swift
 //
-// The other-links (R-55) and pre-encryption orphan (R-93) refusals.
 // Part of EstateOpenPosture; the rule it serves is in EstateOpenPosture.swift.
 
 import EstateEncryption
@@ -48,6 +47,19 @@ extension EstateOpenPosture {
             try EstateEncryptionMigrator.checkPreEncryptionOrphan(at: databaseURL)
         } catch EstateEncryptionMigrator.MigrationError.preEncryptionOrphan(let recovery) {
             throw Error.preEncryptionOrphan(databaseURL: databaseURL, recovery: recovery)
+        }
+    }
+
+    static func refuseNewEstateInsideInstallTree(_ databaseURL: URL) throws {
+        switch fileState(at: databaseURL) {
+        case .absent, .empty:
+            do throws(EstateCatalogError) {
+                try EstateCatalog.refuseInsideInstallTree(databaseURL.deletingLastPathComponent())
+            } catch {
+                throw Error.newEstateRefused(error)
+            }
+        case .plaintext, .ciphertext:
+            return
         }
     }
 }

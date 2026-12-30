@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Lineage tunnels carry the max sensitivity stamp, and the repair prologue
 //! promotes an under-tiered vague row (§D.6 #4).
 

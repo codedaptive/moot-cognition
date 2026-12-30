@@ -4,8 +4,9 @@ use persistence_kit::*;
 
 use super::MatrixRecordStore;
 use crate::matrix::record_store::calibration_rows::{decode_curves, write_curve};
-use crate::matrix::record_store::helpers::{estate, fail, text};
-use crate::matrix::record_store::BATCH_SIZE;
+use crate::matrix::record_store::helpers::{corrupt, estate, text};
+use crate::matrix::record_store::serializable_transaction::serializable_transaction;
+use crate::matrix::record_store::{MatrixRecordError, BATCH_SIZE};
 use crate::matrix::{MatrixCalibrationCurve, MatrixCalibrationOutcome, MatrixCalibrationRegistry};
 
 impl MatrixRecordStore {
@@ -14,22 +15,21 @@ impl MatrixRecordStore {
         id: &str,
         registry: &MatrixCalibrationRegistry,
         model: &str,
-    ) -> StorageResult<()> {
+    ) -> Result<(), MatrixRecordError> {
         let Some(curve) = registry.curves.get(model) else {
             return Ok(());
         };
-        self.storage
-            .transaction(IsolationLevel::Serializable, &mut |tx| {
-                write_curve(
-                    tx.row_store().as_ref(),
-                    id,
-                    model,
-                    curve,
-                    registry.update_timestamps.get(model).copied(),
-                )
-            })
+        serializable_transaction(self.storage.as_ref(), &mut |tx| {
+            write_curve(
+                tx.row_store().as_ref(),
+                id,
+                model,
+                curve,
+                registry.update_timestamps.get(model).copied(),
+            )
+        })
     }
-    pub fn load_calibration(&self, id: &str) -> StorageResult<MatrixCalibrationRegistry> {
+    pub fn load_calibration(&self, id: &str) -> Result<MatrixCalibrationRegistry, MatrixRecordError> {
         let mut rows = Vec::new();
         let mut offset = 0;
         loop {
@@ -59,44 +59,46 @@ impl MatrixRecordStore {
         confidence: f32,
         outcome: MatrixCalibrationOutcome,
         now_seconds: f64,
-    ) -> StorageResult<MatrixCalibrationCurve> {
-        if !confidence.is_finite() || !now_seconds.is_finite() {
-            return Err(fail("nonfinite calibration input"));
+    ) -> Result<MatrixCalibrationCurve, MatrixRecordError> {
+        if !confidence.is_finite() {
+            return Err(corrupt("nonfinite confidence"));
+        }
+        if !now_seconds.is_finite() {
+            return Err(corrupt("invalid calibration curve or timestamp"));
         }
         let mut answer = MatrixCalibrationCurve::new();
-        self.storage
-            .transaction(IsolationLevel::Serializable, &mut |tx| {
-                let rows = tx.row_store().query(
-                    "matrix_calibration",
-                    Some(&StoragePredicate::And(vec![
-                        estate("matrix_calibration", id),
-                        StoragePredicate::Eq(
-                            Column::new("matrix_calibration", "model_id"),
-                            text(model),
-                        ),
-                    ])),
-                    &[],
-                    Some(21),
-                    None,
-                )?;
-                let mut registry = decode_curves(&rows)?;
-                if registry
-                    .curves
-                    .values()
-                    .any(|c| c.buckets.iter().any(|b| b.count == i32::MAX))
-                {
-                    return Err(fail("calibration count exhausted"));
-                }
-                registry.record_with_decay(model, confidence, outcome, now_seconds, 30.0);
-                answer = registry.curves[model].clone();
-                write_curve(
-                    tx.row_store().as_ref(),
-                    id,
-                    model,
-                    &answer,
-                    Some(now_seconds),
-                )
-            })?;
+        serializable_transaction(self.storage.as_ref(), &mut |tx| {
+            let rows = tx.row_store().query(
+                "matrix_calibration",
+                Some(&StoragePredicate::And(vec![
+                    estate("matrix_calibration", id),
+                    StoragePredicate::Eq(
+                        Column::new("matrix_calibration", "model_id"),
+                        text(model),
+                    ),
+                ])),
+                &[],
+                Some(21),
+                None,
+            )?;
+            let mut registry = decode_curves(&rows)?;
+            if registry
+                .curves
+                .values()
+                .any(|c| c.buckets.iter().any(|b| b.count == i32::MAX))
+            {
+                return Err(corrupt("invalid calibration record"));
+            }
+            registry.record_with_decay(model, confidence, outcome, now_seconds, 30.0);
+            answer = registry.curves[model].clone();
+            write_curve(
+                tx.row_store().as_ref(),
+                id,
+                model,
+                &answer,
+                Some(now_seconds),
+            )
+        })?;
         Ok(answer)
     }
 }

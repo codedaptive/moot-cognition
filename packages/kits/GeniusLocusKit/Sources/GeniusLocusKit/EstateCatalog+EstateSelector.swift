@@ -21,12 +21,13 @@ extension EstateCatalog {
 
         public init(_ value: String) throws {
             let expanded = Self.expandingTilde(value)
-            let trimmed = expanded.hasSuffix("/") && expanded.count > 1
-                ? String(expanded.dropLast()) : expanded
+            let trimmed = expanded.unicodeScalars.last == "/" && expanded.unicodeScalars.count > 1
+                ? String(expanded.unicodeScalars.dropLast()) : expanded
             guard !trimmed.isEmpty else { throw EstateCatalogError.invalidName(value) }
-            if let slash = trimmed.lastIndex(of: "/") {
-                let name = String(trimmed[trimmed.index(after: slash)...])
-                let dir = String(trimmed[..<slash])
+            let scalars = trimmed.unicodeScalars
+            if let slash = scalars.lastIndex(of: "/") {
+                let name = String(scalars[scalars.index(after: slash)...])
+                let dir = String(scalars[..<slash])
                 guard EstateCatalog.isValidName(name) else { throw EstateCatalogError.invalidName(value) }
                 let base = dir.isEmpty ? "/" : dir
                 self.name = name
@@ -43,13 +44,10 @@ extension EstateCatalog {
             path?.appendingPathComponent(name, isDirectory: true).standardizedFileURL
         }
 
-        /// `~` and `~/...` become the process home; every other value is
-        /// returned unchanged. Deliberately not `expandingTildeInPath`, which
-        /// also expands `~user` — only `~` and `~/` expand here.
         static func expandingTilde(_ value: String) -> String {
             let home = NSHomeDirectory()
             if value == "~" { return home }
-            if value.hasPrefix("~/") { return home + value.dropFirst(1) }
+            if MootProductIdentity.hasUnicodeScalarPrefix(value, "~/") { return home + String(value.unicodeScalars.dropFirst()) }
             return value
         }
     }

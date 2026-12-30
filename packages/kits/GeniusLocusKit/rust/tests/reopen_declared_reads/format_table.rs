@@ -1,17 +1,17 @@
+// codechi:test rit
 use std::collections::BTreeMap;
 
 use genius_locus_kit::estate_format::{EstateFormatStore, EstateFormatVersion};
-use persistence_kit::TypedValue;
+use persistence_kit::{SchemaDeclaration, TypedValue};
 
 use crate::scratch::ScratchDir;
 
 use super::support::{assert_nothing_refused, check, db, reopened, sqlite, Outcome, NOW};
 
-/// An estate whose format table the composite (kit GeniusLocusKit) created, so
-/// the GLKEstateFormat ledger reads 0.
 fn unregistered_format_table(path: &str, row: bool) {
     let writer = sqlite(path);
-    writer.open(&genius_locus_kit::hydration::composite_schema()).expect("composite");
+    writer.open(&SchemaDeclaration::new("UnregisteredFormatTable", 1, EstateFormatStore::schema_declaration().tables))
+        .expect("format table under another kit");
     if row {
         let current = EstateFormatVersion::CURRENT;
         writer.row_store().upsert("glk_estate_format", BTreeMap::from([

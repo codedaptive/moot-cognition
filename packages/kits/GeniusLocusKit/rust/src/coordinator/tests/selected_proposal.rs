@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Selected contradiction proposals: filing, replay, staleness and decline history.
 use super::*;
 use super::support::*;

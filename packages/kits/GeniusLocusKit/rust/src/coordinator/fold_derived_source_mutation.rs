@@ -36,7 +36,7 @@ impl EstateCoordinator {
     pub(crate) fn fold_derived_source_mutation(&self, handle: &EstateHandle,
         previous: Option<&Drawer>, current: Option<&Drawer>, now: i64) -> Result<(), VerbDispatchError> {
         let failure = |e: crate::signal_read::SignalReadError| VerbDispatchError::Verb(
-            VerbError::UnderlyingEstateFailure { verb: "derived source mutation".into(), reason: format!("{e:?}") });
+            VerbError::UnderlyingEstateFailure { verb: "foldDerivedSourceMutation".into(), reason: e.to_string() });
         self.fold_wing_lexicon_mutation(handle, previous, current, now).map_err(failure)?;
         let Some(id) = current.or(previous).map(|d| d.id.clone()) else { return Ok(()); };
         let centroid = if self.vector_store_for(handle).is_some() {
@@ -51,7 +51,7 @@ impl EstateCoordinator {
                     revision: 1, digest: Some(corpus_kit::content_digest(&after.content)), cursor: None,
                 };
                 corpus.enqueue_change(&job, now).map_err(|e| VerbError::UnderlyingEstateFailure {
-                    verb: "derived source mutation".into(), reason: format!("{e:?}") })?;
+                    verb: "foldDerivedSourceMutation".into(), reason: e.to_string() })?;
             }
         }
         centroid.map_err(failure)

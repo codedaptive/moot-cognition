@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Scoped recall reports each match's room as the room DISPLAY NAME of the
 //! drawer's parent node (`ScopedMatch.room`), `""` when the node store does
 //! not hold that node (SPEC § 4.10). The recipe resolves names through
@@ -43,7 +44,7 @@ fn scoped_room_is_display_name() {
     let mut coord = EstateCoordinator::new();
     let store: Arc<dyn DrawerStore> = Arc::new(InMemoryDrawerStore::new(NOW, None).unwrap());
     let h = coord.open(Arc::clone(&store), OwnerCredentials::new("owner"), 0, 100).expect("open");
-    let corpus = attached_corpus(&coord, &h, vec![EmbeddingModelConfig::CandleNL { provider: Box::new(FlatProvider) }]);
+    let corpus = attached_corpus(&coord, &h, vec![EmbeddingModelConfig::Pretrained { provider: Box::new(FlatProvider) }]);
 
     let named = coord
         .capture(&h, frame("Bruno Petrov said the aunt email address is aunt@example.com", "ledger"), NOW)

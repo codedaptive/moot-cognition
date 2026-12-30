@@ -1,3 +1,4 @@
+// codechi:test rit
 // R-219: coordinator identity custody, signing, and explicit disposal.
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

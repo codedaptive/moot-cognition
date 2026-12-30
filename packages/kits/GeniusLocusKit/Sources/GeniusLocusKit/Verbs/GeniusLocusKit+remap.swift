@@ -1,6 +1,5 @@
 import Foundation
 import MootProductIdentity
-import IntellectusLib
 import OSLog
 import CryptoKit
 import CorpusKit
@@ -14,7 +13,7 @@ import SubstrateTypes
 public extension GeniusLocusKit {
     // MARK: - Error remapping
 
-    /// Translate an error caught from a LocusKit verb dispatch into a
+    /// Translate an error caught from an estate verb dispatch into a
     /// `VerbError`. A `LocusKitError.notSupported` (or an
     /// `.invalidContent` whose message contains "not yet implemented")
     /// is normalised to `VerbError.notSupportedByEstate(verb:)` so callers
@@ -26,7 +25,9 @@ public extension GeniusLocusKit {
     /// `VerbError.everAcceptedRefused(verb:)`. That LocusKit S-3 check runs first;
     /// every other discipline violation becomes `VerbError.disciplineViolation`
     /// with `from` and `to` carried unchanged as raw belief states and `reason`
-    /// carried as display text. Remaining LocusKit errors become
+    /// carried as display text. A PersistenceKit `StorageError` becomes
+    /// `VerbError.underlyingStorageFailure(verb:class:reason:)` with its
+    /// `errorClass` and its description. Every remaining error becomes
     /// `VerbError.underlyingEstateFailure(verb:reason:)`.
     ///
     /// `GeniusLocusKitError` cases (notably `.estateNotOpen` raised by
@@ -38,19 +39,7 @@ public extension GeniusLocusKit {
     /// and estate id. Off-path cost is one Atomic<Bool>
     /// load (~1 ns) — no impact when monitoring is disabled.
     internal func remap(verb: String, estateID: String = "", error: Error) -> Error {
-        // Telemetry: emit verb error at the GLK boundary.
-        // Only emitted when estateID is known; GeniusLocusKitError pass-through
-        // cases (estateNotOpen) originate before verb dispatch so estateID may
-        // be unavailable — those do not emit (they are routing errors, not
-        // verb errors, and the caller handles them directly).
-        if !estateID.isEmpty {
-            Intellectus.report(.metric(
-                name: GLKMetricName.verbError,
-                value: 1.0,
-                tags: ["estate_id": estateID, "verb": verb],
-                ts: Date().timeIntervalSince1970
-            ))
-        }
+        reportVerbError(verb: verb, estateID: estateID)
         if let glkError = error as? GeniusLocusKitError {
             return glkError
         }
@@ -78,6 +67,10 @@ public extension GeniusLocusKit {
         if let locusError = error as? LocusKitError,
            case .disciplineViolation(let from, let to, let reason) = locusError {
             return VerbError.disciplineViolation(verb: verb, from: from, to: to, reason: reason)
+        }
+        if let storageError = error as? StorageError {
+            return VerbError.underlyingStorageFailure(
+                verb: verb, class: storageError.errorClass, reason: "\(storageError)")
         }
         return VerbError.underlyingEstateFailure(verb: verb, reason: "\(error)")
     }

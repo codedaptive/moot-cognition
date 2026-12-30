@@ -5,10 +5,7 @@
 //   1. Non-frozen external-origin recall_scored surfacing ≥ 2 drawers enqueues exactly one
 //      dreaming job on stream="dreaming" (the production MCP path).
 //   2. Internal-origin recall_scored surfacing ≥ 2 drawers enqueues NOTHING (B-10a).
-//      Also: recall_external surfacing ≥ 2 drawers enqueues NOTHING — it is an
-//      internal-origin path; dreaming enqueue lives in recall_scored + External guard
-//      (B-10a anti-regression test that would have caught the original T6 bug).
-//   3. External-origin recall_scored surfacing < 2 drawers enqueues nothing (guard fires).
+//   3. External-origin recall_scored surfacing < 2 drawers enqueues no dreaming job (guard fires).
 //   5. Payload round-trip: the enqueued DreamingItem contains the surfaced drawer ids.
 //
 // Production path: `EstateCoordinator::recall_scored` with

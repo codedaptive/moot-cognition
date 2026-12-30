@@ -1,4 +1,3 @@
-// Over 150 lines: runLatticeScoreBatch(...) is one function; splitting its body would be a logic change.
 import Foundation
 import LatticeLib
 import LocusKit
@@ -42,7 +41,9 @@ public extension GeniusLocusKit {
         }
         var cursor: String?; var scanned = 0; var worked = 0
         var scored = 0; var negative = 0; var deferred = 0; var waitingResource = 0; var waitingResourceReason: String?
-        while scanned < 4_096 && worked < limit {
+        var gaveWay = false
+        var items: [LatticeScoreItem] = []
+        batch: while scanned < 4_096 && worked < limit {
             let upgradePage = !upgradeSources.isEmpty
             let page: [Drawer]
             if upgradePage { page = upgradeSources } else { page = try await estate.activeDrawersAfter(id: cursor, limit: min(256, 4_096 - scanned)) }
@@ -52,22 +53,16 @@ public extension GeniusLocusKit {
             for source in page {
                 if worked >= limit { break }
                 scanned += 1
+                if upgrades[source.id] != nil, items.contains(where: { $0.source.id == source.id }) { continue }
                 guard LatticeSuggestionAdapter.eligible(adjectiveBitmap: source.adjectiveBitmap,
                     tombstoned: source.tombstonedAt != nil), !source.content.isEmpty else { deferred += 1; continue }
                 let revision = LatticeSuggestionAdapter.sourceRevision(estateID: estateID, source: source)
                 let work = LatticeSuggestionAdapter.workKey(sourceRevision: revision, policy: policy)
-                // A drawer whose udc code or parent id is not ASCII gives a
-                // non-ASCII `contextRevision`, which no envelope may carry
-                // that one source is deferred before the scorer runs,
-                // instead of failing the envelope build and the whole pass.
                 guard work.identifiersAreASCII else { deferred += 1; continue }
                 let upgrade = upgrades[source.id]
                 let upgradeContext: PreferredWorkerContext?
                 if let upgrade { upgradeContext = try await providerUpgradeContext(upgrade, for: handle) } else { upgradeContext = nil }
                 if upgrade != nil && upgradeContext == nil { continue }
-                // A readable accepted result settles the source; an invalid
-                // one does not, and the new result replaces it, on the
-                // upgrade path too.
                 let replacing: String?
                 switch try await Self.acceptedStanding(work: work, source: source, derivations: derivations,
                                                        catalog: catalog, policy: policy) {
@@ -104,94 +99,39 @@ public extension GeniusLocusKit {
                 }
                 let eligibility = try await localExecutionEligibility(for: handle, taskID: LatticeSuggestionAdapter.taskID, request: executionRequest)
                 guard eligibility.runnable else { waitingResource += 1; waitingResourceReason = eligibility.reason; deferred += 1; continue }
+                if executionRequest == .backgroundBatch, dutyCountGivesWay() { gaveWay = true; break batch }
                 let score: LatticeScoreResult
                 do {
                     score = try await scorer.score(request: .init(sourceRevision: try revision.digest(),
                     text: source.content, currentCode: source.udcCode, catalog: catalog,
                     keep: min(8, catalog.labels.count),
                     workBudget: min(catalog.labels.count, 32 * scorer.labelLimit)))
+                    guard score.sourceRevision == (try revision.digest()),
+                          score.catalogID == catalog.catalogID,
+                          score.packageID == scorer.packageID,
+                          score.providerRecipeID == scorer.providerRecipeID,
+                          score.policyProfileID == scorer.policyProfileID else {
+                        throw LatticeScoreError.invalidResult
+                    }
                 } catch {
                     if let upgrade { try await finishProviderUpgrade(upgrade, for: handle, state: .rejected, now: clock) }
                     throw error
                 }
-                guard score.sourceRevision == (try revision.digest()),
-                      score.catalogID == catalog.catalogID,
-                      score.packageID == scorer.packageID,
-                      score.providerRecipeID == scorer.providerRecipeID,
-                      score.policyProfileID == scorer.policyProfileID else {
-                    throw LatticeScoreError.invalidResult
-                }
-                // A preference can change while the provider is running.
-                guard try await featurePreference(taskID: LatticeSuggestionAdapter.taskID, for: handle).enabled else {
-                    deferred += 1; continue
-                }
-                if let current = try await preferredWorkerContext(for: handle, taskID: LatticeSuggestionAdapter.taskID) {
-                    let decision = try await current.status(work: work, shapeIDs: [LatticeSuggestionAdapter.shapeID],
-                        firstOwedAt: firstOwedAt, now: clock, executionRequest: executionRequest)
-                    guard decision.execution == .local else {
-                        if decision.execution == .waitingResource { waitingResource += 1; waitingResourceReason = decision.reason }
-                        deferred += 1; continue
-                    }
-                }
-                let approved = Self.validLatticeScore(score, catalog: catalog, policy: policy)
-                let outcome = LatticeSuggestionAdapter.outcome(disposition: score.disposition,
-                    acceptedScore: approved)
-                if let upgrade, try await providerUpgradeContext(upgrade, for: handle) == nil { deferred += 1; continue }
-                let complete = outcome == .completeWithResults
-                let coverage = DerivationCoverage(requestedShapeIDs: [LatticeSuggestionAdapter.shapeID],
-                    coveredRangesByShape: complete ? [LatticeSuggestionAdapter.shapeID: [
-                        .init(start: 0, end: source.content.utf8.count)]] : [:], complete: complete,
-                    reason: complete ? nil : score.disposition.rawValue)
-                let bytes = complete ? try DerivationIdentity.canonicalData(score) : Data()
-                // `contractVersion` stays 1: the kind carries the format version.
-                let ref = DerivationArtifactRef(artifactID: LatticeSuggestionAdapter.artifactID,
-                    kind: LatticeSuggestionAdapter.artifactKind, digest: DerivationIdentity.rawDigest(bytes), byteCount: bytes.count)
-                let result = try DerivationResult(workKey: work, producerDeviceID: coordination?.configuration.localDeviceID ?? "local",
-                    packageID: score.packageID, providerRecipeID: score.providerRecipeID,
-                    qualityProfileID: score.policyProfileID, outcome: outcome, coverage: coverage,
-                    artifactRefs: complete ? [ref] : [],
-                    createdAt: EpochMillis.from(now))
-                try await derivations.stage(result)
-                guard complete else {
-                    if let upgrade { try await finishProviderUpgrade(upgrade, for: handle, state: .rejected, now: clock) }
-                    if outcome == .filteredNegative || outcome == .unsupported { negative += 1 }
-                    else { deferred += 1 }
-                    continue
-                }
-                try await derivations.stagePart(.init(resultID: result.resultID,
-                    artifactID: ref.artifactID, partIndex: 0, bytes: bytes))
-                let snapshot = DerivationSourceSnapshot(revision: revision, text: source.content)
-                let prepared = try await derivations.prepare(resultID: result.resultID,
-                    source: snapshot, policy: Self.derivationPolicy(policy),
-                    validateArtifacts: { result, artifacts, source in
-                        Self.validArtifact(result, artifacts: artifacts, source: source,
-                            catalog: catalog, policy: policy)
-                    })
-                guard prepared.disposition == .ready, let acceptance = prepared.prepared else {
-                    deferred += 1; continue
-                }
-                let disposition = try await storage.transaction(isolation: .serializable) { transaction in
-                    let rows = transaction.rowStore
-                    guard let row = try await rows.query(table: "drawers",
-                        where: .eq(Column(table: "drawers", name: "id"), .text(source.id)), // id-binding: stored-row key
-                        orderBy: [], limit: 1, offset: nil).first,
-                          let current = LatticeSuggestionAdapter.sourceSnapshot(
-                            estateID: estateID, sourceID: source.id, row: row) else {
-                        return DerivationDisposition.stale
-                    }
-                    if let replacing {
-                        return try await DerivationStore.commitReplacingInvalid(acceptance,
-                            currentSource: current, rowStore: rows, invalidResultID: replacing)
-                    }
-                    return try await DerivationStore.commit(acceptance,
-                        currentSource: current, rowStore: rows)
-                }
-                if let upgrade {
-                    try await finishProviderUpgrade(upgrade, for: handle, state: disposition == .accepted ? .accepted : .rejected, now: clock)
-                }
-                if disposition == .accepted { scored += 1 } else { deferred += 1 }
+                items.append(.init(source: source, revision: revision, work: work, upgrade: upgrade, replacing: replacing,
+                    firstOwedAt: firstOwedAt, localDeviceID: coordination?.configuration.localDeviceID ?? "local", score: score))
             }
         }
-        return .init(scanned: scanned, scored: scored, negative: negative, deferred: deferred, waitingResource: waitingResource, waitingResourceReason: waitingResourceReason)
+        for item in items {
+            switch try await commitLatticeScoreItem(item, for: handle, catalog: catalog, policy: policy,
+                                                    executionRequest: executionRequest, now: clock) {
+            case .scored: scored += 1
+            case .negative: negative += 1
+            case .deferred: deferred += 1
+            case .waitingResource(let reason): waitingResource += 1; waitingResourceReason = reason; deferred += 1
+            }
+        }
+        return .init(scanned: scanned, scored: scored, negative: negative, deferred: deferred, waitingResource: waitingResource,
+                     waitingResourceReason: waitingResourceReason,
+                     outcomeBitmap: gaveWay ? LatticeScoreBatchReport.gaveWayBit : 0)
     }
 }

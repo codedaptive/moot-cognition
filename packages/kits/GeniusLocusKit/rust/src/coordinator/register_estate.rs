@@ -14,15 +14,14 @@ impl EstateCoordinator {
         // starts the once-per-process FDC warm-up too (SPEC B-1a).
         crate::first_capture_warmup::start_once();
         self.registry.insert(handle, estate);
+        self.estate_open_flags.insert(handle, Arc::new(std::sync::atomic::AtomicBool::new(true)));
         // A fresh derived-rebuild span generation, as `open_with_policy` assigns.
         self.assign_derived_rebuild_generation(&handle);
-        // Default in-memory grant store; hydration replaces this with a GrantStore
-        // backed by the hydrated storage so replicated authorization rows are live.
         let grant_storage: Arc<dyn Storage> = Arc::new(
             InMemoryStorage::with_estate(Uuid::from_bytes(handle.estate_uuid))
         );
-        let grant_store = GrantStore::new(grant_storage)
-            .expect("GrantStore::new with InMemoryStorage must not fail");
+        let grant_store = GrantStore::existing(grant_storage)
+            .expect("GrantStore::existing with a fresh InMemoryStorage must not fail");
         self.grant_stores.insert(handle, grant_store);
         self.scope_vaults.insert(handle, ScopeKeyVault::new());
         // Mark the estate mounted so mount_state queries work on hydrated estates too.

@@ -1,3 +1,4 @@
+// codechi:test rit
 //! The cross encoder's lifecycle (CROSSENCODER_SPEC § 5.9): the lane state
 //! the open reports (present, missing, mismatch), the state and retry
 //! schedule after a failed load, and the idle release with its reload. The retry
@@ -35,7 +36,6 @@ fn timing_constants_and_retry_schedule_match_the_shared_vector() {
 
 #[cfg(feature = "cross-encoder")]
 mod lane {
-    use std::path::PathBuf;
     use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
     use std::sync::Arc;
 
@@ -50,18 +50,14 @@ mod lane {
     use locus_kit::drawer_store_inmemory::InMemoryDrawerStore;
     use locus_kit::estate_types::OwnerCredentials;
 
+    use crate::fixed_directory_resolver::FixedDirectoryResolver;
+
     /// A pair scorer that is only loaded and reported, never asked to score.
     struct LoadedScorer(CrossEncoderProfile);
     impl PairScorer for LoadedScorer {
         fn profile(&self) -> &CrossEncoderProfile { &self.0 }
         fn backend(&self) -> &str { "test-double" }
         fn score(&self, _query: &str, spans: &[&str]) -> Result<Vec<f32>, EncoderError> { Ok(vec![0.0; spans.len()]) }
-    }
-
-    /// Resolver that points every model id at one fixed directory.
-    struct FixedDirectory(PathBuf);
-    impl ModelDirectoryResolving for FixedDirectory {
-        fn model_dir_for(&self, _model_id: &str) -> Option<PathBuf> { Some(self.0.clone()) }
     }
 
     /// An estate whose provider is the encoder, opened through the activation
@@ -94,6 +90,7 @@ mod lane {
             requested_unit: PlacementUnit::NeuralEngine,
             unit: EncoderPlacementUnit::NotLoaded,
             fallback_reason: why.map(str::to_owned),
+            provider: None,
         }
     }
 
@@ -115,7 +112,7 @@ mod lane {
     /// (not-loaded, no reason) and nothing was loaded.
     #[test]
     fn open_with_the_model_present_is_lane_on_and_loads_nothing() {
-        let (coordinator, handle) = open_with(Some(Box::new(FixedDirectory(std::env::temp_dir()))));
+        let (coordinator, handle) = open_with(Some(Box::new(FixedDirectoryResolver(std::env::temp_dir()))));
         assert_eq!(coordinator.cross_encoder_lane_state(&handle), Some(CrossEncoderLaneState::On));
         assert_eq!(cross_report(&coordinator, &handle), not_loaded(None));
         assert!(!coordinator.is_pair_scorer_registered(&handle));
@@ -146,7 +143,7 @@ mod lane {
     #[cfg(feature = "test-seams")]
     #[test]
     fn failed_load_follows_the_retry_schedule_and_a_later_success_clears_it() {
-        let (coordinator, handle) = open_with(Some(Box::new(FixedDirectory(std::env::temp_dir()))));
+        let (coordinator, handle) = open_with(Some(Box::new(FixedDirectoryResolver(std::env::temp_dir()))));
         // 10 s start, 40 s cap: waits 10, 20, 40, 40.
         coordinator.set_cross_encoder_timings(CrossEncoderTimings {
             idle_unload_millis: 1_000_000, retry_start_millis: 10_000, retry_cap_millis: 40_000,
@@ -154,14 +151,14 @@ mod lane {
         let attempts = Arc::new(AtomicU32::new(0));
         let healthy = Arc::new(AtomicBool::new(false));
         let (attempts_in, healthy_in) = (Arc::clone(&attempts), Arc::clone(&healthy));
-        coordinator.set_test_pair_scorer_maker(Box::new(move |profile| {
+        coordinator.install_pair_scorer_maker(Some(Box::new(move |profile, _, _| {
             attempts_in.fetch_add(1, Ordering::SeqCst);
             if healthy_in.load(Ordering::SeqCst) {
                 Ok(Arc::new(LoadedScorer(profile.clone())))
             } else {
-                Err("out of memory".to_string())
+                Err(EncoderError::LoadFailed("out of memory".into()))
             }
-        }));
+        })));
         let unavailable = Some(reason::TEMPORARILY_UNAVAILABLE.to_string());
         // (clock, attempts after the call): a failure at 0 waits 10 s; the call at 9_999 is skipped;
         // 10_000 retries and waits 20 s; 29_999 skipped; 30_000 retries and waits 40 s;
@@ -187,16 +184,16 @@ mod lane {
     #[cfg(feature = "test-seams")]
     #[test]
     fn idle_release_then_reload_on_the_next_rerank() {
-        let (coordinator, handle) = open_with(Some(Box::new(FixedDirectory(std::env::temp_dir()))));
+        let (coordinator, handle) = open_with(Some(Box::new(FixedDirectoryResolver(std::env::temp_dir()))));
         coordinator.set_cross_encoder_timings(CrossEncoderTimings {
             idle_unload_millis: 100_000, retry_start_millis: 10_000, retry_cap_millis: 40_000,
         });
         let loads = Arc::new(AtomicU32::new(0));
         let loads_in = Arc::clone(&loads);
-        coordinator.set_test_pair_scorer_maker(Box::new(move |profile| {
+        coordinator.install_pair_scorer_maker(Some(Box::new(move |profile, _, _| {
             loads_in.fetch_add(1, Ordering::SeqCst);
             Ok(Arc::new(LoadedScorer(profile.clone())))
-        }));
+        })));
         let (_, cold) = coordinator.pair_scorer_for(&handle, 0, EncoderLane::Recall).unwrap();
         assert!(cold);
         let (_, cold) = coordinator.pair_scorer_for(&handle, 50_000, EncoderLane::Recall).unwrap();

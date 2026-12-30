@@ -36,7 +36,7 @@ fn a_memory_stating_a_seed_fact_enters_only_through_memories_for_facts() {
     )));
     coord.register_vector_store(&h, Arc::new(VectorStore::open(vector_storage).expect("vector store")));
     coord.register_span_encoder(&h, Arc::new(KeywordEncoder::new()));
-    let corpus = attached_corpus(&coord, &h, vec![EmbeddingModelConfig::CandleNL { provider: Box::new(FlatProvider) }]);
+    let corpus = attached_corpus(&coord, &h, vec![EmbeddingModelConfig::Pretrained { provider: Box::new(FlatProvider) }]);
     let capture = |content: &str, at: i64| {
         let d = coord.capture(&h, frame(content), at).expect("capture");
         corpus.index_content(&d.id, NOW).expect("index");

@@ -20,7 +20,7 @@ impl EstateCoordinator {
         match self.corpus_for(handle) {
             Some(corpus) => corpus
                 .await_ingest_drain()
-                .map_err(|e| verb_fail(format!("await_ingest_drain failed: {e:?}"))),
+                .map_err(|e| verb_fail("awaitEncodeDrain", format!("await_ingest_drain failed: {e}"))),
             None => Ok(()),
         }
     }

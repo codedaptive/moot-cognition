@@ -14,7 +14,7 @@ use genius_locus_kit::{EncoderComputeUnits, EstateCoordinator};
 use crate::span_encoder_lane_guard_support::{capture_drawers, fact_debt, file_facts, span_debt, FatalFallbackEncoder};
 use crate::span_encoder_lane_support::{lane_detail, EstateStores, ScriptedSpanEncoder, ENCODER_LANES, NOW};
 
-const NO_FACTS_PAID: FactVectorBatchResult = FactVectorBatchResult { encoded: 0, reclaimed: 0, failed: 0 };
+const NO_FACTS_PAID: FactVectorBatchResult = FactVectorBatchResult { encoded: 0, reclaimed: 0, failed: 0, gave_way: false };
 
 fn open_estate() -> (EstateCoordinator, EstateHandle) {
     let mut coord = EstateCoordinator::new();

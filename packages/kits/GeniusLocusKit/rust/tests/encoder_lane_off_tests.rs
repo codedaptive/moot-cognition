@@ -1,14 +1,15 @@
 //! An estate whose `encoder_models` registry holds no active row has its
 //! encoder lane OFF (ruling 2026-09-28: only one encoder is ever on, there is
-//! no substitute). The span-encode duty and the fact-vector pass retry
-//! activation without seeding, ask the resolver for no model, register no
+//! no substitute). The span-encode duty and the fact-vector pass stop while
+//! no encoder is registered: they ask the resolver for no model, register no
 //! encoder and write no row under any model id (not the floor model, not the
 //! bundled one); the drawer and the fact stay owed and both drain lanes read
 //! `encoder off: no active encoder recorded`. Once the bundled row is seeded,
-//! the next retry asks for exactly that model and the debt pays under it.
+//! the public activation entry asks for exactly that model and the debt pays
+//! under it.
 //!
 //! Failure modes: a substitute model (the floor) encoding rows the estate
-//! never recorded, or a retry quietly reseeding the registry.
+//! never recorded, or the duty quietly reseeding the registry.
 //!
 //! Twin of Swift `EncoderLaneOffTests.noActiveEncoderRowKeepsTheLaneOff`
 //! (GeniusLocusKit/Tests/GeniusLocusKitTests/EncoderActivationTests.swift);

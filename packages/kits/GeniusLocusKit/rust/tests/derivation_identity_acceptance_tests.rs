@@ -1,3 +1,4 @@
+// codechi:test rit
 //! P03 identity/acceptance parity. Goldens come from the shared contract fixture.
 use genius_locus_kit::derivations::*;
 use fact_extraction_kit::FactExtractionOutcome;

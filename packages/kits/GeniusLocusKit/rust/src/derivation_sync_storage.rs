@@ -28,6 +28,8 @@ mod sync_helpers;
 
 #[cfg(test)]
 mod skip_corrupt_forward_tests;
+#[cfg(test)]
+mod sync_helpers_tests;
 
 pub use derivation_sync_failure::DerivationSyncFailure;
 pub use derived_tables::DERIVED_TABLES;

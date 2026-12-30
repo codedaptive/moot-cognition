@@ -1,3 +1,4 @@
+// codechi:test rit
 // Tests of remove_manifest's gates on the estate's files.
 // Over 150 lines: the tests of remove_manifest's gates on the estate's files; the conversion splits a test file only past 300 lines.
 

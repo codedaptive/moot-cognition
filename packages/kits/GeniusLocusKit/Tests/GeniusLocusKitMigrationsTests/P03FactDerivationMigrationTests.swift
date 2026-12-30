@@ -1,8 +1,9 @@
 import Foundation
-import GeniusLocusKitMigrations
+import GeniusLocusKitSchemaMigrations
 import GeniusLocusKitTestSupport
 import LocusKit
 import PersistenceKit
+import PersistenceKitSchemaMigrations
 import PersistenceKitInMemory
 import Testing
 
@@ -61,7 +62,7 @@ struct P03FactDerivationMigrationTests {
         try await DrawerStore(storage: storage, now: now).addKGFact(legacyFact)
         try await EstateFormatStore(storage: storage).stamp(.v1_10, now: now)
 
-        await #expect(throws: GLKMigrationCatalogError.offlineUpgradeRequired) {
+        await #expect(throws: GLKMigrationCatalogError.migrationRequired(cause: .formatStamp(stored: .v1_10, required: .current))) {
             try await GLKMigrationCatalog.prepare(kit: kit, handle: handle, now: now)
         }
         #expect(try await EstateFormatStore(storage: storage).readIfPresent() == .v1_10,
@@ -69,8 +70,8 @@ struct P03FactDerivationMigrationTests {
 
         let preparation: GLKMigrationPreparation?
         do {
-            preparation = try await GLKMigrationCatalog.prepare(kit: kit, handle: handle,
-                now: now, offlineUpgrade: true)
+            preparation = try await GLKMigrationCatalog.upgrade(kit: kit, handle: handle,
+                admission: mintSchemaUpgradeAdmission(), queue: makeInMemoryQueue(), now: now)
         } catch {
             Issue.record("offline migration must complete its schema checks before stamping: \(error)")
             preparation = nil
@@ -85,8 +86,8 @@ struct P03FactDerivationMigrationTests {
         #expect(try await DrawerStore(storage: storage, now: now).allKGFacts().contains { $0.id == legacyFact.id },
             "offline schema migration preserves pre-existing manual facts")
 
-        let retry = try await GLKMigrationCatalog.prepare(kit: kit, handle: handle,
-            now: now.addingTimeInterval(1), offlineUpgrade: true)
+        let retry = try await GLKMigrationCatalog.upgrade(kit: kit, handle: handle,
+            admission: mintSchemaUpgradeAdmission(), queue: makeInMemoryQueue(), now: now.addingTimeInterval(1))
         #expect(retry.format == .current && !retry.migrated)
         #expect(try await EstateFormatStore(storage: storage).readIfPresent() == .current)
     }

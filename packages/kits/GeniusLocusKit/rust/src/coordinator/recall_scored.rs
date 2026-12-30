@@ -52,9 +52,9 @@ impl EstateCoordinator {
         // Release a cross encoder that has sat idle past the idle time before
         // this recall (the engine reads no clock; `now` is the caller's).
         self.release_idle_cross_encoders(now);
-        // Only the central External-origin writer below may persist traces.
-        // Inner Locus frames are candidate acquisition, even when callers
-        // supply a legacy trace budget (for example temporal recall).
+        // Only the External-origin trace job below carries traces. Inner
+        // Locus frames are candidate acquisition, even when callers supply a
+        // legacy trace budget (for example temporal recall).
         request.frame.trace_limit = None;
 
         // Frontier-K bounds candidate retrieval: min(max(limit * 4, 64), 256).
@@ -160,7 +160,7 @@ impl EstateCoordinator {
             // CorpusOnly with no corpus reads no lane of its own: refused under
             // FailClosed, the LocusOnly recall under AllowDegraded. Its result
             // goes through the same admission gate, directive report, route and
-            // trace write below as every other arm's.
+            // trace job below as every other arm's.
             GLKRecallMode::CorpusOnly if !self.corpus_kits.contains_key(handle) => {
                 Self::recall_scored_corpus_only_without_corpus(
                     estate, lane_request.clone(), plan, now, self.live_content_filter(handle),
@@ -190,8 +190,8 @@ impl EstateCoordinator {
             }
         }?;
 
-        // §11.18 anomalous-flag admission gate — applied BEFORE trace writes and
-        // dreaming enqueue so trace rows and the dreaming pipeline only see the
+        // §11.18 anomalous-flag admission gate — applied BEFORE the trace and
+        // dreaming enqueues so trace rows and the dreaming pipeline only see the
         // candidates the caller actually receives.
         //
         // None  = no filtering (byte-identical to a request without this param).
@@ -274,69 +274,69 @@ impl EstateCoordinator {
             result
         };
 
-        // Write reward-cycle traces and enqueue dreaming work only for
-        // external-origin scored recalls on non-frozen handles.
+        // Queue reward-cycle traces and dreaming work only for external-origin
+        // scored recalls on non-frozen handles.
         //
         // Guard (spec §12.2 + B-10a):
-        //   - frozen handles skip both writes and keep the recall result unchanged.
+        //   - frozen handles skip both enqueues and keep the recall result unchanged.
         //   - origin must be External — only ARIA boundary recalls are dreaming
         //     candidates; internal reads (dreaming daemon, standing signals, recipes,
         //     migration, benchmarks) must NEVER enqueue (they would feed back into
         //     the dreaming pipeline, creating a self-referential loop).
-        //   - result must have ≥ 2 distinct surfaced drawer ids — a single drawer
-        //     makes no co-recall pair for the REM-ALPHA drainer. The guard is
-        //     enforced inside `enqueue_dreaming_item`; zero cost if < 2.
+        //   - the dreaming item needs ≥ 2 distinct surfaced drawer ids — a single
+        //     drawer makes no co-recall pair for the REM-ALPHA drainer. The guard
+        //     is enforced inside `enqueue_dreaming_item`. The trace job has no
+        //     such guard: one surfaced hit queues its trace.
         //
-        // The enqueue is non-fatal: `enqueue_dreaming_item` catches and logs all
-        // failures. `now` uses the same epoch-millisecond unit as `recall_scored`,
-        // so `enqueue_dreaming_item` stamps the HLC with it directly.
-        // No SystemTime::now() inside this engine — determinism rule.
+        // Both enqueues stamp the per-estate queue's HLC with `now` (epoch
+        // milliseconds, the unit `recall_scored` takes). No SystemTime::now()
+        // inside this engine — determinism rule.
         let mut result = result;
         // Inject the fired route key so callers can see which route, if any,
         // transformed this request. None when no route fired (the common case).
         result.route = fired_route_key;
         if request.origin == RecallOrigin::External && !self.is_frozen_handle(handle) {
-            // Reward-cycle trace write. Written here, not in the inner locus
-            // frame, so the traced rows are the hits the caller ACTUALLY
-            // receives, with door/composition/lane_ranks attribution.
-            // trace_limit caps the write to what the caller receives when a
-            // pool-fetching caller passes a coarse pool as `limit` (B-10a
-            // budget contract). FAIL-CLOSED: a trace fault never fails the
-            // recall; it is surfaced on degraded_stages as
-            // "recall.trace_write_failed".
+            // Reward-cycle traces. Built here, not in the inner locus frame, so
+            // the traced rows are the hits the caller ACTUALLY receives, with
+            // door/composition/lane_ranks attribution. trace_limit caps the
+            // rows to what the caller receives when a pool-fetching caller
+            // passes a coarse pool as `limit` (B-10a budget contract). The rows
+            // reply, so the reply never waits on the estate's transaction gate
+            // (GENIUSLOCUSKIT_SPEC "Reward traces leave the reply path"); the
+            // background writer and the readers' drain insert them.
+            // FAIL-CLOSED: a failed enqueue never fails the recall; it is
+            // surfaced on degraded_stages as "recall.trace_write_failed".
             let budget = request.trace_limit.unwrap_or(request.limit);
             let count = budget.min(result.hits.len());
-            if count > 0 {
-                // Millisecond form: every recall-window bound is compared in this
-                // form (LOCUSKIT_SPEC I-7).
-                let recalled_at = persistence_kit::timestamp::format_iso8601(now);
-                let composition = request.composition.clone().unwrap_or_else(|| {
-                    format!("{}/{}", request.mode.raw_value(), request.scoring.raw_value())
-                });
-                let traces: Vec<locus_kit::recall_trace_item::RecallTraceItem> = result
-                    .hits[..count]
-                    .iter()
-                    .map(|hit| {
-                        let packed = result.lane_ranks.get(&hit.id).and_then(
-                            locus_kit::recall_trace_item::RecallTraceItem::pack_lane_ranks);
-                        locus_kit::recall_trace_item::RecallTraceItem::new(
-                            uuid::Uuid::new_v4().to_string(),
-                            hit.id.clone(),
-                            recalled_at.clone(),
-                            Some(hit.score.final_score as f64),
-                            0,
-                        )
-                        .with_attribution(request.door.clone(), Some(composition.clone()), packed)
-                    })
-                    .collect();
-                if estate.insert_recall_traces_at(&traces, now).is_err() {
-                    result.degraded_stages.push("recall.trace_write_failed".to_string());
-                }
+            // Millisecond form: every recall-window bound is compared in this
+            // form (LOCUSKIT_SPEC I-7).
+            let recalled_at = persistence_kit::timestamp::format_iso8601(now);
+            let composition = request.composition.clone().unwrap_or_else(|| {
+                format!("{}/{}", request.mode.raw_value(), request.scoring.raw_value())
+            });
+            let traces: Vec<RecallTraceItem> = result
+                .hits[..count]
+                .iter()
+                .map(|hit| {
+                    let packed = result.lane_ranks.get(&hit.id).and_then(RecallTraceItem::pack_lane_ranks);
+                    RecallTraceItem::new(
+                        uuid::Uuid::new_v4().to_string(),
+                        hit.id.clone(),
+                        recalled_at.clone(),
+                        Some(hit.score.final_score as f64),
+                        0,
+                    )
+                    .with_attribution(request.door.clone(), Some(composition.clone()), packed)
+                })
+                .collect();
+            if self.enqueue_recall_trace_job(handle, &traces, now) == QueuedJobOutcome::Failed {
+                result.degraded_stages.push("recall.trace_write_failed".to_string());
             }
 
             let drawers: Vec<Drawer> = result.hits.iter()
                 .filter_map(|h| h.drawer.clone())
                 .collect();
+            // A failed dreaming enqueue stays logged inside; it changes no reply.
             self.enqueue_dreaming_item(handle, &drawers, now);
         }
 

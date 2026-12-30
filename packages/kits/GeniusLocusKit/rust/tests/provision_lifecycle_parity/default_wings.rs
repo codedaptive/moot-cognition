@@ -1,3 +1,4 @@
+// codechi:test rit
 // Past 150 lines: its five default-wing seeding tests run 30 to 48 lines each, one behaviour, moved
 // whole.
 

@@ -61,11 +61,11 @@ struct AnomalySweepSignalTests {
         #expect(spec.name == "anomaly-flag-sweep")
     }
 
-    @Test("cadence is 3 600 seconds per architecture spec §11.18")
-    func defaultSpecCadenceIsThreeSixHundredSeconds() throws {
+    @Test("cadence is 86 400 seconds")
+    func defaultSpecCadenceIsOneDay() throws {
         #expect(
-            AnomalySweepSignal.defaultCadenceSeconds == 3_600,
-            "anomaly-flag-sweep runs hourly per architecture spec §11.18"
+            AnomalySweepSignal.defaultCadenceSeconds == 86_400,
+            "anomaly-flag-sweep runs daily"
         )
         let spec = AnomalySweepSignal.defaultSpec()
         guard case .interval(let seconds) = spec.trigger else {
@@ -73,7 +73,7 @@ struct AnomalySweepSignalTests {
             return
         }
         #expect(
-            seconds == 3_600.0,
+            seconds == 86_400.0,
             "defaultSpec trigger cadence must match defaultCadenceSeconds"
         )
     }

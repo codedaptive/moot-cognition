@@ -18,7 +18,6 @@ pub struct CrossEncoderReport {
     pub profile_id: String,
     /// `CrossEncoderProfile::model_version` of the profile that ran, when known.
     pub model_version: Option<String>,
-    /// `PairScorer::backend` of the scorer that ran (`onnx` by default, `candle` under the candle runtime).
     pub backend: Option<String>,
     /// The limits the stage ran under (zero for bypass).
     pub pool: usize,

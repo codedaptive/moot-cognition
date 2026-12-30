@@ -1,3 +1,4 @@
+// codechi:test rit
 // --- GLKRecallRequest.frontier_k per-call override ---
 
 use genius_locus_kit::recall::RecallShape;

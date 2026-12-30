@@ -109,7 +109,7 @@ fn grant_unreadable_revoked_at_raises_on_postgres() {
 
     match store.get(g.id) {
         Err(GrantStoreError::StorageFailure(text)) => {
-            assert!(text.contains("CorruptStoredValue") && text.contains("revoked_at"), "{text}");
+            assert!(text.contains("corrupt stored value in") && text.contains("revoked_at"), "{text}");
             eprintln!("grant_unreadable_revoked_at_raises_on_postgres: {text}");
         }
         other => panic!("an unreadable revoked_at must raise, got {other:?}"),

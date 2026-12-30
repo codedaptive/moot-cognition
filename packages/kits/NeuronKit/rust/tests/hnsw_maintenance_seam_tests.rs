@@ -1,3 +1,4 @@
+// codechi:test zit
 //! HNSW graph maintenance seam tests.
 //!
 //! Guards the two `_with_hnsw` methods on `DreamingDaemon` that wire

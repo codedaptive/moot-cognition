@@ -1,14 +1,14 @@
 #if GLK_MIGRATION_V1_7_TO_V1_8
 
 import Foundation
+import PersistenceKitSchemaMigrations
 import LocusKit
 import PersistenceKit
 import PersistenceKitInMemory
 import PersistenceKitSQLite
 import Testing
-import GeniusLocusKitMigrations
+@testable import GeniusLocusKitSchemaMigrations
 @testable import GeniusLocusKit
-@testable import GLKMigrationV1_7ToV1_8
 
 // GLK 1.7 → 1.8 capsule: a stored fact_extraction value, a manifest-held value and an unreadable table
 // row are kept, never seeded over (G3, G3b, G3c).
@@ -42,8 +42,9 @@ func migrationLeavesManifestHeldValueForTheFold() async throws {
 
     #expect(try await kit.preferenceTable(for: handle).setting(EstatePreferenceKey.factExtraction.rawValue) == nil,
             "no seed over a manifest-held value")
+    try await EstateFormatStore(storage: storage).stamp(.current, now: testNow)
     let folded = try await ManifestPreferenceFold.run(
-        storage: storage, table: kit.preferenceTable(for: handle), now: testNow)
+        storage: storage, admission: mintSchemaUpgradeAdmission(), table: kit.preferenceTable(for: handle), now: testNow)
     #expect(folded.copied == [EstatePreferenceKey.factExtraction.rawValue])
     #expect(try await kit.provisionedPreference(.factExtraction, for: handle) == .off)
 }

@@ -1,3 +1,4 @@
+// codechi:test rit
 // ── Dreaming-signal helpers ─────────────────────────────────────────
 // Past 150 lines: its five dreaming-signal tests and the helpers only they use.
 

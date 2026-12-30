@@ -1,3 +1,4 @@
+// codechi:test rit
 // Grant wire-form vectors, read from the shared
 // `Tests/Conformance/grant_wire_form_vectors.json`.
 //
@@ -6,7 +7,7 @@
 // fix-it (the upgrade fix-it below format 1.17, the re-issue fix-it naming the
 // grant from 1.17) and every other non-form as corrupt. The 1.16 → 1.17 hop
 // that converts the legacy forms is tested in
-// `rust-migrations/tests/grant_wire_form_migration_tests.rs`.
+// `rust/schema-migrations/tests/grant_wire_form_migration_tests.rs`.
 
 use genius_locus_kit::estate_format::{EstateFormatStore, EstateFormatVersion};
 use genius_locus_kit::{

@@ -11,8 +11,6 @@ pub enum EstatePreferenceRow {
     FactJudge,
     /// The finder router's threshold mode, `bins` or `curves`.
     FactThresholdMode,
-    /// The finder member receipt bypass, `on` or `off`; unset is off
-    /// (`FactReceiptBypass`). Never in `config.json`, so not in `MOVED_FROM_SETTINGS`.
     FactReceiptBypass,
     /// The Tiny extractor's preferred compute unit, `gpu` or `neural_engine`;
     /// unset is `gpu`. The compute ladder still applies below it. Never in

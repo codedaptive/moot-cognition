@@ -1,3 +1,4 @@
+// codechi:test zit
 //! Fixtures for the capability set and the gate.
 use super::*;
 use crate::error::RecipeError;

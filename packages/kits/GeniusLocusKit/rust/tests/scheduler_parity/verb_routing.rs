@@ -1,3 +1,4 @@
+// codechi:test zit
 // 6-8: propose, associate and mutate-candidate emissions route through their verbs.
 
 use std::sync::Arc;

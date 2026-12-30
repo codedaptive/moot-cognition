@@ -58,6 +58,9 @@ impl fmt::Display for GeniusLocusKitError {
             Self::MalformedDrawerId { drawer_id } => {
                 write!(f, "drawer id '{drawer_id}' is not a hyphenated UUID")
             }
+            Self::RetrainBasisReasonRequired => {
+                f.write_str("a basis retrain is queued only with a reason")
+            }
         }
     }
 }

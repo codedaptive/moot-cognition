@@ -1,3 +1,4 @@
+// codechi:test zut
 // centroid_arctic/revision_bytes_tests.rs — the coefficient identity bytes against their string formula.
 use super::coefficient_identity_bytes;
 

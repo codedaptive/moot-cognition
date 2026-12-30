@@ -1,3 +1,4 @@
+// codechi:test zit
 // 9 and 10: the event-trigger contract and the unknown-signal error path.
 
 use std::sync::Arc;

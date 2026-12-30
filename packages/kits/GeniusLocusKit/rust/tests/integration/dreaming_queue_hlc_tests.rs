@@ -72,5 +72,7 @@ fn t6_r06_sequential_enqueues_at_one_instant_produce_strictly_increasing_submitt
         .map(|(job, _)| (job.submitted_at.physical_time, job.submitted_at.logical_count))
         .collect();
     stamps.sort();
-    assert_eq!(stamps, vec![(NOW_MS + 3_600_000, 0), (NOW_MS + 3_600_000, 1)]);
+    // Each recall sends its recall-trace job, then its dreaming item, on the
+    // queue's one HLC: the trace jobs take logical counts 0 and 2.
+    assert_eq!(stamps, vec![(NOW_MS + 3_600_000, 1), (NOW_MS + 3_600_000, 3)]);
 }

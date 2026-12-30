@@ -1,3 +1,4 @@
+// codechi:test rit
 use genius_locus_kit::cross_encoder_stage::CrossEncoderStatus;
 use super::support::{ordinary_rerank, request, seed, NOW};
 
@@ -5,6 +6,8 @@ use super::support::{ordinary_rerank, request, seed, NOW};
 use std::sync::Arc;
 #[cfg(all(feature = "test-seams", feature = "cross-encoder"))]
 use super::support::{seed_with_scorer, Scorer};
+#[cfg(all(feature = "test-seams", feature = "cross-encoder"))]
+use crate::fixed_directory_resolver::FixedDirectoryResolver;
 
 #[test]
 fn independent_candidates_and_provider_exclusion() {
@@ -51,12 +54,13 @@ fn independent_candidates_and_provider_exclusion() {
 #[cfg(all(feature = "test-seams", feature = "cross-encoder"))]
 #[test]
 fn selected_signal_never_cold_loads_pair_scorer() {
-    let seed = seed_with_scorer(true, false);
+    let mut seed = seed_with_scorer(true, false);
+    seed.coord.set_model_directory_resolver(Box::new(FixedDirectoryResolver(std::env::temp_dir())));
     let calls = seed.calls.clone();
-    seed.coord.set_test_pair_scorer_maker(Box::new(move |_profile| {
+    seed.coord.install_pair_scorer_maker(Some(Box::new(move |_, _, _| {
         calls.record("minilm-factory");
         Ok(Arc::new(Scorer::new(calls.clone())))
-    }));
+    })));
     let result = seed.coord.query_signal(&seed.handle, request(&seed), NOW + 1).unwrap();
     assert!(!result.items.is_empty());
     assert_eq!(seed.calls.count("minilm-factory"), 0);

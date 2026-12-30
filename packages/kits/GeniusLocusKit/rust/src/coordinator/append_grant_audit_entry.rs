@@ -33,7 +33,7 @@ impl EstateCoordinator {
         let hlc = crate::audit::draw_estate_audit_stamp::draw_estate_audit_stamp(store.as_ref(), now_ms)
             .map_err(|e| match e {
                 GeniusLocusKitError::CounterExhausted => GrantError::CounterExhausted,
-                other => GrantError::StorageFailure(format!("{other:?}")),
+                other => GrantError::StorageFailure(other.to_string()),
             })?;
         crate::hydration::write_synthetic_audit_event(
             storage.as_ref(),
@@ -46,7 +46,7 @@ impl EstateCoordinator {
             hlc,
             "grant-audit",
         )
-        .map_err(|e| GrantError::StorageFailure(format!("{e:?}")))?;
+        .map_err(|e| GrantError::StorageFailure(e.to_string()))?;
 
         let entry = crate::audit::UnifiedAuditEntry::new(
             crate::audit::AuditTier::Locus,

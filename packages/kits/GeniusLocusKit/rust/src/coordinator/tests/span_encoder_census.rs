@@ -1,3 +1,4 @@
+// codechi:test rit
 use super::{support::open_one, *};
 use corpus_kit::encoder::EncoderModelSpec;
 use crate::brain::duty_queue::DutyKind;

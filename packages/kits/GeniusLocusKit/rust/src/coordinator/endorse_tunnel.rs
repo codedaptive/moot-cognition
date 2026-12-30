@@ -27,7 +27,7 @@ impl EstateCoordinator {
         use persistence_kit::timestamp::format_iso8601_whole_seconds;
 
         let remap_err = |e: locus_kit::error::LocusKitError| {
-            VerbDispatchError::from(remap("endorse_tunnel", tunnel_id, e))
+            VerbDispatchError::from(remap("endorseTunnel", tunnel_id, e))
         };
         if endorser_id.is_empty() {
             return Err(remap_err(locus_kit::error::LocusKitError::InvalidContent(

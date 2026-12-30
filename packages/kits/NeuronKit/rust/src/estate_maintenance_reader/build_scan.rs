@@ -15,7 +15,7 @@ use super::node_invariant_rows::node_invariant_rows;
 use super::is_forbidden_combination::is_forbidden_combination;
 
 /// Build a `MaintenanceScan` from reads against the estate coordinator and a
-/// deterministic `now` (epoch-seconds). `scan_cap` bounds the drawer health
+/// deterministic `now_ms` (epoch milliseconds). `scan_cap` bounds the drawer health
 /// scan; the I-3 scan and the QID retry batch read every drawer.
 ///
 /// Returns `Err(VerbDispatchError)` when a coordinator read fails (a stale
@@ -24,7 +24,7 @@ use super::is_forbidden_combination::is_forbidden_combination;
 pub(super) fn build_scan(
     coordinator: &EstateCoordinator,
     handle: &EstateHandle,
-    now: i64,
+    now_ms: i64,
     scan_cap: usize,
 ) -> Result<MaintenanceScan, VerbDispatchError> {
     // ── Drawer corpus (bounded) ───────────────────────────────────────
@@ -44,10 +44,8 @@ pub(super) fn build_scan(
 
     for drawer in &drawers {
         if drawer.tombstoned_at.is_some() {
-            // Tombstoned: contribute to the expunge-candidate scan.
-            // Age is measured from tombstoned_at (when the soft-delete occurred).
             let tombstone_epoch = drawer.tombstoned_at.unwrap_or(drawer.filed_at);
-            let age_seconds = age_seconds_since(now, tombstone_epoch);
+            let age_seconds = age_seconds_since(now_ms, tombstone_epoch);
             aged_tombstoned.push(AgedRow { id: drawer.id.clone(), age_seconds });
         } else {
             // Live: check Cluster A membership.
@@ -68,9 +66,7 @@ pub(super) fn build_scan(
                 continue;
             }
 
-            // The rest of Cluster A: contribute to the decay scan. `now` is
-            // epoch-seconds, `filed_at` epoch-ms; see `age_seconds_since`.
-            let age_seconds = age_seconds_since(now, drawer.filed_at);
+            let age_seconds = age_seconds_since(now_ms, drawer.filed_at);
             aged_active.push(AgedRow { id: drawer.id.clone(), age_seconds });
         }
     }

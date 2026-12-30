@@ -1,3 +1,4 @@
+// codechi:test rit
 // training_parity.rs — Rust-side conformance tests for the training
 // daemon.
 //

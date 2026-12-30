@@ -1,3 +1,4 @@
+// codechi:test rit
 //! The estate-status counts (`count_status_drawers`, `count_status_kg_facts`)
 //! are COUNT queries: with every query of the `drawers` table faulted they
 //! still answer, and with the fault disarmed they equal the counts the status

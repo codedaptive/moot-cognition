@@ -1,3 +1,4 @@
+// codechi:test rit
 // Guards: the shared key-guard vector, guarded reads, and a family listing
 // that drops a raw row whose key fails the guard.
 

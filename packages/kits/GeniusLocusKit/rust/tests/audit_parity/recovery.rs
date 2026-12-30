@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Audit recovery: batch, streaming and as-of rebuilds match the live
 //! projection.
 

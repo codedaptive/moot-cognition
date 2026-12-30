@@ -26,6 +26,6 @@ impl EstateCoordinator {
         let estate = self.estate_for_verb(handle)?;
         estate
             .fingerprints_captured_in(start_epoch, end_epoch)
-            .map_err(|e| remap("glk_fingerprints_captured", "", e).into())
+            .map_err(|e| remap("glkFingerprintsCaptured", "", e).into())
     }
 }

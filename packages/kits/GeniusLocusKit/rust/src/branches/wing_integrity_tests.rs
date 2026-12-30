@@ -1,3 +1,4 @@
+// codechi:test rit
 // wing_integrity_tests.rs — branch re-capture preserves each row's wing,
 // exportability and vault-class bit through derive, promote and merge.
 // Over 150 lines: the tests of branch re-capture preserving each row's wing, exportability and vault-class bit; the conversion splits a test file only past 300 lines.

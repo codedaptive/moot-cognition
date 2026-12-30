@@ -14,9 +14,9 @@ extension GeniusLocusKitSchema {
     /// The per-kit declarations every source store records under its own kit
     /// ID: `provision` opens each one on a new estate, LocusOnly included
     /// (GeniusLocusKit+provision.swift). The preferred worker, derivation, fact binding,
-    /// wing-lexicon payload and canonical value tables also belong to the
-    /// composite, which a LocusOnly or CorpusOnly estate never opens; the
-    /// estate preferences table belongs to no composite.
+    /// wing-lexicon payload and canonical value declarations are also
+    /// `componentDeclarations`, which a LocusOnly or CorpusOnly estate never
+    /// opens as a set; the estate preferences table is not one of them.
     package static var sourceStoreDeclarations: [SchemaDeclaration] {
         [PreferredWorkerStore.schemaDeclaration, DerivationStore.schemaDeclaration,
          FactDerivationBindingStore.schemaDeclaration, WingLexiconStore.payloadSchemaDeclaration,

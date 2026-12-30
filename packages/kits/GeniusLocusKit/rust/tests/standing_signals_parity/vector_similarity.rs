@@ -1,3 +1,4 @@
+// codechi:test rit
 // VectorSimilaritySignal: the empty-store scan summary, the default probe
 // limit, and a zero probe limit on a populated store.
 

@@ -17,8 +17,7 @@ import SubstrateTypes
 
 /// The estate settings: the user-owned preferences that each have their own
 /// setter, stored as table rows under the key the setter names (the same key
-/// string the estate manifest holds them under, so the upgrade fold copies a
-/// value across unchanged):
+/// string the estate manifest holds them under):
 ///
 /// - the nine `EstatePreferenceKey` switches (`provisionPreference`);
 /// - `fact_confidence_floor` (`provisionFactConfidenceFloor`);

@@ -1,3 +1,4 @@
+// codechi:test rit
 use genius_locus_kit::WriteMode;
 use locus_kit::drawer_operational::ContentKind;
 use locus_kit::estate_types::LatticeAnchor;

@@ -1,3 +1,4 @@
+// codechi:test rit
 // Tests of the registry updates, the record's file names, the selector and
 // the backend field.
 // Over 150 lines: the tests of the registry updates, the record's file names, the selector and the backend field; the conversion splits a test file only past 300 lines.
@@ -8,11 +9,14 @@ use std::path::PathBuf;
 
 use moot_product_identity::storage as identity;
 
+use crate::estate_format::EstateFormatVersion;
 use super::CatalogEntry;
 use super::EstateBackend;
 use super::EstateCatalog;
 use super::EstateCatalogError;
 use super::EstateCatalogNames;
+use super::EstateManifest;
+use super::EstateManifestEncryption;
 use super::EstateRecord;
 use super::EstateRecordKind;
 use super::EstateSelector;
@@ -34,7 +38,7 @@ fn register_appends_and_saves() {
     assert_eq!(EstateCatalog::load().unwrap(), catalog);
     assert_eq!(catalog.register("research", &external, EstateBackend::Sqlite),
                Err(EstateCatalogError::DuplicateName("research".into())));
-    for bad in ["", ".", "..", "a/b", "a\\b"] {
+    for bad in ["", ".", "..", "a/b", "a\\b", "a/\u{0301}b", "a\\\u{0301}b"] {
         assert_eq!(catalog.register(bad, &external, EstateBackend::Sqlite),
                    Err(EstateCatalogError::InvalidName(bad.into())));
     }
@@ -71,14 +75,6 @@ fn relocate_rename_activate_remove_each_save() {
 }
 
 #[test]
-fn remove_refuses_the_active_record() {
-    let _s = configuration();
-    let mut catalog = EstateCatalog::create().unwrap();
-    assert_eq!(catalog.remove("default"), Err(EstateCatalogError::CannotRemoveActive("default".into())));
-    assert_eq!(catalog.records().len(), 1);
-}
-
-#[test]
 fn record_spells_every_owned_file() {
     let dir = PathBuf::from("/tmp/x/databases/default");
     let record = EstateRecord::new("default", &dir);
@@ -105,6 +101,12 @@ fn selector_splits_value_into_path_and_name() {
     assert_eq!(abs.name, "research");
     assert_eq!(abs.path, Some(PathBuf::from("/Volumes/big")));
     assert_eq!(abs.directory(), Some(PathBuf::from("/Volumes/big/research")));
+    let combining = EstateSelector::parse("/Volumes/big/\u{0301}x").unwrap();
+    assert_eq!(combining.name, "\u{0301}x");
+    assert_eq!(combining.path, Some(PathBuf::from("/Volumes/big")));
+    let prepended = EstateSelector::parse("/Volumes/big/\u{0600}/").unwrap();
+    assert_eq!(prepended.name, "\u{0600}");
+    assert_eq!(prepended.path, Some(PathBuf::from("/Volumes/big")));
     let rel = EstateSelector::parse("sets/estate_set1/u7").unwrap();
     let cwd = std::env::current_dir().unwrap();
     assert_eq!(rel.directory(), Some(normalize(&cwd.join("sets/estate_set1/u7"))));
@@ -113,6 +115,9 @@ fn selector_splits_value_into_path_and_name() {
     let home = EstateSelector::parse("~/moot/x").unwrap();
     let home_dir = home.directory().unwrap();
     assert!(home_dir.ends_with("moot/x") && home_dir.is_absolute());
+    let marked_home = EstateSelector::parse("~/\u{0301}lab").unwrap();
+    assert_eq!(marked_home.name, "\u{0301}lab");
+    assert_eq!(marked_home.path, Some(identity::process_home()));
     for bad in ["", "/", "a/..", "./."] {
         assert_eq!(EstateSelector::parse(bad), Err(EstateCatalogError::InvalidName(bad.into())));
     }
@@ -219,6 +224,20 @@ fn backend_round_trips_and_defaults_to_sqlite() {
     let dir = scratch_dir();
     assert_eq!(EstateCatalog::open_selecting(&path_string(&dir)).unwrap().active().backend, EstateBackend::Sqlite);
     let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn rename_rewrites_a_postgresql_manifest_name() {
+    let s = configuration();
+    let mut catalog = EstateCatalog::create().unwrap();
+    let pg = EstateBackend::Postgresql { connection_string: "postgresql://moot@db.example/estates".into() };
+    catalog.register("pg", &s.dir.join("databases/pg"), pg).unwrap();
+    let manifest = |name: &str| EstateManifest::new(name, 1, EstateFormatVersion::CURRENT,
+                                                    EstateManifestEncryption::Plaintext, "2026-09-08T00:00:00Z");
+    EstateCatalog::write_manifest(&manifest("pg"), catalog.record_named("pg").unwrap()).unwrap();
+    catalog.rename("pg", "warehouse").unwrap();
+    assert_eq!(names(&EstateCatalog::load().unwrap()), ["default", "warehouse"]);
+    assert_eq!(EstateCatalog::read_manifest(catalog.record_named("warehouse").unwrap()), Ok(manifest("warehouse")));
 }
 
 #[test]

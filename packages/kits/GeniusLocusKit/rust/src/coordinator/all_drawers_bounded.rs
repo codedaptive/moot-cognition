@@ -23,6 +23,6 @@ impl EstateCoordinator {
         let estate = self.estate_for_verb(handle)?;
         estate
             .all_drawers_bounded(limit)
-            .map_err(|e| remap("all_drawers_bounded", "", e).into())
+            .map_err(|e| remap("allDrawers", "", e).into())
     }
 }

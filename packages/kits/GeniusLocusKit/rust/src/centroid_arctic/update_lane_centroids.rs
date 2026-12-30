@@ -10,12 +10,11 @@ use substrate_types::hlc::HLC;
 use synapsekit::ContainerVectorWrite;
 use uuid::Uuid;
 
-use crate::signal_read::SignalReadError;
+use crate::signal_read::{signal_underlying, SignalReadError};
 use crate::span_content_version::span_content_version;
 use crate::EstateHandle;
 use super::centroid_resources::CentroidResources;
 use super::checkpoint_keys::{centroid_id, centroid_stream, member_id, member_prefix, member_stream, refresh_id, refresh_stream};
-use super::centroid_error::centroid_error;
 use super::container_checkpoint::ContainerCheckpoint;
 use super::lane_centroid_checkpoint::LaneCentroidCheckpoint;
 use super::lane_identity::LaneIdentity;
@@ -56,7 +55,7 @@ impl CentroidResources {
         let keyed = keyed && !removing && !rebuild;
         let vectors = self.vectors.clone();
         let estate = &self.estate;
-        let nodes = estate.node_store().ok_or_else(|| centroid_error("no node store"))?;
+        let nodes = estate.node_store().ok_or_else(|| signal_underlying("no node store"))?;
         let checkpoints = self.checkpoints.clone();
         let stamp = HLC { physical_time: now_millis, logical_count: 0, node_id: 0 };
         let arctic_model = self.arctic_model.clone();
@@ -92,7 +91,7 @@ impl CentroidResources {
             requested.extend(fresh.iter().cloned());
             if fresh.is_empty() { return Ok(()); }
             let wanted: Vec<JobId> = fresh.into_iter().map(JobId).collect();
-            for (id, bytes) in checkpoints.payloads_by_id(&centroid_stream(), &wanted).map_err(centroid_error)? {
+            for (id, bytes) in checkpoints.payloads_by_id(&centroid_stream(), &wanted).map_err(signal_underlying)? {
                 self.rows_read.fetch_add(1, Relaxed); self.bytes_read.fetch_add(bytes.len(), Relaxed);
                 let row = serde_json::from_slice::<LaneCentroidCheckpoint>(&bytes).ok();
                 previous.insert(id.0.clone(), (row.clone(), bytes));
@@ -100,7 +99,7 @@ impl CentroidResources {
                 if row.accumulator.source_count() == 0 { continue; }
                 let generation = match serving.get(&row.model_id) {
                     Some(g) => *g,
-                    None => { let g = vectors.serving_generation(&row.model_id).map_err(centroid_error)?; serving.insert(row.model_id.clone(), g); g }
+                    None => { let g = vectors.serving_generation(&row.model_id).map_err(|e| SignalReadError::Underlying(format!("{e:?}")))?; serving.insert(row.model_id.clone(), g); g }
                 };
                 // A state built on a retired span generation cannot be folded into; it is dropped
                 // (retired at publish) and the estate is owed a rebuild.
@@ -109,7 +108,7 @@ impl CentroidResources {
             Ok(())
         };
         // A whole rebuild has no old addends to subtract. Avoid an eager estate-wide span scan.
-        let live_inputs = if rebuild { Vec::new() } else { vectors.centroid_contributions(&ids).map_err(centroid_error)? };
+        let live_inputs = if rebuild { Vec::new() } else { vectors.centroid_contributions(&ids).map_err(|e| SignalReadError::Underlying(format!("{e:?}")))? };
         let mut known_inputs = HashMap::<(String, String), Vec<_>>::new();
         for input in &live_inputs { known_inputs.entry((input.item_id.clone(), input.space_id.clone())).or_default().push(input); }
         // A member row read for a selected source. One that belongs to its lane's live incarnation
@@ -140,7 +139,7 @@ impl CentroidResources {
         };
 
         if rebuild {
-            for bytes in checkpoints.payloads(&centroid_stream()).map_err(centroid_error)? {
+            for bytes in checkpoints.payloads(&centroid_stream()).map_err(signal_underlying)? {
                 let Ok(identity) = serde_json::from_slice::<LaneIdentity>(&bytes) else { continue };
                 if node_scope.is_some_and(|nodes| !nodes.contains(&identity.node_id)) { continue; }
                 self.rows_read.fetch_add(1, Relaxed); self.bytes_read.fetch_add(bytes.len(), Relaxed);
@@ -153,8 +152,8 @@ impl CentroidResources {
             // it ever built centroids, so a fold of this batch alone cannot be the whole picture.
             // An estate born empty carries the clean token from its first wiring and folds every
             // source keyed from nothing (`note_container_centroids_born_empty`).
-            if !checkpoints.has_checkpoint(&centroid_stream(), LaneCentroidCheckpoint::KEY_PREFIX).map_err(centroid_error)?
-                && checkpoints.read(&refresh_id(), &refresh_stream()).map_err(centroid_error)?.is_none() {
+            if !checkpoints.has_checkpoint(&centroid_stream(), LaneCentroidCheckpoint::KEY_PREFIX).map_err(signal_underlying)?
+                && checkpoints.read(&refresh_id(), &refresh_stream()).map_err(signal_underlying)?.is_none() {
                 owes_rebuild = true;
             }
             if !keyed {
@@ -162,7 +161,7 @@ impl CentroidResources {
                 let mut found = Vec::new();
                 for id in &ids {
                     let prefix = member_prefix(id);
-                    for (member, bytes) in checkpoints.payloads_with_prefix(&member_stream(), &prefix).map_err(centroid_error)? {
+                    for (member, bytes) in checkpoints.payloads_with_prefix(&member_stream(), &prefix).map_err(signal_underlying)? {
                         let lane = member.0[prefix.len()..].to_string();
                         found.push((member.0, id.clone(), lane, bytes));
                     }
@@ -180,22 +179,22 @@ impl CentroidResources {
             // row count, an upper bound (tombstoned rows are not read); the last report gives the
             // true one.
             let progress = if all_active.is_some() { self.progress.clone() } else { None };
-            let progress_total = if progress.is_some() { estate.count_drawer_rows().map_err(centroid_error)? } else { 0 };
+            let progress_total = if progress.is_some() { estate.count_drawer_rows().map_err(signal_underlying)? } else { 0 };
             let (mut start, mut cursor, mut reported): (usize, Option<String>, usize) = (0, None, 0);
             loop {
                 let drawers = match all_active {
                     Some(max_sources) => {
-                        let page = estate.active_drawers_after(cursor.as_deref(), 256).map_err(centroid_error)?;
+                        let page = estate.active_drawers_after(cursor.as_deref(), 256).map_err(signal_underlying)?;
                         let Some(last) = page.last() else { break };
                         cursor = Some(last.id.clone());
-                        if start + page.len() > max_sources { return Err(centroid_error("centroid source bound exceeded")); }
+                        if start + page.len() > max_sources { return Err(signal_underlying("centroid source bound exceeded")); }
                         page
                     }
                     None => {
                         if start >= ids.len() { break; }
                         // One indexed read per chunk, in `ids` order.
                         let chunk_ids: Vec<&str> = ids[start..(start + 256).min(ids.len())].iter().map(String::as_str).collect();
-                        estate.get_drawers(&chunk_ids).map_err(centroid_error)?
+                        estate.get_drawers(&chunk_ids).map_err(signal_underlying)?
                     }
                 };
                 let page_count = if all_active.is_some() { drawers.len() } else { (ids.len() - start).min(256) };
@@ -207,9 +206,9 @@ impl CentroidResources {
                 // Drawers CorpusKit has tombstoned are not folded in. This is the exclusion
                 // container_cohorts applies at query time, so the checkpoint and the cohort agree.
                 let page_ids: HashSet<String> = eligible.iter().map(|row| row.id.clone()).collect();
-                let removed = self.live.removed_among(&page_ids).map_err(centroid_error)?;
+                let removed = self.live.removed_among(&page_ids).map_err(signal_underlying)?;
                 eligible.retain(|row| !removed.contains(&row.id));
-                let contributions = vectors.centroid_contributions(&eligible.iter().map(|r| r.id.clone()).collect::<Vec<_>>()).map_err(centroid_error)?;
+                let contributions = vectors.centroid_contributions(&eligible.iter().map(|r| r.id.clone()).collect::<Vec<_>>()).map_err(|e| SignalReadError::Underlying(format!("{e:?}")))?;
                 // Per drawer: its content version, its lanes (space -> contribution rows) and its live ancestor containers.
                 let mut plans = Vec::new();
                 // Each drawer's rows, grouped once per page in their read order (filtering the whole
@@ -228,7 +227,7 @@ impl CentroidResources {
                         if !seen.insert(id) { break; }
                         let node = match node_cache.get(&id) {
                             Some(cached) => cached.clone(),
-                            None => { let read = nodes.get_node(id).map_err(centroid_error)?; node_cache.insert(id, read.clone()); read }
+                            None => { let read = nodes.get_node(id).map_err(signal_underlying)?; node_cache.insert(id, read.clone()); read }
                         };
                         let Some(node) = node else { break; };
                         if node.lifecycle != 0 { break; }
@@ -258,7 +257,7 @@ impl CentroidResources {
                     let lane_of: BTreeMap<String, (String, String)> = pairs.iter().filter(|(_, lane)| states.contains_key(lane))
                         .map(|(source, lane)| (member_id(source, lane), (source.clone(), lane.clone()))).collect();
                     let wanted: Vec<JobId> = lane_of.keys().cloned().map(JobId).collect();
-                    for (id, bytes) in checkpoints.payloads_by_id(&member_stream(), &wanted).map_err(centroid_error)? {
+                    for (id, bytes) in checkpoints.payloads_by_id(&member_stream(), &wanted).map_err(signal_underlying)? {
                         let Some((source, lane)) = lane_of.get(&id.0) else { continue };
                         settle(id.0.clone(), source, lane, &bytes, &mut states, &mut touched, &mut known, &mut member_writes);
                     }
@@ -288,7 +287,7 @@ impl CentroidResources {
                                 accumulator: corpus_kit::IncrementalCentroid::new(space.clone(), first.coefficients.len()),
                                 arctic: Default::default() });
                             let Some(contribution) = state.accumulator.add(&drawer.id, &space, source_revision.clone(), &input,
-                                value_revision.clone()).map_err(centroid_error)? else { continue };
+                                value_revision.clone()).map_err(|e| SignalReadError::Underlying(format!("{e:?}")))? else { continue };
                             if let Some(token) = &token { state.arctic.insert(token); }
                             member_writes.insert(member_id(&drawer.id, &key),
                                 Some(LaneMemberRow { incarnation: state.incarnation, contribution, arctic_token: token.clone() }));
@@ -338,7 +337,7 @@ impl CentroidResources {
                             incarnation: old_row.incarnation + 1,
                             accumulator: corpus_kit::IncrementalCentroid::new(old_row.accumulator.space_id.clone(), old_row.accumulator.sum.len()),
                             arctic: Default::default() };
-                        let bytes = serde_json::to_vec(&empty).map_err(centroid_error)?;
+                        let bytes = serde_json::to_vec(&empty).map_err(signal_underlying)?;
                         self.bytes_written.fetch_add(bytes.len(), Relaxed);
                         writes.push(QueueCheckpointWrite { id: JobId(key.clone()), stream: centroid_stream(),
                             precondition: CheckpointPrecondition::Payload(Some(old_bytes.clone())), payload: Some(bytes) });
@@ -359,7 +358,7 @@ impl CentroidResources {
                     coefficients: state.accumulator.mean() });
                 published += 1;
             } else { withheld += 1; }
-            let bytes = serde_json::to_vec(state).map_err(centroid_error)?;
+            let bytes = serde_json::to_vec(state).map_err(signal_underlying)?;
             self.bytes_written.fetch_add(bytes.len(), Relaxed);
             writes.push(QueueCheckpointWrite { id: JobId(key.clone()), stream: centroid_stream(),
                 precondition: CheckpointPrecondition::Payload(old.map(|(_, b)| b.clone())), payload: Some(bytes) });
@@ -371,12 +370,12 @@ impl CentroidResources {
             self.plan_legacy_arctic(state, true, &mut writes, &mut legacy_keys, &mut upserts, &mut stale)?;
         }
         for (id, row) in &member_writes {
-            let payload = row.as_ref().map(serde_json::to_vec).transpose().map_err(centroid_error)?;
+            let payload = row.as_ref().map(serde_json::to_vec).transpose().map_err(signal_underlying)?;
             self.bytes_written.fetch_add(payload.as_ref().map_or(0, Vec::len), Relaxed);
             writes.push(QueueCheckpointWrite { id: JobId(id.clone()), stream: member_stream(), precondition: CheckpointPrecondition::None, payload });
         }
         // VectorStore and the checkpoint HLC both take epoch milliseconds.
-        vectors.write_container_vectors(&upserts, now_millis).map_err(centroid_error)?;
+        vectors.write_container_vectors(&upserts, now_millis).map_err(|e| SignalReadError::Underlying(format!("{e:?}")))?;
         // A lost fenced commit is `CentroidCommitLost`; callers that run after a committed
         // canonical write retry on it (see `fold_derived_source_mutation` and
         // `fold_impatient_capture_centroids`). The test seam loses
@@ -384,31 +383,31 @@ impl CentroidResources {
         if self.commit_losses.try_update(Relaxed, Relaxed, |n| n.checked_sub(1)).is_ok() {
             return Err(SignalReadError::CentroidCommitLost);
         }
-        if !checkpoints.commit(&writes, stamp).map_err(centroid_error)? {
+        if !checkpoints.commit(&writes, stamp).map_err(signal_underlying)? {
             return Err(SignalReadError::CentroidCommitLost);
         }
         let deletes = |stale: Vec<(String, String, i64, String)>| -> Vec<ContainerVectorWrite> {
             stale.into_iter().map(|(node_id, span_model_id, span_generation, revision)|
                 ContainerVectorWrite::Delete { node_id, span_model_id, span_generation, revision }).collect()
         };
-        vectors.write_container_vectors(&deletes(stale), now_millis).map_err(centroid_error)?;
+        vectors.write_container_vectors(&deletes(stale), now_millis).map_err(|e| SignalReadError::Underlying(format!("{e:?}")))?;
         if rebuild && node_scope.is_none() {
             let mut legacy_stale = Vec::new();
-            for bytes in checkpoints.payloads(&centroid_stream()).map_err(centroid_error)? {
+            for bytes in checkpoints.payloads(&centroid_stream()).map_err(signal_underlying)? {
                 if let Ok(legacy) = serde_json::from_slice::<ContainerCheckpoint>(&bytes) {
                     if !states.values().any(|s| s.node_id == legacy.node_id && s.model_id == legacy.model_id
                         && s.generation == legacy.span_generation && s.accumulator.publishable() && s.arctic.count > 0) {
-                        checkpoints.delete(&centroid_id(&legacy.node_id), &centroid_stream()).map_err(centroid_error)?;
+                        checkpoints.delete(&centroid_id(&legacy.node_id), &centroid_stream()).map_err(signal_underlying)?;
                         legacy_stale.push((legacy.node_id, legacy.model_id, legacy.span_generation, legacy.revision));
                         retired += 1;
                     }
                 }
             }
-            vectors.write_container_vectors(&deletes(legacy_stale), now_millis).map_err(centroid_error)?;
+            vectors.write_container_vectors(&deletes(legacy_stale), now_millis).map_err(|e| SignalReadError::Underlying(format!("{e:?}")))?;
         }
         if owes_rebuild { self.mark_container_centroids_dirty(handle, now_millis)?; }
         let model_id = arctic_model.unwrap_or_else(|| "all-serving-lanes".into());
-        let span_generation = vectors.serving_generation(&model_id).map_err(centroid_error)?;
+        let span_generation = vectors.serving_generation(&model_id).map_err(|e| SignalReadError::Underlying(format!("{e:?}")))?;
         Ok(ContainerBuildReport { published, withheld, retired, model_id, span_generation })
     }
 }

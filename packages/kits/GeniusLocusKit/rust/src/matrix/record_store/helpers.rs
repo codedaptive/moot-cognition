@@ -1,19 +1,19 @@
-// matrix/record_store/helpers.rs — row-value builders, column readers,
-// predicates and the matrix error helpers the record store's pieces share.
+// matrix/record_store/helpers.rs — row-value builders, column readers and
+// predicates the record store's pieces share.
 
 use persistence_kit::*;
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use super::MatrixRecordError;
+
 pub(super) type Values = BTreeMap<String, TypedValue>;
-pub(crate) fn fail(reason: impl Into<String>) -> StorageError {
-    StorageError::BackendError {
-        underlying: format!("matrix: {}", reason.into()),
-    }
+pub(crate) fn corrupt(detail: impl Into<String>) -> MatrixRecordError {
+    MatrixRecordError::Corrupt(detail.into())
 }
-pub(crate) fn check_cancel(cancel: &AtomicBool) -> StorageResult<()> {
+pub(crate) fn check_cancel(cancel: &AtomicBool) -> Result<(), MatrixRecordError> {
     if cancel.load(Ordering::Acquire) {
-        Err(fail("cancelled"))
+        Err(MatrixRecordError::Cancelled)
     } else {
         Ok(())
     }
@@ -24,19 +24,21 @@ pub(super) fn values<const N: usize>(pairs: [(&str, TypedValue); N]) -> Values {
 pub(super) fn text(s: impl Into<String>) -> TypedValue {
     TypedValue::Text(s.into())
 }
-pub(super) fn integer(v: &Values, key: &str) -> StorageResult<i64> {
+pub(super) fn integer(v: &Values, key: &str) -> Result<i64, MatrixRecordError> {
     match v.get(key) {
         Some(TypedValue::Int(n)) => Ok(*n),
-        _ => Err(fail(format!("invalid {key}"))),
+        _ => Err(corrupt(format!("invalid {key}"))),
     }
 }
-pub(super) fn watermark(v: &Values, prefix: &str) -> StorageResult<substrate_types::hlc::HLC> {
+pub(super) fn watermark(v: &Values, prefix: &str) -> Result<substrate_types::hlc::HLC, MatrixRecordError> {
+    let part = |suffix: &str| {
+        integer(v, &format!("{prefix}_{suffix}")).map_err(|_| corrupt("invalid matrix watermark"))
+    };
+    let narrow = |n: i64| i32::try_from(n).map_err(|_| corrupt("invalid matrix watermark"));
     Ok(substrate_types::hlc::HLC::new(
-        integer(v, &format!("{prefix}_physical_ms"))?,
-        i32::try_from(integer(v, &format!("{prefix}_logical"))?)
-            .map_err(|_| fail("invalid logical cursor"))?,
-        i32::try_from(integer(v, &format!("{prefix}_node"))?)
-            .map_err(|_| fail("invalid node cursor"))?,
+        part("physical_ms")?,
+        narrow(part("logical")?)?,
+        narrow(part("node")?)?,
     ))
 }
 pub(super) fn estate(table: &str, id: &str) -> StoragePredicate {
@@ -48,11 +50,11 @@ pub(super) fn generation(table: &str, id: &str, gen: &str) -> StoragePredicate {
         StoragePredicate::Eq(Column::new(table, "generation"), text(gen)),
     ])
 }
-pub(super) fn upsert(rows: &dyn RowStore, table: &str, v: Values, key: &[&str]) -> StorageResult<()> {
+pub(super) fn upsert(rows: &dyn RowStore, table: &str, v: Values, key: &[&str]) -> Result<(), MatrixRecordError> {
     rows.upsert(
         table,
         v,
         &key.iter().map(|s| s.to_string()).collect::<Vec<_>>(),
-    )
-    .map(|_| ())
+    )?;
+    Ok(())
 }

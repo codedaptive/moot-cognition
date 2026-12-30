@@ -3,7 +3,7 @@
 use super::dirty_marker_raced::DIRTY_MARKER_RACED;
 use crate::centroid_arctic::{refresh_id, refresh_stream};
 use crate::centroid_dirty_marker_rival::CentroidDirtyMarkerRival;
-use crate::signal_read::SignalReadError;
+use crate::signal_read::{signal_underlying, SignalReadError};
 use queuekit::QueueCheckpointStore;
 use std::collections::VecDeque;
 use std::sync::Mutex;
@@ -25,21 +25,19 @@ pub(crate) fn mark_container_centroids_dirty(checkpoints: &QueueCheckpointStore,
     rivals: &Mutex<VecDeque<CentroidDirtyMarkerRival>>) -> Result<(), SignalReadError> {
     let stamp = HLC { physical_time: now_millis, logical_count: 0, node_id: 0 };
     for _ in 0..DIRTY_MARKER_ATTEMPTS {
-        let old = checkpoints.read(&refresh_id(), &refresh_stream()).map_err(underlying)?;
+        let old = checkpoints.read(&refresh_id(), &refresh_stream()).map_err(signal_underlying)?;
         if let Some(rival) = rivals.lock().unwrap_or_else(|p| p.into_inner()).pop_front() {
             let payload = match rival {
                 CentroidDirtyMarkerRival::Dirty => format!("dirty:{}", Uuid::new_v4()),
                 CentroidDirtyMarkerRival::Clean => "clean".to_string(),
             };
             checkpoints.compare_and_swap(&refresh_id(), &refresh_stream(), old.as_deref(),
-                payload.as_bytes(), stamp).map_err(underlying)?;
+                payload.as_bytes(), stamp).map_err(signal_underlying)?;
         }
         if checkpoints.compare_and_swap(&refresh_id(), &refresh_stream(), old.as_deref(),
-            format!("dirty:{}", Uuid::new_v4()).as_bytes(), stamp).map_err(underlying)? { return Ok(()); }
-        let current = checkpoints.read(&refresh_id(), &refresh_stream()).map_err(underlying)?;
+            format!("dirty:{}", Uuid::new_v4()).as_bytes(), stamp).map_err(signal_underlying)? { return Ok(()); }
+        let current = checkpoints.read(&refresh_id(), &refresh_stream()).map_err(signal_underlying)?;
         if current.as_deref() != Some(&b"clean"[..]) { return Ok(()); }
     }
     Err(SignalReadError::Underlying(DIRTY_MARKER_RACED.into()))
 }
-
-fn underlying(e: impl std::fmt::Debug) -> SignalReadError { SignalReadError::Underlying(format!("{e:?}")) }

@@ -77,8 +77,8 @@ impl RosterJson {
 pub(super) fn stamp(now: i64) -> HLC {
     HLC { physical_time: now, logical_count: 0, node_id: 0 }
 }
-pub(super) fn failure(error: impl std::fmt::Debug) -> GeniusLocusKitError {
-    GeniusLocusKitError::UnderlyingEstateFailure { reason: format!("{error:?}") }
+pub(super) fn failure(error: impl std::fmt::Display) -> GeniusLocusKitError {
+    GeniusLocusKitError::UnderlyingEstateFailure { reason: error.to_string() }
 }
 
 pub(super) fn read_roster(checkpoints: &QueueCheckpointStore, container_node_id: &str) -> Result<(Option<Vec<u8>>, Option<RosterRow>), GeniusLocusKitError> {
@@ -98,11 +98,7 @@ pub(super) fn write_roster(checkpoints: &QueueCheckpointStore, expected: Option<
     Ok(())
 }
 
-/// Mark one container owed a scoring, keeping its roster so the next pass
-/// is incremental. A container with no row yet gets an empty one (owed by
-/// construction either way; the row records the room so the owed list can
-/// name it).
-pub(super) fn mark_container_dirty(checkpoints: &QueueCheckpointStore, container: &AnomalyContainer, now: i64) -> Result<(), GeniusLocusKitError> {
+pub(crate) fn mark_container_dirty(checkpoints: &QueueCheckpointStore, container: &AnomalyContainer, now: i64) -> Result<(), GeniusLocusKitError> {
     let (data, existing) = read_roster(checkpoints, &container.node_id)?;
     let mut row = existing.unwrap_or_else(|| RosterRow {
         container: container.node_id.to_lowercase(),

@@ -1,3 +1,4 @@
+// codechi:test zit
 // Rows: an estate without the table reads every row unset; set, read back,
 // overwrite and remove; a later build's row is skipped; a provisioned estate
 // is born with the table.
@@ -38,12 +39,10 @@ fn set_read_back_overwrite_and_remove_with_the_swift_keys() {
     let keys: Vec<&str> = EstatePreferenceRow::ALL.iter().map(|row| row.as_str()).collect();
     assert_eq!(keys, ["recall.effort", "recall.candidate_pick", "fact_extraction.judge", "fact_extraction.threshold_mode",
         "fact_extraction.receipt_bypass", "fact_extraction.extractor_unit", "fact_judge_jev.key", "fact_judge_jev.switch"]);
-    // The receipt bypass row reads back as written and never moved from config.json. Swift twin: `rows`.
     table.set(EstatePreferenceRow::FactReceiptBypass, "on", NOW).unwrap();
     assert_eq!(table.value(EstatePreferenceRow::FactReceiptBypass).unwrap().as_deref(), Some("on"));
     assert_eq!(EstatePreferenceRow::parse("fact_extraction.receipt_bypass"), Some(EstatePreferenceRow::FactReceiptBypass));
     assert!(!EstatePreferenceRow::MOVED_FROM_SETTINGS.iter().any(|(row, _, _)| *row == EstatePreferenceRow::FactReceiptBypass));
-    // The extractor unit row likewise. Swift twin: `rows`.
     table.set(EstatePreferenceRow::FactExtractorUnit, "neural_engine", NOW).unwrap();
     assert_eq!(table.value(EstatePreferenceRow::FactExtractorUnit).unwrap().as_deref(), Some("neural_engine"));
     assert_eq!(EstatePreferenceRow::parse("fact_extraction.extractor_unit"), Some(EstatePreferenceRow::FactExtractorUnit));
@@ -54,7 +53,7 @@ fn set_read_back_overwrite_and_remove_with_the_swift_keys() {
 }
 
 #[test]
-fn a_row_a_later_build_wrote_is_skipped() {
+fn a_row_this_build_does_not_know_is_skipped() {
     let (table, storage) = memory_table();
     table.set(EstatePreferenceRow::RecallEffort, "medium", NOW).unwrap();
     storage.row_store().upsert(EstatePreferenceTable::TABLE_NAME, BTreeMap::from([

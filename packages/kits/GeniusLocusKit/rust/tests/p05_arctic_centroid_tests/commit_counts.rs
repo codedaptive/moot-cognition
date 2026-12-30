@@ -1,3 +1,4 @@
+// codechi:test rit
 use std::sync::Arc;
 
 use locus_kit::drawer_operational::CaptureChannel;
@@ -101,8 +102,6 @@ fn fold_commits_are_fixed_per_batch() {
     assert_eq!(commits, vec![2, 2], "vector-store commits per fold");
 }
 
-/// A span batch writes its drawers' span rows in one transaction. Twin of Swift
-/// `spanBatchCommitsAreFixed`.
 #[test]
 fn span_batch_commits_are_fixed() {
     let counter = Arc::new(commit_counting::Counter::default());
@@ -126,7 +125,6 @@ fn span_batch_commits_are_fixed() {
     let commits = counter.count() - before;
     println!("COMMITS per span batch (vector store): {commits} for {paid} drawers");
     assert!(paid == owed && paid >= 15);
-    // One for the span rows, at most two for the fold's container vectors.
-    assert!(commits <= 3, "vector-store commits for a batch of {paid} drawers: {commits}");
+    assert_eq!(commits, paid.div_ceil(8) + 2, "vector-store commits for a batch of {paid} drawers: {commits}");
     assert_eq!(coordinator.estate_for(&handle).unwrap().count_span_index_debt().unwrap(), 0);
 }

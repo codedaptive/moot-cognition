@@ -10,19 +10,12 @@ import CorpusKitProviders
 
 extension GeniusLocusKit {
 
-    /// Load `spec`'s span encoder on `unit` for `handle`, through `maker`
-    /// when given (the test seam), else `SpanEncoderFactory` from
-    /// `directory`. `nil` on failure: a lane-fatal error turns the lane off
-    /// for the open read as `openGeneration`; any other error is logged and
-    /// leaves the lane live, so a later request may load again.
     func loadSpanEncoder(
         for handle: EstateHandle, spec: EncoderModelSpec, unit: ComputePlacement.Unit, step: String,
-        directory: URL?, batch: Int, openGeneration: UInt64?,
-        maker: (@Sendable (EncoderModelSpec, ComputePlacement.Unit) async throws -> any SpanEncoder)?
+        directory: URL, batch: Int, openGeneration: UInt64?
     ) async -> (any SpanEncoder)? {
         do {
-            if let maker { return try await maker(spec, unit) }
-            guard let directory else { throw EncoderError.modelUnavailable("no model directory for \(spec.modelID)") }
+            if let spanEncoderMaker { return try await spanEncoderMaker(spec, unit, directory, batch) }
             return try await SpanEncoderFactory.make(
                 spec: spec, modelDirectory: directory, batchSize: batch,
                 runtimeAccounting: runtimeAccountingContext, computeUnit: unit)

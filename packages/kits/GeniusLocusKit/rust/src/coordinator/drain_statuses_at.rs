@@ -50,17 +50,17 @@ impl EstateCoordinator {
             // blocked map and prunes the records that have since been indexed.
             let blocked = corpus.ingest_blocked_owed().map_err(|e| {
                 GeniusLocusKitError::UnderlyingEstateFailure {
-                    reason: format!("corpus blocked count: {e:?}"),
+                    reason: format!("corpus blocked count: {e}"),
                 }
             })?;
             let (pending, in_flight) = corpus.ingest_queue_depth().map_err(|e| {
                 GeniusLocusKitError::UnderlyingEstateFailure {
-                    reason: format!("corpus ingest depth: {e:?}"),
+                    reason: format!("corpus ingest depth: {e}"),
                 }
             })?;
             let encoded_chunks = corpus.count().map_err(|e| {
                 GeniusLocusKitError::UnderlyingEstateFailure {
-                    reason: format!("corpus chunk count: {e:?}"),
+                    reason: format!("corpus chunk count: {e}"),
                 }
             })?;
             // `pending` carries the queue depth PLUS the drawers owed an index
@@ -137,12 +137,12 @@ impl EstateCoordinator {
             let debt = estate
                 .count_subject_debt_for_producer(&producer.regenerates_pipelines(), Some(producer.pipeline_version()))
                 .map_err(|e| GeniusLocusKitError::UnderlyingEstateFailure {
-                    reason: format!("count_subject_debt: {e:?}"),
+                    reason: format!("count_subject_debt: {e}"),
                 })?;
             let refused = estate
                 .count_subject_refused(producer.pipeline_version())
                 .map_err(|e| GeniusLocusKitError::UnderlyingEstateFailure {
-                    reason: format!("count_subject_refused: {e:?}"),
+                    reason: format!("count_subject_refused: {e}"),
                 })?;
             statuses.push(DrainStatus {
                 name: DrainStatus::SUBJECT_BACKFILL_NAME.to_string(),
@@ -187,12 +187,14 @@ impl EstateCoordinator {
                 (None, Some(encoder)) => {
                     let placement = if self.encoder_compute_units.shares_one_encoder() {
                         encoder.compute_placement().map(|p| format!(" on {p}")).unwrap_or_default()
-                    } else if let Some(bulk) = self.bulk_span_encoders.borrow().get(handle) {
+                    } else if let Some(BulkSpanEncoderSlot::Loaded(bulk)) = self.bulk_span_encoders.borrow().get(handle) {
                         bulk.compute_placement().map(|p| format!(" on {p}")).unwrap_or_default()
                     } else {
                         format!(" on {} (bulk lane, not loaded)", self.encoder_compute_units.bulk.as_str())
                     };
-                    format!("model: {}{placement}", encoder.spec().model_id)
+                    let lane = self.span_encoder_lanes.borrow().get(handle).cloned();
+                    let failing = lane.and_then(|lane| lane.failing()).map(|f| f.detail_suffix()).unwrap_or_default();
+                    format!("model: {}{placement}{failing}", encoder.spec().model_id)
                 }
                 (None, None) => match self.active_encoder_model_record(handle) {
                     Ok(None) => "encoder off: no active encoder recorded".to_string(),
@@ -200,29 +202,17 @@ impl EstateCoordinator {
                     Err(_) => "encoder off: active encoder record unreadable".to_string(),
                 },
             };
-            let debt = estate.count_span_index_debt().map_err(|e| {
-                GeniusLocusKitError::UnderlyingEstateFailure {
-                    reason: format!("count_span_index_debt: {e:?}"),
-                }
-            })?;
+            let debt = self.held_span_lane_debt(handle)?;
             statuses.push(DrainStatus {
                 name: DrainStatus::SPAN_ENCODE_NAME.to_string(),
-                pending: debt,
+                pending: debt.drawers,
                 in_flight: 0,
                 detail: Some(encoder_detail.clone()),
                 rejected: None,
             });
-            // Drain 5 of N: facts.vectors, the facts owed their two span
-            // vectors. Same rendering condition and detail as span encode:
-            // the same duty and the same encoder pay both.
-            let fact_debt = estate.count_fact_vector_debt().map_err(|e| {
-                GeniusLocusKitError::UnderlyingEstateFailure {
-                    reason: format!("count_fact_vector_debt: {e:?}"),
-                }
-            })?;
             statuses.push(DrainStatus {
                 name: DrainStatus::FACT_VECTORS_NAME.to_string(),
-                pending: fact_debt,
+                pending: debt.facts,
                 in_flight: 0,
                 detail: Some(encoder_detail),
                 rejected: None,
@@ -232,14 +222,14 @@ impl EstateCoordinator {
         // `now_millis` is epoch ms, the unit `fact_extraction_work_status` and
         // `duty_census_lane` take, so it passes through unconverted.
         let facts = self.fact_extraction_work_status(handle, now_millis)?;
-        // With the master preference off, or the build gate refusing, nothing
+        // With the master preference off, or the fact-extraction gate refusing, nothing
         // is owed: the lane reads idle and says why, so a settle loop on an
         // estate that runs no extraction finishes.
         let extraction_off = self
             .provisioned_preference(handle, crate::EstatePreferenceKey::FactExtraction)
             .map(|value| value == crate::EstatePreferenceValue::Off)
             .unwrap_or(false)
-            || !self.fact_extraction_permitted(handle).map_err(|reason| GeniusLocusKitError::UnderlyingEstateFailure { reason })?;
+            || !self.fact_extraction_permitted(handle)?;
         if extraction_off {
             statuses.push(DrainStatus {
                 name: DrainStatus::FACT_EXTRACTION_NAME.to_string(),
@@ -258,21 +248,16 @@ impl EstateCoordinator {
             });
         }
 
-        // The derived-signal lanes: rendered while a Corpus is registered,
-        // detail naming the signal. The basis retrain is asked of the Corpus
-        // directly (one read of its index state and basis rows). The wing
-        // lexicon, room topics and lattice score counts are the duty queue's
-        // last census answer (brain/duty_census.rs), never counted here: each
-        // count loads every wing's or room's cohort, which is too slow for a
-        // status poll on a large estate.
         if self.corpus_kits.contains_key(handle) {
             let failure = |what: &str, e: String| GeniusLocusKitError::UnderlyingEstateFailure {
                 reason: format!("{what}: {e}"),
             };
             let basis_owed = self.basis_retrain_owed(handle)
-                .map_err(|e| failure("basis retrain owed", format!("{e:?}")))?;
+                .map_err(|e| failure("basis retrain owed", e.to_string()))?;
+            let provider_owed = self.provider_train_owed(handle)
+                .map_err(|e| failure("provider train owed", e.to_string()))?;
             statuses.push(DrainStatus {
-                name: DrainStatus::RETRAIN_BASIS_NAME.to_string(), pending: usize::from(basis_owed), in_flight: 0,
+                name: DrainStatus::RETRAIN_BASIS_NAME.to_string(), pending: usize::from(basis_owed || provider_owed), in_flight: 0,
                 detail: Some("signal: lsa basis with ri".to_string()), rejected: None,
             });
             use crate::brain::duty_queue::DutyKind;

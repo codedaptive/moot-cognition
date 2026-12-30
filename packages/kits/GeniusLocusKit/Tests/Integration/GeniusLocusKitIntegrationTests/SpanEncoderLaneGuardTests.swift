@@ -61,6 +61,48 @@ import GeniusLocusKitTestSupport
         try await kit.close(handle)
     }
 
+    @Test(arguments: [false, true]) func deferredCloseLeavesFactsOwedWhenUnavailable(_ draining: Bool) async throws {
+        let (kit, handle, estate, storage) = try await countingKit(owner: "deferred-unavailable")
+        let spec = EncoderModelSpec(modelID: "deferred-test", modelVersion: "v1", dim: 2,
+                                    queryPrefix: "", docPrefix: "", pooling: .mean, tokenizerHash: "test",
+                                    windowWords: 4, overlapDivisor: 2, maxSpans: 4, maxSequence: 256)
+        let encoder = ScriptedSpanEncoder(spec: spec)
+        await kit.registerSpanEncoder(encoder, for: handle)
+        await kit.setEncoderComputeUnits(EncoderComputeUnits(compute: .gpu, bulk: .gpu))
+        let control = try await addKGFact(kit, handle, subject: "control", now: now)
+        let indexed = try #require(try await estate.allKGFacts().first { $0.id == control.id })
+        try #require(indexed.isFactVectorsIndexed)
+        let priorBatches = await encoder.batches.count
+        try await kit.beginDeferredFactVectors(handle)
+        let fact = try await addKGFact(kit, handle, subject: "alpha subject", now: now)
+        if draining {
+            await kit.forceMountState(.draining, for: handle)
+        } else {
+            try await kit.quiesce(handle)
+        }
+        storage.resetDebtPageReads()
+        #expect(try await kit.endDeferredFactVectors(handle, now: now) == 0)
+        #expect(storage.debtPageReads == 0)
+        #expect(await encoder.batches.count == priorBatches)
+        #expect(await kit.factVectorDeferrals[handle] == nil)
+        let stored = try #require(try await estate.allKGFacts().first { $0.id == fact.id })
+        #expect(!stored.isFactVectorsIndexed)
+    }
+
+    @Test(arguments: [false, true]) func deferredFactsStopAfterMidBatchQuiesce(_ draining: Bool) async throws {
+        let (kit, handle, estate, _) = try await countingKit(owner: "mid-batch-deferred")
+        try await kit.beginDeferredFactVectors(handle)
+        for i in 0..<2 { try await addKGFact(kit, handle, subject: "subject \(i)", now: now) }
+        let encoder = QuiescingBatchEncoder(kit: kit, handle: handle, draining: draining)
+        await kit.registerSpanEncoder(encoder, for: handle)
+        await kit.setEncoderComputeUnits(EncoderComputeUnits(compute: .gpu, bulk: .gpu))
+        await kit.setTestEncoderBatchRead { _ in 1 }
+        #expect(try await kit.endDeferredFactVectors(handle, now: now) == 1)
+        #expect(await encoder.batches == 1)
+        #expect(try await estate.countFactVectorDebt() == 1)
+        try await kit.close(handle)
+    }
+
     @Test func deferredFactsStopAfterFatalBatch() async throws {
         let (kit, handle, estate, storage) = try await countingKit(owner: "fatal-deferred")
         try await kit.beginDeferredFactVectors(handle)

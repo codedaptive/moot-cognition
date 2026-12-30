@@ -18,6 +18,6 @@ impl EstateCoordinator {
         let estate = self.estate_for_verb(handle)?;
         estate
             .audit_events(after, limit)
-            .map_err(|e| remap("audit_events", "", e).into())
+            .map_err(|e| remap("auditEvents", "", e).into())
     }
 }

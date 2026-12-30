@@ -28,7 +28,7 @@ impl EstateCoordinator {
         let ids: Vec<&str> = facts.iter().map(|f| f.id.as_str()).collect();
         // Fact-keyed read: span rows here are keyed by fact id, which is not CorpusKit content and
         // never appears in corpus_index_state, so the CorpusKit tombstone filter does not apply.
-        let rows = store.span_vectors(&ids, &model_id).map_err(|e| storage_failure("span_vectors", e))?;
+        let rows = store.span_vectors(&ids, &model_id).map_err(|e| storage_failure("span_vectors", format!("{e:?}")))?;
         let probes: Vec<Vec<f32>> = halves(rows.get(fact_id).map(Vec::as_slice).unwrap_or(&[]))
             .into_iter()
             .map(|(_, row)| dequantise(row))

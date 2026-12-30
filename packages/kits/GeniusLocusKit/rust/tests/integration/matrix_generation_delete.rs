@@ -1,4 +1,4 @@
-use genius_locus_kit::matrix::{MatrixCalibrationOutcome, MatrixFieldCell, MatrixRecordStore, MatrixTier};
+use genius_locus_kit::matrix::{MatrixCalibrationOutcome, MatrixFieldCell, MatrixRecordError, MatrixRecordStore, MatrixTier};
 use persistence_kit::inmemory::InMemoryStorage;
 use persistence_kit::schema::SchemaDeclaration;
 use persistence_kit::*;
@@ -106,6 +106,7 @@ impl Storage for HookStorage {
     fn open(&self, schema: &SchemaDeclaration) -> StorageResult<()> { self.inner.open(schema) }
     fn close(&self) -> StorageResult<()> { self.inner.close() }
     fn current_schema_version(&self) -> StorageResult<i32> { self.inner.current_schema_version() }
+    fn has_no_tables(&self) -> StorageResult<bool> { self.inner.has_no_tables() }
     fn rename_schema_kit(&self, old: &str, new: &str) -> StorageResult<SchemaKitRenameOutcome> {
         self.inner.rename_schema_kit(old, new)
     }
@@ -129,7 +130,7 @@ fn reader_opened_before_publish_gets_truncated_error() {
     });
     let reader = MatrixRecordStore::new(Arc::new(HookStorage { inner: storage, hook: Arc::new(Mutex::new(Some(hook))) }));
     let result = reader.load_generation(&id, "gen1", 1000);
-    assert!(matches!(result, Err(StorageError::BackendError { ref underlying }) if underlying == "matrix: truncated matrix generation"), "expected truncated error, got {result:?}");
+    assert!(matches!(result, Err(MatrixRecordError::Corrupt(ref d)) if d == "truncated matrix generation"), "expected truncated error, got {result:?}");
 }
 
 #[test]

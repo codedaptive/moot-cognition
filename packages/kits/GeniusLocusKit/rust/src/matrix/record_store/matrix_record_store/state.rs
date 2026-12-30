@@ -4,11 +4,11 @@ use persistence_kit::*;
 
 use super::MatrixRecordStore;
 use crate::matrix::record_store::helpers::{estate, generation, integer, text, upsert, values, watermark, Values};
-use crate::matrix::record_store::string;
+use crate::matrix::record_store::{string, MatrixRecordError};
 use crate::matrix::MatrixRefreshStatus;
 
 impl MatrixRecordStore {
-    pub fn status_metadata(&self, id: &str) -> StorageResult<MatrixRefreshStatus> {
+    pub fn status_metadata(&self, id: &str) -> Result<MatrixRefreshStatus, MatrixRecordError> {
         let mut status = MatrixRefreshStatus::default();
         if let Some(state) = self.state(id)? {
             status.migration_phase = string(&state.values, "migration_phase")?;
@@ -33,7 +33,7 @@ impl MatrixRecordStore {
         }
         Ok(status)
     }
-    pub fn state(&self, id: &str) -> StorageResult<Option<StorageRow>> {
+    pub fn state(&self, id: &str) -> Result<Option<StorageRow>, MatrixRecordError> {
         if self
             .storage
             .current_schema_version_for("GeniusLocusKitMatrixRecords")?
@@ -63,7 +63,7 @@ impl MatrixRecordStore {
             ("reason", TypedValue::Null),
         ])
     }
-    pub fn active_generation(&self, id: &str) -> StorageResult<Option<String>> {
+    pub fn active_generation(&self, id: &str) -> Result<Option<String>, MatrixRecordError> {
         Ok(self
             .state(id)?
             .and_then(|r| match r.get("active_generation") {
@@ -71,7 +71,7 @@ impl MatrixRecordStore {
                 _ => None,
             }))
     }
-    pub fn set_migration(&self, id: &str, phase: &str, reclaimed: i64) -> StorageResult<()> {
+    pub fn set_migration(&self, id: &str, phase: &str, reclaimed: i64) -> Result<(), MatrixRecordError> {
         let mut v = self
             .state(id)?
             .map(|r| r.values)
@@ -85,14 +85,14 @@ impl MatrixRecordStore {
             &["estate_id"],
         )
     }
-    pub fn invalidate(&self, id: &str) -> StorageResult<()> {
+    pub fn invalidate(&self, id: &str) -> Result<(), MatrixRecordError> {
         self.storage
             .row_store()
             .update(
                 "matrix_state",
                 values([("active_generation", TypedValue::Null)]),
                 &estate("matrix_state", id),
-            )
-            .map(|_| ())
+            )?;
+        Ok(())
     }
 }

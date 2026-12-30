@@ -11,7 +11,7 @@ extension GeniusLocusKit {
 
     /// Mark one container owed a scoring, keeping its roster so the next
     /// pass is incremental, and add it to the retained owed set. The
-    /// callers (re-bin, reanchor) name containers under capacity.
+    /// caller (reanchor) names containers under capacity.
     func markAnomalySweepContainerDirty(_ container: AnomalyContainer, for handle: EstateHandle, now: Date) async throws {
         let checkpoints = try await factCheckpoints(handle)
         try await writeAnomalySweepDirty(checkpoints, container: container, now: now)

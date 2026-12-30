@@ -1,5 +1,6 @@
 import Foundation
 import LocusKit
+import PersistenceKit
 
 public extension GeniusLocusKit {
 
@@ -53,38 +54,44 @@ public extension GeniusLocusKit {
         now: Date
     ) async throws {
         let estate = try estate(for: handle)
-        // Read the drawer's current anchor so the existing MDCC code, facets
-        // and secondary Q-IDs are preserved — only the primary Q-ID is being
-        // filled in.
-        guard let drawer = try await estate.getDrawers(ids: [rowID]).first else {
-            throw GeniusLocusKitError.underlyingEstateFailure(
-                reason: "resolveEnrichmentProposal: drawer not found: \(rowID)")
+        do {
+            // Read the drawer's current anchor so the existing MDCC code, facets
+            // and secondary Q-IDs are preserved — only the primary Q-ID is being
+            // filled in.
+            guard let drawer = try await estate.getDrawers(ids: [rowID]).first else {
+                throw GeniusLocusKitError.underlyingEstateFailure(
+                    reason: "resolveEnrichmentProposal: drawer not found: \(rowID)")
+            }
+            let resolvedAnchor = LatticeAnchor(
+                udcCode: drawer.udcCode,
+                udcFacets: drawer.udcFacets,
+                wikidataQID: wikidataQID,
+                wikidataQidsSecondary: drawer.wikidataQidsSecondary
+            )
+            // 1. Anchor update — write the resolved Q-ID into the anchor.
+            try await estate.reanchorAnchor(
+                rowID: rowID,
+                toLattice: resolvedAnchor,
+                changedBy: changedBy,
+                now: now
+            )
+            // 2. Provenance flip — set bits 36-41 to qidCompleted (2) whatever they
+            //    held (proposals normally sit at qidProposed (4)). Preserve all
+            //    other provenance bits by masking out bits 36-41 and OR-ing in 2.
+            let statusMask: Int64 = 0x3F << 36
+            let newProvenance = (drawer.provenance & ~statusMask)
+                | (Int64(EnrichmentStatus.qidCompleted.rawValue) << 36)
+            try await estate.mutateProvenance(
+                rowID: rowID,
+                newProvenance: newProvenance,
+                changedBy: changedBy,
+                reason: "enrichment proposal accepted: Q-ID resolved",
+                now: now
+            )
+        } catch let error as LocusKitError {
+            throw remap(verb: "resolveEnrichmentProposal", estateID: handle.estateUUID.uuidString, error: error)
+        } catch let error as StorageError {
+            throw remap(verb: "resolveEnrichmentProposal", estateID: handle.estateUUID.uuidString, error: error)
         }
-        let resolvedAnchor = LatticeAnchor(
-            udcCode: drawer.udcCode,
-            udcFacets: drawer.udcFacets,
-            wikidataQID: wikidataQID,
-            wikidataQidsSecondary: drawer.wikidataQidsSecondary
-        )
-        // 1. Anchor update — write the resolved Q-ID into the anchor.
-        try await estate.reanchorAnchor(
-            rowID: rowID,
-            toLattice: resolvedAnchor,
-            changedBy: changedBy,
-            now: now
-        )
-        // 2. Provenance flip — set bits 36-41 to qidCompleted (2) whatever they
-        //    held (proposals normally sit at qidProposed (4)). Preserve all
-        //    other provenance bits by masking out bits 36-41 and OR-ing in 2.
-        let statusMask: Int64 = 0x3F << 36
-        let newProvenance = (drawer.provenance & ~statusMask)
-            | (Int64(EnrichmentStatus.qidCompleted.rawValue) << 36)
-        try await estate.mutateProvenance(
-            rowID: rowID,
-            newProvenance: newProvenance,
-            changedBy: changedBy,
-            reason: "enrichment proposal accepted: Q-ID resolved",
-            now: now
-        )
     }
 }

@@ -1,3 +1,4 @@
+// codechi:test rit
 // A unit test: deterministic, with in-memory storage, injected nanoseconds, and no database, network or clock (as GLK's own scheduler_refusal.rs, in GLK's unit group).
 // Swift twin: GovernorSignalTickRefusalTests.swift.
 

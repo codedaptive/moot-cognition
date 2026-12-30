@@ -1,3 +1,4 @@
+// codechi:test rit
 // The graph lane: a frame-excluded neighbour holds no rank, admitted
 // neighbours rank in discovery order, and a same-instant tie breaks by tunnel
 // id.

@@ -1,3 +1,4 @@
+// codechi:test rit
 // `run_sweep` tests: planted-shape proven counting, F06 accepted supersession,
 // F20 fact-order invariance, the fail-closed ceiling and mixed tallies.
 // Over 150 lines: the tests of `run_sweep`; the conversion splits a test file only past 300 lines.

@@ -1,14 +1,15 @@
 #if GLK_MIGRATION_V1_8_TO_V1_9
 
 import Foundation
+import GeniusLocusKitTestSupport
 import LocusKit
 import PersistenceKit
+import PersistenceKitSchemaMigrations
 import PersistenceKitInMemory
 import PersistenceKitSQLite
 import Testing
-import GeniusLocusKitMigrations
+@testable import GeniusLocusKitSchemaMigrations
 @testable import GeniusLocusKit
-@testable import GLKMigrationV1_8ToV1_9
 
 // GLK 1.8 → 1.9 capsule: the fact_extractor preference (G3), the chain from v1_8, and the chest switches
 // that are never seeded (outside the trait guard, as they were).
@@ -42,12 +43,12 @@ func factExtractorPreferenceBehaviour() async throws {
 @Test("Chain from v1_8: reaches v1_9 with the preferences seeded")
 func chainFromV1_8EstateReachesCurrentFormat() async throws {
     let (kit, handle, storage) = try await makeEstate(stampedAt: .v1_8)
-    do {
-        _ = try await GLKMigrationCatalog.prepare(kit: kit, handle: handle, now: testNow)
-        Issue.record("historical estate migrated during ordinary preparation")
-    } catch GLKMigrationCatalogError.offlineUpgradeRequired {}
+    await #expect(throws: GLKMigrationCatalogError.migrationRequired(
+        cause: .formatStamp(stored: .v1_8, required: .current))) {
+        try await GLKMigrationCatalog.prepare(kit: kit, handle: handle, now: testNow)
+    }
     #expect(try await EstateFormatStore(storage: storage).readIfPresent() == .v1_8)
-    let prep = try await GLKMigrationCatalog.prepare(kit: kit, handle: handle, now: testNow, offlineUpgrade: true)
+    let prep = try await GLKMigrationCatalog.upgrade(kit: kit, handle: handle, admission: mintSchemaUpgradeAdmission(), queue: makeInMemoryQueue(), now: testNow)
     #expect(prep.format == .current)
     #expect(try await EstateFormatStore(storage: storage).readIfPresent() == .current)
     let rawAfter = try? await kit.preferenceTable(for: handle).setting(EstatePreferenceKey.consolidation.rawValue)
@@ -67,7 +68,7 @@ func chestSwitchesAreUnseededAndDefaultOff() async throws {
         #expect(key.allowedValues == [.on, .off])
         #expect(!GeniusLocusKit.preferenceSeedKeys.contains(key), "\(key.rawValue) is never seeded")
     }
-    try await kit.runPreferenceSeedMigration(handle: handle, now: testNow)
+    try await kit.runPreferenceSeedMigration(handle: handle, admission: mintSchemaUpgradeAdmission(), now: testNow)
     for key in chestKeys {
         let raw = try? await kit.preferenceTable(for: handle).setting(key.rawValue)
         #expect(raw == nil, "the migration leaves \(key.rawValue) absent")

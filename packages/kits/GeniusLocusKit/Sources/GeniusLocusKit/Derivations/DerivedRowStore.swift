@@ -44,4 +44,7 @@ struct DerivedRowStore: RowStore {
         try await base.querySkipCorrupt(table: table, where: predicate, orderBy: orderBy, limit: limit, offset: offset, columns: columns)
     }
     func count(table: String, where predicate: StoragePredicate?) async throws -> Int { try await base.count(table: table, where: predicate) }
+    func countGrouped(table: String, groupBy: GroupKey, where predicate: StoragePredicate?) async throws -> [RowGroupCount] {
+        try await base.countGrouped(table: table, groupBy: groupBy, where: predicate)
+    }
 }

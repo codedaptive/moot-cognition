@@ -78,11 +78,6 @@ public extension GeniusLocusKit {
         do {
             try await estate.close()
         } catch {
-            // Every entry is still dropped: an Estate that refused to flush
-            // is inaccessible going forward (its registry entry is already
-            // gone), and anything left behind would leak a dead handle. The
-            // audit log is dropped with the rest — a closed handle must not
-            // resolve to a live log.
             diaryStores[handle] = nil
             kgStores[handle] = nil
             fingerprintStores[handle] = nil
@@ -103,6 +98,7 @@ public extension GeniusLocusKit {
             // authorises on map presence alone, hands drawer content to it.
             subjectProducers[handle] = nil
             subjectBackfillWaits[handle] = nil
+            spanEncodeFailing[handle] = nil
             #if DEBUG
             receiverAcceptanceDecisions[handle] = nil
             #endif
@@ -120,10 +116,13 @@ public extension GeniusLocusKit {
             // releases the scheduler's queue.sqlite connection.
             schedulers[handle]?.drainLease?.release()
             schedulers[handle] = nil
-            // Drop dreaming queue + HLC. No drain worker to
-            // cancel — the queue is enqueue-only; the lease is a drainer concern.
+            // Drop the per-estate queue, its HLC and the recall-trace writer's
+            // pass chain and back-off. No drain worker to cancel: the queue's
+            // GLK drains run on call; the lease is a drainer concern.
             dreamingQueues[handle] = nil
             dreamingHLCs[handle] = nil
+            recallTraceWriteChains[handle] = nil
+            recallTraceCalm[handle] = nil
             // Cancel the Corpus's ingest drain worker and drop its queue
             // (CorpusKit owns the encode pipeline) BEFORE releasing the corpus
             // registration, so no orphan worker outlives the estate.
@@ -157,6 +156,9 @@ public extension GeniusLocusKit {
             centroidRebuildProgressObservers[handle] = nil
             factVectorDeferrals[handle] = nil
             pendingRoomRollups[handle] = nil
+            rootRebuildsOwed.remove(handle)
+            roomRollupsLanded[handle] = nil
+            roomRollupsInFlight[handle] = nil
             serveTransports[handle] = nil
             // The duty-queue single-occupancy set and the host-supplied
             // batch limits are per-estate registries like any other — handles
@@ -166,6 +168,7 @@ public extension GeniusLocusKit {
             // through) or a batch-limit override the caller never re-supplied
             // for this open.
             dutyQueued[handle] = nil
+            pendingRetrainReasons[handle] = nil
             dutyLimitsByHandle[handle] = nil
             dutyCensusByHandle[handle] = nil
             // The union-best fetch cache and its generation: handles are equal
@@ -178,6 +181,7 @@ public extension GeniusLocusKit {
             anomalySweepOwedByHandle[handle] = nil
             factVectorCursors[handle] = nil
             retiredFactSweepCursors[handle] = nil
+            factsBackfillCursors[handle] = nil
             // Cancel the detached import-tail fact pass before dropping it:
             // it checks for cancellation before each fact's row write, after
             // the fact's vectors are in hand on the batch and the per-fact
@@ -222,6 +226,7 @@ public extension GeniusLocusKit {
         // authorises on map presence alone, hands drawer content to it.
         subjectProducers[handle] = nil
         subjectBackfillWaits[handle] = nil
+        spanEncodeFailing[handle] = nil
         #if DEBUG
         receiverAcceptanceDecisions[handle] = nil
         #endif
@@ -239,10 +244,13 @@ public extension GeniusLocusKit {
         // connection.
         schedulers[handle]?.drainLease?.release()
         schedulers[handle] = nil
-        // Drop dreaming queue + HLC. No drain worker to
-        // cancel — the queue is enqueue-only; the lease is a drainer concern.
+        // Drop the per-estate queue, its HLC and the recall-trace writer's
+        // pass chain and back-off. No drain worker to cancel: the queue's
+        // GLK drains run on call; the lease is a drainer concern.
         dreamingQueues[handle] = nil
         dreamingHLCs[handle] = nil
+        recallTraceWriteChains[handle] = nil
+        recallTraceCalm[handle] = nil
         // Drop corpus and vector store registrations. Set by provision() and by
         // registerCorpus/registerVectorStore; released with the estate.
         // Cancel the Corpus's ingest drain worker and drop its queue (CorpusKit
@@ -273,8 +281,12 @@ public extension GeniusLocusKit {
         centroidRebuildProgressObservers[handle] = nil
         factVectorDeferrals[handle] = nil
         pendingRoomRollups[handle] = nil
+        rootRebuildsOwed.remove(handle)
+        roomRollupsLanded[handle] = nil
+        roomRollupsInFlight[handle] = nil
         serveTransports[handle] = nil
         dutyQueued[handle] = nil
+        pendingRetrainReasons[handle] = nil
         dutyLimitsByHandle[handle] = nil
         dutyCensusByHandle[handle] = nil
         // The union-best fetch cache and its generation: see the matching
@@ -286,6 +298,7 @@ public extension GeniusLocusKit {
         anomalySweepOwedByHandle[handle] = nil
         factVectorCursors[handle] = nil
         retiredFactSweepCursors[handle] = nil
+        factsBackfillCursors[handle] = nil
         // Cancel the detached import-tail fact pass before dropping it: it
         // checks for cancellation before each fact's row write, after the
         // fact's vectors are in hand on the batch and the per-fact encode

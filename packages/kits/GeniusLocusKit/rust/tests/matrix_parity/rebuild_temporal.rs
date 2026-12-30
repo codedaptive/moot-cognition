@@ -1,3 +1,4 @@
+// codechi:test rit
 //! rebuild_temporal conformance: population, idempotence, the window and
 //! null after-values.
 //! Past 150 lines: its three rebuild_temporal tests are one behaviour, just over the limit.

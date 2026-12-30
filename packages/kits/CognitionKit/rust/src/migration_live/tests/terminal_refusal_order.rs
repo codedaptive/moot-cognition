@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Refusal order: when several Won ids are refused, the by-id promotion and the
 //! confirmed discard both name the first in sorted id-text order, as the Swift port does.
 

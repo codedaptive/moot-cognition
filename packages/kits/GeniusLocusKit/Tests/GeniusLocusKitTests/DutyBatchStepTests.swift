@@ -32,6 +32,7 @@ struct DutyBatchStepTests {
         (.latticeUpgradeDebt, .underlyingEstateFailure(reason: "duty lattice-score: lattice upgrade debt: disk full")),
         (.wingLexiconDebt, .underlyingEstateFailure(reason: "duty wing-lexicon: wing lexicon debt: disk full")),
         (.retrainDebt, .underlyingEstateFailure(reason: "duty retrain-basis: retrain debt: disk full")),
+        (.rootRebuildDebt, .underlyingEstateFailure(reason: "duty root-rebuild: root rebuild debt: disk full")),
         (.pendingCount(.chestRebin), .underlyingEstateFailure(reason: "duty chest-rebin: pending count: disk full")),
         (.payload(.anomalySweep), .underlyingEstateFailure(reason: "duty anomaly-sweep: payload: disk full")),
         (.send(.factExtraction), .underlyingEstateFailure(reason: "duty fact-extraction: send: disk full")),

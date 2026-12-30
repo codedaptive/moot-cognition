@@ -1,3 +1,4 @@
+// codechi:test zit
 // GroundedSynthesis capability gate: a host missing a required capability is
 // rejected before the recipe runs.
 use crate::capability::{verify_capabilities, NeuronKitCapability};

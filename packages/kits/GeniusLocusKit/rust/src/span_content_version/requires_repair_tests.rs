@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Tests of the span-set repair-debt check.
 
 use super::{requires_repair, span_content_version};

@@ -10,6 +10,7 @@
 
 import Foundation
 import LocusKit
+import PersistenceKit
 
 /// The largest limit `similarRecall` asks the float lane for. CorpusKit's
 /// candidate window saturates at `Int.max` here and at `usize::MAX` in Rust, and
@@ -52,10 +53,17 @@ public extension GeniusLocusKit {
         // Hydrate through the frame filter: the evaluator applies `filter`, the
         // tombstone exclusion and the default sensitivity ceiling in one pass.
         // `.full` so the returned drawers carry their content for the caller.
-        let filtered = try await estate.getDrawers(
-            ids: orderedIDs,
-            matchingFrame: RecallFrame(filterChain: [filter]),
-            hydrationLevel: .full)
+        let filtered: FrameFilteredDrawers
+        do {
+            filtered = try await estate.getDrawers(
+                ids: orderedIDs,
+                matchingFrame: RecallFrame(filterChain: [filter]),
+                hydrationLevel: .full)
+        } catch let error as LocusKitError {
+            throw remap(verb: "similarRecall", estateID: handle.estateUUID.uuidString, error: error)
+        } catch let error as StorageError {
+            throw remap(verb: "similarRecall", estateID: handle.estateUUID.uuidString, error: error)
+        }
         let byID = Dictionary(
             uniqueKeysWithValues: filtered.admissible.map { ($0.id, $0) })
         var hits: [RecallHit] = []

@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Incremental hydration conformance: a persisted snapshot loaded forward
 //! equals a full rebuild at every whole-HLC split.
 

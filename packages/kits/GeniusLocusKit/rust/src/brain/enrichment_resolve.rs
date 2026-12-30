@@ -35,7 +35,7 @@ impl EstateCoordinator {
         now: i64,
     ) -> Result<(), VerbDispatchError> {
         let estate = self.estate_for_verb(handle)?;
-        let verb = "resolve_enrichment_proposal";
+        let verb = "resolveEnrichmentProposal";
         let estate_id = uuid::Uuid::from_bytes(handle.estate_uuid).to_string();
         let drawer = estate
             .get_drawer(row_id)

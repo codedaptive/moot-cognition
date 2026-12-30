@@ -67,3 +67,9 @@ actor ScriptedDreamingReader: DreamingSubstrateReader {
 
     func existingTunnels() async throws -> [Tunnel] { [] }
 }
+
+struct TimerBoundaryCase: Sendable {
+    let elapsed: TimeInterval
+    let enqueue: Bool
+    let fires: Bool
+}

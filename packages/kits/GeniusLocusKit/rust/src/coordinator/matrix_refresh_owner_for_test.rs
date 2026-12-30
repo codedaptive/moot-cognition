@@ -13,7 +13,7 @@ impl EstateCoordinator {
     ) -> Result<Arc<crate::matrix::MatrixRefreshWorker>, VerbDispatchError> {
         self.estate_for_verb(handle)?;
         let storage = self.storages.get(handle).cloned().ok_or_else(|| VerbError::UnderlyingEstateFailure {
-            verb: "request_matrix_refresh".into(), reason: "estate has no registered storage".into()
+            verb: "requestMatrixRefresh".into(), reason: "estate has no registered storage".into()
         })?;
         let initial = self.matrix_tiers.get(handle).cloned();
         let frozen = self.matrix_frozen_handles.contains(handle);

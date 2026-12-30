@@ -1,3 +1,4 @@
+// codechi:test zit
 use super::support::{env, file, texts, wing_id, NOW};
 
 #[test]
@@ -43,7 +44,7 @@ fn import_tail_defers_lexicons_past_its_limit_and_the_drain_pays_them() {
     let paid = env.coordinator.pay_duty_until_settled_with(&env.handle, DutyKind::WingLexicon, NOW, |_| {
         batches += 1;
         assert!(batches <= 10, "the settle loop does not end");
-    }).unwrap();
+    }).unwrap().units_paid;
     assert_eq!(paid, 4, "the drain builds every deferred wing");
     assert_eq!(env.coordinator.duty_debt_at(&env.handle, DutyKind::WingLexicon, NOW).unwrap(), 0);
     for wing in &report.touched_wings {

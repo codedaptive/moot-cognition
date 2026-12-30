@@ -1,3 +1,4 @@
+// codechi:test zit
 // Tests of the span stage's score.
 
 use super::{score, SpanRerankInput, SpanRerankVector};

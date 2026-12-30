@@ -26,6 +26,6 @@ impl EstateCoordinator {
             .ok_or(VerbDispatchError::EstateNotOpen { estate_uuid: handle.estate_uuid })?;
         estate
             .audit_trail(row_id)
-            .map_err(|e| remap("audit_trail", "", e).into())
+            .map_err(|e| remap("auditTrail", "", e).into())
     }
 }

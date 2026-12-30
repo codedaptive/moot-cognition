@@ -33,7 +33,7 @@
 //! # Lock contention note
 //!
 //! The dreaming pump block holds `Arc<Mutex<EstateCoordinator>>` while it reads
-//! and writes. At 30 s / 5 min cadences this is negligible contention, but any
+//! and writes. At its 300 s cadence this is negligible contention, but any
 //! HTTP tool-call that arrives during the pump block will block for the duration
 //! of the coordinator reads it performs (all_drawers, all_tunnels,
 //! recent_recall_traces). These reads are fast in-memory scans for the default
@@ -61,7 +61,7 @@
 //!
 //! Cadence policy comes from manifest-backed policy stores, so an operator's
 //! policy survives restarts. When nothing is persisted the defaults apply:
-//! dreaming 30 s, the SPEC's C-1 `tickIntervalMs` 30 000, and maintenance
+//! dreaming 300 s, the SPEC's C-1 `tickIntervalMs` 300 000, and maintenance
 //! 5 min, a default the SPEC does not hold.
 //!
 //! # Standing signals
@@ -85,20 +85,6 @@
 //! (`register_default_standing_signals` / `register_standing_signal`) are the
 //! producer seam: signal producers register their specs here and write their
 //! outputs to GLK `recall::{GraphCache, PreferenceStore}`.
-//!
-//! # Graph analytics
-//!
-//! The graph-analytics duty fires on its own cadence (default 600 000 ms,
-//! `set_graph_analytics_cadence_ms` overrides; `0` fires every tick). The first
-//! tick fires, because no fire is recorded yet. On each fire the governor calls
-//! the host-injected `GraphAnalyticsHandler` (AriaMcpKit's CognitionKit-based
-//! Keystones + Constellation scan per wing) synchronously on the governor
-//! thread, with the shared coordinator, the estate handle and the tick's
-//! injected `now`, and with no coordinator lock held. A handler `Err` is logged
-//! and never reaches the report. `GovernorReport::graph_analytics_fired`
-//! reports the cadence gate: it is true on every fire, whether or not a handler
-//! is installed. Injection keeps NeuronKit from importing CognitionKit, which
-//! depends on NeuronKit.
 //!
 //! # Topology snapshot duty
 //!
@@ -156,9 +142,10 @@ mod graph_centrality_scan_node_cap;
 mod pool_reduce_file_cap;
 mod preference_traces_window_limit;
 mod epoch_secs_to_iso8601;
-mod recall_window_bound;
 mod days_to_ymd;
 mod graph_analytics_handler;
+mod run_graph_analytics_if_changed;
+mod run_signature_gated_duty;
 mod governor_report;
 mod governor_stop;
 mod governor_stop_impl;
@@ -172,7 +159,7 @@ mod load_dreaming_policy;
 mod graph_centrality_duty;
 mod preference_duty;
 mod live_drawer_count;
-mod centrality_watermark_counts;
+mod estate_change_signature;
 mod topology_inputs_token;
 mod topology_inputs_token_impl;
 mod topology_snapshot_edge_type;
@@ -195,6 +182,15 @@ mod topology_fact_counts;
 mod topology_encoding_tests;
 #[cfg(test)]
 mod topology_test_fixtures;
+#[cfg(test)]
+mod topology_snapshot_window_gate_tests;
+#[cfg(test)]
+mod run_signature_gated_duty_tests;
+mod graph_window_ms;
+mod set_topology_window_ms;
+mod topology_snapshot_outcome;
+mod topology_window_state;
+mod topology_snapshot_window_gate;
 mod topology_rows;
 mod topology_snapshot_reads;
 mod topology_snapshot_duty;
@@ -225,11 +221,10 @@ pub use governor_report::GovernorReport;
 pub use governor_stop::GovernorStop;
 pub use governor_thread::GovernorThread;
 pub use topology_inputs_token::TopologyInputsToken;
+use topology_window_state::TopologyWindowState;
 
 #[cfg(test)]
 use epoch_secs_to_iso8601::epoch_secs_to_iso8601;
-#[cfg(test)]
-use recall_window_bound::recall_window_bound;
 #[cfg(test)]
 use topology_snapshot_edge_type::topology_snapshot_edge_type;
 #[cfg(test)]
@@ -295,21 +290,22 @@ pub struct AutonomicGovernor {
     topology_cadence_ms: u64,
     /// Epoch-seconds of the last topology snapshot fire. None = never fired.
     last_topology_snapshot_secs: Option<f64>,
-    /// Host-injected graph-analytics cadence in milliseconds (default 10 min).
+    /// Host-injected graph-analytics cadence in milliseconds (default 6 h).
     /// `0` fires every tick. With no handler the duty is a no-op, but the cadence
     /// gate still advances so the interval resets correctly.
     graph_analytics_cadence_ms: u64,
     /// Epoch-seconds of the most recent graph-analytics dispatch. None = never
     /// fired, so the scan fires immediately on the first tick.
     last_graph_analytics_secs: Option<f64>,
+    last_graph_analytics_signature: Option<String>,
     /// Host's (AriaMcpKit's) CognitionKit-based Keystones + Constellation scan,
     /// called with the shared coordinator, estate handle, and deterministic `now`.
     /// None = no scan runs: the cadence gate still advances and the report still
     /// sets `graph_analytics_fired` on each fire. Injection keeps NeuronKit from
     /// importing CognitionKit, which depends on NeuronKit.
     graph_analytics_handler: Option<GraphAnalyticsHandler>,
-    /// Graph-centrality producer cadence in milliseconds (default 600 000 =
-    /// 10 min). The producer reads
+    /// Graph-centrality producer cadence in milliseconds (default 21 600 000 =
+    /// 6 h). The producer reads
     /// the estate structure graph, computes per-drawer eigenvalue centrality via
     /// the keystones oracle, and registers the `GraphCache` the recall `graph`
     /// column reads.
@@ -328,24 +324,13 @@ pub struct AutonomicGovernor {
     /// the first tick produces immediately (the `preference` column is live from
     /// startup rather than dark for one cadence).
     last_preference_secs: Option<f64>,
-    /// Stable fingerprint of the most recent COMPUTED (or confirmed-current)
-    /// topology snapshot inputs. A matching fingerprint at the next due cadence
-    /// skips the math/encode/write — the stored snapshot is still current.
-    /// Persisted beside the snapshot and loaded once on the first post-restart
-    /// duty, so the skip holds across process restarts.
     last_topology_fingerprint: Option<String>,
+    topology_window_ms: u64,
+    topology_window: TopologyWindowState,
     /// True once the persisted fingerprint has been loaded (one-shot, on the
     /// first topology duty).
     topology_fingerprint_loaded: bool,
-    /// Watermark: (drawer, tunnel, KG-fact) counts at last graph-centrality
-    /// computation. Centrality depends on all three (tunnels are the graph
-    /// edges), so the three counts are compared INDEPENDENTLY — a single packed
-    /// integer (e.g. `d + t*1000 + f*1000000`) is non-injective (1000 drawers +
-    /// 1 tunnel collides with 2000 drawers + 0 tunnels) and would skip a real
-    /// change. When all three match last cadence, the full eigenvalue recompute
-    /// is skipped (scores re-registered from the coordinator cache). None =
-    /// never computed, forces first computation.
-    last_centrality_counts: Option<(usize, usize, usize)>,
+    last_centrality_signature: Option<String>,
     /// Watermark: drawer count at last preference computation. A fit is skipped
     /// while the drawer count is unchanged; tunnel and fact counts do not gate it.
     last_preference_drawer_count: Option<usize>,
@@ -420,6 +405,7 @@ pub struct AutonomicGovernor {
 mod tests {
     use super::*;
     use super::topology_test_fixtures::empty_tree;
+    use crate::recall_window_bound::recall_window_bound;
 
     #[test]
     fn epoch_to_iso8601_known_value() {
@@ -439,6 +425,7 @@ mod tests {
     fn recall_window_bound_keeps_the_millisecond() {
         assert_eq!(recall_window_bound(1_700_000_000.0), "2023-11-14T22:13:20.000Z");
         assert_eq!(recall_window_bound(1_700_000_000.9), "2023-11-14T22:13:20.900Z");
+        assert_eq!(recall_window_bound(1_700_000_000.0007), "2023-11-14T22:13:20.001Z");
     }
 
     #[test]

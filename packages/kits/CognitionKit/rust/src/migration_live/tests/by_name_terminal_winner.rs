@@ -1,3 +1,4 @@
+// codechi:test rit
 //! The by-name promotion refuses a discarded winner with SilentConceptLoss, and a
 //! merged winner with the terminal-status text the by-id promotion gives. Each test
 //! runs the plan, then moves its branch to the terminal status, so the verdict comes

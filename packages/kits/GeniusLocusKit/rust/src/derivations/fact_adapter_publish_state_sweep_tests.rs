@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Publish-guard state sweeps (spotlight-parse-defects-2, G9 typed and untyped sites).
 //! Over 150 lines: the tests of the publish-guard state sweeps of the typed and untyped publish; the conversion splits a test file only past 300 lines.
 //!
@@ -53,7 +54,7 @@ impl SweepEstate {
         let storage = store.storage().unwrap();
         let mut coordinator = EstateCoordinator::new();
         let handle = coordinator.open(store.clone() as Arc<dyn DrawerStore>, OwnerCredentials::new(recipe), 0, 100).unwrap();
-        storage.open(&crate::hydration::composite_schema()).unwrap();
+        crate::hydration::open_estate_layout(storage.as_ref()).unwrap();
         let spec = FactExtractorModelSpec {
             provider_id: recipe.into(), model_id: recipe.into(),
             model_version: "1".into(), schema_version: schema_version.into(),

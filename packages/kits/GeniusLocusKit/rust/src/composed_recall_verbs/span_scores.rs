@@ -18,7 +18,7 @@ fn span_failure(verb: &str, error: span_rerank::SpanRerankError) -> VerbDispatch
 fn tombstone_failure(verb: &str, error: corpus_kit::CorpusKitError) -> VerbDispatchError {
     VerbDispatchError::Verb(VerbError::UnderlyingEstateFailure {
         verb: verb.to_string(),
-        reason: format!("CorpusKit tombstone read failed: {error:?}"),
+        reason: format!("CorpusKit tombstone read failed: {error}"),
     })
 }
 
@@ -38,27 +38,30 @@ impl EstateCoordinator {
         ids: &[String],
         query: &str,
     ) -> Result<Option<HashMap<String, f64>>, VerbDispatchError> {
+        if !self.registry().contains_key(handle) {
+            return Err(VerbDispatchError::EstateNotOpen { estate_uuid: handle.estate_uuid });
+        }
         self.estate_for_verb(handle)?;
         let Some(source) = self.span_rerank_source(handle) else { return Ok(None) };
         let ids = distinct_ids(ids);
         if ids.is_empty() || query.is_empty() {
             return Ok(Some(HashMap::new()));
         }
-        let vector = source.encoder.encode_query(query).map_err(|e| span_failure("span_scores", e))?;
+        let vector = source.encoder.encode_query(query).map_err(|e| span_failure("spanScores", e))?;
         if vector.is_empty() {
             return Ok(Some(HashMap::new()));
         }
         // Tombstoned drawers leave the ids before their span rows are read, so
         // they score as absent, as an id with no span rows does. The ids are
         // caller-supplied units, not a read this kit has already filtered.
-        let ids = self.live_content_filter(handle).live_ids(ids).map_err(|e| tombstone_failure("span_scores", e))?;
+        let ids = self.live_content_filter(handle).live_ids(ids).map_err(|e| tombstone_failure("spanScores", e))?;
         if ids.is_empty() {
             return Ok(Some(HashMap::new()));
         }
         let rows = source
             .store
             .span_vectors(&ids, source.encoder.model_id())
-            .map_err(|e| span_failure("span_scores", e))?;
+            .map_err(|e| span_failure("spanScores", e))?;
         // The stage's head carries a lexical rank for its tie order; here the
         // rank is the id's position, and the result is keyed by id, so the
         // stage's order never reaches the caller.

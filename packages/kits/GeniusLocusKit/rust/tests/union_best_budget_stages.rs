@@ -1,3 +1,4 @@
+// codechi:test rit
 // union_best_budget_stages.rs
 //
 // The two unionBest work bounds from the 2026-09-07 security scan, the Rust

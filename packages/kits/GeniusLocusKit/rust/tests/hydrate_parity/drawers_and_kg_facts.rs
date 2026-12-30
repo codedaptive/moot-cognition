@@ -1,3 +1,4 @@
+// codechi:test rit
 // Test 1: drawers and KGFacts recall the same after a flush to SQLite and a
 // hydrate into a fresh in-memory estate.
 // Past 150 lines: `hydrate_round_trip_drawers_and_kg_facts` is one 120-line test, moved whole.

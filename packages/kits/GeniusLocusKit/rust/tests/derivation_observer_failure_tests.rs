@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Derivation-observer failure paths (K-357, contract glk-derivation-sync-errors).
 //!
 //! An outbound authorizer error is not a denial (ConvergenceKit

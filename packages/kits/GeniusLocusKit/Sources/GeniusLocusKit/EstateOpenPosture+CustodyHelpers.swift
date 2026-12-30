@@ -25,7 +25,7 @@ extension EstateOpenPosture {
     /// Read through custody with no access group named, so every accessible
     /// group is searched. nil when no item exists; throws when custody fails
     /// or the item is malformed. Never creates.
-    static func anyGroupKey(databaseURL: URL, custody: any EstateKeyCustody = KeychainEstateKeyCustody()) throws -> Data? {
+    static func anyGroupKey(databaseURL: URL, custody: any GLKEstateKeyCustody = KeychainEstateKeyCustody()) throws -> Data? {
         do {
             guard let key = try custody.loadExistingKey(
                 account: KeychainKeyStore.estateAccount(for: databaseURL), accessGroup: nil) else { return nil }

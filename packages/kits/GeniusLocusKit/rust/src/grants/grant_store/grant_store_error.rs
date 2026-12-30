@@ -37,8 +37,8 @@ pub enum GrantStoreError {
     /// deadline, on an estate whose format stamp is below 1.17 (or absent or
     /// unreadable). The grant is refused, never read in the old form; the
     /// 1.16 → 1.17 grant wire-form hop that `mootx01 upgrade` runs converts
-    /// it. `fix_it` is `legacy_wire_form_fix_it(column)`, carried in the
-    /// variant so it survives the `{:?}` formatting callers wrap it in.
+    /// it. `fix_it` is `legacy_wire_form_fix_it(column)`, which is
+    /// the variant's whole display text.
     LegacyWireForm { column: String, fix_it: String },
     /// The same pre-1.17 wire form as `LegacyWireForm`, on an estate already
     /// stamped at format 1.17 or later. The 1.16 → 1.17 hop has run and left
@@ -52,6 +52,6 @@ pub enum GrantStoreError {
 
 impl From<persistence_kit::error::StorageError> for GrantStoreError {
     fn from(e: persistence_kit::error::StorageError) -> Self {
-        GrantStoreError::StorageFailure(format!("{e:?}"))
+        GrantStoreError::StorageFailure(e.to_string())
     }
 }

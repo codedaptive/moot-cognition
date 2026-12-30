@@ -1,3 +1,4 @@
+// codechi:test zit
 // Closing an estate drops its pair-scorer slot.
 
 use super::support::{empty_estate, FakePairScorer};

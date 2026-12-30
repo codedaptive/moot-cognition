@@ -1,3 +1,4 @@
+// codechi:test zit
 //! Invariant 4: sequentially enqueued Propose emissions drain in
 //! submission order.
 

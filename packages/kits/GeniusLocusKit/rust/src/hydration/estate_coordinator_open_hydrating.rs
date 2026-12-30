@@ -45,9 +45,6 @@ impl EstateCoordinator {
     ) -> Result<(EstateHandle, UnifiedAuditLog, MatrixTier), HydrateError> {
         let hydrated = open_hydrating(in_memory, durable, owner.clone(), now)?;
 
-        // `open_hydrating` already built and opened an `Estate`. `EstateCoordinator::open`
-        // takes a DrawerStore and calls `Estate::open` itself, so the estate is
-        // registered directly through `open_estate_directly`, which bypasses the DrawerStore layer.
         let handle = self
             .open_estate_directly(
                 hydrated.estate,
@@ -55,7 +52,7 @@ impl EstateCoordinator {
                 zoom_window_low,
                 zoom_window_high,
             )
-            .map_err(|e| HydrateError::Coordinator(format!("{e:?}")))?;
+            .map_err(|e| HydrateError::Coordinator(e.to_string()))?;
         self.recall_stores.insert(handle, hydrated.recall_store);
 
         // Install the rebuilt audit log and matrix tier on the coordinator so a

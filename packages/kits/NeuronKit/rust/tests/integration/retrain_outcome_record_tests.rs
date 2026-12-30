@@ -88,7 +88,9 @@ fn completed_alpha_retrain_settles_retrain_census() {
 
 // Compare identical ticks, with the control holding the claim lease. Both
 // ticks include any other generation bumps; their difference isolates retrain.
-fn generation_case(alpha: bool, limited: bool, deterministic: bool, expected: &str) {
+fn generation_case(
+    alpha: bool, limited: bool, deterministic: bool, expected: &str, expected_delta: i64, origin: &[&str],
+) {
     let measure = |held: bool| {
         let estate = if deterministic { Estate::deterministic(8) }
             else if alpha { Estate::with_drawers(60) } else { Estate::new() };
@@ -112,19 +114,26 @@ fn generation_case(alpha: bool, limited: bool, deterministic: bool, expected: &s
     let (actual, metrics) = measure(false);
     assert!(control_metrics.iter().any(|m| m == if alpha { "neuronkit.dream.auto_reindex_degraded" } else { "neuronkit.dream.theta_retrain_degraded" }), "control: {control_metrics:?}");
     assert!(metrics.iter().any(|m| m == expected), "outcome: {metrics:?}");
-    assert_eq!(actual as i64 - control as i64, 2, "control {control}, actual {actual}");
+    if !origin.is_empty() {
+        let prefix = format!("error tag of {expected}: ");
+        assert!(metrics.iter().any(|m| {
+            m.starts_with(&prefix) && origin.iter().all(|&part| m.contains(part))
+        }), "origin: {metrics:?}");
+    }
+    assert_eq!(actual as i64 - control as i64, expected_delta, "control {control}, actual {actual}");
 }
 
 macro_rules! generation_cases {
-    ($( $name:ident: $alpha:expr, $limited:expr, $deterministic:expr, $metric:expr; )*) => {
-        $(#[test] fn $name() { generation_case($alpha, $limited, $deterministic, $metric); })*
+    ($( $name:ident: $alpha:expr, $limited:expr, $deterministic:expr, $metric:expr, $delta:expr, $origin:expr; )*) => {
+        $(#[test] fn $name() { generation_case($alpha, $limited, $deterministic, $metric, $delta, $origin); })*
     };
 }
 
 generation_cases! {
-    theta_completed_generation: false, false, false, "neuronkit.dream.theta_retrain";
-    theta_degraded_generation: false, true, false, "neuronkit.dream.theta_retrain_degraded";
-    theta_error_generation: false, true, true, "neuronkit.dream.theta_retrain_error";
-    alpha_completed_generation: true, false, false, "neuronkit.dream.auto_reindex";
-    alpha_degraded_generation: true, true, false, "neuronkit.dream.auto_reindex_degraded";
+    theta_completed_generation: false, false, false, "neuronkit.dream.theta_retrain", 3, &[];
+    theta_degraded_generation: false, true, false, "neuronkit.dream.theta_retrain_degraded", 2, &[];
+    theta_refused_retrain_generation: false, true, true, "neuronkit.dream.theta_retrain_error", 3,
+        &["duty retrain-basis", "reindexCorpus"];
+    alpha_completed_generation: true, false, false, "neuronkit.dream.auto_reindex", 3, &[];
+    alpha_degraded_generation: true, true, false, "neuronkit.dream.auto_reindex_degraded", 2, &[];
 }

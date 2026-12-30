@@ -1,8 +1,9 @@
 import Foundation
-import GeniusLocusKitMigrations
+import GeniusLocusKitSchemaMigrations
 import GeniusLocusKitTestSupport
 import LocusKit
 import PersistenceKit
+import PersistenceKitSchemaMigrations
 import PersistenceKitInMemory
 import Testing
 @testable import GeniusLocusKit
@@ -38,10 +39,10 @@ struct FactCanonicalValueMigrationTests {
         let storage = InMemoryStorage(configuration: EstateConfiguration(estateID: UUID(), backend: .inMemory))
         let owner = OwnerCredentials(ownerIdentifier: "p11-upgrade-format")
         let estate = try await Estate.create(storage: storage, owner: owner, now: now)
-        // The frozen 1.12 declaration excludes the 1.13 canonical-value table.
-        // Like the production capsule, the helper omits every LocusKit-owned
-        // table already installed by Estate.create and uses the derivation
-        // tables' current owner layout.
+        let later: Set<String> = [FactCanonicalValueStore.schemaDeclaration.kitID, PreferredWorkerStore.schemaDeclaration.kitID]
+        for component in GeniusLocusKitSchema.componentDeclarations where !later.contains(component.kitID) {
+            try await storage.open(schema: component)
+        }
         try await storage.migrate(to: GeniusLocusKitSchema.historicalMigrationDeclaration(GeniusLocusKitSchema.preP11EstateSchemaDeclaration))
         let drawer = try await estate.capture(CaptureFrame(content: "P11 retained source text",
             channel: .typed, room: "p11-migration", latticeAnchor: .udc("000"),
@@ -64,7 +65,7 @@ struct FactCanonicalValueMigrationTests {
             "payload": .blob(Data([4, 5, 6])),
         ])
 
-        try await FactCanonicalValueMigration.run(storage: storage, now: now)
+        try await FactCanonicalValueMigration.run(storage: storage, admission: mintSchemaUpgradeAdmission(), now: now)
         #expect(try await EstateFormatStore(storage: storage).readIfPresent() == .v1_13)
         #expect(await tableExists("kg_fact_canonical_values", storage: storage))
         #expect(try await DrawerStore(storage: storage, now: now).getDrawer(id: drawer.id)?.content == "P11 retained source text")
@@ -72,7 +73,7 @@ struct FactCanonicalValueMigrationTests {
         #expect(try await storage.rowStore.count(table: "derivation_results", where: nil) == 1)
         #expect(try await storage.rowStore.count(table: "corpus_wing_lexicon_payload", where: nil) == 1)
 
-        try await FactCanonicalValueMigration.run(storage: storage, now: now.addingTimeInterval(1))
+        try await FactCanonicalValueMigration.run(storage: storage, admission: mintSchemaUpgradeAdmission(), now: now.addingTimeInterval(1))
         #expect(try await EstateFormatStore(storage: storage).readIfPresent() == .v1_13)
         #expect(try await storage.rowStore.count(table: "derivation_results", where: nil) == 1)
         #expect(try await storage.rowStore.count(table: "corpus_wing_lexicon_payload", where: nil) == 1)

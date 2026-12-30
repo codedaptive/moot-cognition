@@ -1,7 +1,7 @@
 import FactExtractionKit
 import FactExtractionKitProviders
 import Foundation
-import GeniusLocusKitMigrations
+import GeniusLocusKitSchemaMigrations
 import GeniusLocusKitTestSupport
 import LocusKit
 import PersistenceKit

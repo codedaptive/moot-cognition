@@ -63,7 +63,7 @@ struct ProvisionTokenRefusalTests {
         let sourceToken = try await newEstateDatabase(source)
         let backing = SQLiteConfiguredInMemoryStorage(
             url: FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).sqlite3"))
-        await expectRefused(kit, exactly: "backing database is neither new nor current: notAnEstate") {
+        await expectRefused(kit, exactly: "backing database is neither new nor current: not an estate (tables but no PersistenceKit ledger)") {
             try await kit.provision(newDatabase: sourceToken, storage: source,
                                     corpusStorage: EstateBackingStorage(storage: backing, newDatabase: nil),
                                     owner: owner, params: params, embeddingModels: [.deterministic], now: fixedReferenceTime)

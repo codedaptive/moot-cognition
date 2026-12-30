@@ -1,3 +1,4 @@
+// codechi:test rit
 // Per-fact sensitivity ceiling tests: a fact's own tier raises the ceiling,
 // is carried rather than dropped, and never redacts its drawer-mates.
 // Over 150 lines: the tests of the per-fact sensitivity ceiling; the conversion splits a test file only past 300 lines.

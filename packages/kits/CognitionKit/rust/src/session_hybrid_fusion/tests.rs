@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Over 150 lines: tests only; the small-files rule starts a new test file past 300 lines.
 use super::*;
 use super::support::{make_drawer, NOW_MS};

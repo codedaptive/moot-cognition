@@ -31,8 +31,9 @@ import SubstrateTypes
 /// `VerbError.notSupportedByEstate(verb:)` so callers see a single
 /// case. LocusKit discipline violations become `VerbError.disciplineViolation`
 /// with raw belief states unchanged, except the LocusKit S-3 ever-accepted refusal,
-/// which remains `VerbError.everAcceptedRefused`. Other LocusKit failures
-/// become `VerbError.underlyingEstateFailure(verb:reason:)`.
+/// which remains `VerbError.everAcceptedRefused`. A PersistenceKit `StorageError`
+/// becomes `VerbError.underlyingStorageFailure(verb:class:reason:)`, carrying its
+/// class. Other failures become `VerbError.underlyingEstateFailure(verb:reason:)`.
 public extension GeniusLocusKit {
 
     // MARK: - Mount-state gate

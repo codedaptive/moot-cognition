@@ -1,3 +1,4 @@
+// codechi:test rit
 // The cross-port fixture Tests/Conformance/recall_fetch_row_set_fixture.txt:
 // one transcript per candidate pick and level, plus the Jaccard Hamming list.
 

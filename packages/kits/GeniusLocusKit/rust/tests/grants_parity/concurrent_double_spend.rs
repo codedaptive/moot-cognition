@@ -1,3 +1,4 @@
+// codechi:test rit
 // Past 150 lines: its two GRT-07 force-tests are 56 and 77 lines, moved whole.
 
 use genius_locus_kit::{CustodyMode, EstateCoordinator, Grant, GrantLifetime, GrantOptions, GrantScope, IssueGrantResult, ReSharePermission};

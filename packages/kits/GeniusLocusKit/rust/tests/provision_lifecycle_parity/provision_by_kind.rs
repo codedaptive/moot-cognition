@@ -1,3 +1,4 @@
+// codechi:test rit
 // Past 150 lines: its eight T1-T3 tests are the provision cases of the three estate kinds, kept
 // together.
 

@@ -1,3 +1,4 @@
+// codechi:test zut
 //! Tests pinning the span content version digest.
 
 use super::span_content_version;

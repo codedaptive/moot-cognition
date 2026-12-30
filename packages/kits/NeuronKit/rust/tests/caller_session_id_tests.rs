@@ -1,3 +1,4 @@
+// codechi:test zit
 //! Caller-owned dream-cycle session id (contract §A, vectors V1–V5).
 //!
 //! The dreaming cycle no longer mints its own bracket identity. Every entry

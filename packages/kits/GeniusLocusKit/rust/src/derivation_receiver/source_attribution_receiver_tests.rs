@@ -1,3 +1,4 @@
+// codechi:test rit
 //! The receiver revalidates source attribution proofs and short-quote values.
 
 use crate::derivations::{DerivationIdentity, DerivationOutcome, DerivationResult, DerivationSourceSnapshot, SourceRevision};

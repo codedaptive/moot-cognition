@@ -1,3 +1,4 @@
+// codechi:test rit
 // brain/signals/vector_similarity/ladder_tests.rs — the ladder cut's rungs.
 
 use super::ladder_neighbours;

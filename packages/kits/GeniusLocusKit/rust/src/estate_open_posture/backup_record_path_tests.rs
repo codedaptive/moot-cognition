@@ -1,3 +1,4 @@
+// codechi:test rit
 // Tests of the backup record path derived from a non-UTF-8 backup folder.
 
 use std::path::Path;

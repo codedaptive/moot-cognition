@@ -1,3 +1,4 @@
+// codechi:test rit
 // G6: a new source and a new distinct backing are stamped CURRENT.
 
 use std::sync::Arc;

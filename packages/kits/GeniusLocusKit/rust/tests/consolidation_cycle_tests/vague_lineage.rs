@@ -1,3 +1,4 @@
+// codechi:test rit
 // Vague recall over the consolidated item: AC-3 K/M bounds, §5.1 fold-in and
 // §5.2 defrag.
 

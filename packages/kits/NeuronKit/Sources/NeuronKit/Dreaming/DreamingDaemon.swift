@@ -242,7 +242,7 @@ public actor DreamingDaemon {
     ///   - minSuccessRate: reward threshold above which a row is a success. Default 0.6.
     ///   - minConfidence: minimum contrastive confidence to propose. Default 0.7.
     ///   - minAttempts: minimum co-recall count to be eligible. Default 3.
-    ///   - tickIntervalMs: timer cadence in milliseconds. Default 30_000.
+    ///   - tickIntervalMs: timer cadence in milliseconds. Default 300_000.
     ///   - eventObservationThreshold: pending dreaming-queue job count at which
     ///     an event-mode cycle fires. Default 1, C-1's `pending_count > 0` gate
     ///     (any non-zero pending count triggers).
@@ -252,7 +252,7 @@ public actor DreamingDaemon {
         minSuccessRate: Float = 0.6,
         minConfidence: Float = 0.7,
         minAttempts: Int = 3,
-        tickIntervalMs: Int = 30_000,
+        tickIntervalMs: Int = 300_000,
         eventObservationThreshold: Int = 1,
         betaPruneWindowSeconds: Double = DreamingPolicy.defaultBetaPruneWindowSeconds
     ) async throws {
@@ -392,7 +392,7 @@ public actor DreamingDaemon {
     /// snapshot on ticks where the timer interval has not elapsed. Without this,
     /// the governor builds an EstateDreamingReader — a full `recall_trace` window
     /// scan and dreaming-queue probe — on every base tick (sub-second), even though
-    /// dreaming fires only every `tickIntervalMs` (30 s default); on a high-traffic
+    /// dreaming fires only every `tickIntervalMs` (300 s default); on a high-traffic
     /// estate that contends the estate connection with the encode drain. Mirrors the
     /// gate inside `pump`; does NOT mutate state. `.event` mode never fires on the
     /// timer path, so it returns false.
@@ -567,14 +567,7 @@ public actor DreamingDaemon {
             ts: cycleStartTs
         ))
 
-        // ── Step 1: reward retrieval via the RewardSource seam ──────────
-        // The reward source is caller-supplied (default RecallTraceRewardSource,
-        // implicit). Callers that have explicit diary rewards can wire
-        // ExplicitDiaryRewardSource instead (NEURONKIT_SPEC § 9 C-15).
-        // Both sources implement the same `RewardSource` protocol so this
-        // loop is source-agnostic.
-        let windowSeconds = Double(policy.tickIntervalMs) / 1000.0
-        let since = now.addingTimeInterval(-windowSeconds)
+        let since = policy.remAlphaRewardWindowSince(now: now)
         let traces = try await reader.recentRecallTraces(since: since, now: now)
         var rewardByTarget: [RowID: Float] = [:]
         for trace in traces {
@@ -1016,7 +1009,7 @@ public actor DreamingDaemon {
     ///    co-recall signal; pairs are formed only from used drawers.
     /// 3. Builds reward by target from ALL traces in the window (used → 1.0,
     ///    unused → 0.0) — the same `RewardSource` logic as ALPHA, but over
-    ///    the full 24 h instead of the 30 s ALPHA window.
+    ///    the full 24 h instead of the 300 s ALPHA window.
     /// 4. Enumerates all distinct co-recall pairs within the used-drawer set
     ///    and bumps `coRecallCounts` once per pair — the "attempts" bump that
     ///    THETA contributes across the day's events (cross-event accumulation).

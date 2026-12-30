@@ -3,7 +3,7 @@ import ConvergenceKit
 import ConvergenceKitCloudKit
 import FactExtractionKit
 import Foundation
-import GeniusLocusKitMigrations
+import GeniusLocusKitSchemaMigrations
 import GeniusLocusKitTestSupport
 import LatticeLib
 import LocusKit

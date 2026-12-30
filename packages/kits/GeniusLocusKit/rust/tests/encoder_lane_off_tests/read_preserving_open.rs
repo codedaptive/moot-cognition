@@ -1,3 +1,4 @@
+// codechi:test rit
 // A read-preserving open of an estate with no active encoder row keeps the
 // lane off and never seeds the registry.
 

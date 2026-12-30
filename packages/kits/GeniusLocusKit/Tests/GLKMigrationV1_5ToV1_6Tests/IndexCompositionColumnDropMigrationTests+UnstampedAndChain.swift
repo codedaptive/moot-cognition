@@ -2,15 +2,16 @@
 
 import CorpusKit
 import Foundation
+import GeniusLocusKitTestSupport
 import LocusKit
 import PersistenceKit
+import PersistenceKitSchemaMigrations
 import PersistenceKitInMemory
 import PersistenceKitSQLite
 import Testing
-import GeniusLocusKitMigrations
+@testable import GeniusLocusKitSchemaMigrations
 
 @testable import GeniusLocusKit
-@testable import GLKMigrationV1_5ToV1_6
 
 // IndexCompositionColumnDropMigrationTests: the unstamped refusal, the SQLite estate losing the column
 // and keeping the row, and the chain from v1_4.
@@ -26,8 +27,8 @@ extension IndexCompositionColumnDropMigrationTests {
         let kit = GeniusLocusKit()
         let handle = try await kit.open(
             storage: storage, owner: testOwner, identityKeyStore: InMemoryEstateIdentityKeyStore(), now: testNow)
-        await #expect(throws: GLKMigrationCatalogError.migrationRequired) {
-            try await GLKMigrationCatalog.prepare(kit: kit, handle: handle, now: testNow, offlineUpgrade: true)
+        await #expect(throws: GLKMigrationCatalogError.migrationRequired(cause: .unstamped)) {
+            try await GLKMigrationCatalog.upgrade(kit: kit, handle: handle, admission: mintSchemaUpgradeAdmission(), queue: makeInMemoryQueue(), now: testNow)
         }
         #expect(try await EstateFormatStore(storage: storage).readIfPresent() == nil)
         #expect(try await storage.currentSchemaVersion(for: checkpointKitID) == 0)
@@ -66,7 +67,7 @@ extension IndexCompositionColumnDropMigrationTests {
         let handle = try await kit.open(
             storage: storage, owner: testOwner, identityKeyStore: InMemoryEstateIdentityKeyStore(), now: testNow)
 
-        let prep = try await GLKMigrationCatalog.prepare(kit: kit, handle: handle, now: testNow, offlineUpgrade: true)
+        let prep = try await GLKMigrationCatalog.upgrade(kit: kit, handle: handle, admission: mintSchemaUpgradeAdmission(), queue: makeInMemoryQueue(), now: testNow)
         #expect(prep.format == .current)
         let row = try await checkpointRow(storage)
         #expect(row["composition_policy"] == nil)
@@ -78,7 +79,7 @@ extension IndexCompositionColumnDropMigrationTests {
         // A second replay of the ladder is a no-op: dropColumn on an absent
         // column does not error (the addColumn rule in reverse).
         try await storage.migrate(to: CorpusIndexStateStore.schemaDeclaration)
-        _ = try await kit.runIndexCompositionColumnDropMigration(handle: handle, now: testNow)
+        _ = try await kit.runIndexCompositionColumnDropMigration(handle: handle, admission: mintSchemaUpgradeAdmission(), now: testNow)
         #expect(try await checkpointRow(storage)["composition_policy"] == nil)
         try await kit.close(handle)
         await storage.close()
@@ -91,7 +92,7 @@ extension IndexCompositionColumnDropMigrationTests {
     func v1_4EstateRunsBothCapsulesToCurrent() async throws {
         let storage = inMemory()
         let (kit, handle) = try await makeEstate(storage: storage, stampedAt: .v1_4)
-        let prep = try await GLKMigrationCatalog.prepare(kit: kit, handle: handle, now: testNow, offlineUpgrade: true)
+        let prep = try await GLKMigrationCatalog.upgrade(kit: kit, handle: handle, admission: mintSchemaUpgradeAdmission(), queue: makeInMemoryQueue(), now: testNow)
         #expect(prep.format == .current)
         #expect(try await EstateFormatStore(storage: storage).readIfPresent() == .current)
         #expect(try await checkpointRow(storage)["composition_policy"] == nil)

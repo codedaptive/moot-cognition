@@ -1,3 +1,4 @@
+// codechi:test rit
 use std::sync::Arc;
 
 use corpus_kit::encoder::{EncoderError, EncoderModelSpec, Pooling as EncoderPooling, SpanEncoder};

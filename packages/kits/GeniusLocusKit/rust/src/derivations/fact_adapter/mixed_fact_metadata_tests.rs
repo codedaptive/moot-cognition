@@ -1,3 +1,4 @@
+// codechi:test zit
 //! The typed progress checkpoint's rejection metadata and reason vocabulary.
 
 use std::collections::BTreeMap;

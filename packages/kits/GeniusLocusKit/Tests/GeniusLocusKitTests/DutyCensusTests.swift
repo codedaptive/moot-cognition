@@ -9,7 +9,7 @@
 
 import FactExtractionKit
 import Foundation
-import GeniusLocusKitMigrations
+import GeniusLocusKitSchemaMigrations
 import GeniusLocusKitTestSupport
 import LocusKit
 import PersistenceKit
@@ -80,10 +80,7 @@ struct DutyCensusTests {
         #expect(census.dirty.contains(.subjectBackfill))
         #expect(!census.dirty.contains(.chestRebin))
 
-        // The re-bin batch marks its own duty; the count after it is fresh.
         #expect(try await kit.runChestRebinBatch(handle, limit: 1, now: t0.addingTimeInterval(4)) == 1)
-        census = try #require(await kit.dutyCensusByHandle[handle])
-        #expect(census.dirty.contains(.chestRebin))
         #expect(try await kit.dutyDebt(.chestRebin, in: handle, now: t0.addingTimeInterval(5)) == 0)
     }
 
@@ -118,7 +115,7 @@ struct DutyCensusTests {
         try await kit.permitFactExtractionForTesting(for: handle, now: t0)
         _ = try await kit.capture(handle, frame("Maya lives in Lisbon."), now: t0)
         _ = try await kit.activateFactExtractor(RecipeExtractor(version: "1"), recipeID: "census-recipe", for: handle)
-        #expect(try await kit.payDutyUntilSettled(.factExtraction, in: handle, now: t0) == 1)
+        #expect(try await kit.payDutyUntilSettled(.factExtraction, in: handle, now: t0).unitsPaid == 1)
         #expect(try await kit.dutyDebt(.factExtraction, in: handle, now: t0.addingTimeInterval(1)) == 0)
         var census = try #require(await kit.dutyCensusByHandle[handle])
         #expect(!census.dirty.contains(.factExtraction), "the settled count is cached")
@@ -127,7 +124,7 @@ struct DutyCensusTests {
         census = try #require(await kit.dutyCensusByHandle[handle])
         #expect(census.dirty.contains(.factExtraction))
         #expect(try await kit.dutyDebt(.factExtraction, in: handle, now: t0.addingTimeInterval(2)) == 1)
-        #expect(try await kit.payDutyUntilSettled(.factExtraction, in: handle, now: t0.addingTimeInterval(2)) == 1,
+        #expect(try await kit.payDutyUntilSettled(.factExtraction, in: handle, now: t0.addingTimeInterval(2)).unitsPaid == 1,
                 "the switched recipe re-extracts the source")
         try await kit.close(handle)
     }

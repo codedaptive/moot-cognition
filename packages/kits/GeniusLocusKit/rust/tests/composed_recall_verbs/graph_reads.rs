@@ -1,3 +1,4 @@
+// codechi:test rit
 //! The graph-read verbs: chain_walk, bound_rows and tunnels_among, and the
 //! stale-handle refusal they share.
 

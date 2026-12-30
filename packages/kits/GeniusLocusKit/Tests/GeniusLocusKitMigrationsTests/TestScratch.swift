@@ -69,3 +69,7 @@ extension Trait where Self == ScratchDirectoryTrait {
     /// One scratch directory per test case, removed when the case ends.
     static var scratchDirectory: Self { Self() }
 }
+
+let fixedNow = Date(timeIntervalSince1970: 1_790_000_000)
+let fixedReferenceTime = Date(timeIntervalSince1970: 1_700_000_000)
+let laterNow = Date(timeIntervalSince1970: 1_790_000_600)

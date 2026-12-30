@@ -1,3 +1,4 @@
+// codechi:test rit
 // GROUP F (F-3 to F-5): the union profile, the dense column and the matrix
 // columns under UnionBest + MatrixAware.
 // Past 150 lines: these three GROUP F column tests run 38 to 63 lines each, moved whole.

@@ -14,6 +14,7 @@ struct EstateThetaRetrainHookClaimTests {
         ("leaseHeld", false, true),
         ("normal", true, false),
         ("degraded", false, true),
+        ("providerOnly", true, false),
     ])
     func retrain(testCase: (String, Bool, Bool)) async throws {
         let (caseName, expectedCompleted, expectedOwed) = testCase
@@ -32,25 +33,34 @@ struct EstateThetaRetrainHookClaimTests {
             params: EstateProvisionParams(estateName: "THETA claim", kind: .glk,
                 zoomWindowLow: 1, zoomWindowHigh: 10, frameworkProfile: "KnowledgeWork",
                 syncMode: .none, lifetime: .ephemeral), embeddingModels: [.deterministic], now: now)
-        try await initial.close(initialHandle)
-
-        let reopened = try SQLiteStorage(configuration: EstateConfiguration(
-            estateID: UUID(), backend: .sqlite(url: url), encryptionConfig: .plaintext))
-        let kit = GeniusLocusKit()
-        let handle = try await kit.open(storage: reopened, owner: owner,
-            identityKeyStore: InMemoryEstateIdentityKeyStore(), now: now)
-        try await kit.wireGLKSubstores(for: handle, backingStorage: reopened, now: now)
-        let frames = (0..<25).map { i in
-            CaptureFrame(content: "orchard passage \(i) harbor tide lantern", channel: .typed,
-                room: "growth", latticeAnchor: .udc("000"), addedBy: "theta-claim",
-                embeddingModelID: "deterministic", sensitivity: .normal, wing: "bench")
+        let kit: GeniusLocusKit
+        let handle: EstateHandle
+        if caseName == "providerOnly" {
+            kit = initial
+            handle = initialHandle
+        } else {
+            try await initial.close(initialHandle)
+            let reopened = try SQLiteStorage(configuration: EstateConfiguration(
+                estateID: UUID(), backend: .sqlite(url: url), encryptionConfig: .plaintext))
+            kit = GeniusLocusKit()
+            handle = try await kit.open(storage: reopened, owner: owner,
+                identityKeyStore: InMemoryEstateIdentityKeyStore(), now: now)
+            try await kit.wireGLKSubstores(for: handle, backingStorage: reopened, now: now)
         }
-        let drawers = try await kit.captureBatch(handle, frames, now: now)
         let corpus = try #require(await kit.corpusKits[handle])
-        for drawer in drawers {
-            try #require(try await corpus.indexContentStructural(id: drawer.id, now: now))
+        if caseName != "providerOnly" {
+            let frames = (0..<25).map { i in
+                CaptureFrame(content: "orchard passage \(i) harbor tide lantern", channel: .typed,
+                    room: "growth", latticeAnchor: .udc("000"), addedBy: "theta-claim",
+                    embeddingModelID: "deterministic", sensitivity: .normal, wing: "bench")
+            }
+            let drawers = try await kit.captureBatch(handle, frames, now: now)
+            for drawer in drawers {
+                try #require(try await corpus.indexContentStructural(id: drawer.id, now: now))
+            }
         }
-        try #require(try await kit.basisRetrainOwed(for: handle))
+        try #require(try await kit.basisRetrainOwed(for: handle) == (caseName != "providerOnly"))
+        try #require(try await corpus.providerTrainOwed())
 
         if caseName == "degraded" {
             await kit.setRetrainingBudgetOverride(.some(.init(
@@ -75,6 +85,9 @@ struct EstateThetaRetrainHookClaimTests {
         let completed = try await hook.retrain(now: now)
         #expect(completed == expectedCompleted)
         #expect(try await kit.basisRetrainOwed(for: handle) == expectedOwed)
+        if caseName != "leaseHeld" {
+            #expect(try await corpus.providerTrainOwed() == false)
+        }
         try await kit.close(handle)
     }
 }

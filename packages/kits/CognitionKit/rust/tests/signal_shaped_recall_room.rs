@@ -1,3 +1,4 @@
+// codechi:test rit
 //! `shaped_recall::run_signal` projects each stored-signal source into a
 //! `PreciseMatch` whose `room` is the room display name from the caller's
 //! `node_names` map (keyed by parent node id), `""` when the id is absent from
@@ -54,7 +55,7 @@ fn signal_projection_rooms() {
     let mut coord = EstateCoordinator::new();
     let store: Arc<dyn DrawerStore> = Arc::new(InMemoryDrawerStore::new(NOW, None).unwrap());
     let handle = coord.open(store, OwnerCredentials::new("room-owner"), 0, 100).unwrap();
-    let corpus = attached_corpus(&coord, &handle, vec![EmbeddingModelConfig::CandleNL {
+    let corpus = attached_corpus(&coord, &handle, vec![EmbeddingModelConfig::Pretrained {
         provider: Box::new(Provider { model: fixture.model.clone(), fixture: fixture.clone() }),
     }]);
     let mut parents: HashMap<String, String> = HashMap::new();

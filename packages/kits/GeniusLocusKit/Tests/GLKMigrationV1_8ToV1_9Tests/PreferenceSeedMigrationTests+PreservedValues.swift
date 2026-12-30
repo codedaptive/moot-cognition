@@ -1,14 +1,14 @@
 #if GLK_MIGRATION_V1_8_TO_V1_9
 
 import Foundation
+import PersistenceKitSchemaMigrations
 import LocusKit
 import PersistenceKit
 import PersistenceKitInMemory
 import PersistenceKitSQLite
 import Testing
-import GeniusLocusKitMigrations
+@testable import GeniusLocusKitSchemaMigrations
 @testable import GeniusLocusKit
-@testable import GLKMigrationV1_8ToV1_9
 
 // GLK 1.8 → 1.9 capsule: a manifest-held value, an unreadable table row and an explicit off are kept,
 // never seeded over (G2b, G2c, G2).
@@ -20,12 +20,13 @@ func migrationLeavesManifestHeldValueForTheFold() async throws {
     let (kit, handle, storage) = try await makeEstate()
     try await kit.estate(for: handle).setMeta(key: EstatePreferenceKey.consolidation.rawValue, value: "off")
 
-    try await kit.runPreferenceSeedMigration(handle: handle, now: testNow)
+    try await kit.runPreferenceSeedMigration(handle: handle, admission: mintSchemaUpgradeAdmission(), now: testNow)
 
     #expect(try await kit.preferenceTable(for: handle).setting(EstatePreferenceKey.consolidation.rawValue) == nil,
             "no seed over a manifest-held value")
+    try await EstateFormatStore(storage: storage).stamp(.current, now: testNow)
     let folded = try await ManifestPreferenceFold.run(
-        storage: storage, table: kit.preferenceTable(for: handle), now: testNow)
+        storage: storage, admission: mintSchemaUpgradeAdmission(), table: kit.preferenceTable(for: handle), now: testNow)
     #expect(folded.copied == [EstatePreferenceKey.consolidation.rawValue])
     #expect(try await kit.provisionedPreference(.consolidation, for: handle) == .off)
 }
@@ -41,7 +42,7 @@ func migrationHoldsUnreadableTableRow() async throws {
         "key": .text(EstatePreferenceKey.consolidation.rawValue), "value": .blob(Data([0x01, 0x02])),
         "updated_at": .text("2026-01-01T00:00:00Z")], conflictColumns: ["key"])
 
-    try await kit.runPreferenceSeedMigration(handle: handle, now: testNow)
+    try await kit.runPreferenceSeedMigration(handle: handle, admission: mintSchemaUpgradeAdmission(), now: testNow)
 
     let rows = try await storage.rowStore.query(table: EstatePreferenceTable.tableName,
         where: .eq(Column(table: EstatePreferenceTable.tableName, name: "key"), .text(EstatePreferenceKey.consolidation.rawValue)))
@@ -57,7 +58,7 @@ func migrationPreservesExplicitOff() async throws {
     // Pre-write .off for one seeded key through the provisioner.
     try await kit.provisionPreference(.maintenance, .off, for: handle, now: Date(timeIntervalSince1970: 1_700_000_000))
 
-    try await kit.runPreferenceSeedMigration(handle: handle, now: testNow)
+    try await kit.runPreferenceSeedMigration(handle: handle, admission: mintSchemaUpgradeAdmission(), now: testNow)
 
     // The pre-set key keeps "off"; the other four are seeded "on".
     #expect(try await kit.provisionedPreference(.maintenance, for: handle) == .off,

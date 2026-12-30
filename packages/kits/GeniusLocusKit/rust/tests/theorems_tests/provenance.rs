@@ -1,3 +1,4 @@
+// codechi:test zit
 // Theorem 8: first-class memory provenance.
 
 use genius_locus_kit::audit::{AuditProjectionFold, EntryUUID, UnifiedAuditLog, UnifiedAuditValue, UnifiedAuditVerb};

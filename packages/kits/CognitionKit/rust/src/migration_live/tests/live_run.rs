@@ -1,3 +1,4 @@
+// codechi:test rit
 //! Live runs over an in-memory estate: a clean plan wins, a dropped concept
 //! disqualifies the plan, and the caller's millisecond `now` reaches the stored rows.
 

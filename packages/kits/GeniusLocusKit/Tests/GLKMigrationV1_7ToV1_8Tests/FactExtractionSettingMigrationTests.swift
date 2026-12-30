@@ -22,9 +22,8 @@ import PersistenceKit
 import PersistenceKitInMemory
 import PersistenceKitSQLite
 import Testing
-import GeniusLocusKitMigrations
+@testable import GeniusLocusKitSchemaMigrations
 @testable import GeniusLocusKit
-@testable import GLKMigrationV1_7ToV1_8
 
 // G1 and G2 are here; G3, G3b and G3c are in FactExtractionSettingMigrationTests+StoredValue.swift, G4-G6
 // and the chain test in FactExtractionSettingMigrationTests+StampAndRerun.swift, and the estate maker in

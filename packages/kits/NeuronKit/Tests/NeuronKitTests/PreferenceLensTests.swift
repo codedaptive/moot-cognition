@@ -65,11 +65,7 @@ struct PreferenceLensTests {
             let yAll = allStrengths.first { $0.label == "drawer-Y" }?.strength ?? 0.0
             #expect(xAll > yAll, "mutation control: without window, X (100e/0d) outranks Y (1,000e/100d) — BT ratio X≈101, Y≈9.9")
 
-            // Apply the 1,000-trace window. Suffix == newest 1,000 traces.
-            let windowed = Array(traces.suffix(AutonomicGovernor.preferenceTracesWindowLimit))
-            #expect(windowed.count == 1_000)
-
-            let windowedRecords = PreferenceOutcomes.build(traces: windowed)
+            let windowedRecords = PreferenceOutcomes.fitterRecords(traces: traces)
             let windowedStrengths = try NeuronKit.learnedPreference(records: windowedRecords.map {
                 (label: $0.label, endorsements: $0.endorsements, dismissals: $0.dismissals)
             }, now: Date(timeIntervalSince1970: 1_000_000))
@@ -77,5 +73,27 @@ struct PreferenceLensTests {
             let yWindowed = windowedStrengths.first { $0.label == "drawer-Y" }?.strength ?? 0.0
             #expect(yWindowed > xWindowed, "with 1,000-trace window, Y (1,000e/0d) ranks above absent X (strength 0.0)")
         }
+    }
+
+    @Test func preferenceFitterAcceptsCappedRecordsUncappedThrowsTooManyCompetitors() async throws {
+        try await withSharedIntellectusLock {
+            let traces = PreferenceCapFixtures.overCapTraces()
+            #expect(traces.count == 202)
+            #expect(throws: MOOTx01Error.tooManyCompetitors(count: 201)) {
+                try PreferenceCapFixtures.fit(PreferenceOutcomes.build(traces: traces))
+            }
+            let strengths = try PreferenceCapFixtures.fit(PreferenceOutcomes.fitterRecords(traces: traces))
+            #expect(strengths.count == 200)
+            #expect(strengths.map(\.label).contains("drawer-200"))
+            #expect(!strengths.map(\.label).contains("drawer-199"))
+        }
+    }
+
+    @Test func preferenceFitterRecordsCapsToMaxPreferenceRooms() {
+        let records = PreferenceOutcomes.fitterRecords(traces: PreferenceCapFixtures.overCapTraces())
+        let expected = (0..<199).map { String(format: "drawer-%03d", $0) } + ["drawer-200"]
+        #expect(records.map(\.label) == expected)
+        #expect(records.first == PreferenceOutcomes.Record(label: "drawer-000", endorsements: 0, dismissals: 1))
+        #expect(records.last == PreferenceOutcomes.Record(label: "drawer-200", endorsements: 1, dismissals: 1))
     }
 }

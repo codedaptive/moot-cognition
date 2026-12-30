@@ -14,8 +14,8 @@ pub trait DreamingProposalSink {
 
     /// Delete recall-trace rows whose `recalled_at` is strictly before
     /// `cutoff_iso`. Called after the reward sweep (step 1) so the
-    /// recall_trace table stays bounded. `cutoff_iso` is a canonical ISO8601
-    /// string (`...SS.000Z`) matching the recalledAt storage format. The trait
+    /// recall_trace table stays bounded. `cutoff_iso` is the canonical
+    /// millisecond recalledAt form (`YYYY-MM-DDTHH:MM:SS.fffZ`). The trait
     /// method is infallible; implementations that
     /// persist trace rows route the deletion through the store and capture any
     /// error out-of-band, while in-memory test fakes are a no-op.

@@ -1,9 +1,4 @@
 // autonomic_governor/autonomic_governor_impl.rs
-//
-// Inherent impl of `AutonomicGovernor`, with its private helpers `DEFAULT_GRAPH_ANALYTICS_CADENCE_MS`, `DEFAULT_GRAPH_CENTRALITY_CADENCE_MS`, `DEFAULT_PREFERENCE_CADENCE_MS`.
-// Over 150 lines: one impl block kept whole (S-551 item 4): its methods call 5 private methods defined in it
-// (build, build_inner, ensure_scheduler, register_or_defer_signal, maintenance_category_cycle) and read the 3
-// private cadence constants above, so splitting it would widen each to pub(super).
 
 use std::collections::BTreeMap;
 use std::io;
@@ -28,7 +23,7 @@ use crate::estate_manifest_policy_store::{
 };
 use crate::governor_topology_sink::GovernorTopologySink;
 use crate::dreaming_state_save_gate::DreamingStateSaveGate;
-use crate::dreaming_cycle::DreamingError;
+use crate::dreaming_cycle::{rem_alpha_reward_window_since, DreamingError};
 
 use super::{
     POOL_REDUCE_FILE_CAP, GraphAnalyticsHandler, GovernorReport, GovernorStop, GovernorThread,
@@ -36,26 +31,24 @@ use super::{
 };
 use super::estate_corpus_growth_probe::EstateCorpusGrowthProbe;
 use super::alpha_retrain_basis_duty::alpha_retrain_basis_duty;
-use super::recall_window_bound::recall_window_bound;
+use crate::recall_window_bound::recall_window_bound;
 use super::system_time_to_nanos::system_time_to_nanos;
 use super::load_dreaming_policy::load_dreaming_policy;
 use super::tick_signals_lane::tick_signals_lane;
 use super::graph_centrality_duty::graph_centrality_duty;
 use super::preference_duty::preference_duty;
 use super::live_drawer_count::live_drawer_count;
-use super::centrality_watermark_counts::centrality_watermark_counts;
+use super::estate_change_signature::estate_change_signature;
+use super::run_graph_analytics_if_changed::run_graph_analytics_if_changed;
+use super::run_signature_gated_duty::run_signature_gated_duty;
 use super::topology_snapshot_duty::topology_snapshot_duty;
+use super::topology_snapshot_reads::topology_snapshot_reads;
+use super::topology_snapshot_window_gate::topology_snapshot_window_gate;
+use super::topology_window_state::TopologyWindowState;
+use super::graph_window_ms::GRAPH_WINDOW_MS;
 use super::parse_tick_ms::parse_tick_ms;
 use super::parse_topology_cadence_ms::parse_topology_cadence_ms;
 use super::parse_pool_reduce_cadence_ms::parse_pool_reduce_cadence_ms;
-
-/// Default graph-analytics cadence: 10 minutes (Swift `graphAnalyticsIntervalMs`
-/// defaults to 600_000).
-const DEFAULT_GRAPH_ANALYTICS_CADENCE_MS: u64 = 600_000;
-
-/// Default graph-centrality producer cadence in milliseconds (600 000 =
-/// 10 minutes).
-const DEFAULT_GRAPH_CENTRALITY_CADENCE_MS: u64 = 600_000;
 
 /// Default preference producer cadence in milliseconds (600 000 = 10 minutes).
 const DEFAULT_PREFERENCE_CADENCE_MS: u64 = 600_000;
@@ -239,21 +232,21 @@ impl AutonomicGovernor {
             topology_cadence_ms,
             last_topology_snapshot_secs: None,
             last_topology_fingerprint: None,
+            topology_window_ms: GRAPH_WINDOW_MS,
+            topology_window: TopologyWindowState::default(),
             topology_fingerprint_loaded: false,
-            graph_analytics_cadence_ms: DEFAULT_GRAPH_ANALYTICS_CADENCE_MS,
+            graph_analytics_cadence_ms: GRAPH_WINDOW_MS,
             last_graph_analytics_secs: None,
+            last_graph_analytics_signature: None,
             graph_analytics_handler: None,
-            // Graph-centrality producer cadence: fixed at 600 s, not env-tunable.
-            // The cadence field exists so tests can drive it via the per-tick gate
-            // exactly like topology. First fire is immediate (None).
-            graph_centrality_cadence_ms: DEFAULT_GRAPH_CENTRALITY_CADENCE_MS,
+            graph_centrality_cadence_ms: GRAPH_WINDOW_MS,
             last_graph_centrality_secs: None,
             // Preference producer cadence: fixed at 600 s, not env-tunable. The
             // cadence field exists so tests can drive it via the per-tick gate
             // exactly like graph centrality. First fire is immediate (None).
             preference_cadence_ms: DEFAULT_PREFERENCE_CADENCE_MS,
             last_preference_secs: None,
-            last_centrality_counts: None,
+            last_centrality_signature: None,
             last_preference_drawer_count: None,
             pool_reduce_cadence_ms,
             last_pool_reduce_secs: None,
@@ -366,7 +359,7 @@ impl AutonomicGovernor {
     }
 
     /// Override the graph-centrality producer cadence (milliseconds). `0` fires the
-    /// producer on every tick. Test-only knob — production uses the 10-minute
+    /// producer on every tick. Test-only knob — production uses the 6-hour
     /// default. Resets the last-fired marker so the next tick fires immediately
     /// under the new cadence.
     pub fn set_graph_centrality_cadence_ms(&mut self, cadence_ms: u64) {
@@ -648,14 +641,13 @@ impl AutonomicGovernor {
                 .duration_since(UNIX_EPOCH)
                 .unwrap_or(Duration::ZERO)
                 .as_secs_f64();
-            let now_i64 = now_epoch_secs as i64;
             let now_millis = substrate_types::epoch_millis::epoch_millis_from_secs(now_epoch_secs);
             let (report, pending, write_errors) = {
                 let coordinator = coord.lock()
                     .map_err(|e| format!("coordinator lock poisoned: {e}"))?;
                 let mut daemon = maintenance.lock()
                     .map_err(|e| format!("maintenance lock poisoned: {e}"))?;
-                let reader = EstateMaintenanceReader::new(&coordinator, &handle, now_i64);
+                let reader = EstateMaintenanceReader::new(&coordinator, &handle, now_millis);
                 let mut sink = EstateMaintenanceSink::new(&coordinator, handle, now_millis);
                 let report = daemon.run_cycle_scoped(now_epoch_secs, &reader, &mut sink, categories)
                     .map_err(|e| format!("maintenance scan failed: {e:?}"))?;
@@ -814,22 +806,15 @@ impl AutonomicGovernor {
         // scheduler uses integer nanoseconds.
         let now_nanos = system_time_to_nanos(now);
 
-        // ── Dreaming readers and pumps (coordinator lock held throughout) ──
-        //
-        // The dreaming reward window is one full interval back from `now`.
-        // The daemon fires every tick_interval_ms, so "recent" traces are those
-        // within the last interval.
-        let interval_secs = (self.dreaming_policy.tick_interval_ms as f64 / 1000.0) as i64;
-        let since_str = recall_window_bound((now_epoch_secs - interval_secs as f64).max(0.0));
+        let since_str = recall_window_bound(
+            rem_alpha_reward_window_since(&self.dreaming_policy, now_epoch_secs).max(0.0),
+        );
 
         // The coordinator lock is held for the entire pump cycle: both
         // EstateDreamingReader and EstateMaintenanceReader borrow the coordinator
         // by reference (demand-read adapters, not owned snapshots), so they cannot
         // outlive the MutexGuard.
-        // theta_retrain_pending carries the corpus Arc and the vocab baseline (None
-        // when the vocabulary read failed) decided inside the lock; the actual
-        // reindex runs after the lock block closes.
-        let mut theta_retrain_pending = None;
+        let mut theta_retrain_pending: Option<Option<i64>> = None;
         let mut theta_scoped_maintenance_pending = false;
         // Declared outside the coordinator lock block so it survives into the
         // GovernorReport construction below. Set to true inside the BETA arm
@@ -948,7 +933,7 @@ impl AutonomicGovernor {
 
             // REM-THETA: daily consolidation — cadence-gated, 24 h window.
             if self.dreaming.theta_due(now_epoch_secs) {
-                // Build a fresh reader with the 24 h window (distinct from the 30 s
+                // Build a fresh reader with the 24 h window (distinct from the
                 // ALPHA window). The `since_str` for THETA is now − 86400 s.
                 let theta_since_str =
                     recall_window_bound((now_epoch_secs - DreamingDaemon::THETA_CADENCE_SECS as f64).max(0.0));
@@ -970,35 +955,12 @@ impl AutonomicGovernor {
                                 }
                                 // Scope debt is checked even when estate vocabulary is stable.
                                 theta_scoped_maintenance_pending = true;
-                                // THETA-RETRAIN capture: decide while the coordinator guard is held.
-                                //
-                                // THETA-RETRAIN: drift-gated corpus basis retrain, best-effort (non-fatal).
-                                // Consults the same vocabulary-growth gate the ALPHA corpus-growth probe uses.
-                                // If ALPHA has been running correctly the drift delta is below the threshold
-                                // and THETA skips the retrain. If ALPHA has been failing or the estate is
-                                // quiescent, THETA acts as the backstop and fires.
-                                //
-                                // `corpus_for()` is a read-only HashMap lookup; cloning the Arc does
-                                // not re-acquire any lock. A LocusOnly estate has no corpus registered;
-                                // the if-let skips cleanly. The actual reindex runs after the lock block
-                                // closes — see the THETA-RETRAIN execution block below.
                                 if let Some(corpus) = coord.corpus_for(&self.handle) {
-                                    // `maintained_vocab_anchor` returns `usize` directly (no Result).
-                                    // The narrowing to `i64` is checked, never a saturating `as` cast.
-                                    // A value past `i64::MAX` cannot occur on a 64-bit host. If it did,
-                                    // THETA would log it and retrain without a baseline, so the retrain
-                                    // block below advances none (K-96). Swift's THETA drift read takes
-                                    // the same path when `vocabAnchor` throws.
                                     match i64::try_from(corpus.maintained_vocab_anchor()) {
                                         Ok(live_vocab) => {
                                             if self.dreaming.theta_retrain_warranted(live_vocab) {
-                                                theta_retrain_pending =
-                                                    Some((Arc::clone(&corpus), Some(live_vocab)));
+                                                theta_retrain_pending = Some(Some(live_vocab));
                                             } else {
-                                                // Drift below threshold: ALPHA is keeping the basis
-                                                // current; THETA defers this cycle. Not an error, so it
-                                                // is reported as the Swift `theta_retrain_skipped`
-                                                // metric (value = the delta) and not logged.
                                                 self.dreaming
                                                     .report_theta_retrain_skipped(live_vocab, now_epoch_secs);
                                             }
@@ -1007,7 +969,7 @@ impl AutonomicGovernor {
                                             eprintln!(
                                                 "AutonomicGovernor: REM-THETA vocab anchor out of i64 range: {error}; retraining without a baseline"
                                             );
-                                            theta_retrain_pending = Some((Arc::clone(&corpus), None));
+                                            theta_retrain_pending = Some(None);
                                         }
                                     }
                                 }
@@ -1111,21 +1073,6 @@ impl AutonomicGovernor {
             dreaming_fired
         };
 
-        // THETA-RETRAIN execution: run the basis retrain outside the coordinator
-        // lock. A full retrain can take minutes at estate scale and must not block
-        // every GLK verb behind the coordinator mutex while it runs — the same rule
-        // the ALPHA growth-probe below already obeys.
-        //
-        // THETA runs BEFORE check_corpus_growth below so that ALPHA sees a
-        // post-THETA live_vocab delta of zero and does not double-reindex.
-        //
-        // advance_reindex_vocab runs here — post-retrain, pre-save_daemon_state —
-        // so the advanced baseline is captured by the save_daemon_state call below.
-        // Failures are reported as metrics (`theta_retrain_error`, or
-        // `theta_retrain_degraded` for a retrain that did not complete), and
-        // all but an error from the retrain itself are also printed to stderr.
-        // No failure here is fatal (a stale basis degrades dense recall; it does
-        // not break proposal/diary functions).
         if theta_scoped_maintenance_pending && genius_locus_kit::scoped_lsa::WING_LSA_ENABLED {
             match self.coord.lock() {
                 Ok(coord) => match coord.maintain_scoped_lsa(&self.handle, now_millis) {
@@ -1139,20 +1086,10 @@ impl AutonomicGovernor {
                 Err(_) => self.dreaming.report_dream_error("scoped_basis", &DreamingError::CoordinatorPoisoned, now_epoch_secs),
             }
         }
-        if let Some((corpus, live_vocab)) = theta_retrain_pending {
-            self.theta_retrain_basis_duty(live_vocab, now_millis, now_epoch_secs, move |coord| {
-                let budget = coord.retraining_budget();
-                move |report: &dyn Fn(&genius_locus_kit::coordinator::RebuildProgress)| {
-                    genius_locus_kit::brain::bounded_retraining::reindex_with_budget_reporting(
-                        &corpus, now_millis, &budget, report)
-                }
-            });
+        if let Some(live_vocab) = theta_retrain_pending {
+            self.theta_retrain_basis_duty(live_vocab, now_millis, now_epoch_secs);
         }
 
-        // AUTO-REINDEX: bind the generic NeuronKit growth gate to the live
-        // attached Corpus engine after releasing the coordinator lock. A full
-        // retrain can take minutes at estate scale and must not block every GLK
-        // verb behind the coordinator mutex while it runs.
         if dreaming_fired {
             let corpus = self
                 .coord
@@ -1160,15 +1097,12 @@ impl AutonomicGovernor {
                 .ok()
                 .and_then(|coord| coord.corpus_for(&self.handle));
             if let Some(corpus) = corpus {
-                let vocab_corpus = Arc::clone(&corpus);
-                let reindex_corpus = Arc::clone(&corpus);
                 let duty_coord = Arc::clone(&self.coord);
                 let duty_handle = self.handle.clone();
                 let scope_coord = Arc::clone(&self.coord);
                 let scope_handle = self.handle.clone();
                 let mut probe = EstateCorpusGrowthProbe {
                     maintain_scopes: Box::new(move |now_secs| {
-                        // Wing LSA is off: nothing to maintain (WING_LSA_ENABLED).
                         if !genius_locus_kit::scoped_lsa::WING_LSA_ENABLED { return Ok(true); }
                         let now_millis = substrate_types::epoch_millis::epoch_millis_from_secs(now_secs);
                         let coord = scope_coord.lock().map_err(|_| DreamingError::CoordinatorPoisoned)?;
@@ -1176,17 +1110,10 @@ impl AutonomicGovernor {
                             .map_err(|error| DreamingError::OperationFailed(format!("{error:?}")))
                     }),
                     vocab_anchor: Box::new(move || {
-                        i64::try_from(vocab_corpus.maintained_vocab_anchor())
+                        i64::try_from(corpus.maintained_vocab_anchor())
                             .map_err(|error| DreamingError::OperationFailed(error.to_string()))
                     }),
-                    reindex: alpha_retrain_basis_duty(duty_coord, duty_handle, move |coord, now_millis| {
-                        let budget = coord.retraining_budget();
-                        let corpus = Arc::clone(&reindex_corpus);
-                        move |report: &dyn Fn(&genius_locus_kit::coordinator::RebuildProgress)| {
-                            genius_locus_kit::brain::bounded_retraining::reindex_with_budget_reporting(
-                                &corpus, now_millis, &budget, report)
-                        }
-                    }),
+                    reindex: alpha_retrain_basis_duty(duty_coord, duty_handle),
                 };
                 self.dreaming
                     .check_corpus_growth(now_epoch_secs, &mut probe);
@@ -1265,136 +1192,93 @@ impl AutonomicGovernor {
             }
         }
 
-        // Graph analytics: fire on the configured cadence (default 10 min).
-        // The host injects the per-wing CognitionKit Keystones + Constellation
-        // scan. With no handler no scan runs, but the cadence gate still advances
-        // so the interval resets correctly. The first tick fires immediately.
-        // Rust calls the handler synchronously on the governor thread, with no
-        // coordinator lock held; Swift dispatches a tracked duty Task.
-        let graph_analytics_elapsed_ms = self
-            .last_graph_analytics_secs
-            .map(|last| ((now_epoch_secs - last) * 1000.0) as u64);
-        let graph_analytics_fired = match graph_analytics_elapsed_ms {
-            None => true,
-            Some(ms) => ms >= self.graph_analytics_cadence_ms,
-        };
-        if graph_analytics_fired {
-            self.last_graph_analytics_secs = Some(now_epoch_secs);
-            if let Some(handler) = self.graph_analytics_handler.as_mut() {
-                if let Err(e) = handler(&self.coord, &self.handle, now) {
-                    eprintln!("AutonomicGovernor: graph analytics error: {e}");
-                }
-            }
-        }
-
-        // ── Topology snapshot ──────────────────────────────────────────────
-        //
-        // Cadence gating: fire when elapsed >= cadence_ms or never
-        // fired (last_topology_snapshot_secs == None). The `topology_snapshot_fired`
-        // flag reflects the cadence gate; the sink write only happens when
-        // `topology_sink` is Some. This is intentional — it lets tests drive cadence
-        // logic without wiring a real SQLite store or telemetry backend.
-        let topology_elapsed_ms = self.last_topology_snapshot_secs.map(|last| {
-            ((now_epoch_secs - last) * 1000.0) as u64
-        });
-        let topology_snapshot_fired = match topology_elapsed_ms {
-            None => true,                                         // never fired
-            Some(ms) => ms >= self.topology_cadence_ms,          // cadence elapsed
-        };
-        if topology_snapshot_fired {
-            self.last_topology_snapshot_secs = Some(now_epoch_secs);
-            if let Some(ref sink) = self.topology_sink {
-                // Monitoring gate: live sink flag read at each due cadence,
-                // BEFORE any estate read or compute — "off is free". The trait
-                // method returns true on any read failure (fail-open) so a
-                // transient error never silently freezes topology.
-                if sink.is_monitoring_enabled() {
-                    // One uppercase hyphenated estate UUID is the storage key and
-                    // telemetry tag, matching Swift's uuidString and AriaMcpKit's
-                    // GET /api/graph lookup.
-                    let estate_id = Uuid::from_bytes(self.handle.estate_uuid).to_string().to_uppercase();
-                    // Seed the comparison fingerprint, loading the persisted
-                    // one once so the first post-restart duty skips the recompute
-                    // when the estate is unchanged. Disjoint-field borrow: `sink`
-                    // borrows `self.topology_sink` while these mutate other fields.
-                    if !self.topology_fingerprint_loaded {
-                        self.topology_fingerprint_loaded = true;
-                        if self.last_topology_fingerprint.is_none() {
-                            self.last_topology_fingerprint =
-                                sink.load_topology_fingerprint(&estate_id);
-                        }
-                    }
-                    self.last_topology_fingerprint = topology_snapshot_duty(
-                        &estate_id,
-                        now_epoch_secs,
-                        sink.as_ref(),
+        let graph_analytics_fired = run_signature_gated_duty(
+            "graph analytics error",
+            now_epoch_secs,
+            self.graph_analytics_cadence_ms,
+            &mut self.last_graph_analytics_secs,
+            || Some(estate_change_signature(&self.coord, &self.handle)),
+            |signature| {
+                if let Some(handler) = self.graph_analytics_handler.as_mut() {
+                    run_graph_analytics_if_changed(
                         &self.coord,
                         &self.handle,
-                        self.last_topology_fingerprint.take(),
+                        handler,
+                        &mut self.last_graph_analytics_signature,
+                        signature,
+                        now,
                     );
                 }
-            }
-        }
+            },
+        );
 
-        // ── Graph-centrality producer ──────────────────────────────────────
-        //
-        // The producer for the recall `graph` score column. Fires when elapsed
-        // >= cadence_ms or never fired (last_graph_centrality_secs == None →
-        // immediate first fire). On fire,
-        // the duty reads the estate structure graph (drawers + tunnels +
-        // kg_facts) through the SAME coordinator the HTTP transport uses,
-        // computes per-drawer eigenvalue centrality via the keystones oracle,
-        // and registers the resulting `GraphCache` on the coordinator. The `graph`
-        // scoring column reads the cache this duty registers.
-        //
-        // Determinism: no `SystemTime::now()` here — `now_epoch_secs` is the
-        // injected tick clock. The duty owns no math (eigenvalue centrality is
-        // the conformance-gated SubstrateML primitive surfaced by
-        // `neuron_kit::keystones`); it only shapes the graph and caches the
-        // scores. Errors are logged and the loop continues — the producer must
-        // never crash the daemon. An empty estate registers an empty cache
-        // (every score 0.0 — correct, identical to "no cache registered").
-        let graph_centrality_elapsed_ms = self
-            .last_graph_centrality_secs
-            .map(|last| ((now_epoch_secs - last) * 1000.0) as u64);
-        let graph_centrality_fired = match graph_centrality_elapsed_ms {
-            None => true,                                        // never fired
-            Some(ms) => ms >= self.graph_centrality_cadence_ms, // cadence elapsed
-        };
-        if graph_centrality_fired {
-            self.last_graph_centrality_secs = Some(now_epoch_secs);
-            // Watermark gate: skip the full eigenvalue recompute when the estate
-            // is unchanged. Centrality depends on drawers, tunnels (the graph
-            // edges), and KG facts, so the three counts are compared as a tuple
-            // — comparing a single packed integer would be non-injective and
-            // could skip a real change (see `last_centrality_counts`). The counts
-            // are read through GLK; a failed read (a quiesced estate among them)
-            // is logged as a producer error and runs no duty. (Swift's scan logs a throw from
-            // its own change-signature read the same way.)
-            match centrality_watermark_counts(&self.coord, &self.handle) {
-                Err(e) => eprintln!(
-                    "AutonomicGovernor: graph-centrality producer error for estate {:?}: {e}",
-                    Uuid::from_bytes(self.handle.estate_uuid)
-                ),
-                Ok(current_counts) if self.last_centrality_counts == Some(current_counts) => {
-                    // Estate unchanged — skip recompute. Scores from last run are
-                    // still registered on the coordinator.
+        let estate_id = Uuid::from_bytes(self.handle.estate_uuid).to_string().to_uppercase();
+        let topology_snapshot_fired = run_signature_gated_duty(
+            "topology change signature failed",
+            now_epoch_secs,
+            self.topology_cadence_ms,
+            &mut self.last_topology_snapshot_secs,
+            || {
+                let sink = self.topology_sink.as_ref()?;
+                if !sink.is_monitoring_enabled() {
+                    return None;
                 }
-                Ok(current_counts) => {
-                    // This site uses the uppercase hyphenated estate UUID as a telemetry
-                    // tag only; the topology duty uses the same text as its tag and key.
-                    let estate_uuid_str = Uuid::from_bytes(self.handle.estate_uuid).to_string().to_uppercase();
-                    if let Err(e) = graph_centrality_duty(&self.coord, &self.handle, &estate_uuid_str, now_epoch_secs) {
-                        eprintln!(
-                            "AutonomicGovernor: graph-centrality producer error for estate {:?}: {e}",
-                            Uuid::from_bytes(self.handle.estate_uuid)
-                        );
-                    } else {
-                        self.last_centrality_counts = Some(current_counts);
+                Some(
+                    estate_change_signature(&self.coord, &self.handle)
+                        .map_err(|e| format!("estate {estate_id}: {e}")),
+                )
+            },
+            |current| {
+                let Some(sink) = self.topology_sink.as_ref() else {
+                    return;
+                };
+                if !self.topology_fingerprint_loaded {
+                    self.topology_fingerprint_loaded = true;
+                    if self.last_topology_fingerprint.is_none() {
+                        self.last_topology_fingerprint = sink.load_topology_fingerprint(&estate_id);
                     }
                 }
-            }
-        }
+                let coord = &self.coord;
+                let handle = &self.handle;
+                self.last_topology_fingerprint = topology_snapshot_window_gate(
+                    now_epoch_secs,
+                    self.topology_window_ms,
+                    self.last_topology_fingerprint.take(),
+                    &mut self.topology_window,
+                    current,
+                    || topology_snapshot_reads(coord, handle, &estate_id),
+                    |rows, prev| topology_snapshot_duty(
+                        &estate_id, now_epoch_secs, sink.as_ref(), coord, handle, rows, prev,
+                    ),
+                );
+            },
+        );
+
+        let graph_centrality_fired = run_signature_gated_duty(
+            "graph-centrality producer error",
+            now_epoch_secs,
+            self.graph_centrality_cadence_ms,
+            &mut self.last_graph_centrality_secs,
+            || {
+                Some(estate_change_signature(&self.coord, &self.handle).map_err(|e| {
+                    format!("estate {:?}: {e}", Uuid::from_bytes(self.handle.estate_uuid))
+                }))
+            },
+            |signature| {
+                if self.last_centrality_signature.as_deref() == Some(signature.as_str()) {
+                    return;
+                }
+                let estate_uuid_str = Uuid::from_bytes(self.handle.estate_uuid).to_string().to_uppercase();
+                if let Err(e) = graph_centrality_duty(&self.coord, &self.handle, &estate_uuid_str, now_epoch_secs) {
+                    eprintln!(
+                        "AutonomicGovernor: graph-centrality producer error for estate {:?}: {e}",
+                        Uuid::from_bytes(self.handle.estate_uuid)
+                    );
+                } else {
+                    self.last_centrality_signature = Some(signature);
+                }
+            },
+        );
 
         // ── Preference producer ────────────────────────────────────────────
         //

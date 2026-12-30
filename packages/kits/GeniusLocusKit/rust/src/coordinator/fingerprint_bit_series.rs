@@ -31,6 +31,6 @@ impl EstateCoordinator {
         let estate = self.estate_for_verb(handle)?;
         estate
             .fingerprint_bit_series(bit, bucket_seconds, bucket_count, ending_at)
-            .map_err(|e| remap("fingerprint_bit_series", "", e).into())
+            .map_err(|e| remap("glkFingerprintBitSeries", "", e).into())
     }
 }

@@ -17,7 +17,7 @@
 /// `DreamingDaemon` method, without storing daemon-mutating closures in the table.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RemCycleKind {
-    /// 30-second queue-drain cycle: form fresh co-recall tunnels from the dreaming
+    /// 300-second queue-drain cycle: form fresh co-recall tunnels from the dreaming
     /// queue. Due iff the queue has pending items AND the timer interval has elapsed.
     /// Run-fn is `DreamingDaemon::pump`.
     Alpha,
@@ -42,7 +42,7 @@ pub struct RemCycleEntry {
     /// Human-readable name for log messages (e.g. "REM-ALPHA").
     pub name: &'static str,
     /// Default cadence in seconds (documentation; the daemon's due-check is
-    /// authoritative). 30 s / 86400 s / 604800 s / 1209600 s.
+    /// authoritative). 300 s / 86400 s / 604800 s / 1209600 s.
     pub cadence_secs: f64,
     /// Discriminant the driver matches to call the right daemon method.
     pub kind: RemCycleKind,
@@ -59,7 +59,7 @@ pub fn rem_cycle_table() -> [RemCycleEntry; 4] {
     [
         RemCycleEntry {
             name: "REM-ALPHA",
-            cadence_secs: 30.0,
+            cadence_secs: 300.0,
             kind: RemCycleKind::Alpha,
         },
         RemCycleEntry {

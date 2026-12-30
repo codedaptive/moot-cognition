@@ -32,7 +32,7 @@ impl EstateCoordinator {
             self.active_tunnels_touching(handle, &[TunnelKind::Supersedes], &ids, TunnelReadDirection::Incoming)?;
         let rows: Vec<ComposedRevisionRow> = estate
             .get_drawers_at(&ids, HydrationLevel::Structured)
-            .map_err(|e| VerbDispatchError::Verb(remap("apply_revisions", "", e)))?
+            .map_err(|e| VerbDispatchError::Verb(remap("applyRevisions", "", e)))?
             .into_iter()
             .filter(|d| d.tombstoned_at.is_none())
             .map(|d| ComposedRevisionRow {

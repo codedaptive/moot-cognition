@@ -9,7 +9,15 @@ use std::collections::BTreeMap;
 pub(super) fn equals(table:&str,column:&str,value:&str)->StoragePredicate {
     StoragePredicate::Eq(Column::new(table,column),TypedValue::Text(value.into()))
 }
-pub(super) fn failure(error: StorageError) -> SyncError { SyncError::TransportFailure { detail: error.to_string() } }
+pub(super) fn failure(error: StorageError) -> SyncError {
+    let detail = error.to_string();
+    match error {
+        StorageError::SchemaMismatch { .. } => SyncError::SchemaNewerThanBuild { detail },
+        StorageError::FrozenSchemaRequiresMigration { .. }
+        | StorageError::StorageLayoutRequiresMigration { .. } => SyncError::SchemaUpgradeRequired { detail },
+        _ => SyncError::TransportFailure { detail },
+    }
+}
 pub(super) fn text(values: &BTreeMap<String,TypedValue>, key: &str) -> Option<String> {
     match values.get(key) {
         Some(TypedValue::Text(s)) => Some(s.clone()),

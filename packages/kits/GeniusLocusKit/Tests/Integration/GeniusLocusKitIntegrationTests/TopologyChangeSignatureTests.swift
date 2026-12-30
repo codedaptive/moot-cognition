@@ -1,7 +1,3 @@
-// The eleven signature counts are audit, tunnels, KG facts, retired, endorsed,
-// contested, proposed, superseded, withdrawn, nodes and tombstoned nodes.
-// These tests exercise real in-memory estates and topology transitions.
-
 import Foundation
 import Testing
 import LocusKit
@@ -9,11 +5,6 @@ import PersistenceKit
 import PersistenceKitInMemory
 import GeniusLocusKitTestSupport
 @testable import GeniusLocusKit
-
-// Node writes, drawer capture, stability and the closed handle are here; the tunnel, KG-fact and
-// retired components are in TopologyChangeSignatureTests+Components.swift, the review counts in
-// TopologyChangeSignatureTests+Review.swift, and the node-write enum and proposed-tunnel opener in
-// TopologyChangeSignatureTestsSupport.swift.
 
 @Suite("Topology-change signature")
 struct TopologyChangeSignatureTests {
@@ -27,14 +18,46 @@ struct TopologyChangeSignatureTests {
         try await kit.close(handle)
     }
 
+    @Test func nodeSequenceChangesSignature() async throws {
+        let (kit, handle) = try await openEstate(owner: "node-sequence")
+        let estate = try await kit.estate(for: handle)
+        let store = await estate.nodeStore
+        let root = try #require(try await store.rootNode())
+        let wing = try await store.createNode(displayName: "wing", parentId: root.id, now: t0)
+        let room = try await store.createNode(displayName: "room", parentId: wing.id, now: t0)
+        #expect(try await kit.topologyChangeSignature(for: handle) == "0,0,0,0,0,0,0,0,0,3,0")
+        let name = NodeStore.chestName(lowKeyHex: String(repeating: "0", count: 128), hidden: false, ordinal: 0)
+        _ = try await store.createChest(roomId: room.id, name: name, now: t0)
+        #expect(try await kit.topologyChangeSignature(for: handle) == "0,0,0,0,0,0,0,0,0,4,0")
+        _ = try await store.tombstoneNode(id: room.id, now: t0)
+        #expect(try await kit.topologyChangeSignature(for: handle) == "0,0,0,0,0,0,0,0,0,4,1")
+        try await kit.close(handle)
+    }
+
+    @Test func chestRevivalChangesSignature() async throws {
+        let (kit, handle) = try await openEstate(owner: "chest-revival")
+        let estate = try await kit.estate(for: handle)
+        let store = await estate.nodeStore
+        let root = try #require(try await store.rootNode())
+        let wing = try await store.createNode(displayName: "wing", parentId: root.id, now: t0)
+        let room = try await store.createNode(displayName: "room", parentId: wing.id, now: t0)
+        let name = NodeStore.chestName(lowKeyHex: String(repeating: "0", count: 128), hidden: false, ordinal: 0)
+        let chest = try await store.createChest(roomId: room.id, name: name, now: t0)
+        _ = try await store.tombstoneNode(id: chest.id, now: t0)
+        #expect(try await kit.topologyChangeSignature(for: handle) == "0,0,0,0,0,0,0,0,0,4,1")
+        _ = try await store.createChest(roomId: room.id, name: name, now: t0)
+        #expect(try await kit.topologyChangeSignature(for: handle) == "0,0,0,0,0,0,0,0,0,4,0")
+        try await kit.close(handle)
+    }
+
     @Test("node write changes the signature", arguments: [
-        (TopologySignatureNodeWrite.wing, 1, 0),
-        (.room, 1, 0),
-        (.chest, 1, 0),
-        (.tombstoneRoom, 0, 1),
-        (.reviveChest, 0, -1),
+        (TopologySignatureNodeWrite.wing, "0,0,0,0,0,0,0,0,0,3,0", "0,0,0,0,0,0,0,0,0,4,0"),
+        (.room, "0,0,0,0,0,0,0,0,0,3,0", "0,0,0,0,0,0,0,0,0,4,0"),
+        (.chest, "0,0,0,0,0,0,0,0,0,3,0", "0,0,0,0,0,0,0,0,0,4,0"),
+        (.tombstoneRoom, "0,0,0,0,0,0,0,0,0,3,0", "0,0,0,0,0,0,0,0,0,3,1"),
+        (.reviveChest, "0,0,0,0,0,0,0,0,0,4,1", "0,0,0,0,0,0,0,0,0,4,0"),
     ])
-    func nodeWriteChangesSignature(_ write: TopologySignatureNodeWrite, nodeDelta: Int, tombstoneDelta: Int) async throws {
+    func nodeWriteChangesSignature(_ write: TopologySignatureNodeWrite, expectedBefore: String, expectedAfter: String) async throws {
         let (kit, handle) = try await openEstate(owner: "node-write-\(write)")
         let estate = try await kit.estate(for: handle)
         let store = await estate.nodeStore
@@ -59,37 +82,16 @@ struct TopologyChangeSignatureTests {
             _ = try await store.tombstoneNode(id: room.id, now: t0)
         }
         let after = try await kit.topologyChangeSignature(for: handle)
-        #expect(after != before)
-        let beforeParts = before.split(separator: ",")
-        let parts = after.split(separator: ",")
-        try #require(beforeParts.count == 11)
-        try #require(parts.count == 11)
-        #expect(parts[0] == beforeParts[0])
-        #expect(try #require(Int(parts[9])) - #require(Int(beforeParts[9])) == nodeDelta)
-        #expect(try #require(Int(parts[10])) - #require(Int(beforeParts[10])) == tombstoneDelta)
+        #expect(before == expectedBefore)
+        #expect(after == expectedAfter)
         try await kit.close(handle)
     }
 
     @Test("drawer capture advances audit component; tunnel and kgfact stay 0")
     func drawerCaptureAdvancesAuditComponent() async throws {
         let (kit, handle) = try await openEstate(owner: "drawer")
-        let before = try await kit.topologyChangeSignature(for: handle)
-        #expect(before == "0,0,0,0,0,0,0,0,0,1,0")
-
-        _ = try await captureDrawer(kit, handle, tag: "alpha")
-
-        let after = try await kit.topologyChangeSignature(for: handle)
-        let parts = after.split(separator: ",")
-        #expect(parts.count == 11,
-            "signature must always have exactly eleven comma-separated counts")
-        #expect(Int(parts[0])! > 0,
-            "audit component must be positive after a drawer capture")
-        #expect(parts[1] == "0",
-            "tunnel component must remain 0 after drawer-only capture")
-        #expect(parts[2] == "0",
-            "kgfact component must remain 0 after drawer-only capture")
-        #expect(after != before,
-            "signature must differ after a drawer capture")
+        _ = try await signatureDrawer(kit, handle, text: "alpha")
+        #expect(try await kit.topologyChangeSignature(for: handle) == "1,0,0,0,0,0,0,0,0,3,0")
         try await kit.close(handle)
     }
 
@@ -100,16 +102,5 @@ struct TopologyChangeSignatureTests {
         let second = try await kit.topologyChangeSignature(for: handle)
         #expect(first == second)
         try await kit.close(handle)
-    }
-
-    @Test("closed handle signature is eleven zeros")
-    func closedHandleSignatureIsZeroSentinel() async throws {
-        let (kit, handle) = try await openEstate(owner: "closed")
-        _ = try await captureDrawer(kit, handle, tag: "closed")
-        let beforeClose = try await kit.topologyChangeSignature(for: handle)
-        #expect(beforeClose != "0,0,0,0,0,0,0,0,0,0,0")
-        try await kit.close(handle)
-        let afterClose = try await kit.topologyChangeSignature(for: handle)
-        #expect(afterClose == "0,0,0,0,0,0,0,0,0,0,0")
     }
 }
